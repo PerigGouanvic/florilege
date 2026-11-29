@@ -30,6 +30,12 @@
 - Vannevar Bush, « As We May Think », *The Atlantic*, 1945 : les sentiers associatifs.
 - Ted Nelson : forge hypertexte et hypermédia (1963, publiés en 1965), Xanadu, liens à double sens ; critique des liens du web à sens unique.
 
+## Les constellations
+
+- Le tableau d'enquêteur : des fiches punaisées et des fils rouges tendus entre elles, comme dans les films policiers. Des fils, mais aucun axe du temps.
+- Le mème « Pepe Silvia » : Charlie Kelly (Charlie Day), le regard halluciné, devant un tableau couvert de courrier relié par des fils rouges, dans *It's Always Sunny in Philadelphia*, saison 4, épisode 10, « Sweet Dee Has a Heart Attack ». L'image sert partout pour quelqu'un qui relie tout à tout. Charlie Day le dit lui-même, l'équipe n'a pas inventé le tableau à fils (Know Your Meme, Daily Dot, /Film).
+- Ce que Florilège en retient : les fils, mais posés dans le temps, appelés seulement quand on en a besoin, et qui ne relient que ce qui s'est réellement rencontré, une conversation et ses bifurcations, une session et celles qu'elle a fait naître, un passage d'un endroit à un autre.
+
 ## Flora
 
 - Déesse romaine de la floraison des plantes (Britannica), aussi de la jeunesse ; Ovide, *Fastes* V.
