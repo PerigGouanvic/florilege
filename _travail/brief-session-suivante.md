@@ -1,0 +1,39 @@
+# Brief : suite du texte d'ouverture de `florilege` (29 nov. 2026, 16h40)
+
+Dossier `_travail/` : à retirer du dépôt avant qu'il devienne public.
+
+## État
+
+`ouverture.fr.md` contient dix sections rédigées et validées fragment par fragment avec Perig : les deux questions (tout mettre, les conversations sans paysage), le florilège et ses ancêtres (commonplace book, scrapbook, microblogage), la décision centrale (le temps est un axe, sauf à un endroit qu'on voit), le dépôt et la latéralité fractale (point de départ / point d'arrivée), les spicae, fundus, la profondeur et le lien à deux sens, la grotte et le rouleau, les sessions, les pages, Janus et le flux (le rouleau de tous les rouleaux), la fleur et sa trajectoire, les souvenirs sans trace, Flora, le lemme, planter est une rencontre, les florilinks.
+
+Les fiches qui glisseront depuis le bas de l'écran sont ébauchées dans `_travail/fiches.fr.md` (mécanisme déjà fait par Perig pour un autre site, à demander).
+
+## À faire dans la session suivante
+
+Partir du texte existant. Pour chacun des points ci-dessous, réfléchir avec Perig : l'ajouter après, l'insérer dans une section existante, ou simplement y faire allusion. Insérer ou faire allusion serait parfait, sans obligation. Cela peut amener des restructurations.
+
+1. Les lignes de constellation (au repos le texte, les fils sur demande, les lignes créent l'espace)
+2. Deux sessions qui se rencontrent et en font naître une troisième
+3. Regarder : se tenir dans l'axe du temps, le temps plissé, l'importance qui donne la taille
+4. L'ossature et l'organisme (déformer la grille après coup sans changer l'ordre ; D'Arcy Thompson, *time curves* de Benjamin Bach)
+5. Le temps ouvert vers l'avenir (fleur plantée à la date d'un rappel)
+6. Chercher : un mot allume dans l'espace ce qui le porte
+7. Plusieurs IA côte à côte, passages portés de l'une à l'autre, chaque passage laisse un lien
+8. Une carte à plusieurs (auteur et visibilité de chaque chose, carte collective à l'horizon)
+9. Chez soi : données sur le téléphone, Florilège utile sans IA
+10. Ce qu'on en sort : images et vidéos, place réservée pour la première image
+11. Pour qui : « l'agent est l'attention »
+12. Remarque générale : le texte décrit Florilège achevé, l'outil n'est pas encore prêt
+
+Ensuite : version anglaise (publiée en premier), fiches, dépôt horodaté indépendant pour l'antériorité (Zenodo ou Internet Archive, à vérifier), puis passage du dépôt en public.
+
+## Règles d'écriture apprises pendant la session
+
+- Partir du besoin et de l'usage, le nom vient ensuite comme une convention, sans phrase qui justifie le nom.
+- Ne jamais paraphraser les réflexions internes de Perig ni faire allusion à des notions de discussions antérieures (fond, figure, Gestalt) : dire le concept dans le contexte de l'application.
+- Décrire Florilège achevé, sans aucune mention d'état (exception : Janus, dont la forme est arrêtée pour l'instant et peut prendre plus de place).
+- Ni le mot clavus, ni la pratique de Perig, ni ce qu'il a fait avant, ni l'astrologie. Les produits durables sont des « fleurs », nom latin laissé ouvert.
+- Flora est décrite par ce qu'elle fait et comment elle apparaît, jamais comme « une IA », « un agent » ou une métaphore de métier. Pas de détails techniques (pastille, compteur, mémoire).
+- Ancêtres répartis dans le texte, détails dans les fiches. Vérifier chaque fait par une recherche.
+- Style : longues phrases liées par des virgules, ni tiret cadratin, ni point-virgule, ni « du coup », pas de chute qui vend.
+- Fragments d'un demi-écran, ne pousser qu'après validation.
