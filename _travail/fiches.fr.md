@@ -36,6 +36,13 @@
 - Le mème « Pepe Silvia » : Charlie Kelly (Charlie Day), le regard halluciné, devant un tableau couvert de courrier relié par des fils rouges, dans *It's Always Sunny in Philadelphia*, saison 4, épisode 10, « Sweet Dee Has a Heart Attack ». L'image sert partout pour quelqu'un qui relie tout à tout. Charlie Day le dit lui-même, l'équipe n'a pas inventé le tableau à fils (Know Your Meme, Daily Dot, /Film).
 - Ce que Florilège en retient : les fils, mais posés dans le temps, appelés seulement quand on en a besoin, et qui ne relient que ce qui s'est réellement rencontré, une conversation et ses bifurcations, une session et celles qu'elle a fait naître, un passage d'un endroit à un autre.
 
+## Deux sessions qui en font naître une troisième
+
+- Loom (Laria Reynolds et Kyle McDonell, « Multiversal views on language models », atelier ACM IUI 2021, arXiv:2102.06391) : le modèle de langage comme générateur de multivers, l'écriture comme arbre de branches.
+- CanvasConvo (Amin, Adatepe, Fernandes, Buschek, Butz, LMU Munich, Aalto, Bayreuth, arXiv:2605.15848, mai 2026) : la conversation en arbre sur un canvas, la bifurcation comme mécanisme central, étude de terrain de 5 à 7 jours avec 24 personnes.
+- canvas-chat (logiciel libre) : branches et fusions de conversations, en graphe orienté sans cycle.
+- Ce que Florilège en retient : la rencontre plutôt que la fusion de deux historiques, une conversation qui naît à trois voix, la personne et deux voix venues de deux sessions, et qui garde le lien de ses deux origines.
+
 ## Flora
 
 - Déesse romaine de la floraison des plantes (Britannica), aussi de la jeunesse ; Ovide, *Fastes* V.

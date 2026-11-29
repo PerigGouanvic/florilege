@@ -27,6 +27,10 @@ Partir du texte existant. Pour chacun des points ci-dessous, réfléchir avec Pe
 
 Ensuite : version anglaise (publiée en premier), fiches, dépôt horodaté indépendant pour l'antériorité (Zenodo ou Internet Archive, à vérifier), puis passage du dépôt en public.
 
+## Au début de la session
+
+Demander à Perig l'accès en écriture au dépôt `florilege` dès l'ouverture (sinon il n'est attaché qu'en lecture et rien ne peut être poussé).
+
 ## Règles d'écriture apprises pendant la session
 
 - Partir du besoin et de l'usage, le nom vient ensuite comme une convention, sans phrase qui justifie le nom.
