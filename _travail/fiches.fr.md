@@ -50,6 +50,11 @@
 - Benjamin Bach, Conglei Shi, Nicolas Heulot, Tara Madhyastha, Tom Grabowski, Pierre Dragicevic, « Time Curves: Folding Time to Visualize Patterns of Temporal Evolution in Data », *IEEE TVCG* 22(1), 2016, p. 559-568 : une frise repliée sur elle-même pour rapprocher les moments semblables, l'ordre du temps conservé.
 - Ce que Florilège en retient : la grille du temps comme ossature qu'on ne touche pas dans les données, et ses déformations comme des vues choisies, nommées, réversibles, qui peuvent tout courber sauf l'ordre.
 
+## Le temps ouvert vers l'avenir
+
+- Lifestreams (Eric Freeman et David Gelernter, Yale, milieu des années 1990) : proposé par Gelernter dans le *Washington Post* (« The Cyber-Road Not Taken », avril 1994), décrit par Fertig, Freeman et Gelernter (CHI 1996, *SIGMOD Record* 25(1), 1996), thèse de Freeman (Yale, 1997). Un flux de documents rangés dans l'ordre du temps, journal de la vie électronique, qui se prolonge au-delà du présent avec les rappels, l'agenda et les choses à faire.
+- Ce que Florilège en retient : rien d'emprunté, une rencontre après coup. Planter dans l'avenir découle de l'axe du temps, et la fleur attend que le présent la rejoigne.
+
 ## Flora
 
 - Déesse romaine de la floraison des plantes (Britannica), aussi de la jeunesse ; Ovide, *Fastes* V.
