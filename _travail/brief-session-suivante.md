@@ -31,6 +31,10 @@ Ensuite : version anglaise (publiée en premier), fiches, dépôt horodaté ind�
 
 Demander à Perig l'accès en écriture au dépôt `florilege` dès l'ouverture (sinon il n'est attaché qu'en lecture et rien ne peut être poussé).
 
+## Rapport aux ancêtres (Perig, 29 nov., 18h55)
+
+À dire une fois, dans la section sur l'origine : Florilège n'emprunte pas à ses ancêtres, ses éléments ont découlé de sa propre logique (exemple : planter dans l'avenir découle de l'axe du temps), et les ancêtres ont été rencontrés en chemin, au moment où l'on en avait besoin. Certains ont été trouvés après coup (Lifestreams), d'autres ont été des présences importantes, comme Bush et Nelson, mais eux aussi découverts au moment du besoin.
+
 ## Règles d'écriture apprises pendant la session
 
 - Partir du besoin et de l'usage, le nom vient ensuite comme une convention, sans phrase qui justifie le nom.
