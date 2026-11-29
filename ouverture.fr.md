@@ -1,3 +1,7 @@
 # Florilège
 
 Je peux tout mettre ? Toutes les vidéos que j'ai aimées, les pages que j'ai lues sans m'y arrêter, les photos prises en passant, les publications enregistrées pour plus tard, les pensées d'une journée, d'une semaine, d'un mois, tout ce qui passe sans qu'on ait décidé de le garder et qui forme pourtant le fond sur lequel on pense ? Oui. Florilège est fait pour recevoir tout cela sans effort et sans tri préalable, et pour le poser là où c'est arrivé, dans le temps.
+
+L'autre question est plus récente. On parle maintenant à plusieurs IA, pendant des semaines, sur un même sujet ou sur dix à la fois, et à un moment on ne sait plus où l'on a bifurqué, quelle conversation tenait l'idée qu'on cherche, laquelle l'a laissée tomber, laquelle l'a reprise ailleurs sans le savoir. Ce qui a été pensé n'a pas disparu, il n'a simplement pas de paysage, et chaque machine garde sa part dans sa propre maison, en piles plates rangées par date.
+
+Les deux questions se répondent. La première parle du fond, de ce qui s'accumule derrière nous sans qu'on y pense, la seconde de la figure, de ce qu'on a voulu penser, dire, poursuivre, et qu'on perd de vue faute de savoir où le reposer. Les outils les séparent d'ordinaire, l'archive d'un côté, le carnet de l'autre, alors que c'est sur ce fond, revu après coup, que la figure se détache et prend son sens, et qu'un souvenir revient souvent par la trace la plus anodine, une photo, un lien, une vidéo aimée un soir sans raison.
