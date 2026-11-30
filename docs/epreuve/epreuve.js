@@ -72,10 +72,10 @@ const camera = new THREE.PerspectiveCamera(FOV, innerWidth / innerHeight, 0.01, 
 
 const vue = { x: 0, y: 0, z: 0, dist: 60, incl: 0 };   // point regardé, distance, inclinaison
 let origine = 0;                                  // origine flottante en Y (précision des grands nombres)
-// Écartement : de loin, une vie entière est des milliers de fois plus haute
-// que large, et tout se serrerait en un seul trait. Au-delà de la distance où
-// la largeur des thèmes remplit l'écran, on écarte X (indicatif) pour que les
-// colonnes restent visibles. Y (l'heure exacte) n'est jamais touché.
+// Écartement de X : désactivé (30 nov.). Il élargissait X avec la distance pour
+// que, de loin, Florilège ne ressemble pas à un fil, mais il brisait la
+// proportionnalité de l'espace et rendait la profondeur illisible. L'espace
+// est désormais proportionnel : ex reste à 1.
 let ex = 1;
 const distLargeur = () => (X_DROITE - X_GAUCHE + 8) / camera.aspect / (2 * TAN);
 
@@ -734,7 +734,7 @@ function dessinerReperes(yBas, yHaut, pxu) {
 function placerCamera() {
   const a = vue.incl;
   camera.aspect = innerWidth / innerHeight;
-  ex = Math.max(1, vue.dist / distLargeur());
+  ex = 1;   // écartement désactivé : l'espace reste proportionnel
   if (maille) maille.material.uniforms.uEcart.value = ex;
   camera.position.set(vue.x * ex, vue.y - vue.dist * Math.sin(a), vue.z + vue.dist * Math.cos(a));
   camera.up.set(0, 1, 0);
