@@ -15,7 +15,7 @@
 // Les mesures s'affichent dans l'interface, jamais dans une console.
 
 import * as THREE from './lib/three.module.min.js';
-import { importerExportTikTok, lireFichierExport, sonderOEmbed, GESTES } from './importeur-tiktok.js?v=2';
+import { importerExportTikTok, lireFichierExport, sonderOEmbed, GESTES } from './importeur-tiktok.js?v=3';
 import { infos, dessiner, THEMES, hacher } from './vignettes.js';
 import * as photos from './photos.js';
 
@@ -1413,13 +1413,28 @@ const elImport = document.getElementById('import');
 // ─── Mon export TikTok : lu sur place, rien n'est envoyé ─────────────────
 // Le fichier .zip tel que TikTok l'envoie, ou le .json qu'il contient.
 const elExport = document.getElementById('f-export');
-document.getElementById('export').addEventListener('click', () => elExport.click());
-elExport.addEventListener('change', async () => {
+// Chaque étape s'affiche, pour voir sur le téléphone où ça s'arrête.
+const VERSION_EXPORT = 3;
+document.getElementById('export').addEventListener('click', () => {
+  elImport.textContent = `Choisis l'archive de TikTok… (v${VERSION_EXPORT})`; elImport.style.display = 'block';
+  elExport.click();
+});
+elExport.addEventListener('cancel', () => {
+  elImport.textContent = 'Aucun fichier reçu.';
+  setTimeout(() => { elImport.style.display = 'none'; }, 4000);
+});
+let exportEnCours = false;
+async function surExport() {
   const fichier = elExport.files[0];
-  elExport.value = '';
-  if (!fichier) return;
+  if (exportEnCours || !fichier) return;
+  exportEnCours = true;
+  try { await lireExport(fichier); } finally { exportEnCours = false; elExport.value = ''; }
+}
+elExport.addEventListener('change', surExport);
+elExport.addEventListener('input', surExport);
+async function lireExport(fichier) {
   const debut = performance.now();
-  elImport.textContent = 'Lecture de l\'export…'; elImport.style.display = 'block';
+  elImport.textContent = `Fichier reçu : ${fichier.name}, ${f1(fichier.size / 1e6)} Mo. Lecture…`; elImport.style.display = 'block';
   let r;
   try {
     r = importerExportTikTok(await lireFichierExport(fichier), { tPlantation: Date.now() });
@@ -1443,7 +1458,7 @@ elExport.addEventListener('change', async () => {
   const recente = r.spicae.reduce((a, b) => (b.t > a.t ? b : a));
   const tk = mesures.tiktok;
   sonderOEmbed(recente.lien).then(o => { tk.oembed = o; });
-});
+}
 document.getElementById('copier').addEventListener('click', async () => {
   const texte = elMesures.innerText;
   const b = document.getElementById('copier');
