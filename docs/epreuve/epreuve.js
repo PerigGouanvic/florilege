@@ -15,7 +15,7 @@
 // Les mesures s'affichent dans l'interface, jamais dans une console.
 
 import * as THREE from './lib/three.module.min.js';
-import { importerExportTikTok, lireFichierExport, sonderOEmbed, GESTES } from './importeur-tiktok.js?v=4';
+import { importerExportTikTok, lireFichierExport, sonderOEmbed, GESTES } from './importeur-tiktok.js?v=5';
 import { infos, dessiner, THEMES, hacher } from './vignettes.js';
 import * as photos from './photos.js';
 
@@ -1414,7 +1414,7 @@ const elImport = document.getElementById('import');
 // Le fichier .zip tel que TikTok l'envoie, ou le .json qu'il contient.
 const elExport = document.getElementById('f-export');
 // Chaque étape s'affiche, pour voir sur le téléphone où ça s'arrête.
-const VERSION_EXPORT = 4;
+const VERSION_EXPORT = 5;
 // Android ferme parfois l'onglet pendant le choix du fichier pour libérer de
 // la mémoire, puis le recharge à vide : on note l'ouverture du sélecteur pour
 // le reconnaître au rechargement.
@@ -1431,7 +1431,7 @@ try {
 document.getElementById('export').addEventListener('click', () => {
   elImport.textContent = `Choisis l'archive de TikTok… (v${VERSION_EXPORT})`; elImport.style.display = 'block';
   try { sessionStorage.setItem(CLE_CHOIX, String(Date.now())); } catch (_) {}
-  elExport.click();
+  // le sélecteur s'ouvre de lui-même : le bouton est le champ de fichier
 });
 elExport.addEventListener('cancel', () => {
   try { sessionStorage.removeItem(CLE_CHOIX); } catch (_) {}
@@ -1439,10 +1439,15 @@ elExport.addEventListener('cancel', () => {
   setTimeout(() => { elImport.style.display = 'none'; }, 4000);
 });
 let exportEnCours = false;
-async function surExport() {
+async function surExport(ev) {
   try { sessionStorage.removeItem(CLE_CHOIX); } catch (_) {}
   const fichier = elExport.files[0];
-  if (exportEnCours || !fichier) return;
+  if (!fichier) {
+    elImport.textContent = `Le téléphone a répondu (${ev.type}) mais sans fichier (v${VERSION_EXPORT}).`;
+    elImport.style.display = 'block';
+    return;
+  }
+  if (exportEnCours) return;
   exportEnCours = true;
   try { await lireExport(fichier); } finally { exportEnCours = false; elExport.value = ''; }
 }

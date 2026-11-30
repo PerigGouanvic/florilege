@@ -40,6 +40,10 @@
     display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; background: linear-gradient(transparent, rgba(13,15,20,0.9)); }
   #barre button, #barre select { font: 600 14px system-ui, sans-serif; color: #e8e6df; background: #232733;
     border: 1px solid #3a4050; border-radius: 10px; padding: 10px 12px; min-height: 44px; }
+  #barre label.bouton { font: 600 14px system-ui, sans-serif; color: #e8e6df; background: #232733;
+    border: 1px solid #3a4050; border-radius: 10px; padding: 10px 12px; min-height: 44px; box-sizing: border-box;
+    display: inline-flex; align-items: center; position: relative; overflow: hidden; }
+  #barre label.bouton input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; }
   #barre button.actif { background: #4a3f1f; border-color: #ffd678; }
   #aide { position: fixed; left: 50%; bottom: calc(150px + env(safe-area-inset-bottom)); transform: translateX(-50%);
     background: rgba(35,39,51,0.92); padding: 8px 14px; border-radius: 10px; font-size: 13px; text-align: center;
@@ -84,8 +88,7 @@
     <option value="" disabled>mes fichiers</option>
   </select>
   <button id="photos">Mes photos</button>
-  <button id="export">Mon export TikTok</button>
-  <input type="file" id="f-export" hidden>
+  <label id="export" class="bouton">Mon export TikTok<input type="file" id="f-export"></label>
   <button id="tout">Tout voir</button>
   <button id="plisser">Temps droit</button>
   <button id="hasard">Z au hasard</button>
