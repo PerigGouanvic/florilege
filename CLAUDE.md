@@ -1,0 +1,15 @@
+# florilege
+
+Dépôt public de Florilège. Le texte d'ouverture (`ouverture.fr.md`, `ouverture.en.md`) décrit le logiciel achevé et fait autorité sur les concepts ; les sources sont dans `notes.fr.md` et `notes.en.md`. Le code vit dans `docs/` (page d'épreuve : `docs/epreuve/`) et les outils dans `outils/`.
+
+L'état du projet, les décisions et les notes de passation vivent dans le dépôt privé de travail `florilege-lab` : le lire d'abord.
+
+## Règle absolue
+
+Rien de privé n'entre ici : ni données personnelles (exports, photos, liens de vidéos, historiques), ni secrets, ni chemins de machine, ni notes de travail. Les tests utilisent des données inventées.
+
+## Travail
+
+- Développement et essais sur téléphone : pas de console, retour visible dans la page.
+- Code petit, avec des tests qu'on lance soi-même (`outils/tests/`).
+- Pousser après chaque changement validé.
