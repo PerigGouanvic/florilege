@@ -1414,7 +1414,7 @@ const elImport = document.getElementById('import');
 // Le fichier .zip tel que TikTok l'envoie, ou le .json qu'il contient.
 const elExport = document.getElementById('f-export');
 // Chaque étape s'affiche, pour voir sur le téléphone où ça s'arrête.
-const VERSION_EXPORT = 5;
+const VERSION_EXPORT = 6;
 // Android ferme parfois l'onglet pendant le choix du fichier pour libérer de
 // la mémoire, puis le recharge à vide : on note l'ouverture du sélecteur pour
 // le reconnaître au rechargement.
