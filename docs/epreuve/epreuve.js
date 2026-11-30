@@ -1,0 +1,975 @@
+// Épreuve de charge de Florilège.
+//
+// But : montrer sur un téléphone des milliers de spicae dans une même vue, et
+// une vie entière de loin, avec un passage doux de loin à près.
+//
+// Principe d'affichage : chaque spica est un seul rectangle, à une seule place.
+// Ce qui change avec la distance, c'est seulement la manière de le peindre :
+//   - de loin, d'une couleur, puis d'après une petite image de lui-même prise
+//     dans une grande planche commune ; tous les rectangles lointains partent
+//     ensemble vers la carte graphique, en une seule liste ;
+//   - en s'approchant, une image plus nette vient se poser exactement à la
+//     même place et à la même taille, en fondu ;
+//   - tout près, la page vivante prend la place de sa propre photo, alignée
+//     au pixel près.
+// Les mesures s'affichent dans l'interface, jamais dans une console.
+
+import * as THREE from './lib/three.module.min.js';
+import { importerExportTikTok } from './importeur-tiktok.js';
+import { infos, dessiner, THEMES } from './vignettes.js';
+
+// ─── Réglages ────────────────────────────────────────────────────────────
+const params = new URLSearchParams(location.search);
+const JEU = params.get('jeu') || 'moyen';
+const UNITES_PAR_HEURE = 4;          // échelle de Y : réglage de vue, l'ordre seul est inviolable
+const L = 0.45, H = 0.8;             // taille d'une spica (vidéo verticale)
+const TUILE_L = 32, TUILE_H = 56;    // petite image d'une spica dans la planche
+const NETTES_MAX = 28;               // images nettes à la fois
+const PLI_SEUIL = 21 * 86400e3;      // un vide plus long que trois semaines se plisse
+const PLI_GARDE = 1 * 86400e3;       // et n'occupe plus qu'un jour
+const HEURE = 3600e3;
+const FOV = 50;
+const TAN = Math.tan(THREE.MathUtils.degToRad(FOV / 2));
+
+// ─── Mesures ─────────────────────────────────────────────────────────────
+const mesures = {
+  chargement: {}, images: [], pire: 0, aCoups: 0,
+  enEcran: 0, vignettes: 0, nettes: 0, page: 0, manquantes: 0, tuilesParSec: 0, tuilesCompte: 0,
+  parcours: null,
+};
+const elMesures = document.getElementById('mesures');
+elMesures.classList.add('replie');
+const t0 = performance.now();
+
+function etat(txt) { elMesures.textContent = txt; }
+
+// ─── Scène ───────────────────────────────────────────────────────────────
+const conteneur = document.getElementById('scene');
+const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+const DPR = Math.min(window.devicePixelRatio || 1, +(params.get('dpr') || 2));
+renderer.setPixelRatio(DPR);
+renderer.setSize(innerWidth, innerHeight);
+renderer.setClearColor(0x0d0f14);
+conteneur.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(FOV, innerWidth / innerHeight, 0.01, 1e7);
+
+const vue = { x: 0, y: 0, z: 0, dist: 60, incl: 0 };   // point regardé, distance, inclinaison
+let origine = 0;                                  // origine flottante en Y (précision des grands nombres)
+// Écartement : de loin, une vie entière est des milliers de fois plus haute
+// que large, et tout se serrerait en un seul trait. Au-delà de la distance où
+// la largeur des thèmes remplit l'écran, on écarte X (indicatif) pour que les
+// colonnes restent visibles. Y (l'heure exacte) n'est jamais touché.
+let ex = 1;
+const distLargeur = () => (X_DROITE - X_GAUCHE + 8) / camera.aspect / (2 * TAN);
+
+// ─── Le temps ────────────────────────────────────────────────────────────
+const tMaintenant = Date.now();
+let plisse = false;
+let plis = [];          // [{a, b, retire}] trié par a
+let retireApres = [];   // somme des retraits des plis d'indice ≥ i
+
+function retire(t) {
+  if (!plisse || plis.length === 0) return 0;
+  // premier pli dont la fin dépasse t
+  let lo = 0, hi = plis.length;
+  while (lo < hi) { const m = (lo + hi) >> 1; if (plis[m].b <= t) lo = m + 1; else hi = m; }
+  if (lo >= plis.length) return 0;
+  const p = plis[lo];
+  let r = lo + 1 < plis.length ? retireApres[lo + 1] : 0;
+  if (t <= p.a) r += p.retire;
+  else r += (p.b - t) * p.retire / (p.b - p.a);
+  return r;
+}
+const yDe = t => (tMaintenant - t - retire(t)) / HEURE * UNITES_PAR_HEURE;
+function tDe(y) {   // inverse, par dichotomie (rarement appelée)
+  let a = tMaintenant - 200 * 365.25 * 86400e3, b = tMaintenant + 50 * 365.25 * 86400e3;
+  for (let i = 0; i < 80; i++) { const m = (a + b) / 2; if (yDe(m) > y) a = m; else b = m; }
+  return (a + b) / 2;
+}
+
+// ─── Données ─────────────────────────────────────────────────────────────
+let N = 0;
+let S = [];             // spicae : { lien, t, inf, x, y, z }
+let ordreY;             // indices triés par y croissant (du présent vers le passé)
+let ys;                 // Float64Array des y, dans l'ordre ordreY
+
+async function charger() {
+  etat(`Jeu fictif « ${JEU} » : téléchargement…`);
+  const debut = performance.now();
+  const rep = await fetch(`donnees/user_data_tiktok_${JEU}.json`);
+  if (!rep.ok) throw new Error(`jeu introuvable (${rep.status})`);
+  const lecteur = rep.body.getReader();
+  const morceaux = []; let recu = 0, dernier = 0;
+  for (;;) {
+    const { done, value } = await lecteur.read();
+    if (done) break;
+    morceaux.push(value); recu += value.length;
+    if (performance.now() - dernier > 150) {
+      dernier = performance.now();
+      etat(`Jeu fictif « ${JEU} » : ${(recu / 1e6).toFixed(1)} Mo reçus…`);
+    }
+  }
+  const octets = new Uint8Array(recu); let o = 0;
+  for (const m of morceaux) { octets.set(m, o); o += m.length; }
+  mesures.chargement.telechargement = performance.now() - debut;
+  mesures.chargement.mo = recu / 1e6;
+
+  let t = performance.now();
+  const json = JSON.parse(new TextDecoder().decode(octets));
+  const { spicae, ignorees } = importerExportTikTok(json, { tPlantation: tMaintenant });
+  mesures.chargement.lecture = performance.now() - t;
+  mesures.ignorees = ignorees;
+
+  t = performance.now();
+  S = spicae.map(s => ({ ...s, inf: infos(s.lien) }));
+  N = S.length;
+  calculerPlis();
+  poser();
+  mesures.chargement.pose = performance.now() - t;
+}
+
+function calculerPlis() {
+  const ts = S.map(s => s.t).sort((a, b) => a - b);
+  ts.push(tMaintenant);
+  plis = [];
+  for (let i = 0; i + 1 < ts.length; i++) {
+    const vide = ts[i + 1] - ts[i];
+    if (vide > PLI_SEUIL) plis.push({ a: ts[i], b: ts[i + 1], retire: vide - PLI_GARDE });
+  }
+  retireApres = new Array(plis.length);
+  let somme = 0;
+  for (let i = plis.length - 1; i >= 0; i--) { somme += plis[i].retire; retireApres[i] = somme; }
+}
+
+// Y exact (l'heure), X par thème avec un léger écartement pour que les
+// spicae d'un même moment ne se recouvrent pas, Z par famille de thèmes.
+function poser() {
+  const PAS = L * 1.12, ESPACE = H * 1.06, COULOIRS = 161, MILIEU = 80;
+  // chaque thème a son couloir de prédilection ; s'il est pris, la spica
+  // va au couloir libre le plus proche (les couloirs sont communs à tous)
+  const centres = THEMES.map((_, i) => MILIEU + Math.round((i - (THEMES.length - 1) / 2) * 5));
+  const indiceTheme = new Map(THEMES.map((th, i) => [th.nom, i]));
+  const parTemps = S.map((_, i) => i).sort((a, b) => S[a].t - S[b].t);
+  const bas = new Float64Array(COULOIRS).fill(Infinity);   // bas de la dernière spica posée dans chaque couloir
+  let xMin = Infinity, xMax = -Infinity;
+  for (const i of parTemps) {
+    const s = S[i];
+    s.y = yDe(s.t);
+    const th = indiceTheme.get(s.inf.theme.nom);
+    let choisi = -1, meilleur = -Infinity;
+    for (let k = 0; k < COULOIRS * 2; k++) {
+      const c = centres[th] + (k % 2 ? (k + 1) / 2 : -k / 2);    // du centre vers les bords
+      if (c < 0 || c >= COULOIRS) continue;
+      if (s.y + ESPACE / 2 <= bas[c]) { choisi = c; break; }
+      if (bas[c] > meilleur) { meilleur = bas[c]; choisi = c; }
+    }
+    bas[choisi] = s.y - ESPACE / 2;
+    s.x = (choisi - MILIEU) * PAS;
+    s.z = -(th % 3) * 1.5;
+    if (s.x < xMin) xMin = s.x; if (s.x > xMax) xMax = s.x;
+  }
+  X_GAUCHE = Math.min(-8, xMin - 2); X_DROITE = Math.max(8, xMax + 2);
+  ordreY = S.map((_, i) => i).sort((a, b) => S[a].y - S[b].y);
+  ys = new Float64Array(N);
+  for (let k = 0; k < N; k++) ys[k] = S[ordreY[k]].y;
+}
+
+function reposer() {   // après le plissement : seul Y change, X et Z restent
+  for (const s of S) s.y = yDe(s.t);
+  ordreY.sort((a, b) => S[a].y - S[b].y);
+  for (let k = 0; k < N; k++) ys[k] = S[ordreY[k]].y;
+  remplirPositions();
+}
+
+// ─── La planche commune et la liste unique ───────────────────────────────
+const PLANCHE = Math.min(+(params.get('planche') || 4096), renderer.capabilities.maxTextureSize);
+const COLS = Math.floor(PLANCHE / TUILE_L), RANGS = Math.floor(PLANCHE / TUILE_H);
+const CASES = COLS * RANGS;
+const planche = new THREE.DataTexture(null, PLANCHE, PLANCHE);
+planche.source.dataReady = false;           // réserve la place sans envoyer de pixels
+planche.flipY = false;
+planche.generateMipmaps = false;
+planche.minFilter = THREE.LinearFilter;
+planche.magFilter = THREE.LinearFilter;
+planche.colorSpace = THREE.SRGBColorSpace;
+planche.needsUpdate = true;
+
+const caseDe = [];          // spica → case (ou -1)
+const occupant = new Int32Array(CASES).fill(-1);
+const vueA = new Float64Array(CASES);    // dernière image où la case a servi
+const libres = [];
+for (let c = CASES - 1; c >= 0; c--) libres.push(c);
+
+const tuileCanvas = document.createElement('canvas');
+tuileCanvas.width = TUILE_L; tuileCanvas.height = TUILE_H;
+const tuileCtx = tuileCanvas.getContext('2d', { willReadFrequently: true });
+const tuileTex = new THREE.DataTexture(new Uint8Array(TUILE_L * TUILE_H * 4), TUILE_L, TUILE_H);
+const posCase = new THREE.Vector2();
+
+let geo, aPos, aCouleur, aCase, aPret, maille;
+
+function construireListe() {
+  geo = new THREE.InstancedBufferGeometry();
+  const quad = new THREE.PlaneGeometry(1, 1);
+  geo.index = quad.index;
+  geo.setAttribute('position', quad.getAttribute('position'));
+  geo.setAttribute('uv', quad.getAttribute('uv'));
+  aPos = new THREE.InstancedBufferAttribute(new Float32Array(N * 3), 3);
+  aCouleur = new THREE.InstancedBufferAttribute(new Float32Array(N * 3), 3);
+  aCase = new THREE.InstancedBufferAttribute(new Float32Array(N).fill(-1), 1);
+  aPret = new THREE.InstancedBufferAttribute(new Float32Array(N), 1);
+  aCase.setUsage(THREE.DynamicDrawUsage); aPret.setUsage(THREE.DynamicDrawUsage);
+  const coul = new THREE.Color();
+  for (let i = 0; i < N; i++) {
+    const c = S[i].inf;   // couleur moyenne de la vignette, ramenée à l'espace linéaire
+    coul.setRGB((c.haut[0] + c.bas[0]) / 2, (c.haut[1] + c.bas[1]) / 2, (c.haut[2] + c.bas[2]) / 2, THREE.SRGBColorSpace);
+    aCouleur.array[i * 3] = coul.r; aCouleur.array[i * 3 + 1] = coul.g; aCouleur.array[i * 3 + 2] = coul.b;
+    caseDe.push(-1);
+  }
+  geo.setAttribute('aPos', aPos); geo.setAttribute('aCouleur', aCouleur);
+  geo.setAttribute('aCase', aCase); geo.setAttribute('aPret', aPret);
+  geo.instanceCount = N;
+
+  const mat = new THREE.ShaderMaterial({
+    uniforms: {
+      uPlanche: { value: planche }, uTaille: { value: new THREE.Vector2(L, H) },
+      uHautEcran: { value: innerHeight * DPR }, uMinPx: { value: 3.0 },
+      uGrille: { value: new THREE.Vector2(COLS, PLANCHE) }, uTuile: { value: new THREE.Vector2(TUILE_L, TUILE_H) },
+      uTemps: { value: 0 }, uEcart: { value: 1 },
+    },
+    vertexShader: `
+      attribute vec3 aPos; attribute vec3 aCouleur; attribute float aCase; attribute float aPret;
+      uniform vec2 uTaille; uniform float uHautEcran; uniform float uMinPx;
+      uniform vec2 uGrille; uniform vec2 uTuile; uniform float uTemps; uniform float uEcart;
+      varying vec3 vCouleur; varying vec2 vUv; varying float vMelange;
+      void main() {
+        vec3 a = vec3(aPos.x * uEcart, aPos.yz);
+        vec4 centre = modelViewMatrix * vec4(a, 1.0);
+        float pxu = projectionMatrix[1][1] * 0.5 * uHautEcran / max(-centre.z, 1e-6);
+        float hpx = uTaille.y * pxu;
+        float s = max(1.0, uMinPx / hpx);          // jamais plus petit qu'un point
+        vec3 p = a + vec3(position.xy * uTaille * s, 0.0);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+        vCouleur = aCouleur;
+        vMelange = 0.0;
+        if (aCase >= 0.0) {
+          float col = mod(aCase, uGrille.x), rang = floor(aCase / uGrille.x);
+          vUv = (vec2(col * uTuile.x, rang * uTuile.y) + vec2(uv.x, 1.0 - uv.y) * uTuile) / uGrille.y;
+          vMelange = clamp((uTemps - aPret) / 0.25, 0.0, 1.0) * smoothstep(2.5, 5.0, hpx);
+        }
+      }`,
+    fragmentShader: `
+      uniform sampler2D uPlanche;
+      varying vec3 vCouleur; varying vec2 vUv; varying float vMelange;
+      void main() {
+        vec3 c = vCouleur;
+        if (vMelange > 0.0) c = mix(c, texture2D(uPlanche, vUv).rgb, vMelange);
+        gl_FragColor = vec4(c, 1.0);
+        #include <colorspace_fragment>
+      }`,
+  });
+  maille = new THREE.Mesh(geo, mat);
+  maille.frustumCulled = false;
+  scene.add(maille);
+  remplirPositions();
+}
+
+function remplirPositions() {
+  origine = vue.y;
+  maille.position.y = origine;
+  lignes.position.y = origine;
+  const a = aPos.array;
+  for (let i = 0; i < N; i++) {
+    a[i * 3] = S[i].x; a[i * 3 + 1] = S[i].y - origine; a[i * 3 + 2] = S[i].z;
+  }
+  aPos.needsUpdate = true;
+}
+
+let modifMin = Infinity, modifMax = -1;
+function marquer(i) { if (i < modifMin) modifMin = i; if (i > modifMax) modifMax = i; }
+function envoyerModifs() {
+  if (modifMax < 0) return;
+  for (const at of [aCase, aPret]) {
+    at.clearUpdateRanges();
+    at.addUpdateRange(modifMin, modifMax - modifMin + 1);
+    at.needsUpdate = true;
+  }
+  modifMin = Infinity; modifMax = -1;
+}
+
+let imageNo = 0;
+function liberer() {
+  // quand la planche est pleine, on rend les cases restées longtemps hors de vue
+  const candidates = [];
+  for (let c = 0; c < CASES; c++) if (occupant[c] >= 0 && vueA[c] < imageNo - 20) candidates.push(c);
+  candidates.sort((a, b) => vueA[a] - vueA[b]);
+  const n = Math.max(1, Math.floor(candidates.length * 0.25));
+  for (let k = 0; k < Math.min(n, candidates.length); k++) {
+    const c = candidates[k], i = occupant[c];
+    caseDe[i] = -1; aCase.array[i] = -1; marquer(i);
+    occupant[c] = -1; libres.push(c);
+  }
+}
+
+function peindreTuile(i, maintenant) {
+  if (libres.length === 0) liberer();
+  if (libres.length === 0) return false;
+  const c = libres.pop();
+  const s = S[i];
+  dessiner(tuileCtx, 0, 0, TUILE_L, TUILE_H, s.inf, { texte: false, fundus: s.fundus });
+  const img = tuileCtx.getImageData(0, 0, TUILE_L, TUILE_H);
+  tuileTex.image.data = new Uint8Array(img.data.buffer);
+  posCase.set((c % COLS) * TUILE_L, Math.floor(c / COLS) * TUILE_H);
+  renderer.copyTextureToTexture(tuileTex, planche, null, posCase);
+  occupant[c] = i; vueA[c] = imageNo; caseDe[i] = c;
+  aCase.array[i] = c; aPret.array[i] = maintenant; marquer(i);
+  return true;
+}
+
+// ─── Les images nettes ───────────────────────────────────────────────────
+const nettes = [];      // { maille, tex, canvas, i, alpha, taille }
+const geoNette = new THREE.PlaneGeometry(L, H);
+function creerNette() {
+  const canvas = document.createElement('canvas');
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.generateMipmaps = false; tex.minFilter = THREE.LinearFilter;
+  const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0, depthWrite: false });
+  const m = new THREE.Mesh(geoNette, mat);
+  m.renderOrder = 2; m.visible = false;
+  scene.add(m);
+  return { maille: m, tex, canvas, i: -1, alpha: 0, taille: 0 };
+}
+for (let k = 0; k < NETTES_MAX; k++) nettes.push(creerNette());
+
+const dateFr = new Intl.DateTimeFormat('fr-CA', { dateStyle: 'long', timeStyle: 'short' });
+
+function peindreNette(n, i, largeur) {
+  const s = S[i];
+  if (n.taille !== largeur) {
+    n.canvas.width = largeur; n.canvas.height = Math.round(largeur * H / L);
+    n.tex.dispose();
+    n.tex = new THREE.CanvasTexture(n.canvas);
+    n.tex.colorSpace = THREE.SRGBColorSpace;
+    n.tex.generateMipmaps = false; n.tex.minFilter = THREE.LinearFilter;
+    n.maille.material.map = n.tex;
+    n.taille = largeur;
+  }
+  const ctx = n.canvas.getContext('2d');
+  dessiner(ctx, 0, 0, n.canvas.width, n.canvas.height, s.inf, { fundus: s.fundus, date: dateFr.format(s.t) });
+  n.tex.needsUpdate = true;
+  n.i = i; n.alpha = 0;
+  n.maille.position.set(s.x, s.y, s.z + 0.002);
+  n.maille.visible = true;
+}
+
+// ─── La page vivante ─────────────────────────────────────────────────────
+const elPage = document.getElementById('page');
+let pageI = -1, pageDepuis = 0;
+function remplirPage(i) {
+  const s = S[i], inf = s.inf;
+  const c = v => `rgb(${v.map(x => Math.round(x * 255)).join(',')})`;
+  elPage.style.background = `linear-gradient(${c(inf.haut)}, ${c(inf.bas)})`;
+  const fx = 0.3 + ((inf.h2 >>> 12) % 40) / 100, fy = 0.28 + ((inf.h2 >>> 18) % 25) / 100;
+  const forme = inf.forme === 0 ? 'border-radius:50%' : inf.forme === 2 ? 'clip-path:polygon(50% 0,100% 100%,0 100%)' : '';
+  elPage.innerHTML = `
+    <div class="forme" style="left:${(fx - 0.26) * 100}%;width:52%;top:calc(${fy * 100}% - ${0.26 * L / H * 100}%);height:${0.52 * L / H * 100}%;${forme}"></div>
+    <div class="bas"></div>
+    <div class="legende"></div>
+    <div class="date"></div>
+    ${s.fundus ? '<div class="cadre"></div>' : ''}
+    <a class="lien" target="_blank" rel="noopener">lien</a>`;
+  elPage.querySelector('.legende').textContent = inf.legende;
+  elPage.querySelector('.date').textContent = dateFr.format(s.t);
+  elPage.querySelector('.lien').href = s.lien;
+  pageI = i;
+}
+function placerPage(r) {   // r : rectangle à l'écran, en pixels CSS
+  elPage.style.width = r.w + 'px'; elPage.style.height = r.h + 'px';
+  elPage.style.transform = `translate(${r.x}px, ${r.y}px)`;
+  const fs = r.w * 0.075;
+  elPage.querySelector('.legende').style.fontSize = fs + 'px';
+  elPage.querySelector('.date').style.fontSize = fs * 0.8 + 'px';
+  elPage.querySelector('.lien').style.fontSize = fs * 0.7 + 'px';
+  const cadre = elPage.querySelector('.cadre');
+  if (cadre) cadre.style.borderWidth = Math.max(1, r.w * 0.025) + 'px';
+}
+
+// ─── Lignes du temps et repères ──────────────────────────────────────────
+const MAX_SEG = 3000;
+const geoLignes = new THREE.BufferGeometry();
+geoLignes.setAttribute('position', new THREE.BufferAttribute(new Float32Array(MAX_SEG * 6), 3));
+geoLignes.setAttribute('color', new THREE.BufferAttribute(new Float32Array(MAX_SEG * 6), 3));
+const lignes = new THREE.LineSegments(geoLignes, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.35 }));
+lignes.frustumCulled = false;
+scene.add(lignes);
+const elReperes = document.getElementById('reperes');
+const MOIS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+let X_GAUCHE = -16, X_DROITE = 16;
+
+const PAS_TEMPS = [
+  { ms: HEURE, unite: 'h', n: 1 }, { ms: 3 * HEURE, unite: 'h', n: 3 }, { ms: 6 * HEURE, unite: 'h', n: 6 },
+  { ms: 86400e3, unite: 'j', n: 1 }, { ms: 7 * 86400e3, unite: 'j', n: 7 },
+  { ms: 30.44 * 86400e3, unite: 'm', n: 1 }, { ms: 91 * 86400e3, unite: 'm', n: 3 },
+  { ms: 365.25 * 86400e3, unite: 'a', n: 1 }, { ms: 5 * 365.25 * 86400e3, unite: 'a', n: 5 },
+  { ms: 10 * 365.25 * 86400e3, unite: 'a', n: 10 }, { ms: 20 * 365.25 * 86400e3, unite: 'a', n: 20 },
+];
+function arrondir(t, p) {   // premier repère après t, en heure locale
+  const d = new Date(t);
+  if (p.unite === 'h') { d.setMinutes(0, 0, 0); while (d.getTime() < t || d.getHours() % p.n) d.setHours(d.getHours() + 1); }
+  else if (p.unite === 'j') { d.setHours(0, 0, 0, 0); if (d.getTime() < t) d.setDate(d.getDate() + 1); }
+  else if (p.unite === 'm') { d.setHours(0, 0, 0, 0); d.setDate(1); while (d.getTime() < t || d.getMonth() % p.n) d.setMonth(d.getMonth() + 1); }
+  else { d.setHours(0, 0, 0, 0); d.setMonth(0, 1); while (d.getTime() < t || d.getFullYear() % p.n) d.setFullYear(d.getFullYear() + 1); }
+  return d;
+}
+function suivant(d, p) {
+  const e = new Date(d);
+  if (p.unite === 'h') e.setHours(e.getHours() + p.n);
+  else if (p.unite === 'j') e.setDate(e.getDate() + p.n);
+  else if (p.unite === 'm') e.setMonth(e.getMonth() + p.n);
+  else e.setFullYear(e.getFullYear() + p.n);
+  return e;
+}
+function libelle(d, p) {
+  if (p.unite === 'a') return String(d.getFullYear());
+  if (p.unite === 'm') return `${MOIS[d.getMonth()]} ${d.getFullYear()}`;
+  if (p.unite === 'j') return `${d.getDate()} ${MOIS[d.getMonth()]} ${d.getFullYear()}`;
+  return `${d.getDate()} ${MOIS[d.getMonth()]}, ${d.getHours()} h`;
+}
+
+const projete = new THREE.Vector3();
+function versEcran(x, y, z) {
+  projete.set(x, y, z).project(camera);
+  return { x: (projete.x + 1) / 2 * innerWidth, y: (1 - projete.y) / 2 * innerHeight, devant: projete.z < 1 };
+}
+
+function dessinerReperes(yBas, yHaut, pxu) {
+  const pos = geoLignes.attributes.position.array, col = geoLignes.attributes.color.array;
+  let n = 0;
+  const seg = (y, c, x0 = X_GAUCHE * ex, x1 = X_DROITE * ex) => {
+    if (n >= MAX_SEG) return;
+    const k = n * 6, yy = y - origine;
+    pos[k] = x0; pos[k + 1] = yy; pos[k + 2] = -6; pos[k + 3] = x1; pos[k + 4] = yy; pos[k + 5] = -6;
+    col[k] = col[k + 3] = c[0]; col[k + 1] = col[k + 4] = c[1]; col[k + 2] = col[k + 5] = c[2];
+    n++;
+  };
+  const html = [];
+  const etiquette = (y, texte, cls) => {
+    const e = versEcran(X_GAUCHE * ex, y, -6);
+    if (!e.devant || e.y < 20 || e.y > innerHeight + 10) return false;
+    const gauche = cls === 'pli' ? '' : `left:${Math.max(6, e.x + 4).toFixed(1)}px`;
+    html.push(`<div class="repere ${cls}" style="top:${e.y.toFixed(1)}px;${gauche}">${texte}</div>`);
+    return e.y;
+  };
+  // la ligne du présent et l'axe du temps
+  seg(0, [1, 0.84, 0.47], (X_GAUCHE - 4) * ex, (X_DROITE + 4) * ex);
+  const yPasse = N ? Math.max(yDe(S[ordreY[N - 1]].t), 10) : 10;
+  if (n < MAX_SEG) {
+    const k = n * 6;
+    pos[k] = X_GAUCHE * ex; pos[k + 1] = -origine; pos[k + 2] = -6; pos[k + 3] = X_GAUCHE * ex; pos[k + 4] = yPasse - origine; pos[k + 5] = -6;
+    for (let j = 0; j < 6; j += 3) { col[k + j] = 0.5; col[k + j + 1] = 0.52; col[k + j + 2] = 0.6; }
+    n++;
+  }
+  etiquette(0, 'maintenant', 'present');
+  // les repères de temps, au pas qui laisse de la place aux étiquettes
+  const tHaut = tDe(Math.min(yHaut, yPasse * 1.02 + 50)), tBas = tDe(Math.max(yBas, -200));
+  const msParPx = HEURE / UNITES_PAR_HEURE / pxu;
+  const p = PAS_TEMPS.find(q => q.ms / msParPx >= 46) || PAS_TEMPS[PAS_TEMPS.length - 1];
+  let d = arrondir(tHaut, p), dernierY = -1e9, compte = 0;
+  while (d.getTime() <= tBas && compte < 400) {
+    const y = yDe(d.getTime());
+    seg(y, [0.32, 0.34, 0.42]);
+    const e = versEcran(X_GAUCHE * ex, y, -6);
+    if (e.y - dernierY > 28) { if (etiquette(y, libelle(d, p), '') !== false) dernierY = e.y; }
+    d = suivant(d, p); compte++;
+  }
+  // les plis
+  if (plisse) {
+    let dernierPli = -1e9;
+    for (const pl of plis) {
+      if (pl.b < tHaut || pl.a > tBas) continue;
+      const y = yDe((pl.a + pl.b) / 2);
+      seg(y, [0.36, 0.6, 1]);
+      const jours = Math.round((pl.b - pl.a) / 86400e3);
+      const e = versEcran(X_GAUCHE * ex, y, -6);
+      if (Math.abs(e.y - dernierPli) < 16) continue;
+      if (etiquette(y, `pli : ${jours.toLocaleString('fr-CA')} jours`, 'pli') !== false) dernierPli = e.y;
+    }
+  }
+  geoLignes.setDrawRange(0, n * 2);
+  geoLignes.attributes.position.needsUpdate = true;
+  geoLignes.attributes.color.needsUpdate = true;
+  elReperes.innerHTML = html.join('');
+}
+
+// ─── La caméra ───────────────────────────────────────────────────────────
+function placerCamera() {
+  const a = vue.incl;
+  camera.aspect = innerWidth / innerHeight;
+  ex = Math.max(1, vue.dist / distLargeur());
+  if (maille) maille.material.uniforms.uEcart.value = ex;
+  camera.position.set(vue.x * ex, vue.y - vue.dist * Math.sin(a), vue.z + vue.dist * Math.cos(a));
+  camera.up.set(0, 1, 0);
+  camera.lookAt(vue.x * ex, vue.y, vue.z);
+  camera.near = Math.max(0.005, vue.dist * 0.01);
+  camera.far = vue.dist * (a > 0.01 ? 80 : 3) + 50;
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  camera.updateMatrixWorld();
+}
+
+const rayon = new THREE.Raycaster(), plan = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0), ndc = new THREE.Vector2();
+function pointDuPlan(px, py) {
+  ndc.set(px / innerWidth * 2 - 1, -(py / innerHeight) * 2 + 1);
+  plan.constant = -vue.z;
+  rayon.setFromCamera(ndc, camera);
+  const p = new THREE.Vector3();
+  return rayon.ray.intersectPlane(plan, p) ? p : null;
+}
+
+let distMax = 1e6;
+function vueEnsemble() {
+  if (!N) return { x: 0, y: 0, z: 0, dist: 60 };
+  const yPasse = S[ordreY[N - 1]].y, yRecent = S[ordreY[0]].y;
+  const hauteur = (yPasse - Math.min(0, yRecent)) * 1.12 + 10;
+  const largeur = (X_DROITE - X_GAUCHE + 10) / camera.aspect;
+  return { x: 0, z: 0, y: (yPasse + Math.min(0, yRecent)) / 2 - hauteur * 0.07, dist: Math.max(hauteur, largeur) / (2 * TAN) };
+}
+
+// Vol d'un point de vue à un autre : on s'éloigne assez pour voir le départ
+// et l'arrivée ensemble, puis on s'approche.
+let vol = null;
+function volerVers(cible, duree) {
+  const d0 = vue.dist, d1 = cible.dist;
+  const ecart = Math.hypot(cible.x - vue.x, cible.y - vue.y);
+  const dVoir = ecart / (2 * TAN) * 1.1;
+  const bosse = Math.max(0, Math.log(dVoir) - Math.max(Math.log(d0), Math.log(d1)));
+  if (!duree) duree = Math.min(4500, 900 + 380 * (Math.abs(Math.log(d1 / d0)) + 2 * bosse));
+  vol = { de: { ...vue }, vers: { incl: vue.incl, z: vue.z, ...cible }, bosse, debut: performance.now(), duree };
+  vitesse.x = vitesse.y = 0;
+  return new Promise(r => { vol.fin = r; });
+}
+function avancerVol(t) {
+  if (!vol) return;
+  let u = Math.min(1, (t - vol.debut) / vol.duree);
+  const e = u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+  const a = vol.de, b = vol.vers;
+  vue.x = a.x + (b.x - a.x) * e;
+  vue.y = a.y + (b.y - a.y) * e;
+  vue.incl = a.incl + (b.incl - a.incl) * e;
+  vue.z = a.z + (b.z - a.z) * e;
+  vue.dist = Math.exp(Math.log(a.dist) + (Math.log(b.dist) - Math.log(a.dist)) * e + vol.bosse * Math.sin(Math.PI * e));
+  if (u >= 1) { const f = vol.fin; vol = null; f && f(); }
+}
+
+// ─── Les gestes ──────────────────────────────────────────────────────────
+const doigts = new Map();
+const vitesse = { x: 0, y: 0 };
+let geste = null;
+const el = renderer.domElement;
+
+function borner() {
+  vue.dist = Math.min(Math.max(vue.dist, 0.35), distMax);
+}
+function zoomerAutour(px, py, facteur) {
+  const avant = pointDuPlan(px, py), ex0 = ex;
+  vue.dist *= facteur; borner(); placerCamera();
+  const apres = pointDuPlan(px, py);
+  if (avant && apres) { vue.x += avant.x / ex0 - apres.x / ex; vue.y += avant.y - apres.y; }
+  placerCamera();
+}
+
+el.addEventListener('pointerdown', e => {
+  el.setPointerCapture(e.pointerId);
+  doigts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  vol = null; vitesse.x = vitesse.y = 0;
+  if (doigts.size === 1) geste = { debut: performance.now(), x: e.clientX, y: e.clientY, bouge: 0, dernier: performance.now() };
+  else geste = null;
+  cacherAide();
+});
+el.addEventListener('pointermove', e => {
+  const d = doigts.get(e.pointerId);
+  if (!d) return;
+  const maintenant = performance.now();
+  if (doigts.size === 1) {
+    const avant = pointDuPlan(d.x, d.y), apres = pointDuPlan(e.clientX, e.clientY);
+    if (avant && apres) {
+      const dx = (avant.x - apres.x) / ex, dy = avant.y - apres.y;
+      vue.x += dx; vue.y += dy;
+      const dt = Math.max(1, maintenant - (geste ? geste.dernier : maintenant - 16)) / 1000;
+      vitesse.x = vitesse.x * 0.6 + dx / dt * 0.4; vitesse.y = vitesse.y * 0.6 + dy / dt * 0.4;
+    }
+    if (geste) { geste.bouge += Math.hypot(e.clientX - d.x, e.clientY - d.y); geste.dernier = maintenant; }
+    d.x = e.clientX; d.y = e.clientY;
+    placerCamera();
+  } else if (doigts.size === 2) {
+    const [p, q] = [...doigts.values()];
+    const m0 = { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 }, l0 = Math.hypot(p.x - q.x, p.y - q.y);
+    d.x = e.clientX; d.y = e.clientY;
+    const m1 = { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 }, l1 = Math.hypot(p.x - q.x, p.y - q.y);
+    const a = pointDuPlan(m0.x, m0.y), ex0 = ex;
+    if (l1 > 0 && l0 > 0) vue.dist *= l0 / l1;
+    borner(); placerCamera();
+    const b = pointDuPlan(m1.x, m1.y);
+    if (a && b) { vue.x += a.x / ex0 - b.x / ex; vue.y += a.y - b.y; }
+    placerCamera();
+  }
+});
+function finDoigt(e) {
+  if (!doigts.has(e.pointerId)) return;
+  doigts.delete(e.pointerId);
+  if (geste && doigts.size === 0) {
+    const duree = performance.now() - geste.debut;
+    if (geste.bouge < 10 && duree < 350) toucher(geste.x, geste.y);
+    if (performance.now() - geste.dernier > 80) vitesse.x = vitesse.y = 0;
+  }
+  if (doigts.size > 0) { vitesse.x = vitesse.y = 0; geste = null; }
+}
+el.addEventListener('pointerup', finDoigt);
+el.addEventListener('pointercancel', finDoigt);
+el.addEventListener('wheel', e => {
+  e.preventDefault(); vol = null;
+  zoomerAutour(e.clientX, e.clientY, Math.exp(e.deltaY * 0.0015));
+}, { passive: false });
+
+function cadrerSpica(i, part = 0.8) {
+  const s = S[i];
+  return { x: s.x, y: s.y, z: s.z, dist: (H / part) / (2 * TAN), incl: 0 };
+}
+function toucher(px, py) {
+  // la spica sous le doigt, la plus proche de l'œil si plusieurs
+  let meilleur = -1, taille = 0;
+  for (let k = 0; k < visibles.n; k++) {
+    const r = visibles.rects[k];
+    if (px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h && r.h > taille) { taille = r.h; meilleur = visibles.i[k]; }
+  }
+  if (meilleur >= 0 && taille > 6) volerVers(cadrerSpica(meilleur));
+  else {
+    const p = pointDuPlan(px, py);
+    if (p) volerVers({ x: p.x / ex, y: p.y, dist: vue.dist / 3.5 }, 700);
+  }
+}
+
+// ─── Ce qui est à l'écran ────────────────────────────────────────────────
+const visibles = { n: 0, i: new Int32Array(0), rects: [] };
+const mat4 = new THREE.Matrix4();
+let derniereVue = '';
+function balayer(maintenant) {
+  const cle = `${vue.x},${vue.y},${vue.z},${vue.dist},${vue.incl},${plisse},${innerWidth},${innerHeight},${N}`;
+  if (cle === derniereVue && imageNo % 15) return;   // vue immobile : on garde le dernier balayage
+  derniereVue = cle;
+  // de quelle tranche de temps l'écran a-t-il besoin ?
+  const pxu = innerHeight / 2 / (vue.dist * TAN);
+  let yBas, yHaut;
+  if (vue.incl < 0.01) {
+    const demi = innerHeight / 2 / pxu * 1.15 + H;
+    yBas = vue.y - demi; yHaut = vue.y + demi;
+  } else {
+    const h = pointDuPlan(innerWidth / 2, 0), b = pointDuPlan(innerWidth / 2, innerHeight);
+    yHaut = h ? Math.max(h.y, vue.y) + 5 : vue.y + vue.dist * 80;
+    yBas = b ? b.y - 5 : vue.y - vue.dist;
+  }
+  // préchargement dans la direction du mouvement
+  const vy = vol ? 0 : vitesse.y * 0.5;
+  if (vy > 0) yHaut += vy; else yBas += vy;
+  dessinerReperes(yBas, yHaut, pxu);
+
+  visibles.n = 0;
+  mesures.enEcran = 0; mesures.manquantes = 0;
+  if (!N) return;
+  // la plus petite spica qu'on prendra la peine de peindre d'après son image
+  if (H * pxu * 3 < 1.2 && vue.incl < 0.01) {
+    mesures.enEcran = compterEntre(yBas, yHaut);
+    return;
+  }
+  let k0 = chercher(yBas), k1 = chercher(yHaut);
+  if (visibles.i.length < k1 - k0) visibles.i = new Int32Array(Math.max(k1 - k0, 1024));
+  mat4.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+  const m = mat4.elements, p5 = camera.projectionMatrix.elements[5];
+  const W = innerWidth, Hh = innerHeight;
+  let n = 0;
+  for (let k = k0; k < k1; k++) {
+    const i = ordreY[k], s = S[i];
+    const x = s.x * ex, y = s.y, z = s.z;
+    const w = m[3] * x + m[7] * y + m[11] * z + m[15];
+    if (w <= 0) continue;
+    const sx = ((m[0] * x + m[4] * y + m[8] * z + m[12]) / w + 1) / 2 * W;
+    const sy = (1 - (m[1] * x + m[5] * y + m[9] * z + m[13]) / w) / 2 * Hh;
+    const hpx = H * p5 * 0.5 * Hh / w, lpx = hpx * L / H;
+    if (sx + lpx < 0 || sx - lpx > W || sy + hpx < 0 || sy - hpx > Hh) continue;
+    mesures.enEcran++;
+    if (hpx < 1.0) continue;
+    visibles.i[n] = i;
+    if (!visibles.rects[n]) visibles.rects[n] = { x: 0, y: 0, w: 0, h: 0 };
+    const r = visibles.rects[n];
+    r.x = sx - lpx / 2; r.y = sy - hpx / 2; r.w = lpx; r.h = hpx;
+    n++;
+  }
+  visibles.n = n;
+}
+function chercher(y) {
+  let lo = 0, hi = N;
+  while (lo < hi) { const m = (lo + hi) >> 1; if (ys[m] < y) lo = m + 1; else hi = m; }
+  return lo;
+}
+function compterEntre(a, b) { return chercher(b) - chercher(a); }
+
+// File des vignettes : les plus grandes à l'écran d'abord.
+const BUDGET_MS = 5;
+function servirVignettes(maintenant) {
+  const n = visibles.n;
+  const attente = [];
+  for (let k = 0; k < n; k++) {
+    const i = visibles.i[k], c = caseDe[i];
+    if (c >= 0) vueA[c] = imageNo;
+    else attente.push(k);
+  }
+  mesures.vignettes = n - attente.length;
+  attente.sort((a, b) => visibles.rects[b].h - visibles.rects[a].h);
+  const debut = performance.now();
+  let faites = 0;
+  for (const k of attente) {
+    if (performance.now() - debut > BUDGET_MS) break;
+    if (!peindreTuile(visibles.i[k], maintenant)) break;
+    faites++;
+  }
+  mesures.manquantes = attente.length - faites;
+  mesures.tuilesCompte += faites;
+  envoyerModifs();
+}
+
+function servirNettes(maintenant, dt) {
+  // les plus grandes à l'écran, au-delà de 80 pixels
+  const choix = [];
+  for (let k = 0; k < visibles.n; k++) if (visibles.rects[k].h > 80) choix.push(k);
+  choix.sort((a, b) => visibles.rects[b].h - visibles.rects[a].h);
+  const voulues = new Map();
+  for (const k of choix.slice(0, NETTES_MAX)) voulues.set(visibles.i[k], visibles.rects[k].h);
+  for (const nt of nettes) if (nt.i >= 0 && !voulues.has(nt.i)) { nt.i = -1; nt.maille.visible = false; }
+  let peintes = 0;
+  for (const [i, h] of voulues) {
+    let nt = nettes.find(q => q.i === i);
+    const largeur = h * DPR > 700 ? 512 : 256;
+    if (nt && nt.taille < largeur && peintes < 1) { peindreNette(nt, i, largeur); nt.alpha = 1; peintes++; }
+    if (!nt && peintes < 3) {
+      nt = nettes.find(q => q.i < 0);
+      if (!nt) break;
+      peindreNette(nt, i, largeur); peintes++;
+    }
+  }
+  let compte = 0;
+  for (const nt of nettes) {
+    if (nt.i < 0) continue;
+    nt.alpha = Math.min(1, nt.alpha + dt / 0.22);
+    nt.maille.material.opacity = nt.alpha;
+    nt.maille.position.set(S[nt.i].x * ex, S[nt.i].y, S[nt.i].z + 0.002);
+    compte++;
+  }
+  mesures.nettes = compte;
+}
+
+function servirPage(maintenant) {
+  let meilleur = -1, r = null;
+  if (vue.incl < 0.01 && !vol) {
+    for (let k = 0; k < visibles.n; k++) {
+      const q = visibles.rects[k];
+      const ecart = Math.hypot(q.x + q.w / 2 - innerWidth / 2, q.y + q.h / 2 - innerHeight / 2);
+      if (q.h > innerHeight * 0.5 && (!r || ecart < r.ecart)) { r = q; r.ecart = ecart; meilleur = visibles.i[k]; }
+    }
+  }
+  if (meilleur >= 0 && (meilleur === pageI || r.h > innerHeight * 0.55)) {
+    if (meilleur !== pageI) { remplirPage(meilleur); pageDepuis = maintenant; elPage.classList.remove('visible'); }
+    placerPage(r);
+    const nt = nettes.find(q => q.i === meilleur);
+    if (maintenant - pageDepuis > 0.12 && nt && nt.alpha >= 1) elPage.classList.add('visible');
+    mesures.page = 1;
+  } else if (pageI >= 0) {
+    elPage.classList.remove('visible');
+    pageI = -1; mesures.page = 0;
+  }
+}
+
+// ─── Parcours : de la masse vue de loin jusqu'à une vignette ─────────────
+function fenetreLaPlusDense(duree) {
+  const ts = S.map(s => s.t).sort((a, b) => a - b);
+  let best = 0, bi = 0, j = 0;
+  for (let i = 0; i < ts.length; i++) {
+    while (ts[i] - ts[j] > duree) j++;
+    if (i - j + 1 > best) { best = i - j + 1; bi = j; }
+  }
+  return { debut: ts[bi], fin: ts[bi] + duree, n: best };
+}
+function cadrerPeriode(a, b) {
+  const y1 = yDe(a), y0 = yDe(b);
+  let x0 = Infinity, x1 = -Infinity;
+  for (let k = chercher(y0); k < chercher(y1); k++) { const x = S[ordreY[k]].x; if (x < x0) x0 = x; if (x > x1) x1 = x; }
+  if (!(x1 > x0)) { x0 = -4; x1 = 4; }
+  return { x: (x0 + x1) / 2, z: 0, y: (y0 + y1) / 2 - (y1 - y0) * 0.05,
+    dist: Math.max((y1 - y0) * 1.3, (x1 - x0 + 2 * L) * 1.08 / camera.aspect) / (2 * TAN), incl: 0 };
+}
+const attendre = ms => new Promise(r => setTimeout(r, ms));
+let enParcours = false;
+async function parcours() {
+  if (enParcours || !N) return;
+  enParcours = true;
+  cacherAide();
+  boutons.parcours.classList.add('actif');
+  const stats = { debut: performance.now(), images: 0, aCoups25: 0, aCoups50: 0, pire: 0, manquantesMax: 0 };
+  mesures.parcours = { stats, fini: false };
+  await volerVers({ ...vueEnsemble(), incl: 0 });
+  await attendre(1500);
+  const semaine = fenetreLaPlusDense(7 * 86400e3);
+  await volerVers(cadrerPeriode(semaine.debut, semaine.fin));
+  await attendre(1500);
+  const soiree = fenetreLaPlusDense(3 * HEURE);
+  await volerVers(cadrerPeriode(soiree.debut, soiree.fin));
+  await attendre(1500);
+  const milieu = (soiree.debut + soiree.fin) / 2;
+  let proche = 0, ecart = Infinity;
+  for (let i = 0; i < N; i++) { const e = Math.abs(S[i].t - milieu); if (e < ecart) { ecart = e; proche = i; } }
+  await volerVers(cadrerSpica(proche), 3000);
+  await attendre(2500);
+  await volerVers({ ...vueEnsemble(), incl: 0 }, 4000);
+  stats.duree = performance.now() - stats.debut;
+  mesures.parcours.fini = true;
+  enParcours = false;
+  boutons.parcours.classList.remove('actif');
+}
+
+// ─── La boucle ───────────────────────────────────────────────────────────
+let precedent = performance.now(), premiere = true, dernierAffichage = 0, dernierCompteTuiles = 0;
+function boucle(maintenant) {
+  requestAnimationFrame(boucle);
+  const dt = Math.min(0.1, (maintenant - precedent) / 1000);
+  const duree = maintenant - precedent;
+  precedent = maintenant;
+  imageNo++;
+  // mesure des images
+  mesures.images.push(duree);
+  if (mesures.images.length > 120) mesures.images.shift();
+  if (mesures.parcours && !mesures.parcours.fini) {
+    const st = mesures.parcours.stats;
+    st.images++;
+    if (duree > 25) st.aCoups25++;
+    if (duree > 50) st.aCoups50++;
+    if (duree > st.pire) st.pire = duree;
+  }
+  // mouvement
+  avancerVol(maintenant);
+  if (!vol && doigts.size === 0 && (vitesse.x || vitesse.y)) {
+    vue.x += vitesse.x * dt; vue.y += vitesse.y * dt;
+    const f = Math.exp(-dt * 4.5);
+    vitesse.x *= f; vitesse.y *= f;
+    if (Math.hypot(vitesse.x, vitesse.y) < vue.dist * 0.01) vitesse.x = vitesse.y = 0;
+  }
+  if (N && Math.abs(vue.y - origine) > 2e4) remplirPositions();
+  placerCamera();
+
+  const secondes = maintenant / 1000;
+  balayer(secondes);
+  if (N) {
+    servirVignettes(secondes);
+    servirNettes(secondes, dt);
+    servirPage(secondes);
+    if (mesures.parcours && !mesures.parcours.fini)
+      mesures.parcours.stats.manquantesMax = Math.max(mesures.parcours.stats.manquantesMax, mesures.manquantes);
+  }
+  if (maille) maille.material.uniforms.uTemps.value = secondes;
+  renderer.render(scene, camera);
+
+  if (premiere && N) { premiere = false; mesures.chargement.premiereImage = performance.now() - t0; }
+  if (maintenant - dernierAffichage > 500) {
+    mesures.tuilesParSec = (mesures.tuilesCompte - dernierCompteTuiles) / ((maintenant - dernierAffichage) / 1000);
+    dernierCompteTuiles = mesures.tuilesCompte;
+    dernierAffichage = maintenant;
+    if (N) afficherMesures();
+  }
+}
+
+const f0 = n => Math.round(n).toLocaleString('fr-CA');
+const f1 = n => n.toLocaleString('fr-CA', { maximumFractionDigits: 1, minimumFractionDigits: 1 });
+function afficherMesures() {
+  const im = mesures.images;
+  const moy = im.reduce((a, b) => a + b, 0) / im.length;
+  const pire = Math.max(...im);
+  const ch = mesures.chargement;
+  const memJs = performance.memory ? f0(performance.memory.usedJSHeapSize / 1e6) + ' Mo' : 'non mesurée';
+  const octetsNettes = nettes.reduce((a, n) => a + (n.i >= 0 ? n.canvas.width * n.canvas.height * 4 : 0), 0);
+  const gpu = (PLANCHE * PLANCHE * 4 + N * 8 * 4 + octetsNettes) / 1e6;
+  const info = renderer.info.render;
+  let txt = `${f0(1000 / moy)} i/s  (pire ${f0(pire)} ms)   ${f0(N)} spicae\n`;
+  txt += `<span class="detail">`;
+  txt += `à l'écran ${f0(mesures.enEcran)} · vignettes ${f0(mesures.vignettes)} · nettes ${mesures.nettes} · page ${mesures.page}\n`;
+  txt += `manquantes ${f0(mesures.manquantes)} · peintes ${f0(mesures.tuilesParSec)}/s · planche ${f0(CASES - libres.length)}/${f0(CASES)}\n`;
+  txt += `appels de dessin ${info.calls} · triangles ${f0(info.triangles)}\n`;
+  txt += `mémoire JS ${memJs} · carte graphique ≈ ${f0(gpu)} Mo\n`;
+  txt += `chargement : ${f1(ch.mo)} Mo en ${f1(ch.telechargement / 1000)} s · lecture ${f1(ch.lecture / 1000)} s · pose ${f1(ch.pose / 1000)} s · première image ${f1(ch.premiereImage / 1000)} s\n`;
+  txt += `écran ${innerWidth}×${innerHeight} × ${DPR} · planche ${PLANCHE} px · ${plisse ? 'temps plissé (' + plis.length + ' plis)' : 'temps droit'}\n`;
+  if (mesures.parcours) {
+    const st = mesures.parcours.stats;
+    const d = (mesures.parcours.fini ? st.duree : performance.now() - st.debut) / 1000;
+    txt += `parcours ${mesures.parcours.fini ? 'fini' : 'en cours'} : ${f0(st.images / d)} i/s en moyenne, ${st.aCoups25} images > 25 ms, ${st.aCoups50} > 50 ms, pire ${f0(st.pire)} ms, manquantes au plus ${f0(st.manquantesMax)}\n`;
+  }
+  txt += `</span>`;
+  elMesures.innerHTML = txt.trimEnd();
+  window.__mesures = { ...mesures, moy, pire, images: undefined, vue: { ...vue }, ex };   // pour les tests automatiques
+}
+
+// ─── Boutons ─────────────────────────────────────────────────────────────
+const boutons = {
+  tout: document.getElementById('tout'), plisser: document.getElementById('plisser'),
+  incliner: document.getElementById('incliner'), parcours: document.getElementById('parcours'),
+  detail: document.getElementById('detail'), jeu: document.getElementById('jeu'),
+};
+boutons.jeu.value = JEU;
+boutons.jeu.addEventListener('change', () => { params.set('jeu', boutons.jeu.value); location.search = params.toString(); });
+boutons.tout.addEventListener('click', () => volerVers({ ...vueEnsemble(), incl: vue.incl }));
+boutons.plisser.addEventListener('click', () => {
+  const tCentre = tDe(vue.y);
+  plisse = !plisse;
+  boutons.plisser.classList.toggle('actif', plisse);
+  reposer();
+  vue.y = yDe(tCentre);
+  distMax = vueEnsemble().dist * 1.6;
+  remplirPositions();
+  for (const nt of nettes) if (nt.i >= 0) nt.maille.position.y = S[nt.i].y;
+});
+const INCLINAISONS = [0, 0.6, 1.25];
+boutons.incliner.addEventListener('click', () => {
+  const k = (INCLINAISONS.findIndex(a => Math.abs(a - vue.incl) < 0.05) + 1) % INCLINAISONS.length;
+  boutons.incliner.classList.toggle('actif', k > 0);
+  volerVers({ x: vue.x, y: vue.y, dist: vue.dist, incl: INCLINAISONS[k] }, 900);
+});
+boutons.parcours.addEventListener('click', parcours);
+boutons.detail.addEventListener('click', () => {
+  elMesures.classList.toggle('replie');
+  boutons.detail.classList.toggle('actif', !elMesures.classList.contains('replie'));
+});
+
+const elAide = document.getElementById('aide');
+function cacherAide() { elAide.style.opacity = 0; }
+setTimeout(cacherAide, 9000);
+
+addEventListener('resize', () => {
+  renderer.setSize(innerWidth, innerHeight);
+  if (maille) maille.material.uniforms.uHautEcran.value = innerHeight * DPR;
+  placerCamera();
+});
+
+// ─── Départ : d'abord l'espace vide, puis la vie qui s'y pose ────────────
+placerCamera();
+renderer.initTexture(planche);
+requestAnimationFrame(boucle);
+charger().then(() => {
+  construireListe();
+  const ens = vueEnsemble();
+  distMax = ens.dist * 1.6;
+  Object.assign(vue, ens);
+  remplirPositions();
+  if (params.get('parcours') === '1') parcours();
+}).catch(err => {
+  const d = document.getElementById('erreur');
+  d.style.display = 'block';
+  d.textContent = 'Chargement impossible : ' + err.message;
+});

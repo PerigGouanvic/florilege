@@ -1,0 +1,66 @@
+#!/usr/bin/env python3
+"""Essai de l'épreuve de charge dans un Chrome sans écran.
+
+Sert docs/ en local, ouvre la page d'épreuve avec le petit jeu, laisse le
+parcours se dérouler en entier, et vérifie qu'aucune erreur ne s'est
+affichée et que les vignettes et les images nettes ont bien été peintes.
+Les images par seconde mesurées ici ne disent rien du téléphone (rendu
+logiciel) : seule la mesure sur le téléphone compte.
+
+Usage : python3 outils/tests/test_epreuve_navigateur.py [chemin de Chrome]
+"""
+
+import asyncio
+import functools
+import http.server
+import sys
+import threading
+from pathlib import Path
+
+from playwright.async_api import async_playwright
+
+DOCS = Path(__file__).resolve().parents[2] / "docs"
+CHROME = sys.argv[1] if len(sys.argv) > 1 else "/usr/bin/google-chrome"
+
+
+def servir():
+    class Silencieux(http.server.SimpleHTTPRequestHandler):
+        def log_message(self, *a):
+            pass
+    gestion = functools.partial(Silencieux, directory=str(DOCS))
+    serveur = http.server.ThreadingHTTPServer(("127.0.0.1", 0), gestion)
+    threading.Thread(target=serveur.serve_forever, daemon=True).start()
+    return serveur
+
+
+async def essai(port):
+    async with async_playwright() as p:
+        b = await p.chromium.launch(executable_path=CHROME, args=[
+            "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
+        pg = await b.new_page(viewport={"width": 412, "height": 860}, device_scale_factor=2, has_touch=True)
+        erreurs = []
+        pg.on("pageerror", lambda e: erreurs.append(str(e)))
+        await pg.goto(f"http://127.0.0.1:{port}/epreuve/?jeu=petit&parcours=1")
+        nettes_max = 0
+        for _ in range(120):
+            await pg.wait_for_timeout(500)
+            m = await pg.evaluate("window.__mesures")
+            if m:
+                nettes_max = max(nettes_max, m.get("nettes", 0))
+                if m.get("parcours") and m["parcours"]["fini"]:
+                    break
+        visible = await pg.evaluate("document.getElementById('erreur').textContent")
+        await b.close()
+    assert not erreurs, erreurs
+    assert not visible, visible
+    assert m and m["parcours"]["fini"], "le parcours ne s'est pas terminé"
+    assert m["tuilesCompte"] > 0, "aucune vignette peinte"
+    assert nettes_max > 0, "aucune image nette"
+    st = m["parcours"]["stats"]
+    print(f"épreuve : parcours fini en {st['duree'] / 1000:.1f} s, "
+          f"{m['tuilesCompte']} vignettes peintes, jusqu'à {nettes_max} images nettes")
+
+
+if __name__ == "__main__":
+    s = servir()
+    asyncio.run(essai(s.server_address[1]))

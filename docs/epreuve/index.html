@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Florilège : épreuve de charge</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0d0f14; color: #e8e6df;
+    font-family: system-ui, sans-serif; -webkit-user-select: none; user-select: none; }
+  #scene { position: fixed; inset: 0; touch-action: none; }
+  #scene canvas { display: block; }
+  #reperes { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+  .repere { position: absolute; left: 6px; font-size: 11px; color: rgba(232,230,223,0.55);
+    transform: translateY(-100%); white-space: nowrap; }
+  .repere.present { color: #ffd678; font-weight: 600; }
+  .repere.pli { color: #8fc1ff; left: auto; right: 8px; }
+  #page { position: fixed; left: 0; top: 0; pointer-events: none; opacity: 0; transition: opacity 0.22s;
+    overflow: hidden; transform-origin: 0 0; box-sizing: border-box; }
+  #page.visible { opacity: 1; }
+  #page .forme { position: absolute; background: rgba(255,255,255,0.28); }
+  #page .bas { position: absolute; left: 0; right: 0; top: 62%; bottom: 0; background: rgba(0,0,0,0.35); }
+  #page .legende { position: absolute; left: 7%; right: 7%; top: 66%; font-weight: 600; color: #fff; line-height: 1.3;
+    -webkit-user-select: text; user-select: text; pointer-events: auto; }
+  #page .date { position: absolute; left: 7%; top: 93%; color: rgba(255,255,255,0.75); }
+  #page .cadre { position: absolute; inset: 0; border: solid rgba(255,214,120,0.95); }
+  #page .lien { position: absolute; right: 5%; top: 4%; color: #fff; background: rgba(0,0,0,0.45);
+    border-radius: 999px; padding: 0.3em 0.8em; text-decoration: none; pointer-events: auto; }
+  #mesures { position: fixed; left: 8px; top: calc(8px + env(safe-area-inset-top)); max-width: calc(100% - 16px);
+    font: 12px/1.45 ui-monospace, monospace; background: rgba(13,15,20,0.78); border-radius: 8px;
+    padding: 6px 9px; pointer-events: none; white-space: pre-wrap; }
+  #mesures.replie .detail { display: none; }
+  #barre { position: fixed; left: 0; right: 0; bottom: 0; padding: 8px 8px calc(8px + env(safe-area-inset-bottom));
+    display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; background: linear-gradient(transparent, rgba(13,15,20,0.9)); }
+  #barre button, #barre select { font: 600 14px system-ui, sans-serif; color: #e8e6df; background: #232733;
+    border: 1px solid #3a4050; border-radius: 10px; padding: 10px 12px; min-height: 44px; }
+  #barre button.actif { background: #4a3f1f; border-color: #ffd678; }
+  #aide { position: fixed; left: 50%; bottom: calc(150px + env(safe-area-inset-bottom)); transform: translateX(-50%);
+    background: rgba(35,39,51,0.92); padding: 8px 14px; border-radius: 10px; font-size: 13px; text-align: center;
+    transition: opacity 0.6s; pointer-events: none; width: max-content; max-width: 86%; }
+  #erreur { position: fixed; inset: 20% 8% auto; background: #4a1f1f; padding: 14px; border-radius: 10px; display: none; }
+</style>
+</head>
+<body>
+<div id="scene"></div>
+<div id="reperes"></div>
+<div id="page"></div>
+<div id="mesures"></div>
+<div id="aide">Un doigt pour glisser dans le temps, deux pour approcher ou éloigner. Touche une vignette pour y aller.</div>
+<div id="erreur"></div>
+<div id="barre">
+  <select id="jeu" aria-label="Jeu fictif">
+    <option value="petit">5 000 ❤️</option>
+    <option value="moyen">20 000 ❤️</option>
+    <option value="grand">60 000 ❤️</option>
+    <option value="enorme">150 000 ❤️</option>
+  </select>
+  <button id="tout">Tout voir</button>
+  <button id="plisser">Plisser le temps</button>
+  <button id="incliner">Incliner</button>
+  <button id="parcours">Parcours</button>
+  <button id="detail">Mesures</button>
+</div>
+<script>
+  window.addEventListener('error', e => {
+    const d = document.getElementById('erreur');
+    d.style.display = 'block';
+    d.textContent = 'Erreur : ' + (e.message || e);
+  });
+  window.addEventListener('unhandledrejection', e => {
+    const d = document.getElementById('erreur');
+    d.style.display = 'block';
+    d.textContent = 'Erreur : ' + (e.reason && e.reason.message || e.reason);
+  });
+</script>
+<script type="module" src="epreuve.js"></script>
+</body>
+</html>
