@@ -63,3 +63,7 @@ Ce qui se forme dans Florilège peut aussi en sortir. On prend une image d'une �
 <!-- première image -->
 
 Florilège s'adresse à quiconque n'arrive plus à tenir ensemble ce qu'il pense avec des IA, souvent plusieurs à la fois, et avant elles à quiconque n'arrivait pas à tenir ensemble son historique et ses favoris, ses publications et ses notes. Le problème n'est pas né avec les machines, il s'y est seulement rendu criant, parce qu'une conversation avec une IA rend visible ce qui restait diffus, le chemin de notre attention, qui part, bifurque, revient, s'épuise ou s'approfondit.
+
+---
+
+*Ce texte décrit Florilège tel qu'il est conçu. L'application existe, dans une version privée, et elle est en cours de publication.*
