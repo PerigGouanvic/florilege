@@ -23,7 +23,6 @@ const params = new URLSearchParams(location.search);
 const JEU = params.get('jeu') || 'moyen';
 const UNITES_PAR_HEURE = 4;          // échelle de Y : réglage de vue, l'ordre seul est inviolable
 const L = 0.45, H = 0.8;             // taille d'une spica (vidéo verticale)
-const TUILE_L = 32, TUILE_H = 56;    // petite image d'une spica dans la planche
 const NETTES_MAX = 28;               // images nettes à la fois
 const PLI_SEUIL = 21 * 86400e3;      // un vide plus long que trois semaines se plisse
 const PLI_GARDE = 1 * 86400e3;       // et n'occupe plus qu'un jour
@@ -34,7 +33,7 @@ const TAN = Math.tan(THREE.MathUtils.degToRad(FOV / 2));
 // ─── Mesures ─────────────────────────────────────────────────────────────
 const mesures = {
   chargement: {}, images: [], pire: 0, aCoups: 0,
-  enEcran: 0, vignettes: 0, nettes: 0, page: 0, manquantes: 0, tuilesParSec: 0, tuilesCompte: 0,
+  enEcran: 0, vignettes: 0, fines: 0, finesVoulues: 0, manquantesFines: 0, nettes: 0, page: 0, manquantes: 0, tuilesParSec: 0, tuilesCompte: 0,
   parcours: null,
 };
 const elMesures = document.getElementById('mesures');
@@ -182,32 +181,74 @@ function reposer() {   // après le plissement : seul Y change, X et Z restent
   remplirPositions();
 }
 
-// ─── La planche commune et la liste unique ───────────────────────────────
-const PLANCHE = Math.min(+(params.get('planche') || 4096), renderer.capabilities.maxTextureSize);
-const COLS = Math.floor(PLANCHE / TUILE_L), RANGS = Math.floor(PLANCHE / TUILE_H);
-const CASES = COLS * RANGS;
-const planche = new THREE.DataTexture(null, PLANCHE, PLANCHE);
-planche.source.dataReady = false;           // réserve la place sans envoyer de pixels
-planche.flipY = false;
-planche.generateMipmaps = false;
-planche.minFilter = THREE.LinearFilter;
-planche.magFilter = THREE.LinearFilter;
-planche.colorSpace = THREE.SRGBColorSpace;
-planche.needsUpdate = true;
+// ─── Les planches communes et la liste unique ────────────────────────────
+// Deux planches : l'une de petites images (32 × 56) pour la foule vue de loin,
+// l'autre d'images plus fines (64 × 112) pour l'entre-deux, là où l'on
+// commence à reconnaître une vignette. Chaque spica y a au plus une case.
+const TAILLE_PLANCHE = Math.min(+(params.get('planche') || 4096), renderer.capabilities.maxTextureSize);
+let imageNo = 0;
+let modifMin = Infinity, modifMax = -1;
+function marquer(i) { if (i < modifMin) modifMin = i; if (i > modifMax) modifMax = i; }
 
-const caseDe = [];          // spica → case (ou -1)
-const occupant = new Int32Array(CASES).fill(-1);
-const vueA = new Float64Array(CASES);    // dernière image où la case a servi
-const libres = [];
-for (let c = CASES - 1; c >= 0; c--) libres.push(c);
-
-const tuileCanvas = document.createElement('canvas');
-tuileCanvas.width = TUILE_L; tuileCanvas.height = TUILE_H;
-const tuileCtx = tuileCanvas.getContext('2d', { willReadFrequently: true });
-const tuileTex = new THREE.DataTexture(new Uint8Array(TUILE_L * TUILE_H * 4), TUILE_L, TUILE_H);
+function creerPlanche(tl, th) {
+  const tex = new THREE.DataTexture(null, TAILLE_PLANCHE, TAILLE_PLANCHE);
+  tex.source.dataReady = false;           // réserve la place sans envoyer de pixels
+  tex.flipY = false;
+  tex.generateMipmaps = false;
+  tex.minFilter = THREE.LinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  const cols = Math.floor(TAILLE_PLANCHE / tl), cases = cols * Math.floor(TAILLE_PLANCHE / th);
+  const canvas = document.createElement('canvas');
+  canvas.width = tl; canvas.height = th;
+  const pl = {
+    tex, tl, th, cols, cases,
+    occupant: new Int32Array(cases).fill(-1), vueA: new Float64Array(cases), libres: [],
+    caseDe: null, aCase: null, aPret: null,
+    ctx: canvas.getContext('2d', { willReadFrequently: true }),
+    tuile: new THREE.DataTexture(new Uint8Array(tl * th * 4), tl, th),
+  };
+  for (let c = cases - 1; c >= 0; c--) pl.libres.push(c);
+  return pl;
+}
+const petite = creerPlanche(32, 56), fine = creerPlanche(64, 112);
+const planches = [petite, fine];
 const posCase = new THREE.Vector2();
+const gl = renderer.getContext();
 
-let geo, aPos, aCouleur, aCase, aPret, maille;
+function liberer(pl) {
+  // quand la planche est pleine, on rend les cases restées longtemps hors de vue
+  const candidates = [];
+  for (let c = 0; c < pl.cases; c++) if (pl.occupant[c] >= 0 && pl.vueA[c] < imageNo - 20) candidates.push(c);
+  candidates.sort((a, b) => pl.vueA[a] - pl.vueA[b]);
+  const n = Math.max(1, Math.floor(candidates.length * 0.25));
+  for (let k = 0; k < Math.min(n, candidates.length); k++) {
+    const c = candidates[k], i = pl.occupant[c];
+    pl.caseDe[i] = -1; pl.aCase.array[i] = -1; marquer(i);
+    pl.occupant[c] = -1; pl.libres.push(c);
+  }
+}
+
+function peindreTuile(pl, i, maintenant) {
+  if (pl.libres.length === 0) liberer(pl);
+  if (pl.libres.length === 0) return false;
+  const c = pl.libres.pop();
+  const s = S[i];
+  dessiner(pl.ctx, 0, 0, pl.tl, pl.th, s.inf, { texte: false, fundus: s.fundus });
+  const img = pl.ctx.getImageData(0, 0, pl.tl, pl.th);
+  pl.tuile.image.data = new Uint8Array(img.data.buffer);
+  posCase.set((c % pl.cols) * pl.tl, Math.floor(c / pl.cols) * pl.th);
+  // three.js croit la planche déjà liée à l'unité 0 et n'y revient pas si une
+  // autre unité est active : on la remet active avant l'envoi
+  renderer.state.activeTexture(gl.TEXTURE0);
+  renderer.copyTextureToTexture(pl.tuile, pl.tex, null, posCase);
+  pl.occupant[c] = i; pl.vueA[c] = imageNo; pl.caseDe[i] = c;
+  pl.aCase.array[i] = c; pl.aPret.array[i] = maintenant; marquer(i);
+  return true;
+}
+
+let geo, aPos, aCouleur, maille;
 
 function construireListe() {
   geo = new THREE.InstancedBufferGeometry();
@@ -217,54 +258,68 @@ function construireListe() {
   geo.setAttribute('uv', quad.getAttribute('uv'));
   aPos = new THREE.InstancedBufferAttribute(new Float32Array(N * 3), 3);
   aCouleur = new THREE.InstancedBufferAttribute(new Float32Array(N * 3), 3);
-  aCase = new THREE.InstancedBufferAttribute(new Float32Array(N).fill(-1), 1);
-  aPret = new THREE.InstancedBufferAttribute(new Float32Array(N), 1);
-  aCase.setUsage(THREE.DynamicDrawUsage); aPret.setUsage(THREE.DynamicDrawUsage);
+  for (const [k, pl] of planches.entries()) {
+    pl.caseDe = new Int32Array(N).fill(-1);
+    pl.aCase = new THREE.InstancedBufferAttribute(new Float32Array(N).fill(-1), 1);
+    pl.aPret = new THREE.InstancedBufferAttribute(new Float32Array(N), 1);
+    pl.aCase.setUsage(THREE.DynamicDrawUsage); pl.aPret.setUsage(THREE.DynamicDrawUsage);
+    geo.setAttribute('aCase' + k, pl.aCase); geo.setAttribute('aPret' + k, pl.aPret);
+  }
   const coul = new THREE.Color();
   for (let i = 0; i < N; i++) {
-    const c = S[i].inf;   // couleur moyenne de la vignette, ramenée à l'espace linéaire
-    coul.setRGB((c.haut[0] + c.bas[0]) / 2, (c.haut[1] + c.bas[1]) / 2, (c.haut[2] + c.bas[2]) / 2, THREE.SRGBColorSpace);
+    const m = S[i].inf.moyenne;   // couleur moyenne de la vignette, ramenée à l'espace linéaire
+    coul.setRGB(m[0], m[1], m[2], THREE.SRGBColorSpace);
     aCouleur.array[i * 3] = coul.r; aCouleur.array[i * 3 + 1] = coul.g; aCouleur.array[i * 3 + 2] = coul.b;
-    caseDe.push(-1);
   }
   geo.setAttribute('aPos', aPos); geo.setAttribute('aCouleur', aCouleur);
-  geo.setAttribute('aCase', aCase); geo.setAttribute('aPret', aPret);
   geo.instanceCount = N;
 
   const mat = new THREE.ShaderMaterial({
     uniforms: {
-      uPlanche: { value: planche }, uTaille: { value: new THREE.Vector2(L, H) },
+      uPlanche0: { value: petite.tex }, uPlanche1: { value: fine.tex },
+      uTaille: { value: new THREE.Vector2(L, H) },
       uHautEcran: { value: innerHeight * DPR }, uMinPx: { value: 3.0 },
-      uGrille: { value: new THREE.Vector2(COLS, PLANCHE) }, uTuile: { value: new THREE.Vector2(TUILE_L, TUILE_H) },
+      uCols: { value: new THREE.Vector2(petite.cols, fine.cols) }, uCote: { value: TAILLE_PLANCHE },
+      uTuile0: { value: new THREE.Vector2(petite.tl, petite.th) }, uTuile1: { value: new THREE.Vector2(fine.tl, fine.th) },
       uTemps: { value: 0 }, uEcart: { value: 1 },
     },
     vertexShader: `
-      attribute vec3 aPos; attribute vec3 aCouleur; attribute float aCase; attribute float aPret;
+      attribute vec3 aPos; attribute vec3 aCouleur;
+      attribute float aCase0; attribute float aPret0; attribute float aCase1; attribute float aPret1;
       uniform vec2 uTaille; uniform float uHautEcran; uniform float uMinPx;
-      uniform vec2 uGrille; uniform vec2 uTuile; uniform float uTemps; uniform float uEcart;
-      varying vec3 vCouleur; varying vec2 vUv; varying float vMelange;
+      uniform vec2 uCols; uniform float uCote; uniform vec2 uTuile0; uniform vec2 uTuile1;
+      uniform float uTemps; uniform float uEcart;
+      varying vec3 vCouleur; varying vec2 vUv0; varying vec2 vUv1; varying float vM0; varying float vM1;
+      vec2 caseUv(float c, float cols, vec2 tuile) {
+        float col = mod(c, cols), rang = floor(c / cols);
+        return (vec2(col * tuile.x, rang * tuile.y) + vec2(uv.x, 1.0 - uv.y) * tuile) / uCote;
+      }
       void main() {
         vec3 a = vec3(aPos.x * uEcart, aPos.yz);
         vec4 centre = modelViewMatrix * vec4(a, 1.0);
         float pxu = projectionMatrix[1][1] * 0.5 * uHautEcran / max(-centre.z, 1e-6);
-        float hpx = uTaille.y * pxu;
+        float hpx = uTaille.y * pxu;                 // hauteur à l'écran, en pixels réels
         float s = max(1.0, uMinPx / hpx);          // jamais plus petit qu'un point
         vec3 p = a + vec3(position.xy * uTaille * s, 0.0);
         gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
         vCouleur = aCouleur;
-        vMelange = 0.0;
-        if (aCase >= 0.0) {
-          float col = mod(aCase, uGrille.x), rang = floor(aCase / uGrille.x);
-          vUv = (vec2(col * uTuile.x, rang * uTuile.y) + vec2(uv.x, 1.0 - uv.y) * uTuile) / uGrille.y;
-          vMelange = clamp((uTemps - aPret) / 0.25, 0.0, 1.0) * smoothstep(2.5, 5.0, hpx);
+        vM0 = 0.0; vM1 = 0.0;
+        if (aCase0 >= 0.0) {
+          vUv0 = caseUv(aCase0, uCols.x, uTuile0);
+          vM0 = clamp((uTemps - aPret0) / 0.25, 0.0, 1.0) * smoothstep(2.5, 5.0, hpx);
+        }
+        if (aCase1 >= 0.0) {
+          vUv1 = caseUv(aCase1, uCols.y, uTuile1);
+          vM1 = clamp((uTemps - aPret1) / 0.25, 0.0, 1.0) * smoothstep(40.0, 70.0, hpx);
         }
       }`,
     fragmentShader: `
-      uniform sampler2D uPlanche;
-      varying vec3 vCouleur; varying vec2 vUv; varying float vMelange;
+      uniform sampler2D uPlanche0; uniform sampler2D uPlanche1;
+      varying vec3 vCouleur; varying vec2 vUv0; varying vec2 vUv1; varying float vM0; varying float vM1;
       void main() {
         vec3 c = vCouleur;
-        if (vMelange > 0.0) c = mix(c, texture2D(uPlanche, vUv).rgb, vMelange);
+        if (vM0 > 0.0) c = mix(c, texture2D(uPlanche0, vUv0).rgb, vM0);
+        if (vM1 > 0.0) c = mix(c, texture2D(uPlanche1, vUv1).rgb, vM1);
         gl_FragColor = vec4(c, 1.0);
         #include <colorspace_fragment>
       }`,
@@ -286,45 +341,14 @@ function remplirPositions() {
   aPos.needsUpdate = true;
 }
 
-let modifMin = Infinity, modifMax = -1;
-function marquer(i) { if (i < modifMin) modifMin = i; if (i > modifMax) modifMax = i; }
 function envoyerModifs() {
   if (modifMax < 0) return;
-  for (const at of [aCase, aPret]) {
+  for (const pl of planches) for (const at of [pl.aCase, pl.aPret]) {
     at.clearUpdateRanges();
     at.addUpdateRange(modifMin, modifMax - modifMin + 1);
     at.needsUpdate = true;
   }
   modifMin = Infinity; modifMax = -1;
-}
-
-let imageNo = 0;
-function liberer() {
-  // quand la planche est pleine, on rend les cases restées longtemps hors de vue
-  const candidates = [];
-  for (let c = 0; c < CASES; c++) if (occupant[c] >= 0 && vueA[c] < imageNo - 20) candidates.push(c);
-  candidates.sort((a, b) => vueA[a] - vueA[b]);
-  const n = Math.max(1, Math.floor(candidates.length * 0.25));
-  for (let k = 0; k < Math.min(n, candidates.length); k++) {
-    const c = candidates[k], i = occupant[c];
-    caseDe[i] = -1; aCase.array[i] = -1; marquer(i);
-    occupant[c] = -1; libres.push(c);
-  }
-}
-
-function peindreTuile(i, maintenant) {
-  if (libres.length === 0) liberer();
-  if (libres.length === 0) return false;
-  const c = libres.pop();
-  const s = S[i];
-  dessiner(tuileCtx, 0, 0, TUILE_L, TUILE_H, s.inf, { texte: false, fundus: s.fundus });
-  const img = tuileCtx.getImageData(0, 0, TUILE_L, TUILE_H);
-  tuileTex.image.data = new Uint8Array(img.data.buffer);
-  posCase.set((c % COLS) * TUILE_L, Math.floor(c / COLS) * TUILE_H);
-  renderer.copyTextureToTexture(tuileTex, planche, null, posCase);
-  occupant[c] = i; vueA[c] = imageNo; caseDe[i] = c;
-  aCase.array[i] = c; aPret.array[i] = maintenant; marquer(i);
-  return true;
 }
 
 // ─── Les images nettes ───────────────────────────────────────────────────
@@ -367,23 +391,21 @@ function peindreNette(n, i, largeur) {
 // ─── La page vivante ─────────────────────────────────────────────────────
 const elPage = document.getElementById('page');
 let pageI = -1, pageDepuis = 0;
+// L'image de la page est peinte par le même dessin que ses photos, à la
+// résolution de l'écran ; le texte, lui, est vivant (on peut le sélectionner,
+// le lien s'ouvre). Dans Florilège, ce sera la vidéo elle-même.
+let pageTaille = '';
 function remplirPage(i) {
-  const s = S[i], inf = s.inf;
-  const c = v => `rgb(${v.map(x => Math.round(x * 255)).join(',')})`;
-  elPage.style.background = `linear-gradient(${c(inf.haut)}, ${c(inf.bas)})`;
-  const fx = 0.3 + ((inf.h2 >>> 12) % 40) / 100, fy = 0.28 + ((inf.h2 >>> 18) % 25) / 100;
-  const forme = inf.forme === 0 ? 'border-radius:50%' : inf.forme === 2 ? 'clip-path:polygon(50% 0,100% 100%,0 100%)' : '';
+  const s = S[i];
   elPage.innerHTML = `
-    <div class="forme" style="left:${(fx - 0.26) * 100}%;width:52%;top:calc(${fy * 100}% - ${0.26 * L / H * 100}%);height:${0.52 * L / H * 100}%;${forme}"></div>
-    <div class="bas"></div>
+    <canvas></canvas>
     <div class="legende"></div>
     <div class="date"></div>
-    ${s.fundus ? '<div class="cadre"></div>' : ''}
     <a class="lien" target="_blank" rel="noopener">lien</a>`;
-  elPage.querySelector('.legende').textContent = inf.legende;
+  elPage.querySelector('.legende').textContent = s.inf.legende;
   elPage.querySelector('.date').textContent = dateFr.format(s.t);
   elPage.querySelector('.lien').href = s.lien;
-  pageI = i;
+  pageI = i; pageTaille = '';
 }
 function placerPage(r) {   // r : rectangle à l'écran, en pixels CSS
   elPage.style.width = r.w + 'px'; elPage.style.height = r.h + 'px';
@@ -392,8 +414,15 @@ function placerPage(r) {   // r : rectangle à l'écran, en pixels CSS
   elPage.querySelector('.legende').style.fontSize = fs + 'px';
   elPage.querySelector('.date').style.fontSize = fs * 0.8 + 'px';
   elPage.querySelector('.lien').style.fontSize = fs * 0.7 + 'px';
-  const cadre = elPage.querySelector('.cadre');
-  if (cadre) cadre.style.borderWidth = Math.max(1, r.w * 0.025) + 'px';
+  // repeindre l'image quand sa taille a nettement changé
+  const l = Math.min(1400, Math.round(r.w * DPR / 64) * 64 || 64);
+  if (String(l) !== pageTaille) {
+    const c = elPage.querySelector('canvas');
+    c.width = l; c.height = Math.round(l * H / L);
+    const s = S[pageI];
+    dessiner(c.getContext('2d'), 0, 0, c.width, c.height, s.inf, { texte: false, bandeau: true, fundus: s.fundus });
+    pageTaille = String(l);
+  }
 }
 
 // ─── Lignes du temps et repères ──────────────────────────────────────────
@@ -715,34 +744,51 @@ function chercher(y) {
 }
 function compterEntre(a, b) { return chercher(b) - chercher(a); }
 
-// File des vignettes : les plus grandes à l'écran d'abord.
+// File des vignettes : les plus grandes à l'écran d'abord, la planche fine
+// pour celles qui dépassent une vingtaine de pixels, la petite pour toutes.
 const BUDGET_MS = 5;
+const SEUIL_FINE = 22;   // pixels CSS de haut
 function servirVignettes(maintenant) {
   const n = visibles.n;
-  const attente = [];
+  const attentePetite = [], attenteFine = [];
+  let avecPetite = 0, avecFine = 0, voulues = 0;
   for (let k = 0; k < n; k++) {
-    const i = visibles.i[k], c = caseDe[i];
-    if (c >= 0) vueA[c] = imageNo;
-    else attente.push(k);
+    const i = visibles.i[k];
+    const c0 = petite.caseDe[i];
+    if (c0 >= 0) { petite.vueA[c0] = imageNo; avecPetite++; } else attentePetite.push(k);
+    if (visibles.rects[k].h >= SEUIL_FINE) {
+      voulues++;
+      const c1 = fine.caseDe[i];
+      if (c1 >= 0) { fine.vueA[c1] = imageNo; avecFine++; } else attenteFine.push(k);
+    }
   }
-  mesures.vignettes = n - attente.length;
-  attente.sort((a, b) => visibles.rects[b].h - visibles.rects[a].h);
+  const parTaille = (a, b) => visibles.rects[b].h - visibles.rects[a].h;
+  attenteFine.sort(parTaille); attentePetite.sort(parTaille);
   const debut = performance.now();
-  let faites = 0;
-  for (const k of attente) {
-    if (performance.now() - debut > BUDGET_MS) break;
-    if (!peindreTuile(visibles.i[k], maintenant)) break;
-    faites++;
+  let faitesFine = 0, faitesPetite = 0;
+  if (params.get('fine') !== '0') for (const k of attenteFine) {
+    if (performance.now() - debut > BUDGET_MS * 0.6) break;
+    if (!peindreTuile(fine, visibles.i[k], maintenant)) break;
+    faitesFine++;
   }
-  mesures.manquantes = attente.length - faites;
-  mesures.tuilesCompte += faites;
+  for (const k of attentePetite) {
+    if (performance.now() - debut > BUDGET_MS) break;
+    if (!peindreTuile(petite, visibles.i[k], maintenant)) break;
+    faitesPetite++;
+  }
+  mesures.vignettes = avecPetite + faitesPetite;
+  mesures.fines = avecFine + faitesFine;
+  mesures.finesVoulues = voulues;
+  mesures.manquantes = attentePetite.length - faitesPetite;
+  mesures.manquantesFines = attenteFine.length - faitesFine;
+  mesures.tuilesCompte += faitesPetite + faitesFine;
   envoyerModifs();
 }
 
 function servirNettes(maintenant, dt) {
   // les plus grandes à l'écran, au-delà de 80 pixels
   const choix = [];
-  for (let k = 0; k < visibles.n; k++) if (visibles.rects[k].h > 80) choix.push(k);
+  for (let k = 0; k < visibles.n; k++) if (visibles.rects[k].h > 64) choix.push(k);
   choix.sort((a, b) => visibles.rects[b].h - visibles.rects[a].h);
   const voulues = new Map();
   for (const k of choix.slice(0, NETTES_MAX)) voulues.set(visibles.i[k], visibles.rects[k].h);
@@ -815,7 +861,7 @@ async function parcours() {
   enParcours = true;
   cacherAide();
   boutons.parcours.classList.add('actif');
-  const stats = { debut: performance.now(), images: 0, aCoups25: 0, aCoups50: 0, pire: 0, manquantesMax: 0 };
+  const stats = { debut: performance.now(), images: 0, aCoups25: 0, aCoups50: 0, pire: 0, manquantesMax: 0, manquantesFinesMax: 0 };
   mesures.parcours = { stats, fini: false };
   await volerVers({ ...vueEnsemble(), incl: 0 });
   await attendre(1500);
@@ -872,8 +918,11 @@ function boucle(maintenant) {
     servirVignettes(secondes);
     servirNettes(secondes, dt);
     servirPage(secondes);
-    if (mesures.parcours && !mesures.parcours.fini)
-      mesures.parcours.stats.manquantesMax = Math.max(mesures.parcours.stats.manquantesMax, mesures.manquantes);
+    if (mesures.parcours && !mesures.parcours.fini) {
+      const st = mesures.parcours.stats;
+      st.manquantesMax = Math.max(st.manquantesMax, mesures.manquantes);
+      st.manquantesFinesMax = Math.max(st.manquantesFinesMax, mesures.manquantesFines);
+    }
   }
   if (maille) maille.material.uniforms.uTemps.value = secondes;
   renderer.render(scene, camera);
@@ -896,20 +945,21 @@ function afficherMesures() {
   const ch = mesures.chargement;
   const memJs = performance.memory ? f0(performance.memory.usedJSHeapSize / 1e6) + ' Mo' : 'non mesurée';
   const octetsNettes = nettes.reduce((a, n) => a + (n.i >= 0 ? n.canvas.width * n.canvas.height * 4 : 0), 0);
-  const gpu = (PLANCHE * PLANCHE * 4 + N * 8 * 4 + octetsNettes) / 1e6;
+  const gpu = (2 * TAILLE_PLANCHE * TAILLE_PLANCHE * 4 + N * 10 * 4 + octetsNettes) / 1e6;
   const info = renderer.info.render;
   let txt = `${f0(1000 / moy)} i/s  (pire ${f0(pire)} ms)   ${f0(N)} spicae\n`;
   txt += `<span class="detail">`;
   txt += `à l'écran ${f0(mesures.enEcran)} · vignettes ${f0(mesures.vignettes)} · nettes ${mesures.nettes} · page ${mesures.page}\n`;
-  txt += `manquantes ${f0(mesures.manquantes)} · peintes ${f0(mesures.tuilesParSec)}/s · planche ${f0(CASES - libres.length)}/${f0(CASES)}\n`;
+  txt += `manquantes ${f0(mesures.manquantes)} · fines ${f0(mesures.fines)}/${f0(mesures.finesVoulues)} · peintes ${f0(mesures.tuilesParSec)}/s\n` +
+    `planches ${f0(petite.cases - petite.libres.length)}/${f0(petite.cases)} et ${f0(fine.cases - fine.libres.length)}/${f0(fine.cases)}\n`;
   txt += `appels de dessin ${info.calls} · triangles ${f0(info.triangles)}\n`;
   txt += `mémoire JS ${memJs} · carte graphique ≈ ${f0(gpu)} Mo\n`;
   txt += `chargement : ${f1(ch.mo)} Mo en ${f1(ch.telechargement / 1000)} s · lecture ${f1(ch.lecture / 1000)} s · pose ${f1(ch.pose / 1000)} s · première image ${f1(ch.premiereImage / 1000)} s\n`;
-  txt += `écran ${innerWidth}×${innerHeight} × ${DPR} · planche ${PLANCHE} px · ${plisse ? 'temps plissé (' + plis.length + ' plis)' : 'temps droit'}\n`;
+  txt += `écran ${innerWidth}×${innerHeight} × ${DPR} · planches ${TAILLE_PLANCHE} px · ${plisse ? 'temps plissé (' + plis.length + ' plis)' : 'temps droit'}\n`;
   if (mesures.parcours) {
     const st = mesures.parcours.stats;
     const d = (mesures.parcours.fini ? st.duree : performance.now() - st.debut) / 1000;
-    txt += `parcours ${mesures.parcours.fini ? 'fini' : 'en cours'} : ${f0(st.images / d)} i/s en moyenne, ${st.aCoups25} images > 25 ms, ${st.aCoups50} > 50 ms, pire ${f0(st.pire)} ms, manquantes au plus ${f0(st.manquantesMax)}\n`;
+    txt += `parcours ${mesures.parcours.fini ? 'fini' : 'en cours'} : ${f0(st.images / d)} i/s en moyenne, ${st.aCoups25} images > 25 ms, ${st.aCoups50} > 50 ms, pire ${f0(st.pire)} ms, manquantes au plus ${f0(st.manquantesMax)} (fines ${f0(st.manquantesFinesMax)})\n`;
   }
   txt += `</span>`;
   elMesures.innerHTML = txt.trimEnd();
@@ -959,7 +1009,7 @@ addEventListener('resize', () => {
 
 // ─── Départ : d'abord l'espace vide, puis la vie qui s'y pose ────────────
 placerCamera();
-renderer.initTexture(planche);
+for (const pl of planches) renderer.initTexture(pl.tex);
 requestAnimationFrame(boucle);
 charger().then(() => {
   construireListe();

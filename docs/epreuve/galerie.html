@@ -1,0 +1,15 @@
+<!DOCTYPE html><meta charset="utf-8"><title>Vignettes fictives</title><body style="margin:0;background:#111">
+<canvas id="c" width="1240" height="900"></canvas>
+<script type="module">
+import { infos, dessiner } from './vignettes.js';
+const ctx = document.getElementById('c').getContext('2d');
+for (let k = 0; k < 24; k++) {
+  const inf = infos(`https://www.tiktokv.com/share/video/${1000000000000000000n + BigInt(k * 7919)}/`);
+  const x = (k % 12) * 102 + 4, y = Math.floor(k / 12) * 190 + 4;
+  dessiner(ctx, x, y, 96, 171, inf, { date: '' });
+  dessiner(ctx, x, 400 + Math.floor(k / 12) * 120, 32, 56, inf, { texte: false });
+  dessiner(ctx, x + 40, 400 + Math.floor(k / 12) * 120, 64, 112, inf, { texte: false });
+  if (k < 4) dessiner(ctx, 4 + k * 310, 640, 140, 249, inf, { date: '14 mars 2025 à 20 h 32' });
+}
+document.title = 'pret';
+</script>

@@ -17,12 +17,10 @@
   #page { position: fixed; left: 0; top: 0; pointer-events: none; opacity: 0; transition: opacity 0.22s;
     overflow: hidden; transform-origin: 0 0; box-sizing: border-box; }
   #page.visible { opacity: 1; }
-  #page .forme { position: absolute; background: rgba(255,255,255,0.28); }
-  #page .bas { position: absolute; left: 0; right: 0; top: 62%; bottom: 0; background: rgba(0,0,0,0.35); }
+  #page canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
   #page .legende { position: absolute; left: 7%; right: 7%; top: 66%; font-weight: 600; color: #fff; line-height: 1.3;
     -webkit-user-select: text; user-select: text; pointer-events: auto; }
   #page .date { position: absolute; left: 7%; top: 93%; color: rgba(255,255,255,0.75); }
-  #page .cadre { position: absolute; inset: 0; border: solid rgba(255,214,120,0.95); }
   #page .lien { position: absolute; right: 5%; top: 4%; color: #fff; background: rgba(0,0,0,0.45);
     border-radius: 999px; padding: 0.3em 0.8em; text-decoration: none; pointer-events: auto; }
   #mesures { position: fixed; left: 8px; top: calc(8px + env(safe-area-inset-top)); max-width: calc(100% - 16px);
