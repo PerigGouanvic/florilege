@@ -35,6 +35,11 @@ Demander à Perig l'accès en écriture au dépôt `florilege` dès l'ouverture 
 
 À dire une fois, dans la section sur l'origine : Florilège n'emprunte pas à ses ancêtres, ses éléments ont découlé de sa propre logique (exemple : planter dans l'avenir découle de l'axe du temps), et les ancêtres ont été rencontrés en chemin, au moment où l'on en avait besoin. Certains ont été trouvés après coup (Lifestreams), d'autres ont été des présences importantes, comme Bush et Nelson, mais eux aussi découverts au moment du besoin.
 
+## Notées en passant (29 nov., 19h15-19h20)
+
+- **Antériorité** : Perig Gouanvic, « Florilege: a mapping method and memory aid for mass collaboration and information overload management », *Journal of Brief Ideas*, DOI 10.5281/zenodo.3660062 (date affichée : 9 janv. 2020 sur briefideas.org, 8 fév. 2020 sur Zenodo). Perig situe la publication réelle vers 2014 : à retrouver (le *Journal of Brief Ideas* n'existe que depuis février 2015, une version antérieure ailleurs ou un ancien dépôt migré ?). À citer dans la section sur l'origine et dans les fiches. La version de 2020 posait déjà le temps comme dimension, les idées importantes plus grandes, les masses d'information contenues, Bush et les commonplace books (le temps y allait encore de gauche à droite).
+- **IA** : Florilège utilise une IA (Flora est essentielle). Quelqu'un doit pouvoir se servir d'une IA locale, sur le téléphone (Gemma par exemple, Gemma 4 tourne sur Android depuis avril 2026), et cela ira en s'améliorant. Conséquence technique : un harnais extrêmement robuste pour les IA moins fortes.
+
 ## Règles d'écriture apprises pendant la session
 
 - Partir du besoin et de l'usage, le nom vient ensuite comme une convention, sans phrase qui justifie le nom.
