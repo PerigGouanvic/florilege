@@ -458,6 +458,7 @@ function creerNette() {
 for (let k = 0; k < NETTES_MAX; k++) nettes.push(creerNette());
 
 const dateFr = new Intl.DateTimeFormat('fr-CA', { dateStyle: 'long', timeStyle: 'short' });
+const dateCourte = new Intl.DateTimeFormat('fr-CA', { dateStyle: 'long' });
 
 function peindreNette(n, i, largeur) {
   const s = S[i];
@@ -602,16 +603,22 @@ function dessinerReperes(yBas, yHaut, pxu) {
   };
   // la ligne du présent et l'axe du temps
   seg(0, [1, 0.84, 0.47], (X_GAUCHE - 4) * ex, (X_DROITE + 4) * ex);
+  // l'axe du temps continue au-delà de la plus ancienne spica : le passé
+  // existe même là où rien n'a encore été importé
   const yPasse = N ? Math.max(yDe(S[ordreY[N - 1]].t), 10) : 10;
   if (n < MAX_SEG) {
-    const k = n * 6;
-    pos[k] = X_GAUCHE * ex; pos[k + 1] = -origine; pos[k + 2] = -6; pos[k + 3] = X_GAUCHE * ex; pos[k + 4] = yPasse - origine; pos[k + 5] = -6;
+    const k = n * 6, yAxe = Math.max(yPasse, Math.min(yHaut, yDe(tMaintenant - 150 * 365.25 * 86400e3)));
+    pos[k] = X_GAUCHE * ex; pos[k + 1] = -origine; pos[k + 2] = -6; pos[k + 3] = X_GAUCHE * ex; pos[k + 4] = yAxe - origine; pos[k + 5] = -6;
     for (let j = 0; j < 6; j += 3) { col[k + j] = 0.5; col[k + j + 1] = 0.52; col[k + j + 2] = 0.6; }
     n++;
   }
   etiquette(0, 'maintenant', 'present');
+  if (N) {
+    seg(yPasse, [0.36, 0.6, 1]);
+    etiquette(yPasse, `la plus ancienne : ${dateCourte.format(S[ordreY[N - 1]].t)}`, 'pli');
+  }
   // les repères de temps, au pas qui laisse de la place aux étiquettes
-  const tHaut = tDe(Math.min(yHaut, yPasse * 1.02 + 50)), tBas = tDe(Math.max(yBas, -200));
+  const tHaut = Math.max(tDe(yHaut), tMaintenant - 150 * 365.25 * 86400e3), tBas = tDe(Math.max(yBas, -200));
   const msParPx = HEURE / UNITES_PAR_HEURE / pxu;
   const p = PAS_TEMPS.find(q => q.ms / msParPx >= 46) || PAS_TEMPS[PAS_TEMPS.length - 1];
   let d = arrondir(tHaut, p), dernierY = -1e9, compte = 0;
@@ -1019,6 +1026,15 @@ function boucle(maintenant) {
     const f = Math.exp(-dt * 4.5);
     vitesse.x *= f; vitesse.y *= f;
     if (Math.hypot(vitesse.x, vitesse.y) < vue.dist * 0.01) vitesse.x = vitesse.y = 0;
+  }
+  if (N && !vol) {
+    // ne pas se perdre dans le vide : on reste à portée de ce qui est posé
+    const demi = vue.dist * TAN;
+    const yPasse = S[ordreY[N - 1]].y, yRecent = Math.min(0, S[ordreY[0]].y);
+    const y = Math.min(Math.max(vue.y, yRecent - demi), yPasse + demi);
+    if (y !== vue.y) { vue.y = y; vitesse.y = 0; }
+    const x = Math.min(Math.max(vue.x, X_GAUCHE - demi / ex), X_DROITE + demi / ex);
+    if (x !== vue.x) { vue.x = x; vitesse.x = 0; }
   }
   if (N && Math.abs(vue.y - origine) > 2e4) remplirPositions();
   placerCamera();
