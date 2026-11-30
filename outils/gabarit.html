@@ -12,6 +12,7 @@
 html { background:var(--bg); color:var(--ink); }
 body { margin:0; font-family:var(--body); font-size:1.18rem; line-height:1.62; }
 main { max-width:40rem; margin:0 auto; padding:3rem 1.3rem 6rem; }
+.langue { font-family:var(--ui); font-size:.85rem; text-align:right; margin:0 0 1rem; } .langue a { color:var(--accent); text-decoration:none; }
 h1 { font-family:var(--serif); font-weight:500; font-size:3rem; margin:0 0 2rem; letter-spacing:.01em; }
 p { margin:0 0 1.15rem; }
 hr { border:0; border-top:1px solid var(--rule); margin:2.5rem 0 1.5rem; }
@@ -43,6 +44,7 @@ dialog.fiche-dlg::backdrop { background:rgba(28,26,22,.45); backdrop-filter:blur
 </head>
 <body>
 <main>
+<nav class="langue">{{autre}}</nav>
 <h1>{{titre}}</h1>
 {{corps}}
 <aside id="notes"><h2>Notes</h2>
@@ -58,7 +60,7 @@ dialog.fiche-dlg::backdrop { background:rgba(28,26,22,.45); backdrop-filter:blur
   var dlg = document.createElement('dialog');
   dlg.className = 'fiche-dlg';
   dlg.innerHTML = '<div class="fd-bar"><span class="fd-titre"></span>' +
-    '<button type="button" class="fd-fermer" aria-label="Fermer">×</button></div><div class="fd-corps"></div>';
+    '<button type="button" class="fd-fermer" aria-label="{{fermer}}">×</button></div><div class="fd-corps"></div>';
   document.body.appendChild(dlg);
   var titre = dlg.querySelector('.fd-titre'), corps = dlg.querySelector('.fd-corps'), origine = null;
   dlg.querySelector('.fd-fermer').addEventListener('click', function () { dlg.close(); });

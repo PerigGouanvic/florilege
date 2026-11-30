@@ -9,8 +9,9 @@ import html, re, sys, pathlib, markdown
 
 RACINE = pathlib.Path(__file__).resolve().parent.parent
 
-# expression du texte -> titre de la fiche
+# expression du texte -> titre de la note, par langue
 ANCRES = {
+  "fr": {
     "Le mandarin": "Le temps vertical",
     "Torsten Hägerstrand": "Le temps vertical",
     "commonplace book": "Florilège, commonplace book, scrapbook",
@@ -29,6 +30,31 @@ ANCRES = {
     "Benjamin Bach": "L'ossature et l'organisme",
     "Giorgia Lupi": "Ce qu'on en sort",
     "tel qu'il est conçu": "L'origine",
+  },
+  "en": {
+    "Mandarin": "Vertical time",
+    "Torsten Hägerstrand": "Vertical time",
+    "commonplace book": "Florilegium, commonplace book, scrapbook",
+    "Luc d'Achery": "Spica, spicilège",
+    "Montesquieu": "Spica, spicilège",
+    "Sulawesi": "The cave and the scroll",
+    "Marc Azéma": "The cave and the scroll",
+    "Chinese handscroll": "The cave and the scroll",
+    "Tools that draw conversations as trees": "Two sessions that give birth to a third",
+    "Roman goddess of flowers": "Flora",
+    "Lifestreams": "Time open to the future",
+    "Vannevar Bush": "Links",
+    "Ted Nelson": "Links",
+    "planetarium": "Constellations",
+    "D'Arcy Thompson": "The skeleton and the organism",
+    "Benjamin Bach": "The skeleton and the organism",
+    "Giorgia Lupi": "What comes out of it",
+    "as it is designed": "Origin",
+  },
+}
+LIBELLES = {
+  "fr": {"fermer": "Fermer", "autre": '<a href="../">English</a>'},
+  "en": {"fermer": "Close", "autre": '<a href="fr/">Français</a>'},
 }
 
 def ident(titre):
@@ -45,10 +71,10 @@ def fiches(md):
 
 def page(lang="fr"):
     texte = (RACINE / f"ouverture.{lang}.md").read_text()
-    fs = fiches((RACINE / f"_travail/fiches.{lang}.md").read_text())
+    fs = fiches((RACINE / f"notes.{lang}.md").read_text())
     titre, _, corps = texte.partition("\n")
     corps_html = markdown.markdown(corps)
-    for expr, f in ANCRES.items():
+    for expr, f in ANCRES[lang].items():
         if f not in fs:
             print("fiche absente :", f, file=sys.stderr); continue
         e = html.escape(expr, quote=False).replace("'", "&#x27;")
@@ -66,11 +92,23 @@ def page(lang="fr"):
     return (gabarit.replace("{{lang}}", lang)
                    .replace("{{titre}}", html.escape(titre.lstrip("# ").strip()))
                    .replace("{{corps}}", corps_html)
-                   .replace("{{notes}}", notes))
+                   .replace("{{notes}}", notes)
+                   .replace("{{fermer}}", LIBELLES[lang]["fermer"])
+                   .replace("{{autre}}", LIBELLES[lang]["autre"]))
 
 if __name__ == "__main__":
-    lang = sys.argv[1] if len(sys.argv) > 1 else "fr"
-    dest = RACINE / ("docs/index.html" if lang == "fr" else f"docs/{lang}/index.html")
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    dest.write_text(page(lang))
-    print(dest)
+    # l'anglais est publié en premier : il est à la racine du site
+    for lang, chemin in (("en", "docs/index.html"), ("fr", "docs/fr/index.html")):
+        dest = RACINE / chemin
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_text(page(lang))
+        print(dest)
+    (RACINE / "docs/.nojekyll").write_text("")
+    # README : le texte anglais entier, le lien vers la page, puis les notes
+    texte = (RACINE / "ouverture.en.md").read_text().rstrip()
+    notes = (RACINE / "notes.en.md").read_text().strip()
+    lien = ("*Read this text with its notes opening in place: "
+            "https://periggouanvic.github.io/florilege/ "
+            "(version française : https://periggouanvic.github.io/florilege/fr/).*")
+    (RACINE / "README.md").write_text(texte + "\n\n" + lien + "\n\n" + notes + "\n")
+    print(RACINE / "README.md")

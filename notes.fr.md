@@ -1,4 +1,4 @@
-# Fiches
+# Notes
 
 ## L'origine
 
@@ -8,7 +8,7 @@
 
 ## Le temps vertical
 
-- Mandarin : shàng (en haut) pour ce qui est antérieur, xià (en bas) pour ce qui est postérieur ; shàng ge yuè, le mois dernier, xià ge yuè, le mois prochain. Boroditsky et al., *Cognition* 118 (2011), doi:10.1016/j.cognition.2010.09.010 ; Fuhrman et al., *Cognitive Science* 35 (2011).
+- Mandarin : shàng (en haut) pour ce qui est antérieur, xià (en bas) pour ce qui est postérieur. Shàng ge yuè, le mois dernier, xià ge yuè, le mois prochain. Boroditsky et al., *Cognition* 118 (2011), doi:10.1016/j.cognition.2010.09.010. Fuhrman et al., *Cognitive Science* 35 (2011).
 - Hägerstrand (Lund, années 1960) : le cube espace-temps. Nuance : chez Hägerstrand le temps monte vers l'avenir, chez Florilège il descend, dans le sens de la lecture.
 
 ## Florilège, commonplace book, scrapbook
@@ -17,7 +17,7 @@
 - Érasme, *De copia* (1512) : ranger citations et maximes sous des *loci*.
 - Locke, *A New Method of Making Common-Place-Books* (trad. anglaise 1706).
 - *Scrapbook* : première attestation imprimée en 1825 (OED).
-- Voix d'aujourd'hui : Ann Blair, *Too Much to Know* (Harvard) ; Ellen Gruber Garvey sur les scrapbooks du XIXe siècle.
+- Voix d'aujourd'hui : Ann Blair, *Too Much to Know* (Harvard). Ellen Gruber Garvey sur les scrapbooks du XIXe siècle.
 
 ## Spica, spicilège
 
@@ -34,7 +34,7 @@
 ## Les liens
 
 - Vannevar Bush, « As We May Think », *The Atlantic*, 1945 : les sentiers associatifs.
-- Ted Nelson : forge hypertexte et hypermédia (1963, publiés en 1965), Xanadu, liens à double sens ; critique des liens du web à sens unique.
+- Ted Nelson : forge hypertexte et hypermédia (1963, publiés en 1965), Xanadu, liens à double sens, et une critique constante des liens du web à sens unique.
 
 ## Les constellations
 
@@ -63,9 +63,9 @@
 
 ## Ce qu'on en sort
 
-- Giorgia Lupi et Stefanie Posavec, *Dear Data* : 52 semaines de cartes postales dessinées à la main avec les données de leur vie, envoyées entre New York et Londres à partir du 1er septembre 2014 ; livre en 2016 (Princeton Architectural Press aux États-Unis) ; les 104 cartes et les carnets acquis par le MoMA. Lupi a ensuite formulé l'humanisme des données (*Print*, 2016).
+- Giorgia Lupi et Stefanie Posavec, *Dear Data* : 52 semaines de cartes postales dessinées à la main avec les données de leur vie, envoyées entre New York et Londres à partir du 1er septembre 2014. Livre en 2016 (Princeton Architectural Press aux États-Unis). Les 104 cartes et les carnets acquis par le MoMA. Lupi a ensuite formulé l'humanisme des données (*Print*, 2016).
 - Ce que Florilège en retient : une vie qui pense laisse des formes qu'on peut montrer, en images, en vidéos, ou en donnant à parcourir un découpage de sa carte.
 
 ## Flora
 
-- Déesse romaine de la floraison des plantes (Britannica), aussi de la jeunesse ; Ovide, *Fastes* V.
+- Déesse romaine de la floraison des plantes (Britannica), aussi de la jeunesse. Ovide, *Fastes* V.
