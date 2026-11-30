@@ -24,6 +24,11 @@
   #page .date { position: absolute; left: 7%; top: 93%; color: rgba(255,255,255,0.75); }
   #page .lien { position: absolute; right: 5%; top: 4%; color: #fff; background: rgba(0,0,0,0.45);
     border-radius: 999px; padding: 0.3em 0.8em; text-decoration: none; pointer-events: auto; }
+  #saisie { position: fixed; left: 0; top: 0; display: none; pointer-events: none; border: 2px dashed #ffd678;
+    border-radius: 6px; box-shadow: 0 0 18px rgba(255,214,120,0.6); }
+  #consigne { position: fixed; left: 50%; top: calc(60px + env(safe-area-inset-top)); transform: translateX(-50%); width: max-content;
+    max-width: 86%; background: rgba(74,63,31,0.95); border: 1px solid #ffd678; padding: 8px 14px; border-radius: 10px;
+    font-size: 13px; text-align: center; display: none; pointer-events: none; }
   #mesures { position: fixed; left: 8px; top: calc(8px + env(safe-area-inset-top)); max-width: calc(100% - 16px);
     font: 12px/1.45 ui-monospace, monospace; background: rgba(13,15,20,0.78); border-radius: 8px;
     padding: 6px 9px; pointer-events: none; white-space: pre-wrap; }
@@ -47,11 +52,6 @@
   #choix-photos p { margin: 0 0 4px; font-size: 13px; color: #c9c6bd; }
   #choix-photos button { font: 600 15px system-ui, sans-serif; color: #e8e6df; background: #232733;
     border: 1px solid #3a4050; border-radius: 10px; padding: 12px; text-align: left; }
-  #page .importance { position: absolute; left: 4%; top: 3.5%; display: flex; align-items: center; gap: 6px;
-    background: rgba(0,0,0,0.5); border-radius: 999px; padding: 3px; pointer-events: auto; color: #fff; font-size: 13px; }
-  #page .importance span { padding: 0 4px; white-space: nowrap; }
-  #page .importance button { width: 36px; height: 36px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.4);
-    background: rgba(255,255,255,0.12); color: #fff; font: 600 20px system-ui, sans-serif; }
   #page.photo .legende { top: 85%; font-weight: 400; opacity: 0.8; }
   #erreur { position: fixed; inset: 20% 8% auto; background: #4a1f1f; padding: 14px; border-radius: 10px; display: none; }
 </style>
@@ -60,6 +60,8 @@
 <div id="scene"></div>
 <div id="reperes"></div>
 <div id="page"></div>
+<div id="saisie"></div>
+<div id="consigne"></div>
 <div id="mesures"></div>
 <button id="copier">Copier</button>
 <div id="aide">Un doigt pour glisser dans le temps, deux pour approcher ou éloigner. Touche une vignette pour y aller.</div>
@@ -84,6 +86,7 @@
   <button id="photos">Mes photos</button>
   <button id="tout">Tout voir</button>
   <button id="plisser">Temps droit</button>
+  <button id="hasard">Z au hasard</button>
   <button id="incliner">Incliner</button>
   <button id="parcours">Parcours</button>
   <button id="detail">Mesures</button>

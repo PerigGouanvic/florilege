@@ -156,7 +156,7 @@ export function peindreImage(ctx, img, x, y, w, h, orientation = 1) {
   ctx.restore();
 }
 
-export const stats = { petites: 0, grandes: 0, echecs: 0, msPetites: 0, msGrandes: 0, intégrées: 0 };
+export const stats = { petites: 0, moyennes: 0, grandes: 0, echecs: 0, msPetites: 0, msMoyennes: 0, msGrandes: 0, intégrées: 0 };
 
 // Petites images : { img, orientation } gardées dans un cache limité.
 const MAX_PETITES = 1200;
@@ -184,7 +184,8 @@ export function demanderPetite(s, prioritaire = true) {
 }
 export function viderFiles() {
   filePrioritaire.length = 0; fileFond.length = 0; teteFond = 0;
-  enCours.clear(); petites.clear(); grandes.clear();
+  enCours.clear(); petites.clear(); moyennes.vider(); grandes.vider();
+  for (const f of Object.values(files)) for (const t of f.attente.splice(0)) t.resoudre(null);
 }
 export const enAttente = () => filePrioritaire.length + (fileFond.length - teteFond) + actifs;
 
@@ -224,32 +225,85 @@ async function decoderPetite(s) {
   }
 }
 
-// Grandes images : quelques-unes seulement, décodées à la taille demandée.
-const grandes = new Map();   // lien → { img, largeur, promesse }
-const MAX_GRANDES = 10;
-export function grandeSiPrete(s, largeur) {
-  const g = grandes.get(s.lien);
-  return g && g.img && g.largeur >= largeur * 0.9 ? g.img : null;
+// ─── Images moyennes et grandes : une file, un seul décodage lourd à la fois ─
+// Décoder une photo de téléphone en entier occupe plusieurs dizaines de
+// mégaoctets avant réduction. Lancés par dizaines en parallèle, ces décodages
+// font déborder la mémoire. D'où :
+//  - les images moyennes (320 px de large), pour les images nettes de taille
+//    ordinaire, tirées de la vignette intégrée au fichier quand elle existe ;
+//  - les grandes, à la taille de l'écran, seulement pour ce qui l'occupe ;
+//  - une file où passent tous les décodages lourds, un à la fois, la demande
+//    la plus récente d'abord, les demandes trop anciennes abandonnées.
+// Deux files : la légère (petites images intégrées au fichier, trois à la fois)
+// et la lourde (photos entières, une à la fois). Dans chacune, la demande la
+// plus récente passe d'abord et les trop anciennes sont abandonnées.
+const files = {
+  legere: { attente: [], actifs: 0, max: 3, taille: 60 },
+  lourde: { attente: [], actifs: 0, max: 1, taille: 6 },
+};
+export const decodagesLourds = () => files.lourde.attente.length + files.lourde.actifs;
+
+function enfiler(s, largeur, hauteur, sorte) {
+  const f = sorte === 'moyenne' && s.vignette ? files.legere : files.lourde;
+  return new Promise(resoudre => {
+    f.attente.push({ s, largeur, hauteur, sorte, resoudre });
+    while (f.attente.length > f.taille) f.attente.shift().resoudre(null);   // trop ancienne : abandonnée
+    tourner(f);
+  });
 }
-export function demanderGrande(s, largeur, hauteur) {
-  const g = grandes.get(s.lien);
-  if (g && g.largeur >= largeur * 0.9) return g.promesse;
-  const promesse = (async () => {
-    const debut = performance.now();
-    try {
-      const opts = { resizeQuality: 'high' };
-      if (s.largeur && s.hauteur) {   // assez grande pour couvrir le rectangle (une seule dimension : les proportions restent)
-        const e = Math.max(largeur / s.largeur, hauteur / s.hauteur);
-        if (e < 1) opts.resizeWidth = Math.round(s.largeur * e * 1.34);   // marge si l'orientation est appliquée après
-      } else opts.resizeWidth = largeur * 2;
-      const img = await createImageBitmap(s.fichier, opts);
-      stats.grandes++; stats.msGrandes += performance.now() - debut;
-      const v = grandes.get(s.lien);
-      if (v && v.promesse === promesse) v.img = img;
-      return img;
-    } catch (_) { stats.echecs++; return null; }
-  })();
-  grandes.set(s.lien, { img: null, largeur, promesse });
-  if (grandes.size > MAX_GRANDES) grandes.delete(grandes.keys().next().value);
-  return promesse;
+async function tourner(f) {
+  if (f.actifs >= f.max || !f.attente.length) return;
+  f.actifs++;
+  const t = f.attente.pop();   // la plus récente d'abord
+  const debut = performance.now();
+  let img = null;
+  try {
+    if (t.sorte === 'moyenne' && t.s.vignette) {
+      const blob = t.s.fichier.slice(t.s.vignette[0], t.s.vignette[0] + t.s.vignette[1], 'image/jpeg');
+      try { img = await createImageBitmap(blob, { resizeWidth: 320, resizeQuality: 'medium', imageOrientation: 'none' }); img.tourner = t.s.orientation; }
+      catch (_) { img = null; }
+    }
+    if (!img) {
+      const opts = { resizeQuality: t.sorte === 'grande' ? 'high' : 'medium' };
+      if (t.s.largeur && t.s.hauteur) {   // une seule dimension : les proportions restent
+        const e = Math.max(t.largeur / t.s.largeur, t.hauteur / t.s.hauteur);
+        if (e < 1) opts.resizeWidth = Math.round(t.s.largeur * e * 1.34);
+      } else opts.resizeWidth = t.largeur * 2;
+      img = await createImageBitmap(t.s.fichier, opts);
+      img.tourner = 1;   // le navigateur l'a déjà redressée
+    }
+    if (t.sorte === 'grande') { stats.grandes++; stats.msGrandes += performance.now() - debut; }
+    else { stats.moyennes++; stats.msMoyennes += performance.now() - debut; }
+  } catch (_) { stats.echecs++; img = null; }
+  f.actifs--;
+  t.resoudre(img);
+  tourner(f);
 }
+
+function cache(max) {
+  const m = new Map();   // lien → { img, largeur, promesse }
+  return {
+    pret(s, largeur) { const v = m.get(s.lien); return v && v.img && v.largeur >= largeur * 0.9 ? v.img : null; },
+    demander(s, largeur, hauteur, sorte) {
+      const v = m.get(s.lien);
+      if (v && v.largeur >= largeur * 0.9) return v.promesse;
+      const entree = { img: null, largeur, promesse: null };
+      entree.promesse = enfiler(s, largeur, hauteur, sorte).then(img => {
+        if (img && m.get(s.lien) === entree) entree.img = img;
+        else if (!img && m.get(s.lien) === entree) m.delete(s.lien);   // abandonnée : on pourra redemander
+        return img;
+      });
+      m.set(s.lien, entree);
+      if (m.size > max) m.delete(m.keys().next().value);   // le ramasse-miettes libère l'image
+      return entree.promesse;
+    },
+    demandee: s => m.has(s.lien),
+    vider() { m.clear(); },
+  };
+}
+const moyennes = cache(90), grandes = cache(3);
+export const moyenneSiPrete = s => moyennes.pret(s, 320);
+export const moyenneDemandee = s => moyennes.demandee(s);
+export const demanderMoyenne = s => moyennes.demander(s, 320, 570, 'moyenne');
+export const grandeSiPrete = (s, largeur) => grandes.pret(s, largeur);
+export const demanderGrande = (s, largeur, hauteur) => grandes.demander(s, largeur, hauteur, 'grande');

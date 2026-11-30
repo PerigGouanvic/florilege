@@ -24,30 +24,27 @@ const params = new URLSearchParams(location.search);
 const JEU = params.get('jeu') || 'moyen';
 const UNITES_PAR_HEURE = 4;          // échelle de Y : réglage de vue, l'ordre seul est inviolable
 const L = 0.45, H = 0.8;             // taille d'une spica (vidéo verticale)
-const NETTES_MAX = 28;               // images nettes à la fois
+const NETTES_MAX = 50;               // images nettes à la fois
 const PLI_SEUIL = 21 * 86400e3;      // un vide plus long que trois semaines se plisse
 const PLI_GARDE = 1 * 86400e3;       // et n'occupe plus qu'un jour
 const HEURE = 3600e3;
 const FOV = 50;
 
-// ─── L'importance : la profondeur ────────────────────────────────────────
-// Chaque spica compte pour une durée. Par défaut, un instant (sa taille de
-// base, une douzaine de minutes de hauteur). Si elle compte pour une année,
-// elle est haute d'une année de la ligne du temps, centrée sur son moment,
-// et vient en avant (Z+) de ce qu'elle résume. Quand on s'approche au point
-// de la dépasser, elle se dissout comme une porte qu'on traverse, et derrière
-// on retrouve le détail des jours.
-const NIVEAUX = [
-  { nom: 'un instant', ms: 0 }, { nom: 'une heure', ms: 3600e3 }, { nom: 'un jour', ms: 86400e3 },
-  { nom: 'une semaine', ms: 7 * 86400e3 }, { nom: 'un mois', ms: 30.44 * 86400e3 },
-  { nom: 'une année', ms: 365.25 * 86400e3 }, { nom: 'une époque', ms: 10 * 365.25 * 86400e3 },
-];
-const AVANCEE = 0.05;   // de combien une spica vient en avant, en fraction de sa hauteur
-const echelleDe = niveau => Math.max(1, NIVEAUX[niveau].ms / 3600e3 * 4 / 0.8);   // 4 unités par heure, H = 0.8
-const CLE_NIVEAUX = 'florilege-epreuve-importance-v1';
-function lireNiveaux() { try { return JSON.parse(localStorage.getItem(CLE_NIVEAUX)) || {}; } catch (_) { return {}; } }
-function ecrireNiveaux(n) { try { localStorage.setItem(CLE_NIVEAUX, JSON.stringify(n)); } catch (_) { /* navigateur sans mémoire locale */ } }
-let importantes = [];   // indices des spicae qui comptent pour plus qu'un instant
+// ─── La profondeur (Z) ───────────────────────────────────────────────────
+// Z ne se calcule pas : c'est la charge qu'une chose a pour soi, réglée à
+// l'œil. Z+ rapproche la spica de l'œil et l'agrandit (comme dans Poietic,
+// la taille croît de façon exponentielle avec Z), si bien qu'une image très
+// chargée se lit même de très loin. Z− fait reculer et rapetisser ce qui
+// est détail. Plus grande que l'écran, une spica se dissout : on la traverse
+// comme une porte et l'on retrouve ce qu'il y a derrière.
+const PROF_MIN = -4, PROF_MAX = 8;
+const K_PROF = 0.45;         // taille × e^(0,45 · Z) : Z = 8 → ×37, Z = −4 → ×0,17
+const AVANCE = 1.2;          // de combien un cran de Z rapproche de l'œil (unités du monde)
+const echelleDe = p => Math.exp(K_PROF * p);
+const CLE_PROF = 'florilege-epreuve-profondeur-v1';
+function lireProfondeurs() { try { return JSON.parse(localStorage.getItem(CLE_PROF)) || {}; } catch (_) { return {}; } }
+function ecrireProfondeurs(n) { try { localStorage.setItem(CLE_PROF, JSON.stringify(n)); } catch (_) { /* navigateur sans mémoire locale */ } }
+let importantes = [];   // indices des spicae avancées (Z > 0), qui débordent de leur moment
 const TAN = Math.tan(THREE.MathUtils.degToRad(FOV / 2));
 
 // ─── Mesures ─────────────────────────────────────────────────────────────
@@ -175,15 +172,17 @@ function installer(spicae) {
   }
   for (const nt of nettes) { nt.i = -1; nt.maille.visible = false; }
   elPage.classList.remove('visible'); pageI = -1;
+  if (saisie >= 0) relacher();
+  hasard = false; { const b = document.getElementById('hasard'); b.classList.remove('actif'); b.textContent = 'Z au hasard'; }
   modeTemps = 'droit'; plisse = false; boutons.plisser.classList.remove('actif'); boutons.plisser.textContent = 'Temps droit';
   S = spicae.map(s => ({ ...s, inf: s.photo ? infosPhoto(s) : infos(s.lien) }));
   N = S.length;
   S.forEach((s, i) => { s.i = i; });
-  const gardes = lireNiveaux();
-  for (const sp of S) sp.niveau = gardes[sp.lien] || 0;
+  const gardes = lireProfondeurs();
+  for (const sp of S) { sp.prof = gardes[sp.lien] || 0; sp.reglee = sp.lien in gardes; }
   calculerPlis();
   poser();
-  appliquerNiveaux();
+  appliquerProfondeurs();
   construireListe();
   const ens = vueEnsemble();
   distMax = ens.dist * 1.6;
@@ -243,16 +242,14 @@ function poser() {
   for (let k = 0; k < N; k++) ys[k] = S[ordreY[k]].y;
 }
 
-// taille et avancée de chaque spica selon la durée pour laquelle elle compte
-function appliquerNiveaux() {
+// taille et place en Z de chaque spica selon sa profondeur
+function appliquerProfondeur(sp) {
+  sp.echelle = echelleDe(sp.prof);
+  sp.z = sp.zBase + sp.prof * AVANCE;
+}
+function appliquerProfondeurs() {
   importantes = [];
-  for (const sp of S) {
-    sp.echelle = sp.niveau && modeTemps !== 'droit'
-      ? Math.max(1, (yDe(sp.t - NIVEAUX[sp.niveau].ms / 2) - yDe(sp.t + NIVEAUX[sp.niveau].ms / 2)) / H)
-      : echelleDe(sp.niveau);
-    sp.z = sp.zBase + (sp.niveau ? AVANCEE * H * sp.echelle : 0);
-    if (sp.niveau) importantes.push(sp.i);
-  }
+  for (const sp of S) { appliquerProfondeur(sp); if (sp.prof > 0) importantes.push(sp.i); }
 }
 
 function reposer() {   // après le plissement : seul Y change, X et Z restent
@@ -483,6 +480,7 @@ function remplirPositions() {
     a[i * 3] = S[i].x; a[i * 3 + 1] = S[i].y - origine; a[i * 3 + 2] = S[i].z;
     aEchelle.array[i] = S[i].echelle;
   }
+  aPos.clearUpdateRanges(); aEchelle.clearUpdateRanges();   // tout le tampon, pas une tranche
   aPos.needsUpdate = true;
   aEchelle.needsUpdate = true;
 }
@@ -522,7 +520,7 @@ for (let k = 0; k < NETTES_MAX; k++) nettes.push(creerNette());
 const dateFr = new Intl.DateTimeFormat('fr-CA', { dateStyle: 'long', timeStyle: 'short' });
 const dateCourte = new Intl.DateTimeFormat('fr-CA', { dateStyle: 'long' });
 
-function peindreNette(n, i, largeur) {
+function peindreNette(n, i, largeur, garderAlpha = false) {
   const s = S[i];
   if (n.taille !== largeur) {
     n.canvas.width = largeur; n.canvas.height = Math.round(largeur * H / L);
@@ -536,16 +534,28 @@ function peindreNette(n, i, largeur) {
   const ctx = n.canvas.getContext('2d');
   const w = n.canvas.width, h = n.canvas.height;
   if (s.photo) {
-    // d'abord la petite image agrandie, puis la photo décodée à la bonne taille
-    peindrePhoto(ctx, w, h, s, photos.grandeSiPrete(s, w) ? { img: photos.grandeSiPrete(s, w), orientation: 1 } : photos.petiteSiPrete(s), { date: dateFr.format(s.t) });
-    if (!photos.grandeSiPrete(s, w)) photos.demanderGrande(s, w, h).then(img => {
+    // la meilleure image déjà décodée, puis mieux quand elle arrive : la moyenne
+    // (tirée de la vignette intégrée) pour les images nettes ordinaires, la
+    // photo entière seulement pour celles qui occupent une bonne part de l'écran
+    const source = () => {
+      const g = largeur >= 512 && photos.grandeSiPrete(s, w);
+      if (g) return { img: g, orientation: g.tourner || 1 };
+      const m = photos.moyenneSiPrete(s);
+      if (m) return { img: m, orientation: m.tourner || 1 };
+      return photos.petiteSiPrete(s);
+    };
+    const date = dateFr.format(s.t);
+    peindrePhoto(ctx, w, h, s, source(), { date });
+    const repeindre = img => {
       if (!img || n.i !== i || n.taille !== largeur) return;
-      peindrePhoto(ctx, w, h, s, { img, orientation: 1 }, { date: dateFr.format(s.t) });
+      peindrePhoto(ctx, w, h, s, source(), { date });
       n.tex.needsUpdate = true;
-    });
+    };
+    if (!photos.moyenneSiPrete(s)) photos.demanderMoyenne(s).then(repeindre);
+    if (largeur >= 512 && !photos.grandeSiPrete(s, w)) photos.demanderGrande(s, w, h).then(repeindre);
   } else dessiner(ctx, 0, 0, w, h, s.inf, { fundus: s.fundus, date: dateFr.format(s.t) });
   n.tex.needsUpdate = true;
-  n.i = i; n.alpha = 0;
+  n.i = i; if (!garderAlpha) n.alpha = 0;
   n.maille.position.set(s.x, s.y, s.z + 0.002);
   n.maille.scale.setScalar(s.echelle);
   n.maille.visible = true;
@@ -564,10 +574,7 @@ function remplirPage(i) {
     <canvas></canvas>
     <div class="legende"></div>
     <div class="date"></div>
-    <a class="lien" target="_blank" rel="noopener">lien</a>
-    <div class="importance"><button data-d="-1" aria-label="compte moins">−</button><span></span><button data-d="1" aria-label="compte plus">+</button></div>`;
-  elPage.querySelector('.importance span').textContent = `compte pour ${NIVEAUX[s.niveau].nom}`;
-  for (const b of elPage.querySelectorAll('.importance button')) b.addEventListener('click', () => changerNiveau(i, +b.dataset.d));
+    <a class="lien" target="_blank" rel="noopener">lien</a>`;
   elPage.querySelector('.legende').textContent = s.inf.legende;
   elPage.querySelector('.date').textContent = dateFr.format(s.t);
   elPage.classList.toggle('photo', !!s.photo);
@@ -591,10 +598,10 @@ function placerPage(r) {   // r : rectangle à l'écran, en pixels CSS
     const s = S[pageI], i = pageI;
     if (s.photo) {
       const ctx = c.getContext('2d'), w = c.width, h = c.height;
-      const g = photos.grandeSiPrete(s, w);
-      peindrePhoto(ctx, w, h, s, g ? { img: g, orientation: 1 } : photos.petiteSiPrete(s));
+      const g = photos.grandeSiPrete(s, w), m = photos.moyenneSiPrete(s);
+      peindrePhoto(ctx, w, h, s, g ? { img: g, orientation: g.tourner || 1 } : m ? { img: m, orientation: m.tourner || 1 } : photos.petiteSiPrete(s));
       if (!g) photos.demanderGrande(s, w, h).then(img => {
-        if (img && pageI === i && c.width === w) peindrePhoto(ctx, w, h, s, { img, orientation: 1 });
+        if (img && pageI === i && c.width === w) peindrePhoto(ctx, w, h, s, { img, orientation: img.tourner || 1 });
       });
     } else dessiner(c.getContext('2d'), 0, 0, c.width, c.height, s.inf, { texte: false, bandeau: true, fundus: s.fundus });
     pageTaille = String(l);
@@ -685,7 +692,10 @@ function dessinerReperes(yBas, yHaut, pxu) {
   }
   // les repères de temps, au pas qui laisse de la place aux étiquettes
   const tHaut = Math.max(tDe(yHaut), tMaintenant - 150 * 365.25 * 86400e3), tBas = tDe(Math.max(yBas, -200));
-  const msParPx = HEURE / UNITES_PAR_HEURE / pxu;
+  // le pas des repères suit l'échelle réellement affichée au milieu de l'écran
+  // (en temps plissé ou au rythme, une heure n'a pas partout la même hauteur)
+  const demiPas = 60 / pxu;
+  const msParPx = Math.max(1, (tDe(vue.y - demiPas) - tDe(vue.y + demiPas)) / 120);
   const p = PAS_TEMPS.find(q => q.ms / msParPx >= 46) || PAS_TEMPS[PAS_TEMPS.length - 1];
   let d = arrondir(tHaut, p), dernierY = -1e9, compte = 0;
   while (d.getTime() <= tBas && compte < 400) {
@@ -792,14 +802,67 @@ function zoomerAutour(px, py, facteur) {
   placerCamera();
 }
 
+// ─── Saisir une spica pour régler sa profondeur ──────────────────────────
+// Un appui long la saisit. Tant qu'elle est saisie, écarter deux doigts la
+// fait avancer (Z+), les rapprocher la fait reculer (Z−) : le même geste que
+// pour approcher la caméra, mais c'est l'objet qui se déplace en profondeur.
+// Toucher l'écran une fois la relâche.
+let saisie = -1, appuiLong = null;
+const elSaisie = document.getElementById('saisie');
+const elConsigne = document.getElementById('consigne');
+function saisir(i) {
+  saisie = i;
+  if (navigator.vibrate) navigator.vibrate(18);
+  elConsigne.textContent = 'Écarte deux doigts pour avancer cette image, rapproche-les pour la reculer. Touche l\'écran pour la relâcher.';
+  elConsigne.style.display = 'block';
+}
+function relacher() {
+  saisie = -1;
+  elSaisie.style.display = 'none';
+  elConsigne.style.display = 'none';
+  garderProfondeurs();
+}
+function rectEcran(i) {   // rectangle d'une spica à l'écran, en pixels CSS
+  const sp = S[i];
+  projete.set(sp.x * ex, sp.y, sp.z).applyMatrix4(camera.matrixWorldInverse);
+  if (projete.z >= 0) return null;
+  const hpx = H * sp.echelle * camera.projectionMatrix.elements[5] * 0.5 * innerHeight / -projete.z;
+  const e = versEcran(sp.x * ex, sp.y, sp.z);
+  return { x: e.x - hpx * L / H / 2, y: e.y - hpx / 2, w: hpx * L / H, h: hpx };
+}
+function suivreSaisie() {
+  if (saisie < 0) return;
+  const r = rectEcran(saisie);
+  if (!r) { elSaisie.style.display = 'none'; return; }
+  elSaisie.style.display = 'block';
+  elSaisie.style.transform = `translate(${r.x - 4}px, ${r.y - 4}px)`;
+  elSaisie.style.width = r.w + 8 + 'px'; elSaisie.style.height = r.h + 8 + 'px';
+}
+function sousLeDoigt(px, py) {
+  let meilleur = -1, taille = 0;
+  for (let k = 0; k < visibles.n; k++) {
+    const r = visibles.rects[k];
+    if (r.h > innerHeight * 1.3) continue;
+    if (px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h && r.h > taille) { taille = r.h; meilleur = visibles.i[k]; }
+  }
+  return meilleur >= 0 ? meilleur : plusProche(px, py, 44);
+}
+
 el.addEventListener('pointerdown', e => {
   el.setPointerCapture(e.pointerId);
   doigts.set(e.pointerId, { x: e.clientX, y: e.clientY });
   arreterParcours();
   if (vol && vol.fin) vol.fin();
   vol = null; vitesse.x = vitesse.y = 0;
-  if (doigts.size === 1) geste = { debut: performance.now(), x: e.clientX, y: e.clientY, bouge: 0, dernier: performance.now() };
-  else geste = null;
+  clearTimeout(appuiLong);
+  if (doigts.size === 1) {
+    geste = { debut: performance.now(), x: e.clientX, y: e.clientY, bouge: 0, dernier: performance.now() };
+    if (saisie < 0 && N) appuiLong = setTimeout(() => {
+      if (!geste || geste.bouge > 10 || doigts.size !== 1) return;
+      const i = sousLeDoigt(geste.x, geste.y);
+      if (i >= 0) { saisir(i); geste = null; }
+    }, 450);
+  } else geste = null;
   cacherAide();
 });
 el.addEventListener('pointermove', e => {
@@ -817,6 +880,14 @@ el.addEventListener('pointermove', e => {
     if (geste) { geste.bouge += Math.hypot(e.clientX - d.x, e.clientY - d.y); geste.dernier = maintenant; }
     d.x = e.clientX; d.y = e.clientY;
     placerCamera();
+  } else if (doigts.size === 2 && saisie >= 0) {
+    // la spica saisie avance ou recule ; la caméra ne bouge pas
+    const [p, q] = [...doigts.values()];
+    const l0 = Math.hypot(p.x - q.x, p.y - q.y);
+    d.x = e.clientX; d.y = e.clientY;
+    const l1 = Math.hypot(p.x - q.x, p.y - q.y);
+    // l'image suit les doigts : doigts deux fois plus écartés, image deux fois plus grande
+    if (l0 > 0 && l1 > 0) reglerProfondeur(saisie, S[saisie].prof + Math.log(l1 / l0) / K_PROF);
   } else if (doigts.size === 2) {
     const [p, q] = [...doigts.values()];
     const m0 = { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 }, l0 = Math.hypot(p.x - q.x, p.y - q.y);
@@ -833,12 +904,14 @@ el.addEventListener('pointermove', e => {
 function finDoigt(e) {
   if (!doigts.has(e.pointerId)) return;
   doigts.delete(e.pointerId);
+  clearTimeout(appuiLong);
   if (geste && doigts.size === 0) {
     const duree = performance.now() - geste.debut;
-    if (geste.bouge < 10 && duree < 350) toucher(geste.x, geste.y);
+    if (geste.bouge < 10 && duree < 350) { if (saisie >= 0) relacher(); else toucher(geste.x, geste.y); }
     if (performance.now() - geste.dernier > 80) vitesse.x = vitesse.y = 0;
   }
   if (doigts.size > 0) { vitesse.x = vitesse.y = 0; geste = null; }
+  if (doigts.size === 0 && saisie >= 0) garderProfondeurs();
 }
 el.addEventListener('pointerup', finDoigt);
 el.addEventListener('pointercancel', finDoigt);
@@ -852,25 +925,45 @@ function cadrerSpica(i, part = 0.8) {
   return { x: s.x, y: s.y, z: s.z, dist: (H * s.echelle / part) / (2 * TAN), incl: 0 };
 }
 
-// Changer la durée pour laquelle une spica compte : elle grandit ou rapetisse
-// sur place, et la caméra la recadre pour qu'on la voie le faire.
-function changerNiveau(i, d) {
-  const s = S[i];
-  const niveau = Math.min(NIVEAUX.length - 1, Math.max(0, s.niveau + d));
-  if (niveau === s.niveau) return;
-  arreterParcours();
-  s.niveau = niveau;
-  const gardes = lireNiveaux();
-  if (niveau) gardes[s.lien] = niveau; else delete gardes[s.lien];
-  ecrireNiveaux(gardes);
-  appliquerNiveaux();
-  aEchelle.array[i] = s.echelle; aEchelle.needsUpdate = true;
-  aPos.array[i * 3 + 2] = s.z; aPos.needsUpdate = true;
-  for (const nt of nettes) if (nt.i === i) { nt.i = -1; nt.maille.visible = false; }
-  elPage.classList.remove('visible'); pageI = -1;
+// Régler la profondeur d'une spica : elle avance ou recule sur place, à vue.
+function reglerProfondeur(i, prof, garder = true) {
+  const sp = S[i];
+  sp.prof = Math.min(PROF_MAX, Math.max(PROF_MIN, prof));
+  appliquerProfondeur(sp);
+  const estImportante = importantes.includes(i);
+  if (sp.prof > 0 && !estImportante) importantes.push(i);
+  if (sp.prof <= 0 && estImportante) importantes = importantes.filter(k => k !== i);
+  aEchelle.array[i] = sp.echelle;
+  aEchelle.clearUpdateRanges(); aEchelle.addUpdateRange(i, 1); aEchelle.needsUpdate = true;
+  aPos.array[i * 3 + 2] = sp.z;
+  aPos.clearUpdateRanges(); aPos.addUpdateRange(i * 3, 3); aPos.needsUpdate = true;
+  if (garder) { sp.reglee = true; aGarder = true; }
   derniereVue = '';
-  volerVers(cadrerSpica(i), 1400);
 }
+let aGarder = false;
+function garderProfondeurs() {
+  if (!aGarder) return;
+  aGarder = false;
+  const gardes = lireProfondeurs();
+  for (const sp of S) if (sp.reglee) { if (sp.prof) gardes[sp.lien] = +sp.prof.toFixed(3); else delete gardes[sp.lien]; }
+  ecrireProfondeurs(gardes);
+}
+
+// Pour l'essai : des profondeurs tirées au hasard, sur une plage continue.
+// Environ une spica sur cinq avancée (quelques-unes très en avant), une sur
+// six repoussée, les autres à zéro. Celles qu'on a réglées soi-même restent.
+function profondeursAuHasard(actif) {
+  for (const sp of S) {
+    if (sp.reglee) continue;
+    const r = Math.random(), u = Math.random();
+    sp.prof = !actif ? 0 : r < 0.2 ? 6 * u * u : r < 0.36 ? PROF_MIN * u : 0;   // au plus ×15 au hasard
+  }
+  appliquerProfondeurs();
+  remplirPositions();
+  for (const nt of nettes) { nt.i = -1; nt.maille.visible = false; }
+  derniereVue = '';
+}
+
 function toucher(px, py) {
   // la spica sous le doigt, la plus proche de l'œil si plusieurs
   let meilleur = -1, taille = 0;
@@ -958,7 +1051,7 @@ function balayer(maintenant) {
   // la plus petite spica qu'on prendra la peine de peindre d'après son image
   if (!(H * pxu * 3 < 1.2 && vue.incl < 0.01)) {
     const k0 = chercher(yBas), k1 = chercher(yHaut);
-    for (let k = k0; k < k1; k++) { const i = ordreY[k]; if (!S[i].niveau) examiner(i); }
+    for (let k = k0; k < k1; k++) { const i = ordreY[k]; if (!(S[i].prof > 0)) examiner(i); }
   } else mesures.enEcran += compterEntre(yBas, yHaut);
   visibles.n = n;
 }
@@ -1035,6 +1128,12 @@ function servirNettes(maintenant, dt) {
   let compte = 0;
   for (const nt of nettes) {
     if (nt.i < 0) continue;
+    // une photo restée sur sa petite image (demande abandonnée) : on redemande
+    const sp = S[nt.i];
+    if (sp.photo && !photos.moyenneSiPrete(sp) && !photos.moyenneDemandee(sp)) {
+      const i = nt.i, taille = nt.taille;
+      photos.demanderMoyenne(sp).then(img => { if (img && nt.i === i && nt.taille === taille) peindreNette(nt, i, taille, true); });
+    }
     nt.alpha = Math.min(1, nt.alpha + dt / 0.22);
     const hd = (hauteurs.get(nt.i) || 0) * DPR, he = innerHeight * DPR;
     const porte = 1 - Math.min(1, Math.max(0, (hd - 1.3 * he) / (1.7 * he)));
@@ -1173,6 +1272,7 @@ function boucle(maintenant) {
     }
   }
   if (maille) maille.material.uniforms.uTemps.value = secondes;
+  suivreSaisie();
   renderer.render(scene, camera);
 
   if (premiere && N) { premiere = false; mesures.chargement.premiereImage = performance.now() - t0Jeu; }
@@ -1205,7 +1305,7 @@ function afficherMesures() {
   if (mesures.photos) {
     const ph = mesures.photos, st = photos.stats;
     txt += `photos ${f0(ph.n)} lues en ${f1(ph.lecture / 1000)} s · (${ph.choix} choix) · dates : EXIF ${f0(ph.sources.exif)}, nom ${f0(ph.sources.nom)}, jour ${f0(ph.sources.jour)}, fichier ${f0(ph.sources.fichier)}\n`;
-    txt += `décodées : petites ${f0(st.petites)} (intégrées ${f0(st.intégrées)}, ${f1(st.petites ? st.msPetites / st.petites : 0)} ms) · grandes ${f0(st.grandes)} (${f0(st.grandes ? st.msGrandes / st.grandes : 0)} ms) · échecs ${f0(st.echecs)} · en attente ${f0(photos.enAttente())}\n`;
+    txt += `décodées : petites ${f0(st.petites)} (intégrées ${f0(st.intégrées)}, ${f1(st.petites ? st.msPetites / st.petites : 0)} ms) · moyennes ${f0(st.moyennes)} (${f0(st.moyennes ? st.msMoyennes / st.moyennes : 0)} ms) · grandes ${f0(st.grandes)} (${f0(st.grandes ? st.msGrandes / st.grandes : 0)} ms) · échecs ${f0(st.echecs)} · en attente ${f0(photos.enAttente())} + ${f0(photos.decodagesLourds())} lourds\n`;
     txt += `pose ${f1(ch.pose / 1000)} s · première image ${f1((ch.premiereImage || 0) / 1000)} s\n`;
   } else
   txt += `chargement : ${f1(ch.mo)} Mo en ${f1(ch.telechargement / 1000)} s · lecture ${f1(ch.lecture / 1000)} s · pose ${f1(ch.pose / 1000)} s · première image ${f1((ch.premiereImage || 0) / 1000)} s\n`;
@@ -1237,7 +1337,7 @@ boutons.plisser.addEventListener('click', () => {
   boutons.plisser.textContent = { droit: 'Temps droit', plisse: 'Temps plissé', rythme: 'Temps au rythme' }[modeTemps];
   boutons.plisser.classList.toggle('actif', modeTemps !== 'droit');
   // Y change, et avec lui l'arrangement en couloirs : on repose tout
-  poser(); appliquerNiveaux();
+  poser(); appliquerProfondeurs();
   vue.y = yDe(tCentre);
   const ens = vueEnsemble();
   distMax = ens.dist * 1.6;
@@ -1253,6 +1353,13 @@ boutons.incliner.addEventListener('click', () => {
   volerVers({ x: vue.x, y: vue.y, dist: vue.dist, incl: INCLINAISONS[k] }, 900);
 });
 boutons.parcours.addEventListener('click', parcours);
+let hasard = false;
+document.getElementById('hasard').addEventListener('click', e => {
+  hasard = !hasard;
+  profondeursAuHasard(hasard);
+  e.currentTarget.classList.toggle('actif', hasard);
+  e.currentTarget.textContent = hasard ? 'Z à zéro' : 'Z au hasard';
+});
 
 // ─── Mes photos : lues sur place, rien n'est envoyé ──────────────────────
 const elChoix = document.getElementById('choix-photos');
@@ -1307,7 +1414,8 @@ boutons.detail.addEventListener('click', () => {
 
 // pour les essais automatiques : aller à une spica, changer son importance
 window.__essai = {
-  allerA: i => volerVers(cadrerSpica(i), 600), changerNiveau, n: () => N,
+  allerA: i => volerVers(cadrerSpica(i), 600), reglerProfondeur, profondeursAuHasard, garderProfondeurs, n: () => N,
+  profondeur: i => S[i].prof, gardees: () => lireProfondeurs(),
   procheDe: t => { let m = 0, e = Infinity; for (let i = 0; i < N; i++) { const d = Math.abs(S[i].t - t); if (d < e) { e = d; m = i; } } return m; },
 };
 
