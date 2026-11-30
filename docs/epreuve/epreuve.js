@@ -15,7 +15,7 @@
 // Les mesures s'affichent dans l'interface, jamais dans une console.
 
 import * as THREE from './lib/three.module.min.js';
-import { importerExportTikTok, lireFichierExport, sonderOEmbed, GESTES } from './importeur-tiktok.js?v=3';
+import { importerExportTikTok, lireFichierExport, sonderOEmbed, GESTES } from './importeur-tiktok.js?v=4';
 import { infos, dessiner, THEMES, hacher } from './vignettes.js';
 import * as photos from './photos.js';
 
@@ -1414,17 +1414,33 @@ const elImport = document.getElementById('import');
 // Le fichier .zip tel que TikTok l'envoie, ou le .json qu'il contient.
 const elExport = document.getElementById('f-export');
 // Chaque étape s'affiche, pour voir sur le téléphone où ça s'arrête.
-const VERSION_EXPORT = 3;
+const VERSION_EXPORT = 4;
+// Android ferme parfois l'onglet pendant le choix du fichier pour libérer de
+// la mémoire, puis le recharge à vide : on note l'ouverture du sélecteur pour
+// le reconnaître au rechargement.
+const CLE_CHOIX = 'florilege-choix-export';
+try {
+  const ouvert = +sessionStorage.getItem(CLE_CHOIX);
+  sessionStorage.removeItem(CLE_CHOIX);
+  if (ouvert && Date.now() - ouvert < 10 * 60e3) {
+    elImport.textContent = `La page a été rechargée pendant le choix du fichier (v${VERSION_EXPORT}) : le téléphone l'a fermée en route.`;
+    elImport.style.display = 'block';
+    setTimeout(() => { elImport.style.display = 'none'; }, 15000);
+  }
+} catch (_) { /* stockage indisponible */ }
 document.getElementById('export').addEventListener('click', () => {
   elImport.textContent = `Choisis l'archive de TikTok… (v${VERSION_EXPORT})`; elImport.style.display = 'block';
+  try { sessionStorage.setItem(CLE_CHOIX, String(Date.now())); } catch (_) {}
   elExport.click();
 });
 elExport.addEventListener('cancel', () => {
+  try { sessionStorage.removeItem(CLE_CHOIX); } catch (_) {}
   elImport.textContent = 'Aucun fichier reçu.';
   setTimeout(() => { elImport.style.display = 'none'; }, 4000);
 });
 let exportEnCours = false;
 async function surExport() {
+  try { sessionStorage.removeItem(CLE_CHOIX); } catch (_) {}
   const fichier = elExport.files[0];
   if (exportEnCours || !fichier) return;
   exportEnCours = true;
