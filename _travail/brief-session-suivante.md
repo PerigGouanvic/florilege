@@ -51,6 +51,14 @@ Demander à Perig l'accès en écriture au dépôt `florilege` dès l'ouverture 
 - **IA** : Florilège utilise une IA (Flora est essentielle). Quelqu'un doit pouvoir se servir d'une IA locale, sur le téléphone (Gemma par exemple, Gemma 4 tourne sur Android depuis avril 2026), et cela ira en s'améliorant. Conséquence technique : un harnais extrêmement robuste pour les IA moins fortes.
 - **Partager une carte** : en plus des images et vidéos, partager un découpage d'une carte plus grande, qu'on ouvre d'un simple lien. Pose le problème de l'hébergement (à résoudre, compatible avec « local et privé »).
 
+## Décisions du 29 nov., 21h30-22h40 (à reprendre dans la note de passation)
+
+- Le mot : « note de passation » plutôt que « brief ».
+- Fiches : faire celles qui sont prêtes, avec le mécanisme de physiological-rights.org (fiches qui glissent depuis le bas de l'écran). Un README GitHub n'exécute pas de code : il faut une page web (GitHub Pages).
+- README : le texte entier, les fiches en notes à la fin, et un lien vers la page où elles glissent.
+- Première tâche de la session de code : l'épreuve de charge, avant toute autre fonction. Faux export TikTok au format exact du vrai, lu par le même importeur. Le jeu fictif mêle des périodes très denses (une soirée de deux cents ❤️, une semaine de plusieurs milliers) pour tester des milliers d'objets dans une même vue, et l'étendue d'une vie, plus clairsemée, pour la vue de très loin et le temps plissé.
+- Technique 3D : un seul objet par panneau, peint différemment selon la distance (petite image de loin, envoyée à la carte graphique avec toutes les autres en une seule liste et une planche d'images commune ; image plus nette en s'approchant, à la même place ; page vivante tout près, alignée au pixel). C'est le principe déjà posé dans poietic (inventaire, élément 66) ; ce qui change, c'est l'envoi groupé à la carte graphique. Transition douce à condition de charger à l'avance dans la direction du mouvement et de fondre une image dans l'autre. WebGPU (mode de compatibilité) est livré dans Chrome 146, y compris dans la WebView ; three.js sait l'utiliser, avec WebGL en repli.
+
 ## Règles d'écriture apprises pendant la session
 
 - Partir du besoin et de l'usage, le nom vient ensuite comme une convention, sans phrase qui justifie le nom.
