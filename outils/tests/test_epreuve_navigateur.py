@@ -12,6 +12,9 @@ Usage : python3 outils/tests/test_epreuve_navigateur.py [chemin de Chrome]
 
 import asyncio
 import functools
+import glob
+import subprocess
+import tempfile
 import http.server
 import sys
 import threading
@@ -61,6 +64,39 @@ async def essai(port):
           f"{m['tuilesCompte']} vignettes peintes, jusqu'à {nettes_max} images nettes")
 
 
+async def essai_photos(port):
+    """Des photos fabriquées, choisies comme sur le téléphone, lues sur place."""
+    with tempfile.TemporaryDirectory() as dossier:
+        subprocess.run([sys.executable, str(Path(__file__).parent / "fabriquer_photos.py"), "60", dossier], check=True,
+                       stdout=subprocess.DEVNULL)
+        fichiers = sorted(glob.glob(dossier + "/*.jpg"))
+        async with async_playwright() as p:
+            b = await p.chromium.launch(executable_path=CHROME, args=[
+                "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
+            pg = await b.new_page(viewport={"width": 412, "height": 860}, device_scale_factor=2, has_touch=True)
+            erreurs = []
+            pg.on("pageerror", lambda e: erreurs.append(str(e)))
+            await pg.goto(f"http://127.0.0.1:{port}/epreuve/?jeu=petit")
+            await pg.wait_for_timeout(2000)
+            await pg.set_input_files("#f-photos", fichiers)
+            for _ in range(40):
+                await pg.wait_for_timeout(500)
+                m = await pg.evaluate("window.__mesures")
+                if m and m.get("photos") and m["photos"]["n"] == 60:
+                    break
+            await pg.click("#parcours")
+            await pg.wait_for_timeout(16000)
+            m = await pg.evaluate("window.__mesures")
+            decodees = await pg.evaluate("document.getElementById('mesures').textContent")
+            await b.close()
+    assert not erreurs, erreurs
+    assert m["photos"]["n"] == 60, m["photos"]
+    assert m["photos"]["sources"]["exif"] == 60, m["photos"]["sources"]
+    assert "petites 60" in decodees, decodees
+    print(f"photos : 60 lues, dates EXIF, petites images décodées, {m['tuilesCompte']} posées dans les planches")
+
+
 if __name__ == "__main__":
     s = servir()
     asyncio.run(essai(s.server_address[1]))
+    asyncio.run(essai_photos(s.server_address[1]))

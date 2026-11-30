@@ -16,7 +16,8 @@
 
 import * as THREE from './lib/three.module.min.js';
 import { importerExportTikTok } from './importeur-tiktok.js';
-import { infos, dessiner, THEMES } from './vignettes.js';
+import { infos, dessiner, THEMES, hacher } from './vignettes.js';
+import * as photos from './photos.js';
 
 // ─── Réglages ────────────────────────────────────────────────────────────
 const params = new URLSearchParams(location.search);
@@ -120,12 +121,40 @@ async function charger() {
   mesures.chargement.lecture = performance.now() - t;
   mesures.ignorees = ignorees;
 
-  t = performance.now();
-  S = spicae.map(s => ({ ...s, inf: infos(s.lien) }));
+  return spicae;
+}
+
+// Ce qui tient lieu d'oEmbed pour une photo : son nom, et une couleur d'attente
+// jusqu'à ce que sa petite image soit décodée.
+function infosPhoto(s) {
+  return { h: hacher(s.lien), h2: hacher(s.lien + '#'), theme: { nom: 'photo' }, legende: s.nom, moyenne: [0.3, 0.31, 0.34] };
+}
+
+// Pose un jeu de spicae dans l'espace, à la place du précédent.
+function installer(spicae) {
+  const t = performance.now();
+  if (maille) { scene.remove(maille); geo.dispose(); maille.material.dispose(); maille = null; }
+  for (const pl of planches) {
+    pl.occupant.fill(-1); pl.vueA.fill(0); pl.libres.length = 0;
+    for (let c = pl.cases - 1; c >= 0; c--) pl.libres.push(c);
+  }
+  for (const nt of nettes) { nt.i = -1; nt.maille.visible = false; }
+  elPage.classList.remove('visible'); pageI = -1;
+  plisse = false; boutons.plisser.classList.remove('actif');
+  S = spicae.map(s => ({ ...s, inf: s.photo ? infosPhoto(s) : infos(s.lien) }));
   N = S.length;
+  S.forEach((s, i) => { s.i = i; });
   calculerPlis();
   poser();
+  construireListe();
+  const ens = vueEnsemble();
+  distMax = ens.dist * 1.6;
+  Object.assign(vue, ens);
+  vol = null; vitesse.x = vitesse.y = 0;
+  remplirPositions();
+  derniereVue = '';
   mesures.chargement.pose = performance.now() - t;
+  mesures.chargement.premiereImage = undefined; premiere = true; t0Jeu = performance.now();
 }
 
 function calculerPlis() {
@@ -155,17 +184,18 @@ function poser() {
   for (const i of parTemps) {
     const s = S[i];
     s.y = yDe(s.t);
-    const th = indiceTheme.get(s.inf.theme.nom);
+    const th = indiceTheme.get(s.inf.theme.nom);              // les photos n'ont pas de thème : au milieu
+    const centre = th === undefined ? MILIEU : centres[th];
     let choisi = -1, meilleur = -Infinity;
     for (let k = 0; k < COULOIRS * 2; k++) {
-      const c = centres[th] + (k % 2 ? (k + 1) / 2 : -k / 2);    // du centre vers les bords
+      const c = centre + (k % 2 ? (k + 1) / 2 : -k / 2);    // du centre vers les bords
       if (c < 0 || c >= COULOIRS) continue;
       if (s.y + ESPACE / 2 <= bas[c]) { choisi = c; break; }
       if (bas[c] > meilleur) { meilleur = bas[c]; choisi = c; }
     }
     bas[choisi] = s.y - ESPACE / 2;
     s.x = (choisi - MILIEU) * PAS;
-    s.z = -(th % 3) * 1.5;
+    s.z = th === undefined ? 0 : -(th % 3) * 1.5;
     if (s.x < xMin) xMin = s.x; if (s.x > xMax) xMax = s.x;
   }
   X_GAUCHE = Math.min(-8, xMin - 2); X_DROITE = Math.max(8, xMax + 2);
@@ -230,13 +260,22 @@ function liberer(pl) {
   }
 }
 
+// Rend true si la petite image est posée, false si la planche est pleine,
+// null si elle attend son décodage (photo).
 function peindreTuile(pl, i, maintenant) {
+  const s = S[i];
+  let v = null;
+  if (s.photo) {
+    v = photos.petiteSiPrete(s);
+    if (!v) { photos.demanderPetite(s); return null; }
+  }
   if (pl.libres.length === 0) liberer(pl);
   if (pl.libres.length === 0) return false;
   const c = pl.libres.pop();
-  const s = S[i];
-  dessiner(pl.ctx, 0, 0, pl.tl, pl.th, s.inf, { texte: false, fundus: s.fundus });
+  if (s.photo) peindrePhoto(pl.ctx, pl.tl, pl.th, s, v);
+  else dessiner(pl.ctx, 0, 0, pl.tl, pl.th, s.inf, { texte: false, fundus: s.fundus });
   const img = pl.ctx.getImageData(0, 0, pl.tl, pl.th);
+  if (s.photo && pl === petite) poserCouleur(i, img.data);
   pl.tuile.image.data = new Uint8Array(img.data.buffer);
   posCase.set((c % pl.cols) * pl.tl, Math.floor(c / pl.cols) * pl.th);
   // three.js croit la planche déjà liée à l'unité 0 et n'y revient pas si une
@@ -249,6 +288,51 @@ function peindreTuile(pl, i, maintenant) {
 }
 
 let geo, aPos, aCouleur, maille;
+
+// Une photo, recadrée pour remplir le rectangle ; en grand, la date en bas.
+function peindrePhoto(ctx, w, h, s, v, { date = '' } = {}) {
+  ctx.fillStyle = '#2a2c33';
+  ctx.fillRect(0, 0, w, h);
+  if (v && v.img) photos.peindreImage(ctx, v.img, 0, 0, w, h, v.orientation);
+  else if (v && v.echec && w >= 120) {
+    ctx.fillStyle = '#aaa'; ctx.font = `${Math.round(w * 0.06)}px system-ui, sans-serif`;
+    ctx.fillText('illisible ici', w * 0.07, h * 0.45);
+  }
+  if (date) {
+    const g = ctx.createLinearGradient(0, h * 0.8, 0, h);
+    g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.6)');
+    ctx.fillStyle = g; ctx.fillRect(0, h * 0.8, w, h * 0.2);
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    ctx.font = `400 ${Math.round(w * 0.06)}px system-ui, sans-serif`;
+    ctx.textBaseline = 'top';
+    ctx.fillText(date, w * 0.07, h * 0.93);
+  }
+  if (s.fundus) {
+    ctx.strokeStyle = 'rgba(255,214,120,0.95)';
+    ctx.lineWidth = Math.max(1, w * 0.025);
+    ctx.strokeRect(ctx.lineWidth / 2, ctx.lineWidth / 2, w - ctx.lineWidth, h - ctx.lineWidth);
+  }
+}
+
+// La couleur qu'on voit de loin : la moyenne de la petite image.
+let coulMin = Infinity, coulMax = -1;
+const coul = new THREE.Color();
+function poserCouleur(i, data) {
+  let r = 0, g = 0, b = 0, n = 0;
+  for (let k = 0; k < data.length; k += 16) { r += data[k]; g += data[k + 1]; b += data[k + 2]; n++; }
+  coul.setRGB(r / n / 255, g / n / 255, b / n / 255, THREE.SRGBColorSpace);
+  aCouleur.array[i * 3] = coul.r; aCouleur.array[i * 3 + 1] = coul.g; aCouleur.array[i * 3 + 2] = coul.b;
+  if (i < coulMin) coulMin = i; if (i > coulMax) coulMax = i;
+}
+const toile4 = document.createElement('canvas');
+toile4.width = 8; toile4.height = 14;
+const ctx4 = toile4.getContext('2d', { willReadFrequently: true });
+// chaque photo décodée donne sa couleur, même si elle n'est pas (encore) à l'écran
+photos.quandPrete((s, v) => {
+  if (!maille || S[s.i] !== s || v.echec) return;
+  photos.peindreImage(ctx4, v.img, 0, 0, 8, 14, v.orientation);
+  poserCouleur(s.i, ctx4.getImageData(0, 0, 8, 14).data);
+});
 
 function construireListe() {
   geo = new THREE.InstancedBufferGeometry();
@@ -342,6 +426,12 @@ function remplirPositions() {
 }
 
 function envoyerModifs() {
+  if (coulMax >= 0) {
+    aCouleur.clearUpdateRanges();
+    aCouleur.addUpdateRange(coulMin * 3, (coulMax - coulMin + 1) * 3);
+    aCouleur.needsUpdate = true;
+    coulMin = Infinity; coulMax = -1;
+  }
   if (modifMax < 0) return;
   for (const pl of planches) for (const at of [pl.aCase, pl.aPret]) {
     at.clearUpdateRanges();
@@ -381,7 +471,16 @@ function peindreNette(n, i, largeur) {
     n.taille = largeur;
   }
   const ctx = n.canvas.getContext('2d');
-  dessiner(ctx, 0, 0, n.canvas.width, n.canvas.height, s.inf, { fundus: s.fundus, date: dateFr.format(s.t) });
+  const w = n.canvas.width, h = n.canvas.height;
+  if (s.photo) {
+    // d'abord la petite image agrandie, puis la photo décodée à la bonne taille
+    peindrePhoto(ctx, w, h, s, photos.grandeSiPrete(s, w) ? { img: photos.grandeSiPrete(s, w), orientation: 1 } : photos.petiteSiPrete(s), { date: dateFr.format(s.t) });
+    if (!photos.grandeSiPrete(s, w)) photos.demanderGrande(s, w, h).then(img => {
+      if (!img || n.i !== i || n.taille !== largeur) return;
+      peindrePhoto(ctx, w, h, s, { img, orientation: 1 }, { date: dateFr.format(s.t) });
+      n.tex.needsUpdate = true;
+    });
+  } else dessiner(ctx, 0, 0, w, h, s.inf, { fundus: s.fundus, date: dateFr.format(s.t) });
   n.tex.needsUpdate = true;
   n.i = i; n.alpha = 0;
   n.maille.position.set(s.x, s.y, s.z + 0.002);
@@ -404,23 +503,33 @@ function remplirPage(i) {
     <a class="lien" target="_blank" rel="noopener">lien</a>`;
   elPage.querySelector('.legende').textContent = s.inf.legende;
   elPage.querySelector('.date').textContent = dateFr.format(s.t);
-  elPage.querySelector('.lien').href = s.lien;
+  elPage.classList.toggle('photo', !!s.photo);
+  if (s.photo) elPage.querySelector('.lien').remove();
+  else elPage.querySelector('.lien').href = s.lien;
   pageI = i; pageTaille = '';
 }
 function placerPage(r) {   // r : rectangle à l'écran, en pixels CSS
   elPage.style.width = r.w + 'px'; elPage.style.height = r.h + 'px';
   elPage.style.transform = `translate(${r.x}px, ${r.y}px)`;
   const fs = r.w * 0.075;
-  elPage.querySelector('.legende').style.fontSize = fs + 'px';
+  elPage.querySelector('.legende').style.fontSize = (S[pageI].photo ? fs * 0.6 : fs) + 'px';
   elPage.querySelector('.date').style.fontSize = fs * 0.8 + 'px';
-  elPage.querySelector('.lien').style.fontSize = fs * 0.7 + 'px';
+  const lien = elPage.querySelector('.lien');
+  if (lien) lien.style.fontSize = fs * 0.7 + 'px';
   // repeindre l'image quand sa taille a nettement changé
   const l = Math.min(1400, Math.round(r.w * DPR / 64) * 64 || 64);
   if (String(l) !== pageTaille) {
     const c = elPage.querySelector('canvas');
     c.width = l; c.height = Math.round(l * H / L);
-    const s = S[pageI];
-    dessiner(c.getContext('2d'), 0, 0, c.width, c.height, s.inf, { texte: false, bandeau: true, fundus: s.fundus });
+    const s = S[pageI], i = pageI;
+    if (s.photo) {
+      const ctx = c.getContext('2d'), w = c.width, h = c.height;
+      const g = photos.grandeSiPrete(s, w);
+      peindrePhoto(ctx, w, h, s, g ? { img: g, orientation: 1 } : photos.petiteSiPrete(s));
+      if (!g) photos.demanderGrande(s, w, h).then(img => {
+        if (img && pageI === i && c.width === w) peindrePhoto(ctx, w, h, s, { img, orientation: 1 });
+      });
+    } else dessiner(c.getContext('2d'), 0, 0, c.width, c.height, s.inf, { texte: false, bandeau: true, fundus: s.fundus });
     pageTaille = String(l);
   }
 }
@@ -766,15 +875,17 @@ function servirVignettes(maintenant) {
   attenteFine.sort(parTaille); attentePetite.sort(parTaille);
   const debut = performance.now();
   let faitesFine = 0, faitesPetite = 0;
-  if (params.get('fine') !== '0') for (const k of attenteFine) {
+  for (const k of attenteFine) {
     if (performance.now() - debut > BUDGET_MS * 0.6) break;
-    if (!peindreTuile(fine, visibles.i[k], maintenant)) break;
-    faitesFine++;
+    const r = peindreTuile(fine, visibles.i[k], maintenant);
+    if (r === false) break;
+    if (r) faitesFine++;
   }
   for (const k of attentePetite) {
     if (performance.now() - debut > BUDGET_MS) break;
-    if (!peindreTuile(petite, visibles.i[k], maintenant)) break;
-    faitesPetite++;
+    const r = peindreTuile(petite, visibles.i[k], maintenant);
+    if (r === false) break;
+    if (r) faitesPetite++;
   }
   mesures.vignettes = avecPetite + faitesPetite;
   mesures.fines = avecFine + faitesFine;
@@ -884,7 +995,7 @@ async function parcours() {
 }
 
 // ─── La boucle ───────────────────────────────────────────────────────────
-let precedent = performance.now(), premiere = true, dernierAffichage = 0, dernierCompteTuiles = 0;
+let t0Jeu = t0, precedent = performance.now(), premiere = true, dernierAffichage = 0, dernierCompteTuiles = 0;
 function boucle(maintenant) {
   requestAnimationFrame(boucle);
   const dt = Math.min(0.1, (maintenant - precedent) / 1000);
@@ -927,7 +1038,7 @@ function boucle(maintenant) {
   if (maille) maille.material.uniforms.uTemps.value = secondes;
   renderer.render(scene, camera);
 
-  if (premiere && N) { premiere = false; mesures.chargement.premiereImage = performance.now() - t0; }
+  if (premiere && N) { premiere = false; mesures.chargement.premiereImage = performance.now() - t0Jeu; }
   if (maintenant - dernierAffichage > 500) {
     mesures.tuilesParSec = (mesures.tuilesCompte - dernierCompteTuiles) / ((maintenant - dernierAffichage) / 1000);
     dernierCompteTuiles = mesures.tuilesCompte;
@@ -954,7 +1065,13 @@ function afficherMesures() {
     `planches ${f0(petite.cases - petite.libres.length)}/${f0(petite.cases)} et ${f0(fine.cases - fine.libres.length)}/${f0(fine.cases)}\n`;
   txt += `appels de dessin ${info.calls} · triangles ${f0(info.triangles)}\n`;
   txt += `mémoire JS ${memJs} · carte graphique ≈ ${f0(gpu)} Mo\n`;
-  txt += `chargement : ${f1(ch.mo)} Mo en ${f1(ch.telechargement / 1000)} s · lecture ${f1(ch.lecture / 1000)} s · pose ${f1(ch.pose / 1000)} s · première image ${f1(ch.premiereImage / 1000)} s\n`;
+  if (mesures.photos) {
+    const ph = mesures.photos, st = photos.stats;
+    txt += `photos ${f0(ph.n)} lues en ${f1(ph.lecture / 1000)} s · dates : EXIF ${f0(ph.sources.exif)}, nom ${f0(ph.sources.nom)}, fichier ${f0(ph.sources.fichier)}\n`;
+    txt += `décodées : petites ${f0(st.petites)} (intégrées ${f0(st.intégrées)}, ${f1(st.petites ? st.msPetites / st.petites : 0)} ms) · grandes ${f0(st.grandes)} (${f0(st.grandes ? st.msGrandes / st.grandes : 0)} ms) · échecs ${f0(st.echecs)} · en attente ${f0(photos.enAttente())}\n`;
+    txt += `pose ${f1(ch.pose / 1000)} s · première image ${f1((ch.premiereImage || 0) / 1000)} s\n`;
+  } else
+  txt += `chargement : ${f1(ch.mo)} Mo en ${f1(ch.telechargement / 1000)} s · lecture ${f1(ch.lecture / 1000)} s · pose ${f1(ch.pose / 1000)} s · première image ${f1((ch.premiereImage || 0) / 1000)} s\n`;
   txt += `écran ${innerWidth}×${innerHeight} × ${DPR} · planches ${TAILLE_PLANCHE} px · ${plisse ? 'temps plissé (' + plis.length + ' plis)' : 'temps droit'}\n`;
   if (mesures.parcours) {
     const st = mesures.parcours.stats;
@@ -992,6 +1109,36 @@ boutons.incliner.addEventListener('click', () => {
   volerVers({ x: vue.x, y: vue.y, dist: vue.dist, incl: INCLINAISONS[k] }, 900);
 });
 boutons.parcours.addEventListener('click', parcours);
+
+// ─── Mes photos : lues sur place, rien n'est envoyé ──────────────────────
+const elChoix = document.getElementById('choix-photos');
+document.getElementById('photos').addEventListener('click', () => elChoix.classList.toggle('visible'));
+document.getElementById('fermer-choix').addEventListener('click', () => elChoix.classList.remove('visible'));
+for (const id of ['f-dossier', 'f-photos']) {
+  const entree = document.getElementById(id);
+  document.getElementById('b-' + id.slice(2)).addEventListener('click', () => entree.click());
+  entree.addEventListener('change', async () => {
+    const fichiers = [...entree.files];
+    entree.value = '';
+    elChoix.classList.remove('visible');
+    if (!fichiers.length) return;
+    const debut = performance.now();
+    mesures.photos = { n: 0, lecture: 0, sources: { exif: 0, nom: 0, fichier: 0 } };
+    photos.viderFiles();
+    const { spicae, sources } = await photos.importerPhotos(fichiers, {
+      tPlantation: Date.now(),
+      progres: (lues, total) => { elImport.textContent = `Lecture des photos : ${f0(lues)} / ${f0(total)}`; elImport.style.display = 'block'; },
+    });
+    elImport.style.display = 'none';
+    if (!spicae.length) { elImport.textContent = 'Aucune image dans ce choix.'; elImport.style.display = 'block'; setTimeout(() => { elImport.style.display = 'none'; }, 3000); return; }
+    mesures.photos = { n: spicae.length, lecture: performance.now() - debut, sources };
+    installer(spicae);
+    boutons.jeu.value = '';
+    // les couleurs de loin : toutes les petites images, en tâche de fond, les plus récentes d'abord
+    for (const k of [...ordreY]) photos.demanderPetite(S[k], false);
+  });
+}
+const elImport = document.getElementById('import');
 boutons.detail.addEventListener('click', () => {
   elMesures.classList.toggle('replie');
   boutons.detail.classList.toggle('actif', !elMesures.classList.contains('replie'));
@@ -1011,12 +1158,9 @@ addEventListener('resize', () => {
 placerCamera();
 for (const pl of planches) renderer.initTexture(pl.tex);
 requestAnimationFrame(boucle);
-charger().then(() => {
-  construireListe();
-  const ens = vueEnsemble();
-  distMax = ens.dist * 1.6;
-  Object.assign(vue, ens);
-  remplirPositions();
+charger().then(spicae => {
+  if (mesures.photos) return;   // des photos ont été choisies pendant le chargement
+  installer(spicae);
   if (params.get('parcours') === '1') parcours();
 }).catch(err => {
   const d = document.getElementById('erreur');

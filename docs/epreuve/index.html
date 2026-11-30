@@ -35,6 +35,15 @@
   #aide { position: fixed; left: 50%; bottom: calc(150px + env(safe-area-inset-bottom)); transform: translateX(-50%);
     background: rgba(35,39,51,0.92); padding: 8px 14px; border-radius: 10px; font-size: 13px; text-align: center;
     transition: opacity 0.6s; pointer-events: none; width: max-content; max-width: 86%; }
+  #import { position: fixed; left: 50%; top: 40%; transform: translateX(-50%); background: rgba(35,39,51,0.95);
+    padding: 12px 18px; border-radius: 10px; display: none; font-size: 15px; }
+  #choix-photos { position: fixed; left: 8%; right: 8%; bottom: calc(140px + env(safe-area-inset-bottom)); display: none;
+    background: #1b1e27; border: 1px solid #3a4050; border-radius: 12px; padding: 12px; }
+  #choix-photos.visible { display: flex; flex-direction: column; gap: 8px; }
+  #choix-photos p { margin: 0 0 4px; font-size: 13px; color: #c9c6bd; }
+  #choix-photos button { font: 600 15px system-ui, sans-serif; color: #e8e6df; background: #232733;
+    border: 1px solid #3a4050; border-radius: 10px; padding: 12px; text-align: left; }
+  #page.photo .legende { top: 85%; font-weight: 400; opacity: 0.8; }
   #erreur { position: fixed; inset: 20% 8% auto; background: #4a1f1f; padding: 14px; border-radius: 10px; display: none; }
 </style>
 </head>
@@ -45,13 +54,24 @@
 <div id="mesures"></div>
 <div id="aide">Un doigt pour glisser dans le temps, deux pour approcher ou éloigner. Touche une vignette pour y aller.</div>
 <div id="erreur"></div>
+<div id="import"></div>
+<div id="choix-photos">
+  <p>Les photos restent dans le téléphone : la page les lit sur place, rien n'est envoyé nulle part.</p>
+  <button id="b-dossier">Un dossier entier (par exemple DCIM, Camera)</button>
+  <button id="b-photos">Des photos choisies une à une</button>
+  <button id="fermer-choix">Annuler</button>
+  <input type="file" id="f-dossier" webkitdirectory multiple hidden>
+  <input type="file" id="f-photos" accept="image/*" multiple hidden>
+</div>
 <div id="barre">
   <select id="jeu" aria-label="Jeu fictif">
     <option value="petit">5 000 ❤️</option>
     <option value="moyen">20 000 ❤️</option>
     <option value="grand">60 000 ❤️</option>
     <option value="enorme">150 000 ❤️</option>
+    <option value="" disabled>mes photos</option>
   </select>
+  <button id="photos">Mes photos</button>
   <button id="tout">Tout voir</button>
   <button id="plisser">Plisser le temps</button>
   <button id="incliner">Incliner</button>
