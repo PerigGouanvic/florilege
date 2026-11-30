@@ -55,6 +55,11 @@
 - Lifestreams (Eric Freeman et David Gelernter, Yale, milieu des années 1990) : proposé par Gelernter dans le *Washington Post* (« The Cyber-Road Not Taken », avril 1994), décrit par Fertig, Freeman et Gelernter (CHI 1996, *SIGMOD Record* 25(1), 1996), thèse de Freeman (Yale, 1997). Un flux de documents rangés dans l'ordre du temps, journal de la vie électronique, qui se prolonge au-delà du présent avec les rappels, l'agenda et les choses à faire.
 - Ce que Florilège en retient : rien d'emprunté, une rencontre après coup. Planter dans l'avenir découle de l'axe du temps, et la fleur attend que le présent la rejoigne.
 
+## Ce qu'on en sort
+
+- Giorgia Lupi et Stefanie Posavec, *Dear Data* : 52 semaines de cartes postales dessinées à la main avec les données de leur vie, envoyées entre New York et Londres à partir du 1er septembre 2014 ; livre en 2016 (Princeton Architectural Press aux États-Unis) ; les 104 cartes et les carnets acquis par le MoMA. Lupi a ensuite formulé l'humanisme des données (*Print*, 2016).
+- Ce que Florilège en retient : une vie qui pense laisse des formes qu'on peut montrer, en images, en vidéos, ou en donnant à parcourir un découpage de sa carte.
+
 ## Flora
 
 - Déesse romaine de la floraison des plantes (Britannica), aussi de la jeunesse ; Ovide, *Fastes* V.
