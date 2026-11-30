@@ -52,16 +52,28 @@ async def essai(port):
                 nettes_max = max(nettes_max, m.get("nettes", 0))
                 if m.get("parcours") and m["parcours"]["fini"]:
                     break
+        # l'importance : une spica qui compte pour une époque, puis la page vivante et ses boutons
+        await pg.evaluate("localStorage.clear()")
+        await pg.evaluate("(() => { const i = __essai.procheDe(Date.UTC(1986, 5, 1)); for (let k = 0; k < 6; k++) __essai.changerNiveau(i, 1); })()")
+        await pg.wait_for_timeout(4000)
+        importance = await pg.evaluate("document.querySelector('#page.visible .importance span')?.textContent")
+        await pg.click('#page.visible .importance button[data-d="-1"]')
+        await pg.wait_for_timeout(3000)
+        apres = await pg.evaluate("document.querySelector('#page .importance span')?.textContent")
+        garde = await pg.evaluate("localStorage.getItem('florilege-epreuve-importance-v1')")
         visible = await pg.evaluate("document.getElementById('erreur').textContent")
         await b.close()
     assert not erreurs, erreurs
     assert not visible, visible
     assert m and m["parcours"]["fini"], "le parcours ne s'est pas terminé"
+    assert importance == "compte pour une époque", importance
+    assert apres == "compte pour une année" and ":5}" in garde, (apres, garde)
     assert m["tuilesCompte"] > 0, "aucune vignette peinte"
     assert nettes_max > 0, "aucune image nette"
     st = m["parcours"]["stats"]
     print(f"épreuve : parcours fini en {st['duree'] / 1000:.1f} s, "
           f"{m['tuilesCompte']} vignettes peintes, jusqu'à {nettes_max} images nettes")
+    print("importance : une époque puis une année, page vivante et mémoire locale")
 
 
 async def essai_photos(port):

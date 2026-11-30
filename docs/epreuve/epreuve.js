@@ -29,6 +29,25 @@ const PLI_SEUIL = 21 * 86400e3;      // un vide plus long que trois semaines se 
 const PLI_GARDE = 1 * 86400e3;       // et n'occupe plus qu'un jour
 const HEURE = 3600e3;
 const FOV = 50;
+
+// ─── L'importance : la profondeur ────────────────────────────────────────
+// Chaque spica compte pour une durée. Par défaut, un instant (sa taille de
+// base, une douzaine de minutes de hauteur). Si elle compte pour une année,
+// elle est haute d'une année de la ligne du temps, centrée sur son moment,
+// et vient en avant (Z+) de ce qu'elle résume. Quand on s'approche au point
+// de la dépasser, elle se dissout comme une porte qu'on traverse, et derrière
+// on retrouve le détail des jours.
+const NIVEAUX = [
+  { nom: 'un instant', ms: 0 }, { nom: 'une heure', ms: 3600e3 }, { nom: 'un jour', ms: 86400e3 },
+  { nom: 'une semaine', ms: 7 * 86400e3 }, { nom: 'un mois', ms: 30.44 * 86400e3 },
+  { nom: 'une année', ms: 365.25 * 86400e3 }, { nom: 'une époque', ms: 10 * 365.25 * 86400e3 },
+];
+const AVANCEE = 0.05;   // de combien une spica vient en avant, en fraction de sa hauteur
+const echelleDe = niveau => Math.max(1, NIVEAUX[niveau].ms / 3600e3 * 4 / 0.8);   // 4 unités par heure, H = 0.8
+const CLE_NIVEAUX = 'florilege-epreuve-importance-v1';
+function lireNiveaux() { try { return JSON.parse(localStorage.getItem(CLE_NIVEAUX)) || {}; } catch (_) { return {}; } }
+function ecrireNiveaux(n) { try { localStorage.setItem(CLE_NIVEAUX, JSON.stringify(n)); } catch (_) { /* navigateur sans mémoire locale */ } }
+let importantes = [];   // indices des spicae qui comptent pour plus qu'un instant
 const TAN = Math.tan(THREE.MathUtils.degToRad(FOV / 2));
 
 // ─── Mesures ─────────────────────────────────────────────────────────────
@@ -144,8 +163,11 @@ function installer(spicae) {
   S = spicae.map(s => ({ ...s, inf: s.photo ? infosPhoto(s) : infos(s.lien) }));
   N = S.length;
   S.forEach((s, i) => { s.i = i; });
+  const gardes = lireNiveaux();
+  for (const sp of S) sp.niveau = gardes[sp.lien] || 0;
   calculerPlis();
   poser();
+  appliquerNiveaux();
   construireListe();
   const ens = vueEnsemble();
   distMax = ens.dist * 1.6;
@@ -195,13 +217,23 @@ function poser() {
     }
     bas[choisi] = s.y - ESPACE / 2;
     s.x = (choisi - MILIEU) * PAS;
-    s.z = th === undefined ? 0 : -(th % 3) * 1.5;
+    s.zBase = s.z = th === undefined ? 0 : -(th % 3) * 1.5;
     if (s.x < xMin) xMin = s.x; if (s.x > xMax) xMax = s.x;
   }
   X_GAUCHE = Math.min(-8, xMin - 2); X_DROITE = Math.max(8, xMax + 2);
   ordreY = S.map((_, i) => i).sort((a, b) => S[a].y - S[b].y);
   ys = new Float64Array(N);
   for (let k = 0; k < N; k++) ys[k] = S[ordreY[k]].y;
+}
+
+// taille et avancée de chaque spica selon la durée pour laquelle elle compte
+function appliquerNiveaux() {
+  importantes = [];
+  for (const sp of S) {
+    sp.echelle = echelleDe(sp.niveau);
+    sp.z = sp.zBase + (sp.niveau ? AVANCEE * H * sp.echelle : 0);
+    if (sp.niveau) importantes.push(sp.i);
+  }
 }
 
 function reposer() {   // après le plissement : seul Y change, X et Z restent
@@ -287,7 +319,7 @@ function peindreTuile(pl, i, maintenant) {
   return true;
 }
 
-let geo, aPos, aCouleur, maille;
+let geo, aPos, aCouleur, aEchelle, maille;
 
 // Une photo, recadrée pour remplir le rectangle ; en grand, la date en bas.
 function peindrePhoto(ctx, w, h, s, v, { date = '' } = {}) {
@@ -342,6 +374,9 @@ function construireListe() {
   geo.setAttribute('uv', quad.getAttribute('uv'));
   aPos = new THREE.InstancedBufferAttribute(new Float32Array(N * 3), 3);
   aCouleur = new THREE.InstancedBufferAttribute(new Float32Array(N * 3), 3);
+  aEchelle = new THREE.InstancedBufferAttribute(new Float32Array(N), 1);
+  aEchelle.setUsage(THREE.DynamicDrawUsage);
+  geo.setAttribute('aEchelle', aEchelle);
   for (const [k, pl] of planches.entries()) {
     pl.caseDe = new Int32Array(N).fill(-1);
     pl.aCase = new THREE.InstancedBufferAttribute(new Float32Array(N).fill(-1), 1);
@@ -368,12 +403,12 @@ function construireListe() {
       uTemps: { value: 0 }, uEcart: { value: 1 },
     },
     vertexShader: `
-      attribute vec3 aPos; attribute vec3 aCouleur;
+      attribute vec3 aPos; attribute vec3 aCouleur; attribute float aEchelle;
       attribute float aCase0; attribute float aPret0; attribute float aCase1; attribute float aPret1;
       uniform vec2 uTaille; uniform float uHautEcran; uniform float uMinPx;
       uniform vec2 uCols; uniform float uCote; uniform vec2 uTuile0; uniform vec2 uTuile1;
       uniform float uTemps; uniform float uEcart;
-      varying vec3 vCouleur; varying vec2 vUv0; varying vec2 vUv1; varying float vM0; varying float vM1;
+      varying vec3 vCouleur; varying vec2 vUv0; varying vec2 vUv1; varying float vM0; varying float vM1; varying float vPorte;
       vec2 caseUv(float c, float cols, vec2 tuile) {
         float col = mod(c, cols), rang = floor(c / cols);
         return (vec2(col * tuile.x, rang * tuile.y) + vec2(uv.x, 1.0 - uv.y) * tuile) / uCote;
@@ -382,9 +417,11 @@ function construireListe() {
         vec3 a = vec3(aPos.x * uEcart, aPos.yz);
         vec4 centre = modelViewMatrix * vec4(a, 1.0);
         float pxu = projectionMatrix[1][1] * 0.5 * uHautEcran / max(-centre.z, 1e-6);
-        float hpx = uTaille.y * pxu;                 // hauteur à l'écran, en pixels réels
+        float hpx = uTaille.y * aEchelle * pxu;      // hauteur à l'écran, en pixels réels
         float s = max(1.0, uMinPx / hpx);          // jamais plus petit qu'un point
-        vec3 p = a + vec3(position.xy * uTaille * s, 0.0);
+        vec3 p = a + vec3(position.xy * uTaille * aEchelle * s, 0.0);
+        // une spica plus grande que l'écran se dissout : on la traverse
+        vPorte = 1.0 - smoothstep(1.3 * uHautEcran, 3.0 * uHautEcran, hpx);
         gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
         vCouleur = aCouleur;
         vM0 = 0.0; vM1 = 0.0;
@@ -399,8 +436,12 @@ function construireListe() {
       }`,
     fragmentShader: `
       uniform sampler2D uPlanche0; uniform sampler2D uPlanche1;
-      varying vec3 vCouleur; varying vec2 vUv0; varying vec2 vUv1; varying float vM0; varying float vM1;
+      varying vec3 vCouleur; varying vec2 vUv0; varying vec2 vUv1; varying float vM0; varying float vM1; varying float vPorte;
       void main() {
+        if (vPorte < 0.999) {   // transparence par trame : pas besoin de trier
+          float bruit = fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.9898, 78.233))) * 43758.5453);
+          if (bruit >= vPorte) discard;
+        }
         vec3 c = vCouleur;
         if (vM0 > 0.0) c = mix(c, texture2D(uPlanche0, vUv0).rgb, vM0);
         if (vM1 > 0.0) c = mix(c, texture2D(uPlanche1, vUv1).rgb, vM1);
@@ -421,8 +462,10 @@ function remplirPositions() {
   const a = aPos.array;
   for (let i = 0; i < N; i++) {
     a[i * 3] = S[i].x; a[i * 3 + 1] = S[i].y - origine; a[i * 3 + 2] = S[i].z;
+    aEchelle.array[i] = S[i].echelle;
   }
   aPos.needsUpdate = true;
+  aEchelle.needsUpdate = true;
 }
 
 function envoyerModifs() {
@@ -485,6 +528,7 @@ function peindreNette(n, i, largeur) {
   n.tex.needsUpdate = true;
   n.i = i; n.alpha = 0;
   n.maille.position.set(s.x, s.y, s.z + 0.002);
+  n.maille.scale.setScalar(s.echelle);
   n.maille.visible = true;
 }
 
@@ -501,7 +545,10 @@ function remplirPage(i) {
     <canvas></canvas>
     <div class="legende"></div>
     <div class="date"></div>
-    <a class="lien" target="_blank" rel="noopener">lien</a>`;
+    <a class="lien" target="_blank" rel="noopener">lien</a>
+    <div class="importance"><button data-d="-1" aria-label="compte moins">−</button><span></span><button data-d="1" aria-label="compte plus">+</button></div>`;
+  elPage.querySelector('.importance span').textContent = `compte pour ${NIVEAUX[s.niveau].nom}`;
+  for (const b of elPage.querySelectorAll('.importance button')) b.addEventListener('click', () => changerNiveau(i, +b.dataset.d));
   elPage.querySelector('.legende').textContent = s.inf.legende;
   elPage.querySelector('.date').textContent = dateFr.format(s.t);
   elPage.classList.toggle('photo', !!s.photo);
@@ -691,6 +738,7 @@ function volerVers(cible, duree) {
   const dVoir = ecart / (2 * TAN) * 1.1;
   const bosse = Math.max(0, Math.log(dVoir) - Math.max(Math.log(d0), Math.log(d1)));
   if (!duree) duree = Math.min(4500, 900 + 380 * (Math.abs(Math.log(d1 / d0)) + 2 * bosse));
+  if (vol && vol.fin) vol.fin();   // le vol remplacé se termine là
   vol = { de: { ...vue }, vers: { incl: vue.incl, z: vue.z, ...cible }, bosse, debut: performance.now(), duree };
   vitesse.x = vitesse.y = 0;
   return new Promise(r => { vol.fin = r; });
@@ -728,6 +776,8 @@ function zoomerAutour(px, py, facteur) {
 el.addEventListener('pointerdown', e => {
   el.setPointerCapture(e.pointerId);
   doigts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  arreterParcours();
+  if (vol && vol.fin) vol.fin();
   vol = null; vitesse.x = vitesse.y = 0;
   if (doigts.size === 1) geste = { debut: performance.now(), x: e.clientX, y: e.clientY, bouge: 0, dernier: performance.now() };
   else geste = null;
@@ -780,13 +830,34 @@ el.addEventListener('wheel', e => {
 
 function cadrerSpica(i, part = 0.8) {
   const s = S[i];
-  return { x: s.x, y: s.y, z: s.z, dist: (H / part) / (2 * TAN), incl: 0 };
+  return { x: s.x, y: s.y, z: s.z, dist: (H * s.echelle / part) / (2 * TAN), incl: 0 };
+}
+
+// Changer la durée pour laquelle une spica compte : elle grandit ou rapetisse
+// sur place, et la caméra la recadre pour qu'on la voie le faire.
+function changerNiveau(i, d) {
+  const s = S[i];
+  const niveau = Math.min(NIVEAUX.length - 1, Math.max(0, s.niveau + d));
+  if (niveau === s.niveau) return;
+  arreterParcours();
+  s.niveau = niveau;
+  const gardes = lireNiveaux();
+  if (niveau) gardes[s.lien] = niveau; else delete gardes[s.lien];
+  ecrireNiveaux(gardes);
+  appliquerNiveaux();
+  aEchelle.array[i] = s.echelle; aEchelle.needsUpdate = true;
+  aPos.array[i * 3 + 2] = s.z; aPos.needsUpdate = true;
+  for (const nt of nettes) if (nt.i === i) { nt.i = -1; nt.maille.visible = false; }
+  elPage.classList.remove('visible'); pageI = -1;
+  derniereVue = '';
+  volerVers(cadrerSpica(i), 1400);
 }
 function toucher(px, py) {
   // la spica sous le doigt, la plus proche de l'œil si plusieurs
   let meilleur = -1, taille = 0;
   for (let k = 0; k < visibles.n; k++) {
     const r = visibles.rects[k];
+    if (r.h > innerHeight * 1.3) continue;   // en train de se dissoudre : on touche à travers
     if (px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h && r.h > taille) { taille = r.h; meilleur = visibles.i[k]; }
   }
   if (meilleur >= 0 && taille > 6) volerVers(cadrerSpica(meilleur));
@@ -823,34 +894,34 @@ function balayer(maintenant) {
   visibles.n = 0;
   mesures.enEcran = 0; mesures.manquantes = 0;
   if (!N) return;
-  // la plus petite spica qu'on prendra la peine de peindre d'après son image
-  if (H * pxu * 3 < 1.2 && vue.incl < 0.01) {
-    mesures.enEcran = compterEntre(yBas, yHaut);
-    return;
-  }
-  let k0 = chercher(yBas), k1 = chercher(yHaut);
-  if (visibles.i.length < k1 - k0) visibles.i = new Int32Array(Math.max(k1 - k0, 1024));
   mat4.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
   const m = mat4.elements, p5 = camera.projectionMatrix.elements[5];
   const W = innerWidth, Hh = innerHeight;
   let n = 0;
-  for (let k = k0; k < k1; k++) {
-    const i = ordreY[k], s = S[i];
+  const examiner = i => {
+    const s = S[i];
     const x = s.x * ex, y = s.y, z = s.z;
     const w = m[3] * x + m[7] * y + m[11] * z + m[15];
-    if (w <= 0) continue;
+    if (w <= 0) return;   // derrière l'œil : déjà traversée
     const sx = ((m[0] * x + m[4] * y + m[8] * z + m[12]) / w + 1) / 2 * W;
     const sy = (1 - (m[1] * x + m[5] * y + m[9] * z + m[13]) / w) / 2 * Hh;
-    const hpx = H * p5 * 0.5 * Hh / w, lpx = hpx * L / H;
-    if (sx + lpx < 0 || sx - lpx > W || sy + hpx < 0 || sy - hpx > Hh) continue;
+    const hpx = H * s.echelle * p5 * 0.5 * Hh / w, lpx = hpx * L / H;
+    if (sx + lpx / 2 < 0 || sx - lpx / 2 > W || sy + hpx / 2 < 0 || sy - hpx / 2 > Hh) return;
     mesures.enEcran++;
-    if (hpx < 1.0) continue;
+    if (hpx < 1.0 || hpx > 3 * Hh) return;
+    if (visibles.i.length <= n) { const t = new Int32Array(n * 2 + 1024); t.set(visibles.i); visibles.i = t; }
     visibles.i[n] = i;
     if (!visibles.rects[n]) visibles.rects[n] = { x: 0, y: 0, w: 0, h: 0 };
     const r = visibles.rects[n];
     r.x = sx - lpx / 2; r.y = sy - hpx / 2; r.w = lpx; r.h = hpx;
     n++;
-  }
+  };
+  for (const i of importantes) examiner(i);
+  // la plus petite spica qu'on prendra la peine de peindre d'après son image
+  if (!(H * pxu * 3 < 1.2 && vue.incl < 0.01)) {
+    const k0 = chercher(yBas), k1 = chercher(yHaut);
+    for (let k = k0; k < k1; k++) { const i = ordreY[k]; if (!S[i].niveau) examiner(i); }
+  } else mesures.enEcran += compterEntre(yBas, yHaut);
   visibles.n = n;
 }
 function chercher(y) {
@@ -910,6 +981,7 @@ function servirNettes(maintenant, dt) {
   choix.sort((a, b) => visibles.rects[b].h - visibles.rects[a].h);
   const voulues = new Map();
   for (const k of choix.slice(0, NETTES_MAX)) voulues.set(visibles.i[k], visibles.rects[k].h);
+  const hauteurs = voulues;
   for (const nt of nettes) if (nt.i >= 0 && !voulues.has(nt.i)) { nt.i = -1; nt.maille.visible = false; }
   let peintes = 0;
   for (const [i, h] of voulues) {
@@ -926,8 +998,11 @@ function servirNettes(maintenant, dt) {
   for (const nt of nettes) {
     if (nt.i < 0) continue;
     nt.alpha = Math.min(1, nt.alpha + dt / 0.22);
-    nt.maille.material.opacity = nt.alpha;
-    nt.maille.position.set(S[nt.i].x * ex, S[nt.i].y, S[nt.i].z + 0.002);
+    const hd = (hauteurs.get(nt.i) || 0) * DPR, he = innerHeight * DPR;
+    const porte = 1 - Math.min(1, Math.max(0, (hd - 1.3 * he) / (1.7 * he)));
+    nt.maille.material.opacity = nt.alpha * porte * porte * (3 - 2 * porte);
+    nt.maille.position.set(S[nt.i].x * ex, S[nt.i].y, S[nt.i].z + 0.002 * S[nt.i].echelle);
+    nt.maille.scale.setScalar(S[nt.i].echelle);
     compte++;
   }
   mesures.nettes = compte;
@@ -939,7 +1014,7 @@ function servirPage(maintenant) {
     for (let k = 0; k < visibles.n; k++) {
       const q = visibles.rects[k];
       const ecart = Math.hypot(q.x + q.w / 2 - innerWidth / 2, q.y + q.h / 2 - innerHeight / 2);
-      if (q.h > innerHeight * 0.5 && (!r || ecart < r.ecart)) { r = q; r.ecart = ecart; meilleur = visibles.i[k]; }
+      if (q.h > innerHeight * 0.5 && q.h < innerHeight * 1.25 && (!r || ecart < r.ecart)) { r = q; r.ecart = ecart; meilleur = visibles.i[k]; }
     }
   }
   if (meilleur >= 0 && (meilleur === pageI || r.h > innerHeight * 0.55)) {
@@ -974,6 +1049,14 @@ function cadrerPeriode(a, b) {
 }
 const attendre = ms => new Promise(r => setTimeout(r, ms));
 let enParcours = false;
+// une étape du parcours ; rend false si le parcours a été interrompu
+async function etape(promesse) { await promesse; return enParcours; }
+function arreterParcours() {
+  if (!enParcours) return;
+  enParcours = false;
+  boutons.parcours.classList.remove('actif');
+  if (mesures.parcours) { mesures.parcours.stats.duree = performance.now() - mesures.parcours.stats.debut; mesures.parcours.fini = true; mesures.parcours.interrompu = true; }
+}
 async function parcours() {
   if (enParcours || !N) return;
   enParcours = true;
@@ -981,20 +1064,20 @@ async function parcours() {
   boutons.parcours.classList.add('actif');
   const stats = { debut: performance.now(), images: 0, aCoups25: 0, aCoups50: 0, pire: 0, manquantesMax: 0, manquantesFinesMax: 0 };
   mesures.parcours = { stats, fini: false };
-  await volerVers({ ...vueEnsemble(), incl: 0 });
-  await attendre(1500);
+  if (!await etape(volerVers({ ...vueEnsemble(), incl: 0 }))) return;
+  if (!await etape(attendre(1500))) return;
   const semaine = fenetreLaPlusDense(7 * 86400e3);
-  await volerVers(cadrerPeriode(semaine.debut, semaine.fin));
-  await attendre(1500);
+  if (!await etape(volerVers(cadrerPeriode(semaine.debut, semaine.fin)))) return;
+  if (!await etape(attendre(1500))) return;
   const soiree = fenetreLaPlusDense(3 * HEURE);
-  await volerVers(cadrerPeriode(soiree.debut, soiree.fin));
-  await attendre(1500);
+  if (!await etape(volerVers(cadrerPeriode(soiree.debut, soiree.fin)))) return;
+  if (!await etape(attendre(1500))) return;
   const milieu = (soiree.debut + soiree.fin) / 2;
   let proche = 0, ecart = Infinity;
   for (let i = 0; i < N; i++) { const e = Math.abs(S[i].t - milieu); if (e < ecart) { ecart = e; proche = i; } }
-  await volerVers(cadrerSpica(proche), 3000);
-  await attendre(2500);
-  await volerVers({ ...vueEnsemble(), incl: 0 }, 4000);
+  if (!await etape(volerVers(cadrerSpica(proche), 3000))) return;
+  if (!await etape(attendre(2500))) return;
+  if (!await etape(volerVers({ ...vueEnsemble(), incl: 0 }, 4000))) return;
   stats.duree = performance.now() - stats.debut;
   mesures.parcours.fini = true;
   enParcours = false;
@@ -1092,7 +1175,7 @@ function afficherMesures() {
   if (mesures.parcours) {
     const st = mesures.parcours.stats;
     const d = (mesures.parcours.fini ? st.duree : performance.now() - st.debut) / 1000;
-    txt += `parcours ${mesures.parcours.fini ? 'fini' : 'en cours'} : ${f0(st.images / d)} i/s en moyenne, ${st.aCoups25} images > 25 ms, ${st.aCoups50} > 50 ms, pire ${f0(st.pire)} ms, manquantes au plus ${f0(st.manquantesMax)} (fines ${f0(st.manquantesFinesMax)})\n`;
+    txt += `parcours ${mesures.parcours.interrompu ? 'interrompu' : mesures.parcours.fini ? 'fini' : 'en cours'} : ${f0(st.images / d)} i/s en moyenne, ${st.aCoups25} images > 25 ms, ${st.aCoups50} > 50 ms, pire ${f0(st.pire)} ms, manquantes au plus ${f0(st.manquantesMax)} (fines ${f0(st.manquantesFinesMax)})\n`;
   }
   txt += `</span>`;
   elMesures.innerHTML = txt.trimEnd();
@@ -1166,6 +1249,12 @@ boutons.detail.addEventListener('click', () => {
   elMesures.classList.toggle('replie');
   boutons.detail.classList.toggle('actif', !elMesures.classList.contains('replie'));
 });
+
+// pour les essais automatiques : aller à une spica, changer son importance
+window.__essai = {
+  allerA: i => volerVers(cadrerSpica(i), 600), changerNiveau, n: () => N,
+  procheDe: t => { let m = 0, e = Infinity; for (let i = 0; i < N; i++) { const d = Math.abs(S[i].t - t); if (d < e) { e = d; m = i; } } return m; },
+};
 
 const elAide = document.getElementById('aide');
 function cacherAide() { elAide.style.opacity = 0; }
