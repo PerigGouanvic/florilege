@@ -3,7 +3,10 @@ orientation, petite image intégrée), pour éprouver l'import des photos sans
 aucune vraie photo. Une sur sept n'a pas de petite image intégrée, et quatre
 sur dix sont « couchées » avec l'orientation 6, comme le font les téléphones.
 
-Usage : python3 outils/tests/fabriquer_photos.py N DOSSIER
+Avec « whatsapp » en troisième argument : des images sans EXIF, nommées
+comme celles que WhatsApp enregistre (IMG-AAAAMMJJ-WA0000.jpg).
+
+Usage : python3 outils/tests/fabriquer_photos.py N DOSSIER [whatsapp]
 """
 import io, random, struct, sys
 from datetime import datetime, timedelta
@@ -27,6 +30,14 @@ def exif(dt, orient, thumb):
     corps = b'Exif\0\0' + t
     return b'\xff\xe1' + struct.pack('>H', len(corps) + 2) + corps
 
+
+if len(sys.argv) > 3 and sys.argv[3] == 'whatsapp':
+    for k in range(N):
+        im = Image.new('RGB', (2000, 1500), tuple(r.randrange(256) for _ in range(3)))
+        ImageDraw.Draw(im).text((40, 40), f'WhatsApp {k}', fill=(255, 255, 255))
+        im.save(f'{SORTIE}/IMG-202607{1 + k % 28:02d}-WA{k:04d}.jpg', 'JPEG', quality=70)
+    print('ok', N)
+    sys.exit()
 
 debut = datetime(2023, 1, 1)
 for k in range(N):

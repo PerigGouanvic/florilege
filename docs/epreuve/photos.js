@@ -79,18 +79,27 @@ export function dateExif(s, decalage) {
 }
 
 // IMG_20240708_211403.jpg, PXL_20240708_211403123.jpg, Screenshot_20240708-211403…
+// et, sans l'heure, IMG-20260709-WA0000.jpg (WhatsApp efface l'EXIF) : on rend
+// alors { t, jour: true } avec midi, plus le numéro WhatsApp pour garder l'ordre.
 export function dateNomFichier(nom) {
-  const m = nom.match(/(19\d{2}|20\d{2})(\d{2})(\d{2})[_-]?(\d{2})(\d{2})(\d{2})/);
-  if (!m) return NaN;
-  const t = new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]).getTime();
-  return Number.isFinite(t) ? t : NaN;
+  let m = nom.match(/(19\d{2}|20\d{2})(\d{2})(\d{2})[_-]?(\d{2})(\d{2})(\d{2})/);
+  if (m && +m[2] >= 1 && +m[2] <= 12 && +m[3] >= 1 && +m[3] <= 31 && +m[4] < 24 && +m[5] < 60)
+    return { t: new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]).getTime(), jour: false };
+  m = nom.match(/(?:^|\D)(19\d{2}|20\d{2})[-_]?(\d{2})[-_]?(\d{2})(?:\D|$)/);
+  if (m && +m[2] >= 1 && +m[2] <= 12 && +m[3] >= 1 && +m[3] <= 31) {
+    const wa = nom.match(/WA(\d{1,5})/);
+    return { t: new Date(+m[1], +m[2] - 1, +m[3], 12, 0, wa ? Math.min(+wa[1], 3599) : 0).getTime(), jour: true };
+  }
+  return null;
 }
 
 // Rend les spicae, une par photo ; `progres(lues, total)` est appelé en route.
-export async function importerPhotos(fichiers, { tPlantation = Date.now(), progres = () => {} } = {}) {
-  const images = [...fichiers].filter(estImage);
+// `dejaLa` : les photos déjà posées (un deuxième dossier s'ajoute au premier).
+export const lienPhoto = f => `photo:${f.name}:${f.size}`;
+export async function importerPhotos(fichiers, { tPlantation = Date.now(), progres = () => {}, dejaLa = new Set() } = {}) {
+  const images = [...fichiers].filter(f => estImage(f) && !dejaLa.has(lienPhoto(f)));
   const spicae = new Array(images.length);
-  const sources = { exif: 0, nom: 0, fichier: 0 };
+  const sources = { exif: 0, nom: 0, jour: 0, fichier: 0 };
   let suivant = 0, lues = 0;
   async function ouvrier() {
     while (suivant < images.length) {
@@ -99,13 +108,21 @@ export async function importerPhotos(fichiers, { tPlantation = Date.now(), progr
       let ex = {};
       try { ex = lireExif(await f.slice(0, 256 * 1024).arrayBuffer()); } catch (_) { /* illisible */ }
       let t = dateExif(ex.datePrise, ex.decalage), source = 'exif';
-      if (!Number.isFinite(t)) { t = dateNomFichier(f.name); source = 'nom'; }
+      if (!Number.isFinite(t)) {
+        const n = dateNomFichier(f.name);
+        if (n && !n.jour) { t = n.t; source = 'nom'; }
+        else if (n) {   // le jour seul : l'heure du fichier si elle tombe le même jour, sinon midi
+          const d = new Date(f.lastModified), j = new Date(n.t);
+          t = d.toDateString() === j.toDateString() ? f.lastModified : n.t;
+          source = 'jour';
+        }
+      }
       if (!Number.isFinite(t)) { t = dateExif(ex.dateFichier); source = 'exif'; }
       if (!Number.isFinite(t)) { t = f.lastModified; source = 'fichier'; }
       sources[source]++;
       const o = ex.orientation || 1;
       spicae[k] = {
-        lien: `photo:${f.webkitRelativePath || f.name}:${f.size}`, t, tPlantation, fundus: true, photo: true,
+        lien: lienPhoto(f), t, tPlantation, fundus: true, photo: true, chemin: f.webkitRelativePath || f.name,
         fichier: f, nom: f.name, orientation: o,
         largeur: o >= 5 ? ex.hauteur : ex.largeur, hauteur: o >= 5 ? ex.largeur : ex.hauteur,   // une fois tournée
         vignette: ex.vignetteDebut && ex.vignetteLongueur ? [ex.vignetteDebut, ex.vignetteLongueur] : null,
@@ -119,7 +136,7 @@ export async function importerPhotos(fichiers, { tPlantation = Date.now(), progr
   // deux fois le même fichier : on ne le pose qu'une fois
   const vus = new Set();
   const uniques = spicae.filter(s => s && !vus.has(s.lien) && vus.add(s.lien));
-  return { spicae: uniques, sources, ignorees: fichiers.length - uniques.length };
+  return { spicae: uniques, sources, ignorees: images.length - uniques.length };
 }
 
 // ─── Décodage : petites images (planches) et grandes (images nettes, page) ─

@@ -1083,7 +1083,7 @@ function afficherMesures() {
   txt += `mémoire JS ${memJs} · carte graphique ≈ ${f0(gpu)} Mo\n`;
   if (mesures.photos) {
     const ph = mesures.photos, st = photos.stats;
-    txt += `photos ${f0(ph.n)} lues en ${f1(ph.lecture / 1000)} s · dates : EXIF ${f0(ph.sources.exif)}, nom ${f0(ph.sources.nom)}, fichier ${f0(ph.sources.fichier)}\n`;
+    txt += `photos ${f0(ph.n)} lues en ${f1(ph.lecture / 1000)} s · (${ph.choix} choix) · dates : EXIF ${f0(ph.sources.exif)}, nom ${f0(ph.sources.nom)}, jour ${f0(ph.sources.jour)}, fichier ${f0(ph.sources.fichier)}\n`;
     txt += `décodées : petites ${f0(st.petites)} (intégrées ${f0(st.intégrées)}, ${f1(st.petites ? st.msPetites / st.petites : 0)} ms) · grandes ${f0(st.grandes)} (${f0(st.grandes ? st.msGrandes / st.grandes : 0)} ms) · échecs ${f0(st.echecs)} · en attente ${f0(photos.enAttente())}\n`;
     txt += `pose ${f1(ch.pose / 1000)} s · première image ${f1((ch.premiereImage || 0) / 1000)} s\n`;
   } else
@@ -1139,15 +1139,22 @@ for (const id of ['f-dossier', 'f-photos']) {
     elChoix.classList.remove('visible');
     if (!fichiers.length) return;
     const debut = performance.now();
-    mesures.photos = { n: 0, lecture: 0, sources: { exif: 0, nom: 0, fichier: 0 } };
-    photos.viderFiles();
-    const { spicae, sources } = await photos.importerPhotos(fichiers, {
+    // un deuxième choix s'ajoute au premier (Camera, puis WhatsApp Images…)
+    const avant = mesures.photos ? S.filter(s => s.photo).map(({ inf, x, y, z, i, ...s }) => s) : [];
+    const sourcesAvant = mesures.photos ? mesures.photos.sources : { exif: 0, nom: 0, jour: 0, fichier: 0 };
+    const lectureAvant = mesures.photos ? mesures.photos.lecture : 0;
+    if (!avant.length) photos.viderFiles();
+    mesures.photos = mesures.photos || { n: 0, lecture: 0, sources: sourcesAvant };
+    const { spicae: nouvelles, sources } = await photos.importerPhotos(fichiers, {
+      dejaLa: new Set(avant.map(s => s.lien)),
       tPlantation: Date.now(),
       progres: (lues, total) => { elImport.textContent = `Lecture des photos : ${f0(lues)} / ${f0(total)}`; elImport.style.display = 'block'; },
     });
     elImport.style.display = 'none';
-    if (!spicae.length) { elImport.textContent = 'Aucune image dans ce choix.'; elImport.style.display = 'block'; setTimeout(() => { elImport.style.display = 'none'; }, 3000); return; }
-    mesures.photos = { n: spicae.length, lecture: performance.now() - debut, sources };
+    const spicae = avant.concat(nouvelles);
+    for (const k in sources) sources[k] += sourcesAvant[k] || 0;
+    if (!nouvelles.length) { elImport.textContent = avant.length ? 'Aucune nouvelle image dans ce choix.' : 'Aucune image dans ce choix.'; elImport.style.display = 'block'; setTimeout(() => { elImport.style.display = 'none'; }, 3000); return; }
+    mesures.photos = { n: spicae.length, lecture: lectureAvant + performance.now() - debut, sources, choix: (mesures.photos.choix || 0) + 1 };
     installer(spicae);
     boutons.jeu.value = '';
     // les couleurs de loin : toutes les petites images, en tâche de fond, les plus récentes d'abord

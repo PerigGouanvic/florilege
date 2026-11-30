@@ -84,16 +84,27 @@ async def essai_photos(port):
                 m = await pg.evaluate("window.__mesures")
                 if m and m.get("photos") and m["photos"]["n"] == 60:
                     break
+            # un deuxième choix s'ajoute au premier : des images WhatsApp, sans EXIF
+            with tempfile.TemporaryDirectory() as wa:
+                subprocess.run([sys.executable, str(Path(__file__).parent / "fabriquer_photos.py"), "5", wa, "whatsapp"],
+                               check=True, stdout=subprocess.DEVNULL)
+                await pg.set_input_files("#f-photos", sorted(glob.glob(wa + "/*.jpg")) + fichiers[:3])
+                for _ in range(20):
+                    await pg.wait_for_timeout(500)
+                    m = await pg.evaluate("window.__mesures")
+                    if m["photos"]["n"] == 65:
+                        break
             await pg.click("#parcours")
             await pg.wait_for_timeout(16000)
             m = await pg.evaluate("window.__mesures")
             decodees = await pg.evaluate("document.getElementById('mesures').textContent")
             await b.close()
     assert not erreurs, erreurs
-    assert m["photos"]["n"] == 60, m["photos"]
-    assert m["photos"]["sources"]["exif"] == 60, m["photos"]["sources"]
-    assert "petites 60" in decodees, decodees
-    print(f"photos : 60 lues, dates EXIF, petites images décodées, {m['tuilesCompte']} posées dans les planches")
+    assert m["photos"]["n"] == 65, m["photos"]
+    assert m["photos"]["sources"]["exif"] == 60 and m["photos"]["sources"]["jour"] == 5, m["photos"]["sources"]
+    assert "petites 65" in decodees, decodees
+    print(f"photos : 60 avec EXIF puis 5 WhatsApp datées par leur nom (3 doublons écartés), "
+          f"petites images décodées, {m['tuilesCompte']} posées dans les planches")
 
 
 if __name__ == "__main__":
