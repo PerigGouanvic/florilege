@@ -100,7 +100,23 @@ function retire(t) {
   else r += (p.b - t) * p.retire / (p.b - p.a);
   return r;
 }
-const yDe = t => (tMaintenant - t - retire(t)) / HEURE * UNITES_PAR_HEURE;
+// Trois manières de donner sa hauteur au temps, l'ordre restant toujours le même :
+//  - droit : chaque heure a la même hauteur ;
+//  - plissé : les longs vides se resserrent ;
+//  - au rythme : chaque spica apporte sa part de hauteur (de quoi tenir
+//    COLONNES par rangée), et le temps vide n'en garde qu'un filet. Les moments
+//    chargés se déplient en mosaïque, les longues absences se resserrent.
+let modeTemps = 'droit';
+const COLONNES = 6, FILET = 0.004;   // FILET : unités par heure vide
+let tsTries = new Float64Array(0);   // dates de toutes les spicae, croissantes
+function apresT(t) {   // nombre de spicae strictement plus récentes que t
+  let lo = 0, hi = tsTries.length;
+  while (lo < hi) { const m = (lo + hi) >> 1; if (tsTries[m] <= t) lo = m + 1; else hi = m; }
+  return tsTries.length - lo;
+}
+const yDe = t => modeTemps === 'rythme'
+  ? (tMaintenant - t) / HEURE * FILET + apresT(t) * H * 1.06 / COLONNES
+  : (tMaintenant - t - retire(t)) / HEURE * UNITES_PAR_HEURE;
 function tDe(y) {   // inverse, par dichotomie (rarement appelée)
   let a = tMaintenant - 200 * 365.25 * 86400e3, b = tMaintenant + 50 * 365.25 * 86400e3;
   for (let i = 0; i < 80; i++) { const m = (a + b) / 2; if (yDe(m) > y) a = m; else b = m; }
@@ -159,7 +175,7 @@ function installer(spicae) {
   }
   for (const nt of nettes) { nt.i = -1; nt.maille.visible = false; }
   elPage.classList.remove('visible'); pageI = -1;
-  plisse = false; boutons.plisser.classList.remove('actif');
+  modeTemps = 'droit'; plisse = false; boutons.plisser.classList.remove('actif'); boutons.plisser.textContent = 'Temps droit';
   S = spicae.map(s => ({ ...s, inf: s.photo ? infosPhoto(s) : infos(s.lien) }));
   N = S.length;
   S.forEach((s, i) => { s.i = i; });
@@ -181,6 +197,7 @@ function installer(spicae) {
 
 function calculerPlis() {
   const ts = S.map(s => s.t).sort((a, b) => a - b);
+  tsTries = Float64Array.from(ts);
   ts.push(tMaintenant);
   plis = [];
   for (let i = 0; i + 1 < ts.length; i++) {
@@ -230,7 +247,9 @@ function poser() {
 function appliquerNiveaux() {
   importantes = [];
   for (const sp of S) {
-    sp.echelle = echelleDe(sp.niveau);
+    sp.echelle = sp.niveau && modeTemps !== 'droit'
+      ? Math.max(1, (yDe(sp.t - NIVEAUX[sp.niveau].ms / 2) - yDe(sp.t + NIVEAUX[sp.niveau].ms / 2)) / H)
+      : echelleDe(sp.niveau);
     sp.z = sp.zBase + (sp.niveau ? AVANCEE * H * sp.echelle : 0);
     if (sp.niveau) importantes.push(sp.i);
   }
@@ -860,11 +879,30 @@ function toucher(px, py) {
     if (r.h > innerHeight * 1.3) continue;   // en train de se dissoudre : on touche à travers
     if (px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h && r.h > taille) { taille = r.h; meilleur = visibles.i[k]; }
   }
-  if (meilleur >= 0 && taille > 6) volerVers(cadrerSpica(meilleur));
-  else {
-    const p = pointDuPlan(px, py);
-    if (p) volerVers({ x: p.x / ex, y: p.y, dist: vue.dist / 3.5 }, 700);
-  }
+  if (meilleur >= 0 && taille > 6) { volerVers(cadrerSpica(meilleur)); return; }
+  // rien sous le doigt : la spica la plus proche à l'écran, si elle est à
+  // moins d'un pouce ; sinon on s'approche de l'endroit touché
+  const proche = plusProche(px, py, 44);
+  if (proche >= 0) { volerVers(cadrerSpica(proche)); return; }
+  const p = pointDuPlan(px, py);
+  if (p) volerVers({ x: p.x / ex, y: p.y, dist: vue.dist / 3.5 }, 700);
+}
+function plusProche(px, py, rayonPx) {
+  const p = pointDuPlan(px, py);
+  if (!p || !N) return -1;
+  const pxu = innerHeight / 2 / (vue.dist * TAN);
+  const marge = rayonPx / pxu + H;
+  let meilleur = -1, d2 = rayonPx * rayonPx;
+  const essayer = i => {
+    const e = versEcran(S[i].x * ex, S[i].y, S[i].z);
+    if (!e.devant) return;
+    const d = (e.x - px) ** 2 + (e.y - py) ** 2;
+    if (d < d2) { d2 = d; meilleur = i; }
+  };
+  for (const i of importantes) essayer(i);
+  const k1 = Math.min(chercher(p.y + marge), chercher(p.y - marge) + 4000);
+  for (let k = chercher(p.y - marge); k < k1; k++) essayer(ordreY[k]);
+  return meilleur;
 }
 
 // ─── Ce qui est à l'écran ────────────────────────────────────────────────
@@ -872,7 +910,7 @@ const visibles = { n: 0, i: new Int32Array(0), rects: [] };
 const mat4 = new THREE.Matrix4();
 let derniereVue = '';
 function balayer(maintenant) {
-  const cle = `${vue.x},${vue.y},${vue.z},${vue.dist},${vue.incl},${plisse},${innerWidth},${innerHeight},${N}`;
+  const cle = `${vue.x},${vue.y},${vue.z},${vue.dist},${vue.incl},${modeTemps},${innerWidth},${innerHeight},${N}`;
   if (cle === derniereVue && imageNo % 15) return;   // vue immobile : on garde le dernier balayage
   derniereVue = cle;
   // de quelle tranche de temps l'écran a-t-il besoin ?
@@ -1171,7 +1209,7 @@ function afficherMesures() {
     txt += `pose ${f1(ch.pose / 1000)} s · première image ${f1((ch.premiereImage || 0) / 1000)} s\n`;
   } else
   txt += `chargement : ${f1(ch.mo)} Mo en ${f1(ch.telechargement / 1000)} s · lecture ${f1(ch.lecture / 1000)} s · pose ${f1(ch.pose / 1000)} s · première image ${f1((ch.premiereImage || 0) / 1000)} s\n`;
-  txt += `écran ${innerWidth}×${innerHeight} × ${DPR} · planches ${TAILLE_PLANCHE} px · ${plisse ? 'temps plissé (' + plis.length + ' plis)' : 'temps droit'}\n`;
+  txt += `écran ${innerWidth}×${innerHeight} × ${DPR} · planches ${TAILLE_PLANCHE} px · ${modeTemps === 'plisse' ? 'temps plissé (' + plis.length + ' plis)' : modeTemps === 'rythme' ? 'temps au rythme' : 'temps droit'}\n`;
   if (mesures.parcours) {
     const st = mesures.parcours.stats;
     const d = (mesures.parcours.fini ? st.duree : performance.now() - st.debut) / 1000;
@@ -1191,15 +1229,22 @@ const boutons = {
 boutons.jeu.value = JEU;
 boutons.jeu.addEventListener('change', () => { params.set('jeu', boutons.jeu.value); location.search = params.toString(); });
 boutons.tout.addEventListener('click', () => volerVers({ ...vueEnsemble(), incl: vue.incl }));
+const MODES = { droit: ['plisse'], plisse: ['rythme'], rythme: ['droit'] };   // le bouton passe de l'un à l'autre
 boutons.plisser.addEventListener('click', () => {
-  const tCentre = tDe(vue.y);
-  plisse = !plisse;
-  boutons.plisser.classList.toggle('actif', plisse);
-  reposer();
+  const tCentre = tDe(vue.y), echelleAvant = vueEnsemble().dist;
+  modeTemps = MODES[modeTemps][0];
+  plisse = modeTemps === 'plisse';
+  boutons.plisser.textContent = { droit: 'Temps droit', plisse: 'Temps plissé', rythme: 'Temps au rythme' }[modeTemps];
+  boutons.plisser.classList.toggle('actif', modeTemps !== 'droit');
+  // Y change, et avec lui l'arrangement en couloirs : on repose tout
+  poser(); appliquerNiveaux();
   vue.y = yDe(tCentre);
-  distMax = vueEnsemble().dist * 1.6;
+  const ens = vueEnsemble();
+  distMax = ens.dist * 1.6;
+  vue.dist *= ens.dist / echelleAvant;
   remplirPositions();
-  for (const nt of nettes) if (nt.i >= 0) nt.maille.position.y = S[nt.i].y;
+  for (const nt of nettes) { nt.i = -1; nt.maille.visible = false; }
+  derniereVue = '';
 });
 const INCLINAISONS = [0, 0.6, 1.25];
 boutons.incliner.addEventListener('click', () => {
@@ -1245,6 +1290,16 @@ for (const id of ['f-dossier', 'f-photos']) {
   });
 }
 const elImport = document.getElementById('import');
+document.getElementById('copier').addEventListener('click', async () => {
+  const texte = elMesures.innerText;
+  const b = document.getElementById('copier');
+  try { await navigator.clipboard.writeText(texte); }
+  catch (_) {   // navigateur sans presse-papiers moderne
+    const z = document.createElement('textarea');
+    z.value = texte; document.body.appendChild(z); z.select(); document.execCommand('copy'); z.remove();
+  }
+  b.textContent = 'Copié'; setTimeout(() => { b.textContent = 'Copier'; }, 1500);
+});
 boutons.detail.addEventListener('click', () => {
   elMesures.classList.toggle('replie');
   boutons.detail.classList.toggle('actif', !elMesures.classList.contains('replie'));

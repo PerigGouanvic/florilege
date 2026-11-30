@@ -28,6 +28,9 @@
     font: 12px/1.45 ui-monospace, monospace; background: rgba(13,15,20,0.78); border-radius: 8px;
     padding: 6px 9px; pointer-events: none; white-space: pre-wrap; }
   #mesures.replie .detail { display: none; }
+  #copier { position: fixed; right: 8px; top: calc(8px + env(safe-area-inset-top)); display: none; font: 600 13px system-ui, sans-serif;
+    color: #e8e6df; background: #4a3f1f; border: 1px solid #ffd678; border-radius: 8px; padding: 8px 12px; }
+  #mesures:not(.replie) + #copier { display: block; }
   #barre { position: fixed; left: 0; right: 0; bottom: 0; padding: 8px 8px calc(8px + env(safe-area-inset-bottom));
     display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; background: linear-gradient(transparent, rgba(13,15,20,0.9)); }
   #barre button, #barre select { font: 600 14px system-ui, sans-serif; color: #e8e6df; background: #232733;
@@ -58,6 +61,7 @@
 <div id="reperes"></div>
 <div id="page"></div>
 <div id="mesures"></div>
+<button id="copier">Copier</button>
 <div id="aide">Un doigt pour glisser dans le temps, deux pour approcher ou éloigner. Touche une vignette pour y aller.</div>
 <div id="erreur"></div>
 <div id="import"></div>
@@ -79,7 +83,7 @@
   </select>
   <button id="photos">Mes photos</button>
   <button id="tout">Tout voir</button>
-  <button id="plisser">Plisser le temps</button>
+  <button id="plisser">Temps droit</button>
   <button id="incliner">Incliner</button>
   <button id="parcours">Parcours</button>
   <button id="detail">Mesures</button>
