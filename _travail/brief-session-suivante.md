@@ -8,7 +8,17 @@ Dossier `_travail/` : à retirer du dépôt avant qu'il devienne public.
 
 Les fiches qui glisseront depuis le bas de l'écran sont ébauchées dans `_travail/fiches.fr.md` (mécanisme déjà fait par Perig pour un autre site, à demander).
 
-## À faire dans la session suivante
+## Fait le 29 nov. au soir (18h20-19h30)
+
+Les douze points ont été traités un à un : constellations (après les florilinks), deux sessions qui en font naître une troisième et plusieurs IA côte à côte (après les sessions), les regards comme autant d'heuristiques avec le temps plissé (après la grotte et le rouleau), l'ossature et l'organisme (après les constellations), planter en avant avec Lifestreams (après la plantation), carte à plusieurs (après les pages), chez soi en une phrase (après Flora), ce qu'on en sort avec le partage d'une carte par lien et la place de la première image (après l'ossature), pour qui (fin), remarque finale (application privée, en cours de publication). Le point 6 (chercher) a été écarté : déjà couvert par le retour du passé et le lien à deux sens. Fiches ajoutées pour chaque ancêtre.
+
+## Reste à faire
+
+1. La section sur l'origine : le rapport aux ancêtres (voir plus bas) et l'antériorité (*Journal of Brief Ideas*, date réelle à retrouver).
+2. Une relecture d'ensemble du texte, qui a beaucoup grandi par insertions.
+3. Version anglaise (publiée en premier), fiches, dépôt horodaté indépendant (Zenodo, déjà utilisé par Perig en 2020), puis passage du dépôt en public.
+
+## À faire dans la session suivante (liste d'origine, traitée)
 
 Partir du texte existant. Pour chacun des points ci-dessous, réfléchir avec Perig : l'ajouter après, l'insérer dans une section existante, ou simplement y faire allusion. Insérer ou faire allusion serait parfait, sans obligation. Cela peut amener des restructurations.
 
