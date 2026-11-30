@@ -85,7 +85,7 @@
   </select>
   <button id="photos">Mes photos</button>
   <button id="export">Mon export TikTok</button>
-  <input type="file" id="f-export" accept=".zip,.json,application/zip,application/json" hidden>
+  <input type="file" id="f-export" hidden>
   <button id="tout">Tout voir</button>
   <button id="plisser">Temps droit</button>
   <button id="hasard">Z au hasard</button>
@@ -105,6 +105,6 @@
     d.textContent = 'Erreur : ' + (e.reason && e.reason.message || e.reason);
   });
 </script>
-<script type="module" src="epreuve.js"></script>
+<script type="module" src="epreuve.js?v=2"></script>
 </body>
 </html>
