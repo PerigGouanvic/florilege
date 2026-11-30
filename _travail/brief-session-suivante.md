@@ -14,7 +14,7 @@ Les douze points ont été traités un à un : constellations (après les floril
 
 ## Reste à faire
 
-1. La section sur l'origine : le rapport aux ancêtres (voir plus bas) et l'antériorité (*Journal of Brief Ideas*, date réelle à retrouver).
+1. L'origine : traitée en fiche, pas dans le texte (décision de Perig, 19h30).
 2. Une relecture d'ensemble du texte, qui a beaucoup grandi par insertions.
 3. Version anglaise (publiée en premier), fiches, dépôt horodaté indépendant (Zenodo, déjà utilisé par Perig en 2020), puis passage du dépôt en public.
 
@@ -47,7 +47,7 @@ Demander à Perig l'accès en écriture au dépôt `florilege` dès l'ouverture 
 
 ## Notées en passant (29 nov., 19h15-19h20)
 
-- **Antériorité** : Perig Gouanvic, « Florilege: a mapping method and memory aid for mass collaboration and information overload management », *Journal of Brief Ideas*, DOI 10.5281/zenodo.3660062 (date affichée : 9 janv. 2020 sur briefideas.org, 8 fév. 2020 sur Zenodo). Perig situe la publication réelle vers 2014 : à retrouver (le *Journal of Brief Ideas* n'existe que depuis février 2015, une version antérieure ailleurs ou un ancien dépôt migré ?). À citer dans la section sur l'origine et dans les fiches. La version de 2020 posait déjà le temps comme dimension, les idées importantes plus grandes, les masses d'information contenues, Bush et les commonplace books (le temps y allait encore de gauche à droite).
+- **Antériorité** : Perig Gouanvic, « Florilege: a mapping method and memory aid for mass collaboration and information overload management », *Journal of Brief Ideas*, DOI 10.5281/zenodo.3660062 (date affichée : 9 janv. 2020 sur briefideas.org, 8 fév. 2020 sur Zenodo). Date vérifiée par Perig : publié en 2020, d'un texte prêt depuis longtemps ; le concept est né dans une recherche de maîtrise à Concordia au milieu des années 2010. À citer dans la section sur l'origine et dans les fiches. La version de 2020 posait déjà le temps comme dimension, les idées importantes plus grandes, les masses d'information contenues, Bush et les commonplace books (le temps y allait encore de gauche à droite).
 - **IA** : Florilège utilise une IA (Flora est essentielle). Quelqu'un doit pouvoir se servir d'une IA locale, sur le téléphone (Gemma par exemple, Gemma 4 tourne sur Android depuis avril 2026), et cela ira en s'améliorant. Conséquence technique : un harnais extrêmement robuste pour les IA moins fortes.
 - **Partager une carte** : en plus des images et vidéos, partager un découpage d'une carte plus grande, qu'on ouvre d'un simple lien. Pose le problème de l'hébergement (à résoudre, compatible avec « local et privé »).
 

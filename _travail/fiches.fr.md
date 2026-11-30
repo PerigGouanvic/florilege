@@ -1,5 +1,11 @@
 # Fiches
 
+## L'origine
+
+- Le concept est né dans le cadre d'une recherche de maîtrise à l'Université Concordia, au milieu des années 2010.
+- Perig Gouanvic, « Florilege: a mapping method and memory aid for mass collaboration and information overload management », *Journal of Brief Ideas*, 9 janvier 2020, DOI 10.5281/zenodo.3660062. Le texte était prêt depuis longtemps et n'a été publié qu'alors. L'idée y est déjà : une carte de la pensée à plusieurs esprits ou plusieurs fils, où le temps est une dimension (il allait alors de gauche à droite), où les idées marquantes sont plus grandes, où les masses d'information sont contenues sans être perdues, où l'on greffe des branches passées et où tout média peut entrer, dans la lignée des florilèges, des commonplace books et du Memex de Vannevar Bush.
+- Le rapport aux ancêtres : Florilège n'emprunte pas à ceux que le texte cite. Ses éléments ont découlé de sa propre logique, comme planter dans l'avenir découle de l'axe du temps, et les ancêtres ont été rencontrés en chemin, au moment où l'on en avait besoin. Certains ont été trouvés après coup (Lifestreams). D'autres ont compté davantage : Bush et Nelson ont aidé à solidifier des intuitions.
+
 ## Le temps vertical
 
 - Mandarin : shàng (en haut) pour ce qui est antérieur, xià (en bas) pour ce qui est postérieur ; shàng ge yuè, le mois dernier, xià ge yuè, le mois prochain. Boroditsky et al., *Cognition* 118 (2011), doi:10.1016/j.cognition.2010.09.010 ; Fuhrman et al., *Cognitive Science* 35 (2011).
