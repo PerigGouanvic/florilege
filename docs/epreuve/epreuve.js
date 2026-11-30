@@ -15,7 +15,7 @@
 // Les mesures s'affichent dans l'interface, jamais dans une console.
 
 import * as THREE from './lib/three.module.min.js';
-import { importerExportTikTok } from './importeur-tiktok.js';
+import { importerExportTikTok, lireFichierExport, sonderOEmbed, GESTES } from './importeur-tiktok.js';
 import { infos, dessiner, THEMES, hacher } from './vignettes.js';
 import * as photos from './photos.js';
 
@@ -161,6 +161,12 @@ async function charger() {
 function infosPhoto(s) {
   return { h: hacher(s.lien), h2: hacher(s.lien + '#'), theme: { nom: 'photo' }, legende: s.nom, moyenne: [0.3, 0.31, 0.34] };
 }
+// Une vidéo de l'export réel : en attendant les vraies vignettes (oEmbed),
+// le dessin reste inventé, mais la légende dit seulement ce qu'on sait,
+// les gestes faits sur la vidéo.
+function infosTikTok(s) {
+  return { ...infos(s.lien), legende: s.gestes.map(g => GESTES[g].signe + ' ' + GESTES[g].nom).join('  ') };
+}
 
 // Pose un jeu de spicae dans l'espace, à la place du précédent.
 function installer(spicae) {
@@ -175,7 +181,7 @@ function installer(spicae) {
   if (saisie >= 0) relacher();
   hasard = false; { const b = document.getElementById('hasard'); b.classList.remove('actif'); b.textContent = 'Z au hasard'; }
   modeTemps = 'droit'; plisse = false; boutons.plisser.classList.remove('actif'); boutons.plisser.textContent = 'Temps droit';
-  S = spicae.map(s => ({ ...s, inf: s.photo ? infosPhoto(s) : infos(s.lien) }));
+  S = spicae.map(s => ({ ...s, inf: s.photo ? infosPhoto(s) : s.tiktok ? infosTikTok(s) : infos(s.lien) }));
   N = S.length;
   S.forEach((s, i) => { s.i = i; });
   const gardes = lireProfondeurs();
@@ -1302,7 +1308,12 @@ function afficherMesures() {
     `planches ${f0(petite.cases - petite.libres.length)}/${f0(petite.cases)} et ${f0(fine.cases - fine.libres.length)}/${f0(fine.cases)}\n`;
   txt += `appels de dessin ${info.calls} · triangles ${f0(info.triangles)}\n`;
   txt += `mémoire JS ${memJs} · carte graphique ≈ ${f0(gpu)} Mo\n`;
-  if (mesures.photos) {
+  if (mesures.tiktok) {
+    const tk = mesures.tiktok, c = tk.compte;
+    txt += `mon export : ${f0(tk.n)} vidéos (❤️ ${f0(c.aimee)} · ⭐ ${f0(c.favori)} · 🔁 ${f0(c.repost)}) · ${f1(tk.mo)} Mo lus en ${f1(tk.lecture / 1000)} s · ignorées ${f0(tk.ignorees)}\n`;
+    txt += `oEmbed : ${!tk.oembed ? 'essai en cours' : tk.oembed.ok ? `répond (forme ${tk.oembed.forme}, vignette ${tk.oembed.vignette ? 'oui' : 'non'})` : 'ne répond pas : ' + tk.oembed.essais.join(', ')}\n`;
+    txt += `pose ${f1(ch.pose / 1000)} s · première image ${f1((ch.premiereImage || 0) / 1000)} s\n`;
+  } else if (mesures.photos) {
     const ph = mesures.photos, st = photos.stats;
     txt += `photos ${f0(ph.n)} lues en ${f1(ph.lecture / 1000)} s · (${ph.choix} choix) · dates : EXIF ${f0(ph.sources.exif)}, nom ${f0(ph.sources.nom)}, jour ${f0(ph.sources.jour)}, fichier ${f0(ph.sources.fichier)}\n`;
     txt += `décodées : petites ${f0(st.petites)} (intégrées ${f0(st.intégrées)}, ${f1(st.petites ? st.msPetites / st.petites : 0)} ms) · moyennes ${f0(st.moyennes)} (${f0(st.moyennes ? st.msMoyennes / st.moyennes : 0)} ms) · grandes ${f0(st.grandes)} (${f0(st.grandes ? st.msGrandes / st.grandes : 0)} ms) · échecs ${f0(st.echecs)} · en attente ${f0(photos.enAttente())} + ${f0(photos.decodagesLourds())} lourds\n`;
@@ -1379,6 +1390,7 @@ for (const id of ['f-dossier', 'f-photos']) {
     const sourcesAvant = mesures.photos ? mesures.photos.sources : { exif: 0, nom: 0, jour: 0, fichier: 0 };
     const lectureAvant = mesures.photos ? mesures.photos.lecture : 0;
     if (!avant.length) photos.viderFiles();
+    mesures.tiktok = null;   // des photos remplacent l'export TikTok
     mesures.photos = mesures.photos || { n: 0, lecture: 0, sources: sourcesAvant };
     const { spicae: nouvelles, sources } = await photos.importerPhotos(fichiers, {
       dejaLa: new Set(avant.map(s => s.lien)),
@@ -1397,6 +1409,41 @@ for (const id of ['f-dossier', 'f-photos']) {
   });
 }
 const elImport = document.getElementById('import');
+
+// ─── Mon export TikTok : lu sur place, rien n'est envoyé ─────────────────
+// Le fichier .zip tel que TikTok l'envoie, ou le .json qu'il contient.
+const elExport = document.getElementById('f-export');
+document.getElementById('export').addEventListener('click', () => elExport.click());
+elExport.addEventListener('change', async () => {
+  const fichier = elExport.files[0];
+  elExport.value = '';
+  if (!fichier) return;
+  const debut = performance.now();
+  elImport.textContent = 'Lecture de l\'export…'; elImport.style.display = 'block';
+  let r;
+  try {
+    r = importerExportTikTok(await lireFichierExport(fichier), { tPlantation: Date.now() });
+  } catch (e) {
+    elImport.textContent = 'Export illisible : ' + e.message;
+    setTimeout(() => { elImport.style.display = 'none'; }, 5000);
+    return;
+  }
+  if (!r.spicae.length) {
+    elImport.textContent = 'Aucune vidéo trouvée dans ce fichier.';
+    setTimeout(() => { elImport.style.display = 'none'; }, 4000);
+    return;
+  }
+  elImport.style.display = 'none';
+  photos.viderFiles();
+  mesures.photos = null;
+  mesures.tiktok = { n: r.spicae.length, compte: r.compte, ignorees: r.ignorees, mo: fichier.size / 1e6, lecture: performance.now() - debut, oembed: null };
+  installer(r.spicae);
+  boutons.jeu.value = '';
+  // une seule demande, sur la vidéo la plus récente : la page peut-elle appeler oEmbed ?
+  const recente = r.spicae.reduce((a, b) => (b.t > a.t ? b : a));
+  const tk = mesures.tiktok;
+  sonderOEmbed(recente.lien).then(o => { tk.oembed = o; });
+});
 document.getElementById('copier').addEventListener('click', async () => {
   const texte = elMesures.innerText;
   const b = document.getElementById('copier');
@@ -1434,7 +1481,7 @@ placerCamera();
 for (const pl of planches) renderer.initTexture(pl.tex);
 requestAnimationFrame(boucle);
 charger().then(spicae => {
-  if (mesures.photos) return;   // des photos ont été choisies pendant le chargement
+  if (mesures.photos || mesures.tiktok) return;   // un choix de l'usager est arrivé pendant le chargement
   installer(spicae);
   if (params.get('parcours') === '1') parcours();
 }).catch(err => {
