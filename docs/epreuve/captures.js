@@ -1,0 +1,33 @@
+// Le lien avec l'application Florilège (Android), quand la page y est ouverte.
+//
+// À quoi ça sert : l'export TikTok ne contient que des liens et des dates, et
+// TikTok ne fournit plus d'image d'aperçu. L'application photographie donc
+// elle-même chaque vidéo, lentement, dans un lecteur TikTok invisible, et
+// garde ces captures dans le téléphone. La page lui dit quelles vidéos
+// photographier (celles à l'écran d'abord, puis du présent vers le passé) et
+// reçoit chaque capture à mesure qu'elle est faite.
+//
+// Dans un navigateur ordinaire, `window.Florilege` n'existe pas : rien ne se
+// passe et les vidéos gardent leur dessin d'attente.
+
+const pont = typeof window !== 'undefined' ? window.Florilege : undefined;
+export const dansLAppli = !!pont;
+
+export const idDe = lien => (String(lien).match(/\/video\/(\d+)/) || [])[1];
+// L'application sert les captures à cette adresse, sur le même site que la page
+// (sans quoi le navigateur interdirait de les peindre dans la carte).
+export const urlCapture = id => new URL(`../__capture/${id}.jpg`, location.href).href;
+
+function appeler(f, ...args) {
+  try { return pont ? pont[f](...args) : undefined; } catch (_) { return undefined; }
+}
+export function capturees() {
+  try { return new Set(JSON.parse(appeler('capturees') || '[]')); } catch (_) { return new Set(); }
+}
+export const demander = ids => appeler('demander', JSON.stringify(ids));
+export const prioriser = ids => appeler('prioriser', JSON.stringify(ids));
+export function etat() {
+  try { return JSON.parse(appeler('etat') || 'null'); } catch (_) { return null; }
+}
+// L'application appelle window.florilegeCapture(id) après chaque capture.
+export function quandCapturee(f) { if (typeof window !== 'undefined') window.florilegeCapture = f; }

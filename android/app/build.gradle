@@ -1,0 +1,37 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'org.florilege'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'org.florilege'
+        minSdk 26
+        targetSdk 34
+        versionCode 1
+        versionName '0.1'
+    }
+
+    // Clé d'essai, publique : elle ne protège rien, elle sert seulement à ce que
+    // chaque nouvelle version s'installe par-dessus la précédente sans effacer
+    // les captures gardées dans le téléphone. À remplacer avant toute
+    // distribution à d'autres personnes.
+    signingConfigs {
+        essai {
+            storeFile file('cle-essai.jks')
+            storePassword 'florilege-essai'
+            keyAlias 'essai'
+            keyPassword 'florilege-essai'
+        }
+    }
+    buildTypes {
+        debug { signingConfig signingConfigs.essai }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

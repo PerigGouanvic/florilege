@@ -203,6 +203,15 @@ function pomper() {
   }
 }
 
+// Le fichier de la photo, ou, pour une vidéo photographiée par l'application,
+// l'image qu'elle sert à son adresse locale.
+async function source(s) {
+  if (s.fichier) return s.fichier;
+  const r = await fetch(s.url);
+  if (!r.ok) throw new Error('capture introuvable');
+  return r.blob();
+}
+
 async function decoderPetite(s) {
   const debut = performance.now();
   try {
@@ -215,7 +224,7 @@ async function decoderPetite(s) {
         stats.intégrées++;
       } catch (_) { img = null; }
     }
-    if (!img) img = await createImageBitmap(s.fichier, { resizeWidth: 128, resizeQuality: 'medium' });
+    if (!img) img = await createImageBitmap(await source(s), { resizeWidth: 128, resizeQuality: 'medium' });
     stats.petites++;
     stats.msPetites += performance.now() - debut;
     return { img, orientation };
@@ -269,7 +278,7 @@ async function tourner(f) {
         const e = Math.max(t.largeur / t.s.largeur, t.hauteur / t.s.hauteur);
         if (e < 1) opts.resizeWidth = Math.round(t.s.largeur * e * 1.34);
       } else opts.resizeWidth = t.largeur * 2;
-      img = await createImageBitmap(t.s.fichier, opts);
+      img = await createImageBitmap(await source(t.s), opts);
       img.tourner = 1;   // le navigateur l'a déjà redressée
     }
     if (t.sorte === 'grande') { stats.grandes++; stats.msGrandes += performance.now() - debut; }

@@ -1,0 +1,145 @@
+package org.florilege;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.net.Uri;
+import android.os.Bundle;
+import android.view.ViewGroup;
+import android.webkit.JavascriptInterface;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
+
+// Florilège, version rudimentaire : la carte (la page publiée sur GitHub Pages)
+// dans une WebView, et ce qu'une page seule ne peut pas faire :
+//  - recevoir un fichier choisi dans le téléphone (export TikTok) ;
+//  - photographier lentement les vidéos TikTok importées (Capteur), pour
+//    qu'elles aient une image, et servir ces captures à la page.
+public class MainActivity extends Activity {
+    static final String PAGE = "https://periggouanvic.github.io/florilege/epreuve/index.html";
+    static final int CHOIX_FICHIER = 1;
+
+    WebView vue;
+    Capteur capteur;
+    ValueCallback<Uri[]> choix;
+
+    @Override
+    protected void onCreate(Bundle etat) {
+        super.onCreate(etat);
+        // nécessaire pour photographier une WebView entière (Capteur)
+        WebView.enableSlowWholeDocumentDraw();
+
+        FrameLayout racine = new FrameLayout(this);
+        // le capteur d'abord : la carte, posée par-dessus, le cache
+        capteur = new Capteur(this, racine, this::annoncer);
+
+        vue = new WebView(this);
+        WebSettings r = vue.getSettings();
+        r.setJavaScriptEnabled(true);
+        r.setDomStorageEnabled(true);
+        r.setDatabaseEnabled(true);
+        r.setMediaPlaybackRequiresUserGesture(true);
+        vue.addJavascriptInterface(new Pont(), "Florilege");
+        vue.setWebViewClient(new WebViewClient() {
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest q) {
+                String chemin = q.getUrl().getPath();
+                if (chemin != null && chemin.contains("/__capture/")) {
+                    String nom = q.getUrl().getLastPathSegment();
+                    String id = nom == null ? "" : nom.replace(".jpg", "");
+                    return capteur.reponse(id);
+                }
+                return null;
+            }
+        });
+        vue.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> rappel, FileChooserParams params) {
+                if (choix != null) choix.onReceiveValue(null);
+                choix = rappel;
+                Intent i = new Intent(Intent.ACTION_GET_CONTENT);
+                i.addCategory(Intent.CATEGORY_OPENABLE);
+                i.setType("*/*");
+                if (params.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE)
+                    i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+                try {
+                    startActivityForResult(Intent.createChooser(i, "Choisir"), CHOIX_FICHIER);
+                } catch (Exception e) {
+                    choix = null;
+                    return false;
+                }
+                return true;
+            }
+        });
+        racine.addView(vue, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        setContentView(racine);
+
+        if (etat != null) vue.restoreState(etat);
+        else vue.loadUrl(PAGE);
+    }
+
+    @Override
+    protected void onActivityResult(int code, int resultat, Intent donnees) {
+        if (code != CHOIX_FICHIER || choix == null) {
+            super.onActivityResult(code, resultat, donnees);
+            return;
+        }
+        Uri[] uris = null;
+        if (resultat == RESULT_OK && donnees != null) {
+            if (donnees.getClipData() != null) {
+                int n = donnees.getClipData().getItemCount();
+                uris = new Uri[n];
+                for (int k = 0; k < n; k++) uris[k] = donnees.getClipData().getItemAt(k).getUri();
+            } else if (donnees.getData() != null) {
+                uris = new Uri[]{donnees.getData()};
+            }
+        }
+        choix.onReceiveValue(uris);
+        choix = null;
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle etat) {
+        super.onSaveInstanceState(etat);
+        vue.saveState(etat);
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (vue.canGoBack()) vue.goBack();
+        else super.onBackPressed();
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        capteur.mettreEnPause(true);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        capteur.mettreEnPause(false);
+    }
+
+    // Prévenir la page qu'une capture est prête.
+    void annoncer(String id) {
+        runOnUiThread(() -> vue.evaluateJavascript(
+                "window.florilegeCapture && window.florilegeCapture('" + id.replaceAll("[^0-9]", "") + "')", null));
+    }
+
+    // Ce que la page peut demander à l'application (window.Florilege).
+    class Pont {
+        @JavascriptInterface public String capturees() { return capteur.capturees(); }
+        @JavascriptInterface public void demander(String ids) { capteur.demander(ids, false); }
+        @JavascriptInterface public void prioriser(String ids) { capteur.demander(ids, true); }
+        @JavascriptInterface public String etat() { return capteur.etat(); }
+        @JavascriptInterface public void cadence(int ms) { capteur.reglerCadence(ms); }
+    }
+}

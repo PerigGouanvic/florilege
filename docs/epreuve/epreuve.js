@@ -15,10 +15,11 @@
 // Les mesures s'affichent dans l'interface, jamais dans une console.
 
 import * as THREE from './lib/three.module.min.js';
-import { importerExportTikTok, lireFichierExport, sonderOEmbed, GESTES } from './importeur-tiktok.js?v=8';
-import { reprendreExport } from './garde-export.js?v=1';
+import { importerExportTikTok, lireFichierExport, GESTES } from './importeur-tiktok.js?v=10';
+import * as captures from './captures.js?v=10';
+import { reprendreExport } from './garde-export.js?v=10';
 import { infos, dessiner, THEMES, hacher } from './vignettes.js';
-import * as photos from './photos.js';
+import * as photos from './photos.js?v=10';
 
 // ─── Réglages ────────────────────────────────────────────────────────────
 const params = new URLSearchParams(location.search);
@@ -329,17 +330,17 @@ function liberer(pl) {
 function peindreTuile(pl, i, maintenant) {
   const s = S[i];
   let v = null;
-  if (s.photo) {
+  if (s.photo || s.capturee) {
     v = photos.petiteSiPrete(s);
     if (!v) { photos.demanderPetite(s); return null; }
   }
   if (pl.libres.length === 0) liberer(pl);
   if (pl.libres.length === 0) return false;
   const c = pl.libres.pop();
-  if (s.photo) peindrePhoto(pl.ctx, pl.tl, pl.th, s, v);
+  if (s.photo || s.capturee) peindrePhoto(pl.ctx, pl.tl, pl.th, s, v);
   else dessiner(pl.ctx, 0, 0, pl.tl, pl.th, s.inf, { texte: false, fundus: s.fundus });
   const img = pl.ctx.getImageData(0, 0, pl.tl, pl.th);
-  if (s.photo && pl === petite) poserCouleur(i, img.data);
+  if ((s.photo || s.capturee) && pl === petite) poserCouleur(i, img.data);
   pl.tuile.image.data = new Uint8Array(img.data.buffer);
   posCase.set((c % pl.cols) * pl.tl, Math.floor(c / pl.cols) * pl.th);
   // three.js croit la planche déjà liée à l'unité 0 et n'y revient pas si une
@@ -553,7 +554,7 @@ function peindreNette(n, i, largeur, garderAlpha = false) {
   }
   const ctx = n.canvas.getContext('2d');
   const w = n.canvas.width, h = n.canvas.height;
-  if (s.photo) {
+  if (s.photo || s.capturee) {
     // la meilleure image déjà décodée, puis mieux quand elle arrive : la moyenne
     // (tirée de la vignette intégrée) pour les images nettes ordinaires, la
     // photo entière seulement pour celles qui occupent une bonne part de l'écran
@@ -616,7 +617,7 @@ function placerPage(r) {   // r : rectangle à l'écran, en pixels CSS
     const c = elPage.querySelector('canvas');
     c.width = l; c.height = Math.round(l * H / L);
     const s = S[pageI], i = pageI;
-    if (s.photo) {
+    if (s.photo || s.capturee) {
       const ctx = c.getContext('2d'), w = c.width, h = c.height;
       const g = photos.grandeSiPrete(s, w), m = photos.moyenneSiPrete(s);
       peindrePhoto(ctx, w, h, s, g ? { img: g, orientation: g.tourner || 1 } : m ? { img: m, orientation: m.tourner || 1 } : photos.petiteSiPrete(s));
@@ -1200,7 +1201,7 @@ function servirNettes(maintenant, dt) {
     if (nt.i < 0) continue;
     // une photo restée sur sa petite image (demande abandonnée) : on redemande
     const sp = S[nt.i];
-    if (sp.photo && !photos.moyenneSiPrete(sp) && !photos.moyenneDemandee(sp)) {
+    if ((sp.photo || sp.capturee) && !photos.moyenneSiPrete(sp) && !photos.moyenneDemandee(sp)) {
       const i = nt.i, taille = nt.taille;
       photos.demanderMoyenne(sp).then(img => { if (img && nt.i === i && nt.taille === taille) peindreNette(nt, i, taille, true); });
     }
@@ -1379,8 +1380,10 @@ function afficherMesures() {
   if (mesures.tiktok) {
     const tk = mesures.tiktok, c = tk.compte;
     txt += `mon export : ${f0(tk.n)} vidéos (❤️ ${f0(c.aimee)} · ⭐ ${f0(c.favori)} · 🔁 ${f0(c.repost)}) · ${f1(tk.mo)} Mo lus en ${f1(tk.lecture / 1000)} s · ignorées ${f0(tk.ignorees)}\n`;
-    if (!tk.oembed) txt += 'oEmbed : essai en cours\n';
-    else tk.oembed.lignes.forEach((l, k) => { txt += `oEmbed ${k + 1} : ${l}\n`; });
+    const ec = captures.etat();
+    if (!captures.dansLAppli) txt += `captures : seulement dans l'application Florilège\n`;
+    else if (ec) txt += `captures : ${f0(ec.faites)} faites (${f0(ec.seance)} cette fois) · en attente ${f0(ec.attente)} · vides ${f0(ec.vides)} · échecs ${f0(ec.echecs)} · une toutes les ${f0(ec.cadence / 1000)} s${ec.bloque ? ' · ARRÊTÉ : ' + ec.bloque : ''}${ec.enCours ? ' · en cours' : ''}\n`;
+    txt += `vidéos montrées en image : ${f0(S.filter(x => x.capturee).length)}\n`;
     txt += `pose ${f1(ch.pose / 1000)} s · première image ${f1((ch.premiereImage || 0) / 1000)} s\n`;
   } else if (mesures.photos) {
     const ph = mesures.photos, st = photos.stats;
@@ -1515,12 +1518,51 @@ async function lireExport(fichier) {
   mesures.tiktok = { n: r.spicae.length, compte: r.compte, ignorees: r.ignorees, mo: fichier.size / 1e6, lecture: performance.now() - debut, oembed: null };
   installer(r.spicae);
   boutons.jeu.value = '';
-  // quelques demandes, sur trois vidéos aimées à des moments différents :
-  // quelle forme de lien rend une vignette ?
-  const triees = [...r.spicae].sort((a, b) => b.t - a.t);
-  const choisies = [triees[0], triees[Math.floor(triees.length / 3)], triees[Math.floor(triees.length * 2 / 3)]];
-  const tk = mesures.tiktok;
-  sonderOEmbed(choisies.map(s => s.lien)).then(o => { tk.oembed = o; });
+  brancherCaptures();
+}
+
+// ─── Les captures de l'application ───────────────────────────────────────
+// Une vidéo photographiée par l'application se peint comme une photo : sa
+// petite image vient de l'adresse locale où l'application la sert.
+const parId = new Map();   // identifiant de vidéo → indice de spica
+function marquerCapturee(s) {
+  s.capturee = true; s.url = captures.urlCapture(s.idv);
+  s.orientation = 1; s.vignette = null; s.largeur = 270; s.hauteur = 480;
+  // ses cases peintes avec le dessin d'attente sont libérées : elle sera repeinte
+  for (const pl of planches) {
+    const c = pl.caseDe ? pl.caseDe[s.i] : -1;
+    if (c >= 0) { pl.occupant[c] = -1; pl.libres.push(c); pl.caseDe[s.i] = -1; pl.aCase.array[s.i] = -1; marquer(s.i); }
+  }
+  for (const nt of nettes) if (nt.i === s.i) { nt.i = -1; nt.maille.visible = false; }
+  photos.demanderPetite(s, false);   // sa couleur de loin
+}
+let minuteurPriorite = 0;
+function brancherCaptures() {
+  parId.clear();
+  clearInterval(minuteurPriorite);
+  if (!captures.dansLAppli) return;
+  const deja = captures.capturees();
+  const attente = [];
+  for (const k of ordreY) {   // du présent vers le passé
+    const s = S[k];
+    if (!s.tiktok) continue;
+    s.idv = captures.idDe(s.lien);
+    if (!s.idv) continue;
+    parId.set(s.idv, k);
+    if (deja.has(s.idv)) marquerCapturee(s); else attente.push(s.idv);
+  }
+  captures.demander(attente);
+  captures.quandCapturee(id => {
+    const k = parId.get(String(id));
+    if (k !== undefined && !S[k].capturee) marquerCapturee(S[k]);
+  });
+  // ce qui est à l'écran passe devant : les vidéos qui ont une case peinte
+  minuteurPriorite = setInterval(() => {
+    const ids = [];
+    for (let i = 0; i < N && ids.length < 40; i++)
+      if (S[i].tiktok && !S[i].capturee && S[i].idv && petite.caseDe && petite.caseDe[i] >= 0) ids.push(S[i].idv);
+    captures.prioriser(ids);
+  }, 3000);
 }
 document.getElementById('copier').addEventListener('click', async () => {
   const texte = elMesures.innerText;
@@ -1558,9 +1600,12 @@ addEventListener('resize', () => {
 placerCamera();
 for (const pl of planches) renderer.initTexture(pl.tex);
 requestAnimationFrame(boucle);
-const depart = params.get('export') === '1'
+const depart = params.get('export') === '1' || (captures.dansLAppli && params.get('jeu') === null)
   ? reprendreExport().then(async f => {
-      if (!f) throw new Error("aucun export gardé dans le téléphone (repasse par « Mon export TikTok »)");
+      if (!f) {
+        if (params.get('export') === '1') throw new Error("aucun export gardé dans le téléphone (repasse par « Mon export TikTok »)");
+        return charger();   // l'application, ouverte la première fois : le jeu fictif
+      }
       await lireExport(f);
       return null;
     })

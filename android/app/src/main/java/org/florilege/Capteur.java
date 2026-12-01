@@ -1,0 +1,277 @@
+package org.florilege;
+
+import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.os.Handler;
+import android.os.Looper;
+import android.webkit.WebResourceError;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.ByteArrayInputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.util.ArrayDeque;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Consumer;
+
+// Le capteur : photographie les vidéos TikTok une à une, lentement, dans un
+// lecteur TikTok (www.tiktok.com/player/v1/<numéro>) caché sous la carte.
+//
+// Pourquoi : l'export TikTok ne contient que des liens et des dates, et TikTok
+// ne fournit plus d'image d'aperçu. Sans image, les vidéos importées ne valent
+// rien. On fait donc ce que ferait une personne patiente : ouvrir chaque
+// vidéo, regarder sa première image, la garder.
+//
+// Avec douceur : une capture toutes les dix secondes au plus, seulement quand
+// l'application est ouverte, et arrêt complet si TikTok refuse (403, 429) ou si
+// les captures restent vides. Les captures restent dans le téléphone.
+class Capteur {
+    // le lecteur TikTok ne se dessine pas en dessous de 325 × 578 points
+    static final int LARGEUR_CSS = 325, HAUTEUR_CSS = 578;
+    // la capture gardée, en pixels
+    static final int LARGEUR_CAPTURE = 180, HAUTEUR_CAPTURE = 320;
+    static final String LECTEUR = "https://www.tiktok.com/player/v1/%s?autoplay=0&controls=0&progress_bar=0"
+            + "&play_button=0&volume_control=0&fullscreen_button=0&timestamp=0&loop=0&music_info=0"
+            + "&description=0&rel=0&native_context_menu=0&closed_caption=0";
+
+    final Handler h = new Handler(Looper.getMainLooper());
+    final WebView wv;
+    final File dossier;
+    final Consumer<String> annonce;
+    final int largeurPx, hauteurPx;
+
+    // état, partagé avec la page (fil du pont JavaScript) : protégé par `this`
+    final Set<String> faites = new HashSet<>();
+    final ArrayDeque<String> prioritaires = new ArrayDeque<>();
+    final LinkedHashSet<String> fond = new LinkedHashSet<>();
+    final Map<String, Integer> echecs = new HashMap<>();
+    int cadence = 10000, seance = 0, vides = 0, videsDeSuite = 0, nbEchecs = 0;
+    String enCours = null, bloque = null;
+    boolean enPause = false, prevu = false;
+    int essai = 0;
+
+    Capteur(Context ctx, FrameLayout racine, Consumer<String> annonce) {
+        this.annonce = annonce;
+        dossier = new File(ctx.getFilesDir(), "captures");
+        dossier.mkdirs();
+        String[] noms = dossier.list();
+        if (noms != null) for (String n : noms) if (n.endsWith(".jpg")) faites.add(n.substring(0, n.length() - 4));
+
+        float d = ctx.getResources().getDisplayMetrics().density;
+        largeurPx = Math.round(LARGEUR_CSS * d);
+        hauteurPx = Math.round(HAUTEUR_CSS * d);
+        wv = new WebView(ctx);
+        wv.getSettings().setJavaScriptEnabled(true);
+        wv.getSettings().setDomStorageEnabled(true);
+        wv.getSettings().setMediaPlaybackRequiresUserGesture(true);   // jamais de son
+        wv.setWebViewClient(new WebViewClient() {
+            @Override
+            public void onPageFinished(WebView v, String url) {
+                String id = enCours;
+                if (id != null && url != null && url.contains(id)) {
+                    essai = 0;
+                    h.postDelayed(() -> photographier(id), 3500);
+                }
+            }
+            @Override
+            public void onReceivedHttpError(WebView v, WebResourceRequest q, WebResourceResponse r) {
+                if (!q.isForMainFrame()) return;
+                int code = r.getStatusCode();
+                if (code == 403 || code == 429) arreter("TikTok refuse (HTTP " + code + ")");
+                else if (enCours != null) echouer(enCours);
+            }
+            @Override
+            public void onReceivedError(WebView v, WebResourceRequest q, WebResourceError e) {
+                if (q.isForMainFrame() && enCours != null) echouer(enCours);
+            }
+        });
+        racine.addView(wv, new FrameLayout.LayoutParams(largeurPx, hauteurPx));
+    }
+
+    // ─── Ce que la page demande ──────────────────────────────────────────
+    synchronized String capturees() {
+        return new JSONArray(faites).toString();
+    }
+
+    void demander(String json, boolean prioritaire) {
+        synchronized (this) {
+            try {
+                JSONArray a = new JSONArray(json);
+                if (prioritaire) prioritaires.clear();
+                for (int k = 0; k < a.length(); k++) {
+                    String id = a.getString(k).replaceAll("[^0-9]", "");
+                    if (id.isEmpty() || faites.contains(id)) continue;
+                    if (prioritaire) prioritaires.add(id); else fond.add(id);
+                }
+            } catch (Exception e) { /* demande mal formée : ignorée */ }
+        }
+        h.post(this::prevoir);
+    }
+
+    synchronized String etat() {
+        try {
+            JSONObject o = new JSONObject();
+            o.put("faites", faites.size());
+            o.put("seance", seance);
+            o.put("attente", fond.size());
+            o.put("vides", vides);
+            o.put("echecs", nbEchecs);
+            o.put("cadence", cadence);
+            o.put("enCours", enCours != null);
+            if (bloque != null) o.put("bloque", bloque);
+            return o.toString();
+        } catch (Exception e) {
+            return "{}";
+        }
+    }
+
+    synchronized void reglerCadence(int ms) {
+        cadence = Math.max(5000, ms);
+    }
+
+    void mettreEnPause(boolean p) {
+        synchronized (this) { enPause = p; }
+        if (!p) h.post(this::prevoir);
+    }
+
+    // L'image servie à la page, ou 404.
+    WebResourceResponse reponse(String id) {
+        File f = new File(dossier, id.replaceAll("[^0-9]", "") + ".jpg");
+        try {
+            if (f.exists()) return new WebResourceResponse("image/jpeg", null, new FileInputStream(f));
+        } catch (Exception e) { /* illisible : 404 */ }
+        return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found",
+                new HashMap<>(), new ByteArrayInputStream(new byte[0]));
+    }
+
+    // ─── La boucle, sur le fil principal ─────────────────────────────────
+    void prevoir() {
+        synchronized (this) {
+            if (prevu || enCours != null || enPause || bloque != null) return;
+            prevu = true;
+        }
+        h.postDelayed(this::suivant, 500);
+    }
+
+    void suivant() {
+        String id;
+        synchronized (this) {
+            prevu = false;
+            if (enCours != null || enPause || bloque != null) return;
+            id = prendre();
+            if (id == null) return;
+            enCours = id;
+        }
+        wv.loadUrl(String.format(LECTEUR, id));
+        h.postDelayed(() -> { if (id.equals(enCours)) echouer(id); }, 25000);
+    }
+
+    // la prochaine vidéo : ce qui est à l'écran d'abord, puis le fond
+    private String prendre() {
+        while (!prioritaires.isEmpty()) {
+            String id = prioritaires.poll();
+            if (!faites.contains(id)) { fond.remove(id); return id; }
+        }
+        java.util.Iterator<String> it = fond.iterator();
+        while (it.hasNext()) {
+            String id = it.next();
+            it.remove();
+            if (!faites.contains(id)) return id;
+        }
+        return null;
+    }
+
+    void photographier(String id) {
+        if (!id.equals(enCours)) return;
+        Bitmap b;
+        try {
+            b = Bitmap.createBitmap(largeurPx, hauteurPx, Bitmap.Config.ARGB_8888);
+            wv.draw(new Canvas(b));
+        } catch (Throwable t) {
+            echouer(id);
+            return;
+        }
+        if (presqueUnie(b)) {
+            b.recycle();
+            if (++essai < 3) { h.postDelayed(() -> photographier(id), 3000); return; }
+            synchronized (this) {
+                vides++;
+                if (++videsDeSuite >= 10) bloque = "10 captures vides de suite";
+            }
+            finir(id, false);
+            return;
+        }
+        Bitmap petite = Bitmap.createScaledBitmap(b, LARGEUR_CAPTURE, HAUTEUR_CAPTURE, true);
+        b.recycle();
+        try (FileOutputStream out = new FileOutputStream(new File(dossier, id + ".jpg"))) {
+            petite.compress(Bitmap.CompressFormat.JPEG, 80, out);
+        } catch (Exception e) {
+            petite.recycle();
+            echouer(id);
+            return;
+        }
+        petite.recycle();
+        synchronized (this) {
+            faites.add(id);
+            seance++;
+            videsDeSuite = 0;
+        }
+        annonce.accept(id);
+        finir(id, true);
+    }
+
+    // Une image presque d'une seule couleur : le lecteur n'a encore rien dessiné.
+    static boolean presqueUnie(Bitmap b) {
+        int w = b.getWidth(), hh = b.getHeight();
+        double s = 0, s2 = 0;
+        int n = 0;
+        for (int y = 1; y < 16; y++)
+            for (int x = 1; x < 16; x++) {
+                int p = b.getPixel(x * w / 16, y * hh / 16);
+                double l = 0.3 * ((p >> 16) & 255) + 0.59 * ((p >> 8) & 255) + 0.11 * (p & 255);
+                s += l; s2 += l * l; n++;
+            }
+        double m = s / n;
+        return s2 / n - m * m < 60;
+    }
+
+    void echouer(String id) {
+        synchronized (this) {
+            if (!id.equals(enCours)) return;
+            nbEchecs++;
+            int k = echecs.getOrDefault(id, 0) + 1;
+            echecs.put(id, k);
+            if (k < 2) fond.add(id);   // une deuxième chance, plus tard
+        }
+        finir(id, false);
+    }
+
+    void arreter(String raison) {
+        synchronized (this) { bloque = raison; }
+        if (enCours != null) finir(enCours, false);
+    }
+
+    void finir(String id, boolean reussi) {
+        synchronized (this) {
+            if (!id.equals(enCours)) return;
+            enCours = null;
+        }
+        wv.loadUrl("about:blank");
+        int attente;
+        synchronized (this) { attente = cadence; prevu = true; }
+        h.postDelayed(this::suivant, attente);
+    }
+}
