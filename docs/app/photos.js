@@ -123,7 +123,7 @@ export async function importerPhotos(fichiers, { tPlantation = Date.now(), progr
       const o = ex.orientation || 1;
       spicae[k] = {
         lien: lienPhoto(f), t, tPlantation, fundus: true, photo: true, chemin: f.webkitRelativePath || f.name,
-        fichier: f, nom: f.name, orientation: o,
+        fichier: f, nom: f.name, orientation: o, sourceDate: source,
         largeur: o >= 5 ? ex.hauteur : ex.largeur, hauteur: o >= 5 ? ex.largeur : ex.hauteur,   // une fois tournée
         vignette: ex.vignetteDebut && ex.vignetteLongueur ? [ex.vignetteDebut, ex.vignetteLongueur] : null,
       };

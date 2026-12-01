@@ -68,12 +68,21 @@ async def essai(port):
         await pg.wait_for_timeout(2500)
         apres = await pg.evaluate("__essai.n()")
         ecrits = await pg.evaluate("localStorage.getItem('florilege-ecrits-v1')")
+        # le verso : retourner une vignette vue de près, y écrire, c'est gardé
+        await pg.evaluate("__essai.allerA(Math.floor(__essai.n() / 2))")
+        await pg.wait_for_timeout(2500)
+        await pg.click("#page .retourner")
+        await pg.wait_for_timeout(500)
+        await pg.fill("#page .verso textarea", "Un souvenir inventé pour l'essai.")
+        await pg.wait_for_timeout(800)
+        versos = await pg.evaluate("localStorage.getItem('florilege-versos-v1')")
         visible = await pg.evaluate("document.getElementById('erreur').textContent")
         await b.close()
     assert not erreurs, erreurs
     assert not visible, visible
     assert m and m["parcours"]["fini"], "le parcours ne s'est pas terminé"
     assert ":5.5}" in garde, garde
+    assert "souvenir inventé" in (versos or ""), versos
     assert apres == avant + 1 and "idée inventée" in (ecrits or ""), (avant, apres, ecrits)
     assert m["tuilesCompte"] > 0, "aucune vignette peinte"
     assert nettes_max > 0, "aucune image nette"
@@ -81,7 +90,7 @@ async def essai(port):
     print(f"épreuve : parcours fini en {st['duree'] / 1000:.1f} s, "
           f"{m['tuilesCompte']} vignettes peintes, jusqu'à {nettes_max} images nettes")
     print("profondeur : Z au hasard, une spica réglée à 5,5 et gardée dans le téléphone")
-    print("Flora : bulle ouverte, un texte écrit posé au présent et gardé")
+    print("Flora : bulle ouverte, un texte écrit posé au présent et gardé ; un verso écrit et gardé")
 
 
 async def essai_photos(port):

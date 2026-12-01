@@ -19,7 +19,7 @@ import { importerExportTikTok, lireFichierExport, GESTES } from './importeur-tik
 import * as captures from './captures.js?v=13';
 import { reprendreExport } from './garde-export.js?v=10';
 import { infos, dessiner, THEMES, hacher } from './vignettes.js?v=11';
-import * as photos from './photos.js?v=11';
+import * as photos from './photos.js?v=12';
 import * as flora from './flora.js?v=2';
 
 // ─── Réglages ────────────────────────────────────────────────────────────
@@ -753,7 +753,80 @@ function remplirPage(i) {
     });
   }
   else elPage.querySelector('.lien').href = s.lien;
+  // le verso : un bouton de retournement dans le coin, et le dos de la carte
+  elPage.classList.remove('retourne');
+  const b = document.createElement('button');
+  b.className = 'retourner'; b.textContent = '↩'; b.setAttribute('aria-label', 'Retourner');
+  b.addEventListener('click', e => { e.stopPropagation(); retourner(); });
+  elPage.appendChild(b);
+  elPage.appendChild(construireVerso(s));
   pageI = i; pageTaille = '';
+}
+
+// ─── Le verso ────────────────────────────────────────────────────────────
+// Au dos de chaque élément : ce qu'on sait de lui (bref et dense), et ce que
+// la personne en retient, écrit par elle. C'est là que cherchera la recherche
+// (lot 5). Plus tard s'y ajouteront transcriptions, résumés et descriptions.
+const CLE_VERSOS = 'florilege-versos-v1';
+let versos = (() => { try { return JSON.parse(localStorage.getItem(CLE_VERSOS)) || {}; } catch (_) { return {}; } })();
+function garderVerso(lien, texte) {
+  if (texte.trim()) versos[lien] = { texte, t: Date.now() }; else delete versos[lien];
+  try { localStorage.setItem(CLE_VERSOS, JSON.stringify(versos)); } catch (_) { /* plein : on garde en mémoire */ }
+}
+const versoDe = lien => versos[lien]?.texte || '';
+const SOURCES_DATE = { exif: 'date de la prise de vue', nom: 'date lue dans le nom du fichier', jour: 'jour lu dans le nom du fichier', fichier: 'date du fichier' };
+function faitsDe(s) {
+  const f = [];
+  const quand = dateFr.format(s.t);
+  if (s.ecrit) {
+    f.push([s.partage ? 'Partagé vers Florilège' : 'Écrit dans Florilège', quand]);
+    if (s.recu && Math.abs(s.recu - s.t) > 60e3) f.push(['Reçu', dateFr.format(s.recu)]);
+    if (s.adresse) f.push(['Lien', s.adresse]);
+  } else if (s.photo) {
+    f.push(['Photo', quand]);
+    if (s.sourceDate) f.push(['Date', SOURCES_DATE[s.sourceDate] || s.sourceDate]);
+    f.push(['Fichier', s.chemin || s.nom]);
+    if (s.largeur && s.hauteur) f.push(['Taille', `${s.largeur} × ${s.hauteur}`]);
+  } else if (s.tiktok) {
+    f.push(['TikTok', quand]);
+    f.push(['Gestes', s.gestes.map(g => GESTES[g].signe + ' ' + GESTES[g].nom).join(', ')]);
+    if (s.reelle) f.push(['Image', s.capturee ? 'photographiée par l\'application' : 'en route']);
+    f.push(['Lien', s.lien]);
+  } else f.push(['Élément', quand]);
+  if (s.fundus) f.push(['Arrivé', `après coup (fundus), le ${dateCourte.format(s.tPlantation || Date.now())}`]);
+  if (s.prof) f.push(['Profondeur', s.prof.toFixed(1).replace('.', ',')]);
+  return f;
+}
+function construireVerso(s) {
+  const v = document.createElement('div');
+  v.className = 'verso';
+  const dl = document.createElement('dl');
+  for (const [k, val] of faitsDe(s)) {
+    const dt = document.createElement('dt'); dt.textContent = k;
+    const dd = document.createElement('dd');
+    if (/^https?:/.test(val)) { const a = document.createElement('a'); a.href = val; a.target = '_blank'; a.rel = 'noopener'; a.textContent = val; dd.appendChild(a); }
+    else dd.textContent = val;
+    dl.append(dt, dd);
+  }
+  const zone = document.createElement('textarea');
+  zone.placeholder = 'Ce que tu en retiens…';
+  zone.value = versoDe(s.lien);
+  let minuteur = 0;
+  zone.addEventListener('input', () => { clearTimeout(minuteur); minuteur = setTimeout(() => garderVerso(s.lien, zone.value), 400); });
+  zone.addEventListener('blur', () => { clearTimeout(minuteur); garderVerso(s.lien, zone.value); });
+  for (const ev of ['pointerdown', 'touchstart', 'touchmove', 'wheel'])
+    v.addEventListener(ev, e => e.stopPropagation(), { passive: true });
+  v.append(dl, zone);
+  return v;
+}
+function retourner() {
+  const dos = !elPage.classList.contains('retourne');
+  elPage.classList.add('tourne');   // demi-tour : la carte se referme sur la tranche…
+  setTimeout(() => {
+    elPage.classList.toggle('retourne', dos);   // …et se rouvre de l'autre côté
+    elPage.classList.remove('tourne');
+    if (!dos) elPage.querySelector('.verso textarea')?.blur();
+  }, 140);
 }
 function placerPage(r) {   // r : rectangle à l'écran, en pixels CSS
   elPage.style.width = r.w + 'px'; elPage.style.height = r.h + 'px';
@@ -1365,6 +1438,8 @@ function servirNettes(maintenant, dt) {
 }
 
 function servirPage(maintenant) {
+  // on écrit au verso : la carte reste où elle est (le clavier change la taille de l'écran)
+  if (pageI >= 0 && elPage.classList.contains('retourne') && document.activeElement?.closest?.('#page .verso')) return;
   let meilleur = -1, r = null;
   if (vue.incl < 0.01 && !vol) {
     for (let k = 0; k < visibles.n; k++) {
