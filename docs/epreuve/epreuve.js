@@ -741,8 +741,17 @@ function placerCamera() {
   camera.up.set(0, 1, 0);
   camera.lookAt(vue.x * ex, vue.y, vue.z);
   camera.near = Math.max(0.005, vue.dist * 0.01);
-  camera.far = vue.dist * (a > 0.01 ? 80 : 3) + 50;
+  // Inclinée, la caméra voit le passé filer jusqu'à l'horizon : le lointain
+  // n'est plus coupé, il doit aller au moins jusqu'à la plus ancienne spica.
+  const yLoin = N ? S[ordreY[N - 1]].y : 0;
+  camera.far = a > 0.01 ? Math.max(vue.dist * 80, (yLoin - camera.position.y) * 1.5 + vue.dist * 4)
+                        : vue.dist * 3 + 50;
   camera.aspect = innerWidth / innerHeight;
+  // Contre-plongée : le point regardé descend vers le bas de l'écran à mesure
+  // qu'on incline, pour laisser au-dessus toute la place au passé qui s'éloigne.
+  const decalage = innerHeight * 0.28 * Math.min(1, a / 0.6);
+  if (decalage > 0.5) camera.setViewOffset(innerWidth, innerHeight, 0, -decalage, innerWidth, innerHeight);
+  else camera.clearViewOffset();
   camera.updateProjectionMatrix();
   camera.updateMatrixWorld();
 }
@@ -794,6 +803,8 @@ function avancerVol(t) {
 
 // ─── Les gestes ──────────────────────────────────────────────────────────
 const doigts = new Map();
+let deux = null;             // geste à deux doigts : incliner ou pincer
+const INCL_MAX = 1.45;       // environ 83° : on regarde presque à ras du plan
 const vitesse = { x: 0, y: 0 };
 let geste = null;
 const el = renderer.domElement;
@@ -900,6 +911,23 @@ el.addEventListener('pointermove', e => {
     const m0 = { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 }, l0 = Math.hypot(p.x - q.x, p.y - q.y);
     d.x = e.clientX; d.y = e.clientY;
     const m1 = { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 }, l1 = Math.hypot(p.x - q.x, p.y - q.y);
+    // Deux doigts côte à côte qui glissent ensemble vers le haut ou le bas
+    // inclinent la vue (comme dans les cartes) ; sinon c'est un pincement.
+    if (!deux) deux = { mode: null, m: 0, l: 0 };
+    if (!deux.mode) {
+      deux.m += m1.y - m0.y; deux.l += l1 - l0;
+      if (Math.abs(deux.m) + Math.abs(deux.l) < 14) return;
+      const cote = Math.abs(p.y - q.y) < Math.abs(p.x - q.x);
+      deux.mode = cote && Math.abs(deux.m) > 2 * Math.abs(deux.l) ? 'incliner' : 'pincer';
+    }
+    if (deux.mode === 'incliner') {
+      vue.incl = Math.min(INCL_MAX, Math.max(0, vue.incl - (m1.y - m0.y) * 0.004));
+      boutons.incliner.classList.toggle('actif', vue.incl > 0.01);
+      elConsigne.textContent = `Inclinaison : ${Math.round(vue.incl * 180 / Math.PI)}°`;
+      elConsigne.style.display = 'block';
+      placerCamera();
+      return;
+    }
     const a = pointDuPlan(m0.x, m0.y), ex0 = ex;
     if (l1 > 0 && l0 > 0) vue.dist *= l0 / l1;
     borner(); placerCamera();
@@ -911,6 +939,8 @@ el.addEventListener('pointermove', e => {
 function finDoigt(e) {
   if (!doigts.has(e.pointerId)) return;
   doigts.delete(e.pointerId);
+  if (deux && deux.mode === 'incliner' && saisie < 0) elConsigne.style.display = 'none';
+  deux = null;
   clearTimeout(appuiLong);
   if (geste && doigts.size === 0) {
     const duree = performance.now() - geste.debut;
@@ -1021,7 +1051,7 @@ function balayer(maintenant) {
     yBas = vue.y - demi; yHaut = vue.y + demi;
   } else {
     const h = pointDuPlan(innerWidth / 2, 0), b = pointDuPlan(innerWidth / 2, innerHeight);
-    yHaut = h ? Math.max(h.y, vue.y) + 5 : vue.y + vue.dist * 80;
+    yHaut = h ? Math.max(h.y, vue.y) + 5 : Infinity;   // l'horizon est visible : tout le passé
     yBas = b ? b.y - 5 : vue.y - vue.dist;
   }
   // préchargement dans la direction du mouvement
