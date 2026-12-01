@@ -68,11 +68,11 @@ async def essai(port):
         await pg.wait_for_timeout(2500)
         apres = await pg.evaluate("__essai.n()")
         ecrits = await pg.evaluate("localStorage.getItem('florilege-ecrits-v1')")
-        # le verso : retourner une vignette vue de près, y écrire, c'est gardé
+        # le verso : passer derrière une vignette vue de près, y écrire, c'est gardé
         await pg.evaluate("__essai.allerA(Math.floor(__essai.n() / 2))")
         await pg.wait_for_timeout(2500)
-        await pg.click("#page .retourner")
-        await pg.wait_for_timeout(500)
+        await pg.click("#page .retourner")   # la vue passe derrière l'élément
+        await pg.wait_for_timeout(2500)
         await pg.fill("#page .verso textarea", "Un souvenir inventé pour l'essai.")
         await pg.wait_for_timeout(800)
         versos = await pg.evaluate("localStorage.getItem('florilege-versos-v1')")

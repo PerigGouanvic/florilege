@@ -93,7 +93,8 @@ conteneur.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(FOV, innerWidth / innerHeight, 0.01, 1e7);
 
-const vue = { x: 0, y: 0, z: 0, dist: 60, incl: 0 };   // point regardé, distance, inclinaison
+const vue = { x: 0, y: 0, z: 0, dist: 60, incl: 0, tour: 0 };   // point regardé, distance, inclinaison, tour autour (π : de dos)
+const deDos = () => Math.cos(vue.tour) < 0;
 // L'inclinaison et les panneaux debout sont des préférences : on les retrouve
 // à l'ouverture suivante. Par défaut, à plat et couchés.
 const CLE_VUE = 'florilege-epreuve-vue-v1';
@@ -563,12 +564,16 @@ function construireListe() {
           if (bruit >= vPorte) discard;
         }
         vec3 c = vCouleur;
-        if (vM0 > 0.0) c = mix(c, texture2D(uPlanche0, vUv0).rgb, vM0);
-        if (vM1 > 0.0) c = mix(c, texture2D(uPlanche1, vUv1).rgb, vM1);
+        if (!gl_FrontFacing) c = vec3(0.10, 0.11, 0.14) + 0.12 * vCouleur;   // le dos : une carte sombre, teintée
+        else {
+          if (vM0 > 0.0) c = mix(c, texture2D(uPlanche0, vUv0).rgb, vM0);
+          if (vM1 > 0.0) c = mix(c, texture2D(uPlanche1, vUv1).rgb, vM1);
+        }
         gl_FragColor = vec4(c, 1.0);
         #include <colorspace_fragment>
       }`,
   });
+  mat.side = THREE.DoubleSide;   // on peut passer derrière
   maille = new THREE.Mesh(geo, mat);
   maille.frustumCulled = false;
   scene.add(maille);
@@ -753,8 +758,8 @@ function remplirPage(i) {
     });
   }
   else elPage.querySelector('.lien').href = s.lien;
-  // le verso : un bouton de retournement dans le coin, et le dos de la carte
-  elPage.classList.remove('retourne');
+  // le verso : un bouton dans le coin fait passer la vue de l'autre côté
+  elPage.classList.toggle('retourne', deDos());
   const b = document.createElement('button');
   b.className = 'retourner'; b.textContent = '↩'; b.setAttribute('aria-label', 'Retourner');
   b.addEventListener('click', e => { e.stopPropagation(); retourner(); });
@@ -819,14 +824,14 @@ function construireVerso(s) {
   v.append(dl, zone);
   return v;
 }
-function retourner() {
-  const dos = !elPage.classList.contains('retourne');
-  elPage.classList.add('tourne');   // demi-tour : la carte se referme sur la tranche…
-  setTimeout(() => {
-    elPage.classList.toggle('retourne', dos);   // …et se rouvre de l'autre côté
-    elPage.classList.remove('tourne');
-    if (!dos) elPage.querySelector('.verso textarea')?.blur();
-  }, 140);
+// Passer de l'autre côté : la caméra fait un demi-tour autour de l'élément
+// regardé, on le voit alors de dos (et tout l'espace avec lui).
+function retourner(i = pageI) {
+  const vers = deDos() ? 0 : Math.PI;
+  const centre = i >= 0 ? { x: S[i].x, y: S[i].y, z: S[i].z } : { x: vue.x, y: vue.y, z: vue.z };
+  boutons.cote.classList.toggle('actif', vers !== 0);
+  boutons.cote.textContent = vers ? 'De face' : 'De dos';
+  return volerVers({ ...centre, dist: vue.dist, incl: 0, tour: vers }, 1300);
 }
 function placerPage(r) {   // r : rectangle à l'écran, en pixels CSS
   elPage.style.width = r.w + 'px'; elPage.style.height = r.h + 'px';
@@ -978,7 +983,10 @@ function placerCamera() {
   camera.aspect = innerWidth / innerHeight;
   ex = 1;   // écartement désactivé : l'espace reste proportionnel
   if (maille) maille.material.uniforms.uEcart.value = ex;
-  camera.position.set(vue.x * ex, vue.y - vue.dist * Math.sin(a), vue.z + vue.dist * Math.cos(a));
+  // tour : la caméra tourne autour du point regardé ; à un demi-tour, on voit
+  // l'espace de derrière, le verso de chaque élément
+  const r = vue.dist * Math.cos(a);
+  camera.position.set(vue.x * ex + r * Math.sin(vue.tour), vue.y - vue.dist * Math.sin(a), vue.z + r * Math.cos(vue.tour));
   camera.up.set(0, 1, 0);
   camera.lookAt(vue.x * ex, vue.y, vue.z);
   camera.near = Math.max(0.005, vue.dist * 0.01);
@@ -1035,7 +1043,7 @@ function volerVers(cible, duree) {
   const bosse = Math.max(0, Math.log(dVoir) - Math.max(Math.log(d0), Math.log(d1)));
   if (!duree) duree = Math.min(4500, 900 + 380 * (Math.abs(Math.log(d1 / d0)) + 2 * bosse));
   if (vol && vol.fin) vol.fin();   // le vol remplacé se termine là
-  vol = { de: { ...vue }, vers: { incl: vue.incl, z: vue.z, ...cible }, bosse, debut: performance.now(), duree };
+  vol = { de: { ...vue }, vers: { incl: vue.incl, z: vue.z, tour: vue.tour, ...cible }, bosse, debut: performance.now(), duree };
   vitesse.x = vitesse.y = 0;
   return new Promise(r => { vol.fin = r; });
 }
@@ -1048,6 +1056,7 @@ function avancerVol(t) {
   vue.y = a.y + (b.y - a.y) * e;
   vue.incl = a.incl + (b.incl - a.incl) * e;
   vue.z = a.z + (b.z - a.z) * e;
+  vue.tour = a.tour + (b.tour - a.tour) * e;
   vue.dist = Math.exp(Math.log(a.dist) + (Math.log(b.dist) - Math.log(a.dist)) * e + vol.bosse * Math.sin(Math.PI * e));
   if (u >= 1) { const f = vol.fin; vol = null; f && f(); }
 }
@@ -1451,6 +1460,7 @@ function servirPage(maintenant) {
   if (meilleur >= 0 && (meilleur === pageI || r.h > innerHeight * 0.55)) {
     if (meilleur !== pageI) { remplirPage(meilleur); pageDepuis = maintenant; elPage.classList.remove('visible'); }
     placerPage(r);
+    elPage.classList.toggle('retourne', deDos());
     const nt = nettes.find(q => q.i === meilleur);
     if (maintenant - pageDepuis > 0.12 && nt && nt.alpha >= 1) elPage.classList.add('visible');
     mesures.page = 1;
@@ -1645,7 +1655,7 @@ function afficherMesures() {
 const boutons = {
   tout: document.getElementById('tout'), plisser: document.getElementById('plisser'),
   incliner: document.getElementById('incliner'), debout: document.getElementById('debout'), parcours: document.getElementById('parcours'),
-  detail: document.getElementById('detail'), jeu: document.getElementById('jeu'),
+  detail: document.getElementById('detail'), jeu: document.getElementById('jeu'), cote: document.getElementById('cote'),
 };
 boutons.jeu.value = JEU;
 boutons.jeu.addEventListener('change', () => {
@@ -1686,6 +1696,7 @@ boutons.incliner.classList.toggle('actif', (+prefVue.incl || 0) > 0.01);
   garderPrefVue();
 });
 boutons.parcours.addEventListener('click', parcours);
+boutons.cote.addEventListener('click', () => retourner(-1));
 let hasard = false;
 document.getElementById('hasard').addEventListener('click', e => {
   hasard = !hasard;
