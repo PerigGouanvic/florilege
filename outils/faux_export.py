@@ -15,7 +15,7 @@ Le jeu mêle des périodes très denses (une soirée de deux cents ❤️, une
 semaine de plusieurs milliers, quelques mois chargés) et l'étendue d'une
 vie de quatre-vingts ans, plus clairsemée, avec ses silences.
 
-Usage : python3 outils/faux_export.py   (écrit docs/epreuve/donnees/)
+Usage : python3 outils/faux_export.py   (écrit docs/app/donnees/)
 """
 
 import json
@@ -24,7 +24,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 RACINE = Path(__file__).resolve().parent.parent
-SORTIE = RACINE / "docs" / "epreuve" / "donnees"
+SORTIE = RACINE / "docs" / "app" / "donnees"
 
 # Moment de l'export fictif, fixe pour que le jeu soit toujours le même.
 MAINTENANT = datetime(2026, 11, 29, 18, 0, 0, tzinfo=timezone.utc)
@@ -130,7 +130,7 @@ def fabriquer(nom, cible, graine):
 
 
 # ─── Une vie riche : un présent dense, aux intérêts nombreux ──────────────
-# Trente intérêts (les THEMES de docs/epreuve/vignettes.js), chacun avec sa
+# Trente intérêts (les THEMES de docs/app/vignettes.js), chacun avec sa
 # manière d'occuper le présent : quotidien, par rafales, endormi puis
 # réveillé, ou tout neuf. Sur les quatre derniers mois, une quinzaine de
 # milliers de ❤️ ; derrière, une vie clairsemée. Le thème d'une spica est tiré

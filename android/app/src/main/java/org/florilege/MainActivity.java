@@ -21,7 +21,7 @@ import android.widget.FrameLayout;
 //  - photographier lentement les vidéos TikTok importées (Capteur), pour
 //    qu'elles aient une image, et servir ces captures à la page.
 public class MainActivity extends Activity {
-    static final String PAGE = "https://periggouanvic.github.io/florilege/epreuve/index.html";
+    static final String PAGE = "https://periggouanvic.github.io/florilege/app/index.html";
     static final int CHOIX_FICHIER = 1;
 
     WebView vue;

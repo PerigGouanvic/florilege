@@ -1,6 +1,6 @@
 # florilege
 
-Dépôt public de Florilège. Le texte d'ouverture (`ouverture.fr.md`, `ouverture.en.md`) décrit le logiciel achevé et fait autorité sur les concepts ; les sources sont dans `notes.fr.md` et `notes.en.md`. Le code vit dans `docs/` (page d'épreuve : `docs/epreuve/`) et les outils dans `outils/`.
+Dépôt public de Florilège. Le texte d'ouverture (`ouverture.fr.md`, `ouverture.en.md`) décrit le logiciel achevé et fait autorité sur les concepts ; les sources sont dans `notes.fr.md` et `notes.en.md`. Le code vit dans `docs/` (Florilège : `docs/app/` ; `docs/epreuve/` renvoie vers lui) et les outils dans `outils/`.
 
 L'état du projet, les décisions et les notes de passation vivent dans le dépôt privé de travail `florilege-lab` : le lire d'abord.
 

@@ -20,6 +20,7 @@ import * as captures from './captures.js?v=11';
 import { reprendreExport } from './garde-export.js?v=10';
 import { infos, dessiner, THEMES, hacher } from './vignettes.js?v=11';
 import * as photos from './photos.js?v=11';
+import * as flora from './flora.js?v=1';
 
 // ─── Réglages ────────────────────────────────────────────────────────────
 const params = new URLSearchParams(location.search);
@@ -56,7 +57,7 @@ const mesures = {
   parcours: null,
 };
 // La version affichée vient du numéro du script dans index.html
-// (epreuve.js?v=AAAAMMJJ-HHMM, heure de Montréal) : on sait sur quoi on est.
+// (florilege.js?v=AAAAMMJJ-HHMM, heure de Montréal) : on sait sur quoi on est.
 const VERSION_VUE = (() => {
   const m = /[?&]v=(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})/.exec(import.meta.url);
   if (!m) return 'version inconnue';
@@ -65,6 +66,16 @@ const VERSION_VUE = (() => {
 })();
 const elMesures = document.getElementById('mesures');
 elMesures.classList.add('replie');
+// Les mesures sont cachées : un appui long sur Flora les montre ou les cache.
+// Pendant le chargement (rien n'est encore posé), l'état reste visible.
+const CLE_MESURES = 'florilege-mesures-visibles';
+let mesuresVisibles = (() => { try { return localStorage.getItem(CLE_MESURES) === '1'; } catch (_) { return false; } })();
+function appliquerMesures() { elMesures.classList.toggle('cachees', !mesuresVisibles && N > 0); }
+function montrerMesures(oui = !mesuresVisibles) {
+  mesuresVisibles = oui;
+  try { localStorage.setItem(CLE_MESURES, oui ? '1' : '0'); } catch (_) { /* rien */ }
+  appliquerMesures();
+}
 const t0 = performance.now();
 
 function etat(txt) { elMesures.textContent = txt; }
@@ -177,6 +188,41 @@ async function charger() {
 
 // Ce qui tient lieu d'oEmbed pour une photo : son nom, et une couleur d'attente
 // jusqu'à ce que sa petite image soit décodée.
+// Un texte écrit dans Florilège : une carte claire, sans thème (au milieu).
+function infosEcrit(s) {
+  return { h: hacher(s.lien), h2: hacher(s.lien + '#'), theme: { nom: 'écrit' }, legende: '', moyenne: [0.92, 0.89, 0.8] };
+}
+function dessinerEcrit(ctx, w, h, s, { date = '' } = {}) {
+  ctx.fillStyle = '#efe9da'; ctx.fillRect(0, 0, w, h);
+  ctx.fillStyle = '#2b2a26'; ctx.textBaseline = 'top';
+  const marge = w * 0.09;
+  if (w < 60) {   // de loin : quelques traits d'écriture
+    ctx.fillStyle = 'rgba(43,42,38,0.45)';
+    for (let k = 0; k < 6; k++) ctx.fillRect(marge, h * (0.12 + k * 0.1), (w - 2 * marge) * (k === 5 ? 0.55 : 1), Math.max(1, h * 0.025));
+    return;
+  }
+  let fs = w * 0.085;
+  const mots = s.texte.split(/\s+/);
+  let lignes;
+  for (;;) {   // la plus grande taille où le texte tient
+    ctx.font = `400 ${fs}px Georgia, serif`;
+    lignes = []; let l = '';
+    for (const m of mots) {
+      const essai = l ? l + ' ' + m : m;
+      if (ctx.measureText(essai).width > w - 2 * marge && l) { lignes.push(l); l = m; } else l = essai;
+    }
+    if (l) lignes.push(l);
+    if (lignes.length * fs * 1.3 < h * 0.8 || fs < w * 0.035) break;
+    fs *= 0.9;
+  }
+  lignes.forEach((l, k) => { if (marge + k * fs * 1.3 < h * 0.86) ctx.fillText(l, marge, marge + k * fs * 1.3); });
+  if (date) {
+    ctx.fillStyle = 'rgba(43,42,38,0.55)'; ctx.font = `400 ${Math.round(w * 0.05)}px system-ui, sans-serif`;
+    ctx.fillText(date, marge, h * 0.92);
+  }
+  ctx.textBaseline = 'alphabetic';
+}
+
 function infosPhoto(s) {
   return { h: hacher(s.lien), h2: hacher(s.lien + '#'), theme: { nom: 'photo' }, legende: s.nom, moyenne: [0.3, 0.31, 0.34] };
 }
@@ -210,6 +256,7 @@ function dessinerAttente(ctx, w, h, s, { date = '', texte = true } = {}) {
 const enAttente = s => s.reelle && !s.capturee;
 
 // Pose un jeu de spicae dans l'espace, à la place du précédent.
+let posees = [];   // ce qui a été ouvert (export, photos, jeu), sans les écrits
 function installer(spicae) {
   const t = performance.now();
   if (maille) { scene.remove(maille); geo.dispose(); maille.material.dispose(); maille = null; }
@@ -223,7 +270,9 @@ function installer(spicae) {
   if (saisie >= 0) relacher();
   hasard = false; { const b = document.getElementById('hasard'); b.classList.remove('actif'); b.textContent = 'Z au hasard'; }
   modeTemps = 'droit'; plisse = false; boutons.plisser.classList.remove('actif'); boutons.plisser.textContent = 'Temps droit';
-  S = spicae.map(s => ({ ...s, inf: s.photo ? infosPhoto(s) : s.tiktok ? infosTikTok(s) : infos(s.lien) }));
+  posees = spicae.filter(s => !s.ecrit);
+  spicae = posees.concat(lireEcrits());
+  S = spicae.map(s => ({ ...s, inf: s.ecrit ? infosEcrit(s) : s.photo ? infosPhoto(s) : s.tiktok ? infosTikTok(s) : infos(s.lien) }));
   N = S.length;
   S.forEach((s, i) => { s.i = i; });
   const gardes = lireProfondeurs();
@@ -369,6 +418,7 @@ function peindreTuile(pl, i, maintenant) {
   if (pl.libres.length === 0) return false;
   const c = pl.libres.pop();
   if (s.photo || s.capturee) peindrePhoto(pl.ctx, pl.tl, pl.th, s, v);
+  else if (s.ecrit) dessinerEcrit(pl.ctx, pl.tl, pl.th, s);
   else if (enAttente(s)) dessinerAttente(pl.ctx, pl.tl, pl.th, s, { texte: false });
   else dessiner(pl.ctx, 0, 0, pl.tl, pl.th, s.inf, { texte: false, fundus: s.fundus });
   const img = pl.ctx.getImageData(0, 0, pl.tl, pl.th);
@@ -656,7 +706,8 @@ function peindreNette(n, i, largeur, garderAlpha = false) {
     };
     if (!photos.moyenneSiPrete(s)) photos.demanderMoyenne(s).then(repeindre);
     if (largeur >= 512 && !photos.grandeSiPrete(s, w)) photos.demanderGrande(s, w, h).then(repeindre);
-  } else if (enAttente(s)) dessinerAttente(ctx, w, h, s, { date: dateFr.format(s.t) });
+  } else if (s.ecrit) dessinerEcrit(ctx, w, h, s, { date: dateFr.format(s.t) });
+  else if (enAttente(s)) dessinerAttente(ctx, w, h, s, { date: dateFr.format(s.t) });
   else dessiner(ctx, 0, 0, w, h, s.inf, { fundus: s.fundus, date: dateFr.format(s.t) });
   n.tex.needsUpdate = true;
   n.i = i; if (!garderAlpha) n.alpha = 0;
@@ -683,7 +734,8 @@ function remplirPage(i) {
   elPage.querySelector('.date').textContent = dateFr.format(s.t);
   elPage.classList.toggle('photo', !!s.photo);
   elPage.classList.toggle('fundus', !!s.fundus);
-  if (s.photo) elPage.querySelector('.lien').remove();
+  if (s.photo || s.ecrit) elPage.querySelector('.lien').remove();
+  if (s.ecrit) elPage.querySelector('.date').textContent = '';   // déjà sur la carte
   else elPage.querySelector('.lien').href = s.lien;
   pageI = i; pageTaille = '';
 }
@@ -708,7 +760,8 @@ function placerPage(r) {   // r : rectangle à l'écran, en pixels CSS
       if (!g) photos.demanderGrande(s, w, h).then(img => {
         if (img && pageI === i && c.width === w) peindrePhoto(ctx, w, h, s, { img, orientation: img.tourner || 1 });
       });
-    } else if (enAttente(s)) dessinerAttente(c.getContext('2d'), c.width, c.height, s);
+    } else if (s.ecrit) dessinerEcrit(c.getContext('2d'), c.width, c.height, s, { date: dateFr.format(s.t) });
+    else if (enAttente(s)) dessinerAttente(c.getContext('2d'), c.width, c.height, s);
     else dessiner(c.getContext('2d'), 0, 0, c.width, c.height, s.inf, { texte: false, bandeau: true, fundus: s.fundus });
     pageTaille = String(l);
   }
@@ -1488,8 +1541,12 @@ function afficherMesures() {
     const d = (mesures.parcours.fini ? st.duree : performance.now() - st.debut) / 1000;
     txt += `parcours ${mesures.parcours.interrompu ? 'interrompu' : mesures.parcours.fini ? 'fini' : 'en cours'} : ${f0(st.images / d)} i/s en moyenne, ${st.aCoups25} images > 25 ms, ${st.aCoups50} > 50 ms, pire ${f0(st.pire)} ms, manquantes au plus ${f0(st.manquantesMax)} (fines ${f0(st.manquantesFinesMax)})\n`;
   }
+  const t = flora.touches();
+  const tt = Object.entries(t).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(' · ');
+  if (tt) txt += `touché dans Flora : ${tt}\n`;
   txt += `</span>`;
   elMesures.innerHTML = txt.trimEnd();
+  appliquerMesures();
   window.__mesures = { ...mesures, moy, pire, images: undefined, vue: { ...vue }, ex };   // pour les tests automatiques
 }
 
@@ -1704,9 +1761,38 @@ document.getElementById('copier').addEventListener('click', async () => {
   b.textContent = 'Copié'; setTimeout(() => { b.textContent = 'Copier'; }, 1500);
 });
 boutons.detail.addEventListener('click', () => {
+  if (!mesuresVisibles) { montrerMesures(true); elMesures.classList.add('replie'); }
   elMesures.classList.toggle('replie');
   boutons.detail.classList.toggle('actif', !elMesures.classList.contains('replie'));
 });
+
+// ─── Écrire : un texte posé au présent ───────────────────────────────────
+// Gardé dans le téléphone (en attendant le .flor), ajouté à ce qui est ouvert.
+const CLE_ECRITS = 'florilege-ecrits-v1';
+function lireEcrits() {
+  try { return (JSON.parse(localStorage.getItem(CLE_ECRITS)) || []).map(e => ({ ...e, ecrit: true, lien: 'ecrit:' + e.t, tPlantation: e.t, fundus: false })); }
+  catch (_) { return []; }
+}
+document.getElementById('poser').addEventListener('click', () => {
+  const zone = document.getElementById('texte');
+  const texte = zone.value.trim();
+  if (!texte) { zone.focus(); return; }
+  const t = Date.now();
+  let liste = [];
+  try { liste = JSON.parse(localStorage.getItem(CLE_ECRITS)) || []; } catch (_) { /* rien */ }
+  liste.push({ t, texte });
+  try { localStorage.setItem(CLE_ECRITS, JSON.stringify(liste)); } catch (e) { zone.value = texte + '\n(impossible de le garder : ' + e.message + ')'; return; }
+  zone.value = '';
+  flora.ouvrir(false);
+  const incl = vue.incl;
+  installer(posees);
+  if (S.some(x => x.reelle)) brancherCaptures();
+  const i = S.findIndex(x => x.ecrit && x.t === t);
+  vue.incl = incl;
+  if (i >= 0) volerVers(cadrerSpica(i), 900);
+});
+
+flora.initFlora({ appuiLong: () => montrerMesures(), pied: VERSION_VUE });
 
 // pour les essais automatiques : aller à une spica, changer son importance
 window.__essai = {

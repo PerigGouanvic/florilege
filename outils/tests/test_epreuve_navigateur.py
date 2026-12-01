@@ -43,7 +43,7 @@ async def essai(port):
         pg = await b.new_page(viewport={"width": 412, "height": 860}, device_scale_factor=2, has_touch=True)
         erreurs = []
         pg.on("pageerror", lambda e: erreurs.append(str(e)))
-        await pg.goto(f"http://127.0.0.1:{port}/epreuve/?jeu=petit&parcours=1")
+        await pg.goto(f"http://127.0.0.1:{port}/app/?jeu=petit&parcours=1")
         nettes_max = 0
         for _ in range(120):
             await pg.wait_for_timeout(500)
@@ -54,23 +54,34 @@ async def essai(port):
                     break
         # la profondeur : Z au hasard, puis une spica réglée et gardée dans le téléphone
         await pg.evaluate("localStorage.clear()")
+        await pg.click("#flora")   # Flora ouvre sa bulle, où sont les commandes
         await pg.click("#hasard")
         await pg.wait_for_timeout(1500)
         await pg.evaluate("(() => { const i = __essai.procheDe(Date.UTC(1986, 5, 1)); __essai.reglerProfondeur(i, 5.5); __essai.garderProfondeurs(); __essai.allerA(i); })()")
         await pg.wait_for_timeout(3000)
         garde = await pg.evaluate("JSON.stringify(__essai.gardees())")
+        # écrire dans Flora : le texte devient une spica au présent, gardée dans le téléphone
+        avant = await pg.evaluate("__essai.n()")
+        await pg.click("#flora")
+        await pg.fill("#texte", "Une idée inventée pour l'essai, posée au présent.")
+        await pg.click("#poser")
+        await pg.wait_for_timeout(2500)
+        apres = await pg.evaluate("__essai.n()")
+        ecrits = await pg.evaluate("localStorage.getItem('florilege-ecrits-v1')")
         visible = await pg.evaluate("document.getElementById('erreur').textContent")
         await b.close()
     assert not erreurs, erreurs
     assert not visible, visible
     assert m and m["parcours"]["fini"], "le parcours ne s'est pas terminé"
     assert ":5.5}" in garde, garde
+    assert apres == avant + 1 and "idée inventée" in (ecrits or ""), (avant, apres, ecrits)
     assert m["tuilesCompte"] > 0, "aucune vignette peinte"
     assert nettes_max > 0, "aucune image nette"
     st = m["parcours"]["stats"]
     print(f"épreuve : parcours fini en {st['duree'] / 1000:.1f} s, "
           f"{m['tuilesCompte']} vignettes peintes, jusqu'à {nettes_max} images nettes")
     print("profondeur : Z au hasard, une spica réglée à 5,5 et gardée dans le téléphone")
+    print("Flora : bulle ouverte, un texte écrit posé au présent et gardé")
 
 
 async def essai_photos(port):
@@ -85,7 +96,7 @@ async def essai_photos(port):
             pg = await b.new_page(viewport={"width": 412, "height": 860}, device_scale_factor=2, has_touch=True)
             erreurs = []
             pg.on("pageerror", lambda e: erreurs.append(str(e)))
-            await pg.goto(f"http://127.0.0.1:{port}/epreuve/?jeu=petit")
+            await pg.goto(f"http://127.0.0.1:{port}/app/?jeu=petit")
             await pg.wait_for_timeout(2000)
             await pg.set_input_files("#f-photos", fichiers)
             for _ in range(40):
@@ -103,6 +114,7 @@ async def essai_photos(port):
                     m = await pg.evaluate("window.__mesures")
                     if m["photos"]["n"] == 65:
                         break
+            await pg.click("#flora")
             await pg.click("#parcours")
             await pg.wait_for_timeout(16000)
             m = await pg.evaluate("window.__mesures")

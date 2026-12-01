@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Florilège</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0d0f14; color: #e8e6df;
+    font-family: system-ui, sans-serif; -webkit-user-select: none; user-select: none; }
+  #scene { position: fixed; inset: 0; touch-action: none; }
+  #scene canvas { display: block; }
+  #reperes { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+  .repere { position: absolute; left: 6px; font-size: 11px; color: rgba(232,230,223,0.55);
+    transform: translateY(-100%); white-space: nowrap; }
+  .repere.present { color: #ffd678; font-weight: 600; }
+  .repere.pli { color: #8fc1ff; left: auto; right: 8px; }
+  #page { position: fixed; left: 0; top: 0; pointer-events: none; opacity: 0; transition: opacity 0.22s;
+    overflow: hidden; transform-origin: 0 0; box-sizing: border-box; }
+  #page.visible { opacity: 1; }
+  #page.fundus { box-shadow: 0 0 6vmin 1.2vmin rgba(255,214,120,0.38); }
+  #page:not(.visible) * { pointer-events: none !important; }
+  #page canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #page .legende { position: absolute; left: 7%; right: 7%; top: 66%; font-weight: 600; color: #fff; line-height: 1.3;
+    -webkit-user-select: text; user-select: text; pointer-events: auto; }
+  #page .date { position: absolute; left: 7%; top: 93%; color: rgba(255,255,255,0.75); }
+  #page .lien { position: absolute; right: 5%; top: 4%; color: #fff; background: rgba(0,0,0,0.45);
+    border-radius: 999px; padding: 0.3em 0.8em; text-decoration: none; pointer-events: auto; }
+  #saisie { position: fixed; left: 0; top: 0; display: none; pointer-events: none; border: 2px dashed #ffd678;
+    border-radius: 6px; box-shadow: 0 0 18px rgba(255,214,120,0.6); }
+  #consigne { position: fixed; left: 50%; top: calc(60px + env(safe-area-inset-top)); transform: translateX(-50%); width: max-content;
+    max-width: 86%; background: rgba(74,63,31,0.95); border: 1px solid #ffd678; padding: 8px 14px; border-radius: 10px;
+    font-size: 13px; text-align: center; display: none; pointer-events: none; }
+  #mesures { position: fixed; left: 8px; top: calc(8px + env(safe-area-inset-top)); max-width: calc(100% - 16px);
+    font: 12px/1.45 ui-monospace, monospace; background: rgba(13,15,20,0.78); border-radius: 8px;
+    padding: 6px 9px; pointer-events: none; white-space: pre-wrap; }
+  #mesures.replie .detail { display: none; }
+  #copier { position: fixed; right: 8px; top: calc(8px + env(safe-area-inset-top)); display: none; font: 600 13px system-ui, sans-serif;
+    color: #e8e6df; background: #4a3f1f; border: 1px solid #ffd678; border-radius: 8px; padding: 8px 12px; }
+  #mesures:not(.replie) + #copier { display: block; }
+  /* Flora : la pastille et sa bulle */
+  #flora { position: fixed; width: 54px; height: 54px; border-radius: 50%; z-index: 20; touch-action: none;
+    display: flex; align-items: center; justify-content: center; font-size: 28px; color: #3a2a08;
+    background: radial-gradient(circle at 35% 30%, #ffe9b0, #e7b54a 70%, #b98a26);
+    box-shadow: 0 0 18px rgba(255,214,120,0.45), 0 2px 8px rgba(0,0,0,0.5); transition: transform 0.15s; }
+  #flora.ouverte { transform: scale(0.92); box-shadow: 0 0 26px rgba(255,214,120,0.8); }
+  #flora.portee { transform: scale(1.1); }
+  #bulle { position: fixed; z-index: 19; display: none; overflow-y: auto; box-sizing: border-box;
+    background: rgba(24,27,35,0.97); border: 1px solid rgba(255,214,120,0.35); border-radius: 16px; padding: 6px 12px 10px;
+    box-shadow: 0 8px 30px rgba(0,0,0,0.6); }
+  #bulle.visible { display: block; }
+  #bulle h3 { margin: 10px 2px 6px; font: 600 11px system-ui, sans-serif; letter-spacing: 0.08em; text-transform: uppercase;
+    color: rgba(255,214,120,0.75); }
+  #bulle section { display: flex; flex-wrap: wrap; gap: 6px; }
+  #bulle section h3 { flex-basis: 100%; }
+  #bulle button, #bulle select { font: 600 14px system-ui, sans-serif; color: #e8e6df; background: #232733;
+    border: 1px solid #3a4050; border-radius: 10px; padding: 10px 12px; min-height: 44px; }
+  #bulle .bouton { text-decoration: none; font: 600 14px system-ui, sans-serif; color: #e8e6df; background: #232733;
+    border: 1px solid #3a4050; border-radius: 10px; padding: 10px 12px; min-height: 44px; box-sizing: border-box;
+    display: inline-flex; align-items: center; }
+  #bulle button.actif { background: #4a3f1f; border-color: #ffd678; }
+  #bulle textarea { flex-basis: 100%; box-sizing: border-box; font: 15px/1.4 system-ui, sans-serif; color: #e8e6df;
+    background: #12141a; border: 1px solid #3a4050; border-radius: 10px; padding: 8px 10px; resize: vertical;
+    -webkit-user-select: text; user-select: text; }
+  #bulle .pied { margin-top: 10px; font: 11px ui-monospace, monospace; color: rgba(232,230,223,0.45); text-align: right; }
+  #mesures.cachees { display: none; }
+  #mesures.cachees ~ #arrivees { top: calc(8px + env(safe-area-inset-top)); }
+  /* pour tout le monde : les vidéos qui arrivent en image */
+  #arrivees { position: fixed; left: 50%; top: calc(52px + env(safe-area-inset-top)); transform: translateX(-50%);
+    width: max-content; max-width: 86%; background: rgba(35,39,51,0.92); border-radius: 12px; padding: 8px 14px 9px;
+    font-size: 13px; text-align: center; pointer-events: none; display: none; transition: opacity 0.6s; }
+  #arrivees .jauge { height: 3px; margin-top: 6px; border-radius: 2px; background: rgba(255,214,120,0.18); overflow: hidden; }
+  #arrivees .jauge div { height: 100%; width: 0; background: #ffd678; transition: width 0.8s; }
+  #arrivees.pause { background: rgba(60,45,30,0.92); }
+  #aide { position: fixed; left: 50%; bottom: calc(40px + env(safe-area-inset-bottom)); transform: translateX(-50%);
+    background: rgba(35,39,51,0.92); padding: 8px 14px; border-radius: 10px; font-size: 13px; text-align: center;
+    transition: opacity 0.6s; pointer-events: none; width: max-content; max-width: 86%; }
+  #import { position: fixed; left: 50%; top: 40%; transform: translateX(-50%); background: rgba(35,39,51,0.95);
+    padding: 12px 18px; border-radius: 10px; display: none; font-size: 15px; }
+  #choix-photos { position: fixed; left: 8%; right: 8%; bottom: calc(140px + env(safe-area-inset-bottom)); display: none;
+    background: #1b1e27; border: 1px solid #3a4050; border-radius: 12px; padding: 12px; }
+  #choix-photos.visible { display: flex; flex-direction: column; gap: 8px; }
+  #choix-photos p { margin: 0 0 4px; font-size: 13px; color: #c9c6bd; }
+  #choix-photos button { font: 600 15px system-ui, sans-serif; color: #e8e6df; background: #232733;
+    border: 1px solid #3a4050; border-radius: 10px; padding: 12px; text-align: left; }
+  #page.photo .legende { top: 85%; font-weight: 400; opacity: 0.8; }
+  #erreur { position: fixed; inset: 20% 8% auto; background: #4a1f1f; padding: 14px; border-radius: 10px; display: none; }
+</style>
+</head>
+<body>
+<div id="scene"></div>
+<div id="reperes"></div>
+<div id="page"></div>
+<div id="saisie"></div>
+<div id="consigne"></div>
+<div id="mesures"></div>
+<button id="copier">Copier</button>
+<div id="arrivees"><div class="texte"></div><div class="jauge"><div></div></div></div>
+<div id="aide">Un doigt pour glisser dans le temps, deux pour approcher ou éloigner. Touche une vignette pour y aller.</div>
+<div id="erreur"></div>
+<div id="import"></div>
+<script>
+  // dès l'ouverture, avant le chargement de la 3D : l'export arrive
+  if (new URLSearchParams(location.search).get('export') === '1') {
+    const e = document.getElementById('import');
+    e.textContent = 'Ton export TikTok arrive…'; e.style.display = 'block';
+  }
+</script>
+<div id="choix-photos">
+  <p>Les photos restent dans le téléphone : la page les lit sur place, rien n'est envoyé nulle part. Chaque nouveau choix s'ajoute aux précédents (par exemple Camera, puis WhatsApp Images).</p>
+  <button id="b-dossier">Un dossier entier (par exemple DCIM, Camera)</button>
+  <button id="b-photos">Des photos choisies une à une</button>
+  <button id="fermer-choix">Annuler</button>
+  <input type="file" id="f-dossier" webkitdirectory multiple hidden>
+  <input type="file" id="f-photos" accept="image/*" multiple hidden>
+</div>
+<!-- Flora : la pastille, et sa bulle où passent toutes les commandes -->
+<div id="flora" role="button" aria-label="Flora"><span>✿</span></div>
+<div id="bulle">
+  <section>
+    <h3>Ouvrir</h3>
+    <a id="export" class="bouton" href="export.html">Mon export TikTok</a>
+    <button id="photos">Mes photos</button>
+    <select id="jeu" aria-label="Démonstrations">
+      <option value="" disabled>Démonstrations</option>
+      <option value="riche">Une vie riche</option>
+      <option value="petit">5 000 ❤️</option>
+      <option value="moyen">20 000 ❤️</option>
+      <option value="grand">60 000 ❤️</option>
+      <option value="enorme">150 000 ❤️</option>
+    </select>
+  </section>
+  <section>
+    <h3>Voir</h3>
+    <button id="tout">Tout voir</button>
+    <button id="plisser">Temps droit</button>
+    <button id="incliner">Incliner</button>
+    <button id="debout">Debout</button>
+  </section>
+  <section>
+    <h3>Écrire</h3>
+    <textarea id="texte" rows="3" placeholder="Ce qui te vient, posé maintenant"></textarea>
+    <button id="poser">Poser au présent</button>
+  </section>
+  <section>
+    <h3>Outils</h3>
+    <button id="parcours">Parcours</button>
+    <button id="hasard">Z au hasard</button>
+    <button id="detail">Mesures</button>
+  </section>
+  <div class="pied"></div>
+</div>
+<script>
+  window.addEventListener('error', e => {
+    const d = document.getElementById('erreur');
+    d.style.display = 'block';
+    d.textContent = 'Erreur : ' + (e.message || e);
+  });
+  window.addEventListener('unhandledrejection', e => {
+    const d = document.getElementById('erreur');
+    d.style.display = 'block';
+    d.textContent = 'Erreur : ' + (e.reason && e.reason.message || e.reason);
+  });
+</script>
+<script type="module" src="florilege.js?v=20261201-1243"></script>
+</body>
+</html>

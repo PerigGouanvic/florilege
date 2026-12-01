@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { deflateRawSync } from 'node:zlib';
-import { importerExportTikTok, lireDate, lireFichierExport, formesDuLien } from '../../docs/epreuve/importeur-tiktok.js';
+import { importerExportTikTok, lireDate, lireFichierExport, formesDuLien } from '../../docs/app/importeur-tiktok.js';
 
 assert.equal(lireDate('2024-07-08 21:14:03'), Date.UTC(2024, 6, 8, 21, 14, 3));
 
@@ -74,7 +74,7 @@ assert.deepEqual(await lireFichierExport(new Blob([zip('user_data_tiktok.json', 
 assert.equal(formesDuLien('https://www.tiktokv.com/share/video/10/')['@/video'], 'https://www.tiktok.com/@/video/10');
 
 // Le faux export de l'épreuve passe tout entier.
-const petit = JSON.parse(readFileSync(new URL('../../docs/epreuve/donnees/user_data_tiktok_petit.json', import.meta.url)));
+const petit = JSON.parse(readFileSync(new URL('../../docs/app/donnees/user_data_tiktok_petit.json', import.meta.url)));
 const rp = importerExportTikTok(petit);
 assert.equal(rp.ignorees, 0);
 assert.ok(rp.spicae.length > 4000);

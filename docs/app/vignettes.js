@@ -126,7 +126,7 @@ export function infos(lien) {
 
 // Le dessin commun, à n'importe quelle taille.
 // texte : légende et date dans le bandeau du bas ; bandeau : le bandeau seul
-// (la page vivante écrit son texte par-dessus) ; fundus : sans effet ici, le halo est dessiné autour (epreuve.js).
+// (la page vivante écrit son texte par-dessus) ; fundus : sans effet ici, le halo est dessiné autour (florilege.js).
 export function dessiner(ctx, x, y, w, h, inf, { fundus = true, texte = true, bandeau = texte, date = '' } = {}) {
   ctx.save();
   ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
