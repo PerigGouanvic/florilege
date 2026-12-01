@@ -297,7 +297,10 @@ function installer(spicae) {
   derniereVue = '';
   mesures.chargement.pose = performance.now() - t;
   mesures.chargement.premiereImage = undefined; premiere = true; t0Jeu = performance.now();
+  clearTimeout(minuteurLargeur);
+  minuteurLargeur = setTimeout(() => proposerLargeur(), 6000);   // une fois la vie posée et regardée un moment
 }
+let minuteurLargeur = 0;
 
 function calculerPlis() {
   const ts = S.map(s => s.t).sort((a, b) => a - b);
@@ -315,28 +318,45 @@ function calculerPlis() {
 
 // Y exact (l'heure), X par thème avec un léger écartement pour que les
 // spicae d'un même moment ne se recouvrent pas, Z par famille de thèmes.
+// La largeur en X (lot 6) : le nombre de couloirs. Florilège propose une
+// largeur d'après la densité de ce qui est posé ; acceptée, elle reste fixée
+// (une par source : l'export, les photos, chaque jeu), jusqu'à ce qu'on en
+// redemande une à Flora. Sans largeur fixée : tous les couloirs.
+const COULOIRS = 161, MILIEU = 80;
+const CLE_LARGEUR = 'florilege-largeur-v1';
+const largeurs = (() => { try { return JSON.parse(localStorage.getItem(CLE_LARGEUR)) || {}; } catch (_) { return {}; } })();
+const sourceDe = () => S.some(x => x.reelle) ? 'export' : S.some(x => x.photo) ? 'photos' : 'jeu-' + JEU;
+let occupation = [];   // pour chaque spica posée, combien de couloirs étaient déjà pris à son moment
+
 function poser() {
-  const PAS = L * 1.12, ESPACE = H * 1.06, COULOIRS = 161, MILIEU = 80;
+  const PAS = L * 1.12, ESPACE = H * 1.06;
+  const K = Math.min(COULOIRS, largeurs[sourceDe()] || COULOIRS);
+  const lo = MILIEU - Math.floor(K / 2), hi = lo + K - 1;
   // chaque thème a son couloir de prédilection ; s'il est pris, la spica
   // va au couloir libre le plus proche (les couloirs sont communs à tous)
-  const centres = THEMES.map((_, i) => MILIEU + Math.round((i - (THEMES.length - 1) / 2) * 5));
+  const centres = THEMES.map((_, i) => K >= COULOIRS
+    ? MILIEU + Math.round((i - (THEMES.length - 1) / 2) * 5)
+    : lo + Math.round(i / Math.max(1, THEMES.length - 1) * (K - 1)));
   const indiceTheme = new Map(THEMES.map((th, i) => [th.nom, i]));
   const parTemps = S.map((_, i) => i).sort((a, b) => S[a].t - S[b].t);
   const bas = new Float64Array(COULOIRS).fill(Infinity);   // bas de la dernière spica posée dans chaque couloir
   let xMin = Infinity, xMax = -Infinity;
+  occupation = new Uint16Array(N);
   for (const i of parTemps) {
     const s = S[i];
     s.y = yDe(s.t);
     const th = indiceTheme.get(s.inf.theme.nom);              // les photos n'ont pas de thème : au milieu
     const centre = th === undefined ? MILIEU : centres[th];
-    let choisi = -1, meilleur = -Infinity;
+    let choisi = -1, meilleur = -Infinity, pris = 0;
+    for (let c = lo; c <= hi; c++) if (s.y + ESPACE / 2 > bas[c]) pris++;
+    occupation[i] = pris;
     for (let k = 0; k < COULOIRS * 2; k++) {
       const c = centre + (k % 2 ? (k + 1) / 2 : -k / 2);    // du centre vers les bords
-      if (c < 0 || c >= COULOIRS) continue;
+      if (c < lo || c > hi) continue;
       if (s.y + ESPACE / 2 <= bas[c]) { choisi = c; break; }
       if (bas[c] > meilleur) { meilleur = bas[c]; choisi = c; }
     }
-    bas[choisi] = s.y - ESPACE / 2;
+    bas[choisi] = Math.min(bas[choisi], s.y - ESPACE / 2);
     s.x = (choisi - MILIEU) * PAS;
     s.zBase = s.z = th === undefined ? 0 : -(th % 3) * 1.5;
     if (s.x < xMin) xMin = s.x; if (s.x > xMax) xMax = s.x;
@@ -345,6 +365,51 @@ function poser() {
   ordreY = S.map((_, i) => i).sort((a, b) => S[a].y - S[b].y);
   ys = new Float64Array(N);
   for (let k = 0; k < N; k++) ys[k] = S[ordreY[k]].y;
+}
+
+// La largeur proposée : de quoi loger sans chevauchement 99 % des éléments
+// (seuls les instants les plus chargés se chevauchent un peu) ; entre 6 et
+// tous les couloirs. Aujourd'hui la largeur vient surtout de l'écart entre
+// thèmes, qui pour un vrai export ne sont pas encore de vrais thèmes.
+function largeurProposee() {
+  if (!N) return COULOIRS;
+  const occ = Array.from(occupation).sort((a, b) => a - b);
+  return Math.max(6, Math.min(COULOIRS, occ[Math.min(occ.length - 1, Math.floor(occ.length * 0.99))] + 1));
+}
+const largeurFixee = () => largeurs[sourceDe()] || null;
+function fixerLargeur(k) {
+  if (k) largeurs[sourceDe()] = k; else delete largeurs[sourceDe()];
+  try { localStorage.setItem(CLE_LARGEUR, JSON.stringify(largeurs)); } catch (_) { /* rien */ }
+  const tCentre = tDe(vue.y);
+  poser(); appliquerProfondeurs();
+  vue.y = yDe(tCentre); vue.x = 0;
+  const ens = vueEnsemble(); distMax = ens.dist * 1.6;
+  remplirPositions();
+  for (const nt of nettes) { nt.i = -1; nt.maille.visible = false; }
+  derniereVue = '';
+  oublierIndex();
+}
+// La proposition : un petit panneau, accepter ou garder la largeur actuelle.
+function proposerLargeur(toujours = false) {
+  if (!N) return;
+  const el = document.getElementById('proposition');
+  const fixe = largeurFixee();
+  // la proposition se calcule sur toute la largeur (sinon elle se mesure elle-même)
+  if (fixe) { delete largeurs[sourceDe()]; poser(); largeurs[sourceDe()] = fixe; }
+  const k = largeurProposee();
+  if (fixe) { poser(); appliquerProfondeurs(); remplirPositions(); }
+  let utilises = 0;
+  { const vus = new Set(S.map(x => x.x)); utilises = vus.size; }
+  if (!toujours && (fixe || k >= utilises - 2)) return;   // rien à gagner, ou déjà choisi
+  el.querySelector('.texte').textContent = fixe && fixe < COULOIRS
+    ? `Largeur fixée : ${fixe} couloirs. D'après la densité, Florilège proposerait ${k}.`
+    : `Ta vie occupe ${utilises} couloirs côte à côte. D'après sa densité, Florilège propose ${k} : les instants les plus chargés se chevaucheront un peu, tout le reste se verra plus grand.`;
+  el.querySelector('.accepter').textContent = `${k} couloirs`;
+  el.querySelector('.accepter').onclick = () => { el.classList.remove('visible'); fixerLargeur(k); };
+  const toute = !fixe || fixe >= COULOIRS;
+  el.querySelector('.garder').textContent = toute ? 'Garder la largeur' : 'Toute la largeur';
+  el.querySelector('.garder').onclick = () => { el.classList.remove('visible'); fixerLargeur(COULOIRS); };
+  el.classList.add('visible');
 }
 
 // taille et place en Z de chaque spica selon sa profondeur
@@ -1831,6 +1896,7 @@ boutons.incliner.classList.toggle('actif', (+prefVue.incl || 0) > 0.01);
 });
 boutons.parcours.addEventListener('click', parcours);
 boutons.cote.addEventListener('click', () => retourner(-1));
+document.getElementById('largeur').addEventListener('click', () => proposerLargeur(true));
 let hasard = false;
 document.getElementById('hasard').addEventListener('click', e => {
   hasard = !hasard;
@@ -2188,6 +2254,7 @@ flora.initFlora({ appuiLong: () => montrerMesures(), pied: piedFlora });
 
 // pour les essais automatiques : aller à une spica, changer son importance
 window.__essai = {
+  occ: () => { const o = Array.from(occupation).sort((a, b) => a - b); return [0.5, 0.9, 0.95, 0.97, 0.99, 1].map(q => o[Math.min(o.length - 1, Math.floor(o.length * q))]); },
   allerA: i => volerVers(cadrerSpica(i), 600), chercher: q => chercherMots(q).map(r => r.i), reglerProfondeur, profondeursAuHasard, garderProfondeurs, n: () => N,
   profondeur: i => S[i].prof, gardees: () => lireProfondeurs(),
   procheDe: t => { let m = 0, e = Infinity; for (let i = 0; i < N; i++) { const d = Math.abs(S[i].t - t); if (d < e) { e = d; m = i; } } return m; },

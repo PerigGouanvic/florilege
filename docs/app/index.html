@@ -80,6 +80,14 @@
   #arrivees .jauge { height: 3px; margin-top: 6px; border-radius: 2px; background: rgba(255,214,120,0.18); overflow: hidden; }
   #arrivees .jauge div { height: 100%; width: 0; background: #ffd678; transition: width 0.8s; }
   #arrivees.pause { background: rgba(60,45,30,0.92); }
+  #proposition { position: fixed; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom)); transform: translateX(-50%);
+    width: min(360px, calc(100% - 24px)); box-sizing: border-box; background: rgba(24,27,35,0.97); border: 1px solid rgba(255,214,120,0.45);
+    border-radius: 14px; padding: 12px 14px; font-size: 14px; line-height: 1.4; display: none; z-index: 18; }
+  #proposition.visible { display: block; }
+  #proposition .choix { display: flex; gap: 8px; margin-top: 10px; justify-content: flex-end; }
+  #proposition button { font: 600 14px system-ui, sans-serif; color: #e8e6df; background: #232733; border: 1px solid #3a4050;
+    border-radius: 10px; padding: 9px 12px; min-height: 42px; }
+  #proposition .accepter { background: #4a3f1f; border-color: #ffd678; }
   #aide { position: fixed; left: 50%; bottom: calc(40px + env(safe-area-inset-bottom)); transform: translateX(-50%);
     background: rgba(35,39,51,0.92); padding: 8px 14px; border-radius: 10px; font-size: 13px; text-align: center;
     transition: opacity 0.6s; pointer-events: none; width: max-content; max-width: 86%; }
@@ -130,6 +138,7 @@
 <div id="consigne"></div>
 <div id="mesures"></div>
 <button id="copier">Copier</button>
+<div id="proposition"><div class="texte"></div><div class="choix"><button class="accepter"></button><button class="garder"></button></div></div>
 <div id="arrivees"><div class="texte"></div><div class="jauge"><div></div></div></div>
 <div id="aide">Un doigt pour glisser dans le temps, deux pour approcher ou éloigner. Touche une vignette pour y aller.</div>
 <div id="erreur"></div>
@@ -178,6 +187,7 @@
     <button id="incliner">Incliner</button>
     <button id="debout">Debout</button>
     <button id="cote">De dos</button>
+    <button id="largeur">Largeur</button>
   </section>
   <section>
     <h3>Écrire</h3>
@@ -205,6 +215,6 @@
     d.textContent = 'Erreur : ' + (e.reason && e.reason.message || e.reason);
   });
 </script>
-<script type="module" src="florilege.js?v=20261201-1517"></script>
+<script type="module" src="florilege.js?v=20261201-1522"></script>
 </body>
 </html>
