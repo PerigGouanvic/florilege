@@ -15,7 +15,8 @@
 // Les mesures s'affichent dans l'interface, jamais dans une console.
 
 import * as THREE from './lib/three.module.min.js';
-import { importerExportTikTok, lireFichierExport, sonderOEmbed, GESTES } from './importeur-tiktok.js?v=5';
+import { importerExportTikTok, lireFichierExport, sonderOEmbed, GESTES } from './importeur-tiktok.js?v=7';
+import { reprendreExport } from './garde-export.js?v=1';
 import { infos, dessiner, THEMES, hacher } from './vignettes.js';
 import * as photos from './photos.js';
 
@@ -1411,48 +1412,10 @@ for (const id of ['f-dossier', 'f-photos']) {
 const elImport = document.getElementById('import');
 
 // ─── Mon export TikTok : lu sur place, rien n'est envoyé ─────────────────
-// Le fichier .zip tel que TikTok l'envoie, ou le .json qu'il contient.
-const elExport = document.getElementById('f-export');
-// Chaque étape s'affiche, pour voir sur le téléphone où ça s'arrête.
-const VERSION_EXPORT = 6;
-// Android ferme parfois l'onglet pendant le choix du fichier pour libérer de
-// la mémoire, puis le recharge à vide : on note l'ouverture du sélecteur pour
-// le reconnaître au rechargement.
-const CLE_CHOIX = 'florilege-choix-export';
-try {
-  const ouvert = +sessionStorage.getItem(CLE_CHOIX);
-  sessionStorage.removeItem(CLE_CHOIX);
-  if (ouvert && Date.now() - ouvert < 10 * 60e3) {
-    elImport.textContent = `La page a été rechargée pendant le choix du fichier (v${VERSION_EXPORT}) : le téléphone l'a fermée en route.`;
-    elImport.style.display = 'block';
-    setTimeout(() => { elImport.style.display = 'none'; }, 15000);
-  }
-} catch (_) { /* stockage indisponible */ }
-document.getElementById('export').addEventListener('click', () => {
-  elImport.textContent = `Choisis l'archive de TikTok… (v${VERSION_EXPORT})`; elImport.style.display = 'block';
-  try { sessionStorage.setItem(CLE_CHOIX, String(Date.now())); } catch (_) {}
-  // le sélecteur s'ouvre de lui-même : le bouton est le champ de fichier
-});
-elExport.addEventListener('cancel', () => {
-  try { sessionStorage.removeItem(CLE_CHOIX); } catch (_) {}
-  elImport.textContent = 'Aucun fichier reçu.';
-  setTimeout(() => { elImport.style.display = 'none'; }, 4000);
-});
-let exportEnCours = false;
-async function surExport(ev) {
-  try { sessionStorage.removeItem(CLE_CHOIX); } catch (_) {}
-  const fichier = elExport.files[0];
-  if (!fichier) {
-    elImport.textContent = `Le téléphone a répondu (${ev.type}) mais sans fichier (v${VERSION_EXPORT}).`;
-    elImport.style.display = 'block';
-    return;
-  }
-  if (exportEnCours) return;
-  exportEnCours = true;
-  try { await lireExport(fichier); } finally { exportEnCours = false; elExport.value = ''; }
-}
-elExport.addEventListener('change', surExport);
-elExport.addEventListener('input', surExport);
+// Le fichier est choisi dans la page légère export.html (sur le téléphone,
+// cette page-ci ne recevait pas le fichier choisi), gardé dans le téléphone,
+// puis lu ici à l'ouverture avec ?export=1.
+const VERSION_EXPORT = 7;
 async function lireExport(fichier) {
   const debut = performance.now();
   elImport.textContent = `Fichier reçu : ${fichier.name}, ${f1(fichier.size / 1e6)} Mo. Lecture…`; elImport.style.display = 'block';
@@ -1516,7 +1479,15 @@ addEventListener('resize', () => {
 placerCamera();
 for (const pl of planches) renderer.initTexture(pl.tex);
 requestAnimationFrame(boucle);
-charger().then(spicae => {
+const depart = params.get('export') === '1'
+  ? reprendreExport().then(async f => {
+      if (!f) throw new Error("aucun export gardé dans le téléphone (repasse par « Mon export TikTok »)");
+      await lireExport(f);
+      return null;
+    })
+  : charger();
+depart.then(spicae => {
+  if (!spicae) return;
   if (mesures.photos || mesures.tiktok) return;   // un choix de l'usager est arrivé pendant le chargement
   installer(spicae);
   if (params.get('parcours') === '1') parcours();

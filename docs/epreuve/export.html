@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mon export TikTok</title>
+<style>
+  body { font: 16px system-ui, sans-serif; background: #0d0f14; color: #e8e6df; margin: 20px; line-height: 1.45; }
+  input { font-size: 16px; margin: 16px 0; display: block; }
+  #etat { color: #ffd678; }
+  a { color: #9cc3ff; }
+</style>
+</head>
+<body>
+<!-- Page légère, sans 3D : sur le téléphone, la page d'épreuve ne recevait pas
+     le fichier choisi, alors que cette forme simple le reçoit. Le fichier est
+     gardé dans le téléphone (IndexedDB), puis la page d'épreuve l'ouvre. -->
+<p>Choisis l'archive que TikTok t'a envoyée (le .zip), ou le .json qu'elle contient. Le fichier reste dans le téléphone : rien n'est envoyé nulle part.</p>
+<input type="file" id="f">
+<p id="etat"></p>
+<p><a href="index.html">Revenir à la page d'épreuve sans rien importer</a></p>
+<script type="module">
+  import { garderExport } from './garde-export.js?v=1';
+  const f = document.getElementById('f'), etat = document.getElementById('etat');
+  f.addEventListener('change', async () => {
+    const x = f.files[0];
+    if (!x) { etat.textContent = 'Aucun fichier reçu.'; return; }
+    etat.textContent = `Reçu : ${x.name}, ${(x.size / 1e6).toFixed(1)} Mo. Ouverture de la page d'épreuve…`;
+    try {
+      await garderExport(x);
+      location.href = 'index.html?export=1';
+    } catch (e) {
+      etat.textContent = 'Impossible de garder le fichier dans le téléphone : ' + e.message;
+    }
+  });
+</script>
+</body>
+</html>
