@@ -20,7 +20,7 @@ import * as captures from './captures.js?v=11';
 import { reprendreExport } from './garde-export.js?v=10';
 import { infos, dessiner, THEMES, hacher } from './vignettes.js?v=11';
 import * as photos from './photos.js?v=11';
-import * as flora from './flora.js?v=1';
+import * as flora from './flora.js?v=2';
 
 // ─── Réglages ────────────────────────────────────────────────────────────
 const params = new URLSearchParams(location.search);

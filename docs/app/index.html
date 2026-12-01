@@ -38,11 +38,12 @@
     color: #e8e6df; background: #4a3f1f; border: 1px solid #ffd678; border-radius: 8px; padding: 8px 12px; }
   #mesures:not(.replie) + #copier { display: block; }
   /* Flora : la pastille et sa bulle */
-  #flora { position: fixed; width: 54px; height: 54px; border-radius: 50%; z-index: 20; touch-action: none;
-    display: flex; align-items: center; justify-content: center; font-size: 28px; color: #3a2a08;
-    background: radial-gradient(circle at 35% 30%, #ffe9b0, #e7b54a 70%, #b98a26);
-    box-shadow: 0 0 18px rgba(255,214,120,0.45), 0 2px 8px rgba(0,0,0,0.5); transition: transform 0.15s; }
-  #flora.ouverte { transform: scale(0.92); box-shadow: 0 0 26px rgba(255,214,120,0.8); }
+  /* la Flora de Stabies (fresque romaine, Ier siècle), entière, dans un médaillon */
+  #flora { position: fixed; width: 58px; height: 58px; border-radius: 50%; z-index: 20; touch-action: none;
+    background: #1a1a2e url('flora.png') center / cover no-repeat;
+    box-shadow: 0 0 0 1.5px rgba(255,214,120,0.7), 0 0 16px rgba(255,190,90,0.35), 0 2px 8px rgba(0,0,0,0.5);
+    transition: transform 0.15s, box-shadow 0.2s; }
+  #flora.ouverte { transform: scale(0.94); box-shadow: 0 0 0 2.5px #ffd678, 0 0 24px rgba(255,200,100,0.6); }
   #flora.portee { transform: scale(1.1); }
   #bulle { position: fixed; z-index: 19; display: none; overflow-y: auto; box-sizing: border-box;
     background: rgba(24,27,35,0.97); border: 1px solid rgba(255,214,120,0.35); border-radius: 16px; padding: 6px 12px 10px;
@@ -114,7 +115,7 @@
   <input type="file" id="f-photos" accept="image/*" multiple hidden>
 </div>
 <!-- Flora : la pastille, et sa bulle où passent toutes les commandes -->
-<div id="flora" role="button" aria-label="Flora"><span>✿</span></div>
+<div id="flora" role="button" aria-label="Flora"></div>
 <div id="bulle">
   <section>
     <h3>Ouvrir</h3>
@@ -161,6 +162,6 @@
     d.textContent = 'Erreur : ' + (e.reason && e.reason.message || e.reason);
   });
 </script>
-<script type="module" src="florilege.js?v=20261201-1244"></script>
+<script type="module" src="florilege.js?v=20261201-1259"></script>
 </body>
 </html>

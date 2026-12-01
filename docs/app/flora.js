@@ -10,7 +10,7 @@
 
 const CLE_POS = 'florilege-flora-pos';
 const CLE_TOUCHES = 'florilege-flora-touches';
-const TAILLE = 54, MARGE = 8, ECART = 8, SEUIL_GLISSE = 8, APPUI_LONG = 550;
+const TAILLE = 58, MARGE = 8, ECART = 8, SEUIL_GLISSE = 8, APPUI_LONG = 550;
 
 let pastille, bulle;
 
