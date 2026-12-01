@@ -38,3 +38,12 @@ export function quandCapturee(f) { if (typeof window !== 'undefined') window.flo
 // La date de construction de l'application (AAAAMMJJ-HHMM), ou rien si elle
 // est trop ancienne pour la dire.
 export const versionAppli = () => appeler('version');
+
+// Ce qui a été partagé vers Florilège depuis une autre application (texte,
+// lien), gardé par l'application jusqu'à ce que la page le prenne : une liste
+// de { texte, sujet, t }. L'application appelle window.florilegeRecu() quand un
+// partage arrive pendant que la page est ouverte.
+export function partages() {
+  try { return JSON.parse(appeler('partages') || '[]'); } catch (_) { return []; }
+}
+export function quandPartage(f) { if (typeof window !== 'undefined') window.florilegeRecu = f; }

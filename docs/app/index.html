@@ -84,6 +84,11 @@
   #choix-photos button { font: 600 15px system-ui, sans-serif; color: #e8e6df; background: #232733;
     border: 1px solid #3a4050; border-radius: 10px; padding: 12px; text-align: left; }
   #page.photo .legende { top: 85%; font-weight: 400; opacity: 0.8; }
+  #page.ecrit .legende { top: 6%; bottom: 9%; left: 8%; right: 8%; overflow-y: auto; font: 400 1em/1.45 Georgia, serif;
+    color: #2b2a26; white-space: pre-wrap; overflow-wrap: anywhere; touch-action: pan-y; }
+  #page.ecrit .legende a { color: #2a5d8f; }
+  #page.ecrit .date { display: none; }
+  #page.ecrit .lien { top: auto; bottom: 2.5%; right: 5%; background: rgba(42,93,143,0.85); }
   #erreur { position: fixed; inset: 20% 8% auto; background: #4a1f1f; padding: 14px; border-radius: 10px; display: none; }
 </style>
 </head>
@@ -163,6 +168,6 @@
     d.textContent = 'Erreur : ' + (e.reason && e.reason.message || e.reason);
   });
 </script>
-<script type="module" src="florilege.js?v=20261201-1325"></script>
+<script type="module" src="florilege.js?v=20261201-1336"></script>
 </body>
 </html>

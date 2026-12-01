@@ -2,6 +2,9 @@ package org.florilege;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.content.SharedPreferences;
+import org.json.JSONArray;
+import org.json.JSONObject;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.ViewGroup;
@@ -93,6 +96,7 @@ public class MainActivity extends Activity {
         // toujours la dernière version publiée : l'adresse change à chaque
         // ouverture, le téléphone ne ressert donc pas une page gardée en mémoire
         vue.loadUrl(PAGE + "?r=" + Long.toString(System.currentTimeMillis(), 36));
+        recevoir(getIntent());
     }
 
     @Override
@@ -157,6 +161,43 @@ public class MainActivity extends Activity {
         } catch (Exception e) { /* rien pour l'ouvrir : on reste sur la carte */ }
     }
 
+    // ─── Le partage : un texte (ou un lien) envoyé par une autre application ─
+    // Il est gardé ici (survit à une fermeture) jusqu'à ce que la page le prenne.
+    @Override
+    protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        setIntent(i);
+        if (recevoir(i)) vue.evaluateJavascript("window.florilegeRecu && window.florilegeRecu()", null);
+    }
+
+    boolean recevoir(Intent i) {
+        if (i == null || !Intent.ACTION_SEND.equals(i.getAction())) return false;
+        String texte = i.getStringExtra(Intent.EXTRA_TEXT);
+        if (texte == null || texte.trim().isEmpty()) return false;
+        try {
+            JSONObject o = new JSONObject();
+            o.put("texte", texte);
+            String sujet = i.getStringExtra(Intent.EXTRA_SUBJECT);
+            if (sujet != null) o.put("sujet", sujet);
+            o.put("t", System.currentTimeMillis());
+            synchronized (this) {
+                JSONArray a = new JSONArray(prefs().getString("partages", "[]"));
+                a.put(o);
+                prefs().edit().putString("partages", a.toString()).apply();
+            }
+        } catch (Exception e) { return false; }
+        i.setAction(null);   // ne pas le recevoir deux fois (rotation, retour)
+        return true;
+    }
+
+    SharedPreferences prefs() { return getSharedPreferences("florilege", MODE_PRIVATE); }
+
+    synchronized String prendrePartages() {
+        String s = prefs().getString("partages", "[]");
+        prefs().edit().remove("partages").apply();
+        return s;
+    }
+
     void annoncer(String id) {
         runOnUiThread(() -> vue.evaluateJavascript(
                 "window.florilegeCapture && window.florilegeCapture('" + id.replaceAll("[^0-9]", "") + "')", null));
@@ -170,5 +211,6 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String etat() { return capteur.etat(); }
         @JavascriptInterface public void cadence(int ms) { capteur.reglerCadence(ms); }
         @JavascriptInterface public String version() { return Version.DATE; }
+        @JavascriptInterface public String partages() { return prendrePartages(); }
     }
 }

@@ -16,7 +16,7 @@
 
 import * as THREE from './lib/three.module.min.js';
 import { importerExportTikTok, lireFichierExport, GESTES } from './importeur-tiktok.js?v=10';
-import * as captures from './captures.js?v=12';
+import * as captures from './captures.js?v=13';
 import { reprendreExport } from './garde-export.js?v=10';
 import { infos, dessiner, THEMES, hacher } from './vignettes.js?v=11';
 import * as photos from './photos.js?v=11';
@@ -192,10 +192,14 @@ async function charger() {
 // jusqu'à ce que sa petite image soit décodée.
 // Un texte écrit dans Florilège : une carte claire, sans thème (au milieu).
 function infosEcrit(s) {
-  return { h: hacher(s.lien), h2: hacher(s.lien + '#'), theme: { nom: 'écrit' }, legende: '', moyenne: [0.92, 0.89, 0.8] };
+  return { h: hacher(s.lien), h2: hacher(s.lien + '#'), theme: { nom: 'écrit' }, legende: '', moyenne: s.partage ? [0.88, 0.91, 0.93] : [0.92, 0.89, 0.8] };
 }
-function dessinerEcrit(ctx, w, h, s, { date = '' } = {}) {
-  ctx.fillStyle = '#efe9da'; ctx.fillRect(0, 0, w, h);
+function dessinerEcrit(ctx, w, h, s, { date = '', papier = false } = {}) {
+  ctx.fillStyle = s.partage ? '#e6ecef' : '#efe9da'; ctx.fillRect(0, 0, w, h);   // partagé : un papier un peu bleuté
+  if (papier) {   // la page vivante écrit le texte elle-même
+    if (date) { ctx.fillStyle = 'rgba(43,42,38,0.55)'; ctx.font = `400 ${Math.round(w * 0.04)}px system-ui, sans-serif`; ctx.textBaseline = 'top'; ctx.fillText(date, w * 0.07, h * 0.94); ctx.textBaseline = 'alphabetic'; }
+    return;
+  }
   ctx.fillStyle = '#2b2a26'; ctx.textBaseline = 'top';
   const marge = w * 0.09;
   if (w < 60) {   // de loin : quelques traits d'écriture
@@ -736,8 +740,18 @@ function remplirPage(i) {
   elPage.querySelector('.date').textContent = dateFr.format(s.t);
   elPage.classList.toggle('photo', !!s.photo);
   elPage.classList.toggle('fundus', !!s.fundus);
-  if (s.photo || s.ecrit) elPage.querySelector('.lien').remove();
-  if (s.ecrit) elPage.querySelector('.date').textContent = '';   // déjà sur la carte
+  elPage.classList.toggle('ecrit', !!s.ecrit);
+  if (s.photo || (s.ecrit && !s.adresse)) elPage.querySelector('.lien').remove();
+  else if (s.ecrit) { const a = elPage.querySelector('.lien'); a.href = s.adresse; a.textContent = 'ouvrir le lien'; }
+  if (s.ecrit) {   // un texte : vivant, lisible de près, sélectionnable, qu'on fait défiler
+    const leg = elPage.querySelector('.legende');
+    leg.innerHTML = '';
+    const morceaux = s.texte.split(/(https?:\/\/[^\s<>"]+)/);
+    morceaux.forEach((m, k) => {
+      if (k % 2) { const a = document.createElement('a'); a.href = m; a.target = '_blank'; a.rel = 'noopener'; a.textContent = m; leg.appendChild(a); }
+      else leg.appendChild(document.createTextNode(m));
+    });
+  }
   else elPage.querySelector('.lien').href = s.lien;
   pageI = i; pageTaille = '';
 }
@@ -745,10 +759,10 @@ function placerPage(r) {   // r : rectangle à l'écran, en pixels CSS
   elPage.style.width = r.w + 'px'; elPage.style.height = r.h + 'px';
   elPage.style.transform = `translate(${r.x}px, ${r.y}px)`;
   const fs = r.w * 0.075;
-  elPage.querySelector('.legende').style.fontSize = (S[pageI].photo ? fs * 0.6 : fs) + 'px';
+  elPage.querySelector('.legende').style.fontSize = (S[pageI].photo ? fs * 0.6 : S[pageI].ecrit ? fs * 0.62 : fs) + 'px';
   elPage.querySelector('.date').style.fontSize = fs * 0.8 + 'px';
   const lien = elPage.querySelector('.lien');
-  if (lien) lien.style.fontSize = fs * 0.7 + 'px';
+  if (lien) lien.style.fontSize = fs * (S[pageI].ecrit ? 0.42 : 0.7) + 'px';
   // repeindre l'image quand sa taille a nettement changé
   const l = Math.min(1400, Math.round(r.w * DPR / 64) * 64 || 64);
   if (String(l) !== pageTaille) {
@@ -762,7 +776,7 @@ function placerPage(r) {   // r : rectangle à l'écran, en pixels CSS
       if (!g) photos.demanderGrande(s, w, h).then(img => {
         if (img && pageI === i && c.width === w) peindrePhoto(ctx, w, h, s, { img, orientation: img.tourner || 1 });
       });
-    } else if (s.ecrit) dessinerEcrit(c.getContext('2d'), c.width, c.height, s, { date: dateFr.format(s.t) });
+    } else if (s.ecrit) dessinerEcrit(c.getContext('2d'), c.width, c.height, s, { date: dateFr.format(s.t), papier: true });
     else if (enAttente(s)) dessinerAttente(c.getContext('2d'), c.width, c.height, s);
     else dessiner(c.getContext('2d'), 0, 0, c.width, c.height, s.inf, { texte: false, bandeau: true, fundus: s.fundus });
     pageTaille = String(l);
@@ -1672,6 +1686,7 @@ async function lireExport(fichier) {
   installer(r.spicae);
   boutons.jeu.value = '';
   brancherCaptures();
+  recevoirPartages();
 }
 
 // ─── Les captures de l'application ───────────────────────────────────────
@@ -1768,31 +1783,76 @@ boutons.detail.addEventListener('click', () => {
   boutons.detail.classList.toggle('actif', !elMesures.classList.contains('replie'));
 });
 
-// ─── Écrire : un texte posé au présent ───────────────────────────────────
+// ─── Écrire, partager : un texte posé au présent ─────────────────────────
 // Gardé dans le téléphone (en attendant le .flor), ajouté à ce qui est ouvert.
+// Un texte partagé depuis une autre application (Keep, Chrome, YouTube, une
+// IA…) arrive de la même façon ; s'il contient un lien, la carte l'ouvre.
+// Une fleur du développement porte son heure en première ligne
+// (« 🌸 Fleur · 2026-12-01 13:40 ») : elle se pose à cette heure-là.
 const CLE_ECRITS = 'florilege-ecrits-v1';
+const premierLien = texte => (/https?:\/\/[^\s<>"]+/.exec(texte) || [])[0];
+function heureEnTete(texte) {
+  const l = texte.split('\n')[0];
+  const m = /fleur\b.*?(\d{4})-(\d{2})-(\d{2})[ T](\d{1,2})[:h](\d{2})/i.exec(l);
+  if (!m) return null;
+  const t = new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]).getTime();   // heure du téléphone
+  return Number.isFinite(t) ? t : null;
+}
 function lireEcrits() {
-  try { return (JSON.parse(localStorage.getItem(CLE_ECRITS)) || []).map(e => ({ ...e, ecrit: true, lien: 'ecrit:' + e.t, tPlantation: e.t, fundus: false })); }
-  catch (_) { return []; }
+  try {
+    return (JSON.parse(localStorage.getItem(CLE_ECRITS)) || []).map(e => ({
+      ...e, ecrit: true, lien: 'ecrit:' + e.t + (e.n ? '-' + e.n : ''), tPlantation: e.recu || e.t, fundus: false,
+      adresse: premierLien(e.texte),
+    }));
+  } catch (_) { return []; }
+}
+// nouveaux : [{ texte, t, recu? }] ; rend vrai si tout est gardé
+function ajouterEcrits(nouveaux) {
+  if (!nouveaux.length) return true;
+  let liste = [];
+  try { liste = JSON.parse(localStorage.getItem(CLE_ECRITS)) || []; } catch (_) { /* rien */ }
+  for (const e of nouveaux) {
+    if (liste.some(x => x.t === e.t && x.texte === e.texte)) continue;   // déjà reçu
+    e.n = liste.filter(x => x.t === e.t).length;                         // deux à la même milliseconde
+    if (!e.n) delete e.n;
+    liste.push(e);
+  }
+  try { localStorage.setItem(CLE_ECRITS, JSON.stringify(liste)); }
+  catch (err) { montrerMessage('Impossible de le garder dans le téléphone : ' + err.message); return false; }
+  const dernier = nouveaux[nouveaux.length - 1];
+  const incl = vue.incl;
+  installer(posees);
+  if (S.some(x => x.reelle)) brancherCaptures();
+  const i = S.findIndex(x => x.ecrit && x.t === dernier.t && x.texte === dernier.texte);
+  vue.incl = incl;
+  if (i >= 0) volerVers(cadrerSpica(i), 900);
+  return true;
+}
+function montrerMessage(texte, ms = 4000) {
+  elImport.textContent = texte; elImport.style.display = 'block';
+  setTimeout(() => { elImport.style.display = 'none'; }, ms);
 }
 document.getElementById('poser').addEventListener('click', () => {
   const zone = document.getElementById('texte');
   const texte = zone.value.trim();
   if (!texte) { zone.focus(); return; }
-  const t = Date.now();
-  let liste = [];
-  try { liste = JSON.parse(localStorage.getItem(CLE_ECRITS)) || []; } catch (_) { /* rien */ }
-  liste.push({ t, texte });
-  try { localStorage.setItem(CLE_ECRITS, JSON.stringify(liste)); } catch (e) { zone.value = texte + '\n(impossible de le garder : ' + e.message + ')'; return; }
+  if (!ajouterEcrits([{ t: heureEnTete(texte) || Date.now(), recu: Date.now(), texte }])) return;
   zone.value = '';
   flora.ouvrir(false);
-  const incl = vue.incl;
-  installer(posees);
-  if (S.some(x => x.reelle)) brancherCaptures();
-  const i = S.findIndex(x => x.ecrit && x.t === t);
-  vue.incl = incl;
-  if (i >= 0) volerVers(cadrerSpica(i), 900);
 });
+// les partages en attente : à l'ouverture (une fois la vie posée) et quand
+// l'application en annonce un
+function recevoirPartages() {
+  if (!N) return;   // rien n'est encore posé : on les prendra après
+  const recus = captures.partages();
+  if (!recus.length) return;
+  ajouterEcrits(recus.map(p => {
+    const texte = (p.sujet && !p.texte.includes(p.sujet) ? p.sujet + '\n' : '') + p.texte;
+    return { t: heureEnTete(texte) || p.t, recu: p.t, texte, partage: true };
+  }));
+  montrerMessage(recus.length > 1 ? `${recus.length} partages reçus` : 'Partage reçu', 2500);
+}
+captures.quandPartage(recevoirPartages);
 
 // Recharger : la dernière version publiée, sans passer par la mémoire du
 // navigateur (le paramètre r change l'adresse, donc rien n'est resservi).
@@ -1843,6 +1903,7 @@ depart.then(spicae => {
   if (!spicae) return;
   if (mesures.photos || mesures.tiktok) return;   // un choix de l'usager est arrivé pendant le chargement
   installer(spicae);
+  recevoirPartages();
   if (params.get('parcours') === '1') parcours();
 }).catch(err => {
   const d = document.getElementById('erreur');
