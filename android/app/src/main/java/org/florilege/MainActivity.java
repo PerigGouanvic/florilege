@@ -46,6 +46,16 @@ public class MainActivity extends Activity {
         r.setMediaPlaybackRequiresUserGesture(true);
         vue.addJavascriptInterface(new Pont(), "Florilege");
         vue.setWebViewClient(new WebViewClient() {
+            // Ce qui sort de Florilège (une vidéo TikTok, un site) est confié à
+            // Android : l'application concernée s'il y en a une, sinon le
+            // navigateur. La carte reste où on l'a laissée.
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest q) {
+                Uri u = q.getUrl();
+                if ("periggouanvic.github.io".equals(u.getHost())) return false;
+                ouvrirDehors(u.toString());
+                return true;
+            }
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest q) {
                 String chemin = q.getUrl().getPath();
@@ -129,6 +139,23 @@ public class MainActivity extends Activity {
     }
 
     // Prévenir la page qu'une capture est prête.
+    void ouvrirDehors(String url) {
+        try {
+            Intent i;
+            if (url.startsWith("intent:")) {
+                i = Intent.parseUri(url, Intent.URI_INTENT_SCHEME);
+            } else {
+                // le lien de l'export (tiktokv.com/share/video/N) : la forme que l'application TikTok reconnaît
+                java.util.regex.Matcher m = java.util.regex.Pattern.compile("tiktokv?\\.com/.*?/video/(\\d+)").matcher(url);
+                if (m.find()) url = "https://www.tiktok.com/@/video/" + m.group(1);
+                i = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+            }
+            i.addCategory(Intent.CATEGORY_BROWSABLE);
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(i);
+        } catch (Exception e) { /* rien pour l'ouvrir : on reste sur la carte */ }
+    }
+
     void annoncer(String id) {
         runOnUiThread(() -> vue.evaluateJavascript(
                 "window.florilegeCapture && window.florilegeCapture('" + id.replaceAll("[^0-9]", "") + "')", null));
