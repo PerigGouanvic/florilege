@@ -90,8 +90,9 @@ public class MainActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         setContentView(racine);
 
-        if (etat != null) vue.restoreState(etat);
-        else vue.loadUrl(PAGE);
+        // toujours la dernière version publiée : l'adresse change à chaque
+        // ouverture, le téléphone ne ressert donc pas une page gardée en mémoire
+        vue.loadUrl(PAGE + "?r=" + Long.toString(System.currentTimeMillis(), 36));
     }
 
     @Override
