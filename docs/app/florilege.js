@@ -1792,6 +1792,14 @@ document.getElementById('poser').addEventListener('click', () => {
   if (i >= 0) volerVers(cadrerSpica(i), 900);
 });
 
+// Recharger : la dernière version publiée, sans passer par la mémoire du
+// navigateur (le paramètre r change l'adresse, donc rien n'est resservi).
+document.getElementById('recharger').addEventListener('click', () => {
+  const p = new URLSearchParams(location.search);
+  p.set('r', Date.now().toString(36));
+  location.replace(location.pathname + '?' + p.toString());
+});
+
 flora.initFlora({ appuiLong: () => montrerMesures(), pied: VERSION_VUE });
 
 // pour les essais automatiques : aller à une spica, changer son importance
