@@ -1408,7 +1408,10 @@ const boutons = {
   detail: document.getElementById('detail'), jeu: document.getElementById('jeu'),
 };
 boutons.jeu.value = JEU;
-boutons.jeu.addEventListener('change', () => { params.set('jeu', boutons.jeu.value); location.search = params.toString(); });
+boutons.jeu.addEventListener('change', () => {
+  params.delete('export');   // choisir un jeu, c'est quitter l'export (sinon ?export=1 l'emporte)
+  params.set('jeu', boutons.jeu.value); location.search = params.toString();
+});
 boutons.tout.addEventListener('click', () => volerVers({ ...vueEnsemble(), incl: vue.incl }));
 const MODES = { droit: ['plisse'], plisse: ['rythme'], rythme: ['droit'] };   // le bouton passe de l'un à l'autre
 boutons.plisser.addEventListener('click', () => {
