@@ -17,7 +17,7 @@
 import * as THREE from './lib/three.module.min.js';
 import { importerExportTikTok, lireFichierExport, GESTES } from './importeur-tiktok.js?v=10';
 import * as captures from './captures.js?v=13';
-import { reprendreExport } from './garde-export.js?v=10';
+import { reprendreExport, reprendre } from './garde-export.js?v=11';
 import { infos, dessiner, THEMES, hacher } from './vignettes.js?v=11';
 import * as photos from './photos.js?v=12';
 import * as flora from './flora.js?v=2';
@@ -808,6 +808,24 @@ function garderVerso(lien, texte) {
   }
 }
 const versoDe = lien => versos[lien]?.texte || '';
+// Les versos de machine : résumé, transcription, auteur et description de
+// chaque vidéo TikTok, préparés à part (dépôt transcriptions) et rangés dans
+// le téléphone (Flora → Ouvrir → Versos TikTok). Distincts de ce que la
+// personne en retient elle-même.
+let versosMachine = {};
+function machineDe(s) {
+  if (!s.tiktok) return null;
+  const id = s.idv || captures.idDe(s.lien);
+  const m = id && versosMachine[id];
+  return m && !m.erreur ? m : null;
+}
+reprendre('versos-tiktok').then(v => {
+  versosMachine = (v && v.donnees) || {};
+  const n = Object.keys(versosMachine).length;
+  if (params.get('versos') === '1') montrerMessage(n ? `Versos de ${f0(n)} vidéos rangés dans le téléphone` : 'Aucun verso dans ce fichier', 3500);
+  if (n && coteDos) changerCote(true);   // de dos : repeindre avec les résumés
+}).catch(() => { /* rien de rangé */ });
+
 const SOURCES_DATE = { exif: 'date de la prise de vue', nom: 'date lue dans le nom du fichier', jour: 'jour lu dans le nom du fichier', fichier: 'date du fichier' };
 function faitsDe(s) {
   const f = [];
@@ -823,6 +841,11 @@ function faitsDe(s) {
     if (s.largeur && s.hauteur) f.push(['Taille', `${s.largeur} × ${s.hauteur}`]);
   } else if (s.tiktok) {
     f.push(['TikTok', quand]);
+    const mv = machineDe(s);
+    if (mv) {
+      if (mv.auteur) f.push(['Auteur', '@' + mv.auteur]);
+      if (mv.date) f.push(['Publiée', mv.date + (mv.duree ? ` · ${Math.round(mv.duree)} s` : '')]);
+    }
     f.push(['Gestes', s.gestes.map(g => GESTES[g].signe + ' ' + GESTES[g].nom).join(', ')]);
     if (s.reelle) f.push(['Image', s.capturee ? 'photographiée par l\'application' : 'en route']);
     f.push(['Lien', s.lien]);
@@ -842,6 +865,17 @@ function construireVerso(s) {
     else dd.textContent = val;
     dl.append(dt, dd);
   }
+  const mv = machineDe(s);
+  if (mv) {
+    if (mv.resume) { const r = document.createElement('p'); r.className = 'resume'; r.textContent = mv.resume; v.append(r); }
+    if (mv.description) { const d = document.createElement('p'); d.className = 'description'; d.textContent = mv.description; v.append(d); }
+    if (mv.texte) {
+      const t = document.createElement('details'); t.className = 'transcription';
+      const sm = document.createElement('summary'); sm.textContent = `Transcription (${mv.langue || '?'})`;
+      const p = document.createElement('p'); p.textContent = mv.texte;
+      t.append(sm, p); v.append(t);
+    }
+  }
   const zone = document.createElement('textarea');
   zone.placeholder = 'Ce que tu en retiens…';
   zone.value = versoDe(s.lien);
@@ -850,12 +884,14 @@ function construireVerso(s) {
   zone.addEventListener('blur', () => { clearTimeout(minuteur); garderVerso(s.lien, zone.value); });
   for (const ev of ['pointerdown', 'touchstart', 'touchmove', 'wheel'])
     v.addEventListener(ev, e => e.stopPropagation(), { passive: true });
-  v.append(dl, zone);
+  v.prepend(dl);
+  v.append(zone);
   return v;
 }
 // La vue est passée de l'autre côté : toutes les tuiles et images nettes
 // sont repeintes avec l'autre face (recto ou verso).
-function changerCote() {
+function changerCote(force = false) {
+  if (!force && deDos() === coteDos) return;
   coteDos = deDos();
   if (maille) maille.material.uniforms.uDos.value = coteDos ? 1 : 0;
   for (const pl of planches) {
@@ -880,13 +916,15 @@ function dessinerVerso(ctx, w, h, s, { grand = false } = {}) {
   try { dessinerDos(ctx, w, h, s, note, grand); } finally { ctx.restore(); }
 }
 function dessinerDos(ctx, w, h, s, note, grand) {
+  const mv = machineDe(s);
+  const resume = !note && mv && (mv.resume || mv.description);
   ctx.fillStyle = note ? '#262a36' : '#1c1f28'; ctx.fillRect(0, 0, w, h);
   ctx.strokeStyle = 'rgba(255,214,120,0.35)'; ctx.lineWidth = Math.max(1, w * 0.012);
   ctx.strokeRect(ctx.lineWidth / 2, ctx.lineWidth / 2, w - ctx.lineWidth, h - ctx.lineWidth);
   const m = w * 0.09;
-  if (w < 60) {   // de loin : des traits clairs s'il y a un texte, sinon presque rien
-    ctx.fillStyle = note ? 'rgba(255,233,190,0.75)' : 'rgba(255,214,120,0.18)';
-    const n = note ? 6 : 2;
+  if (w < 60) {   // de loin : des traits clairs s'il y a un texte à soi, plus pâles pour un résumé
+    ctx.fillStyle = note ? 'rgba(255,233,190,0.75)' : resume ? 'rgba(200,215,235,0.4)' : 'rgba(255,214,120,0.18)';
+    const n = note ? 6 : resume ? 4 : 2;
     for (let k = 0; k < n; k++) ctx.fillRect(m, h * (0.14 + k * 0.1), (w - 2 * m) * (k === n - 1 ? 0.55 : 1), Math.max(1, h * 0.025));
     return;
   }
@@ -895,9 +933,10 @@ function dessinerDos(ctx, w, h, s, note, grand) {
   ctx.font = `600 ${Math.round(w * 0.07)}px system-ui, sans-serif`;
   ctx.fillText(`${signeDe(s)}  ${(grand ? dateFr : dateCourte).format(s.t)}`, m, m);
   let y = m + w * 0.12;
-  const lignes = note ? [note] : faitsDe(s).slice(1).filter(([k]) => k !== 'Lien' && k !== 'Fichier').map(([k, v]) => `${k} : ${v}`);
-  ctx.fillStyle = note ? '#efe9da' : 'rgba(232,230,223,0.7)';
-  const fs = w * (note ? 0.075 : 0.055);
+  const lignes = note ? [note] : resume ? [(mv.auteur ? '@' + mv.auteur + ' · ' : '') + resume]
+    : faitsDe(s).slice(1).filter(([k]) => k !== 'Lien' && k !== 'Fichier').map(([k, v]) => `${k} : ${v}`);
+  ctx.fillStyle = note ? '#efe9da' : resume ? 'rgba(220,228,240,0.88)' : 'rgba(232,230,223,0.7)';
+  const fs = w * (note ? 0.075 : resume ? 0.062 : 0.055);
   ctx.font = `400 ${fs}px ${note ? 'Georgia, serif' : 'system-ui, sans-serif'}`;
   for (const para of lignes) {
     let l = '';
@@ -2068,9 +2107,10 @@ addEventListener('resize', () => {
 placerCamera();
 for (const pl of planches) renderer.initTexture(pl.tex);
 requestAnimationFrame(boucle);
-const depart = params.get('export') === '1' || (captures.dansLAppli && params.get('jeu') === null)
+const depart = params.get('export') === '1' || params.get('versos') === '1' || (captures.dansLAppli && params.get('jeu') === null)
   ? reprendreExport().then(async f => {
       if (!f) {
+        if (params.get('versos') === '1') return charger();
         if (params.get('export') === '1') throw new Error("aucun export gardé dans le téléphone (repasse par « Mon export TikTok »)");
         return charger();   // l'application, ouverte la première fois : le jeu fictif
       }

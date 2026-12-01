@@ -23,14 +23,20 @@
 <!-- Page légère, sans 3D : sur le téléphone, la page d'épreuve ne recevait pas
      le fichier choisi, alors que cette forme simple le reçoit. Le fichier est
      gardé dans le téléphone (IndexedDB), puis la page d'épreuve l'ouvre. -->
-<p>Choisis l'archive que TikTok t'a envoyée (le .zip), ou le .json qu'elle contient. Le fichier reste dans le téléphone : rien n'est envoyé nulle part.</p>
+<p id="consigne">Choisis l'archive que TikTok t'a envoyée (le .zip), ou le .json qu'elle contient. Le fichier reste dans le téléphone : rien n'est envoyé nulle part.</p>
 <input type="file" id="f">
 <p id="etat"></p>
 <div id="recu"><div class="rond"></div><div class="nom"></div><div class="suite"></div></div>
 <p><a href="index.html">Revenir à Florilège sans rien importer</a></p>
 <script type="module">
-  import { garderExport } from './garde-export.js?v=10';
+  import { garderExport, garder } from './garde-export.js?v=11';
   const f = document.getElementById('f'), etat = document.getElementById('etat');
+  // ?quoi=versos : le fichier des versos des vidéos (résumés, transcriptions)
+  const versos = new URLSearchParams(location.search).get('quoi') === 'versos';
+  if (versos) {
+    document.title = 'Versos des vidéos';
+    document.getElementById('consigne').textContent = "Choisis le fichier des versos de tes vidéos (florilege-versos-tiktok.json, dans ton Drive). Il reste dans le téléphone : rien n'est envoyé nulle part.";
+  }
   f.addEventListener('change', async () => {
     const x = f.files[0];
     if (!x) { etat.textContent = 'Aucun fichier reçu.'; return; }
@@ -40,9 +46,17 @@
     recu.classList.add('visible');
     navigator.vibrate?.(40);
     try {
-      await garderExport(x);
-      recu.querySelector('.suite').textContent = 'Ouverture de la carte…';
-      location.href = 'index.html?export=1';
+      if (versos) {
+        const donnees = JSON.parse(await x.text());
+        if (!donnees || typeof donnees !== 'object') throw new Error('ce fichier ne contient pas de versos');
+        await garder('versos-tiktok', { donnees, nom: x.name, quand: Date.now() });
+        recu.querySelector('.suite').textContent = `${Object.keys(donnees).length} vidéos. Ouverture de la carte…`;
+        location.href = 'index.html?versos=1';
+      } else {
+        await garderExport(x);
+        recu.querySelector('.suite').textContent = 'Ouverture de la carte…';
+        location.href = 'index.html?export=1';
+      }
     } catch (e) {
       recu.classList.remove('visible');
       etat.textContent = 'Impossible de garder le fichier dans le téléphone : ' + e.message;

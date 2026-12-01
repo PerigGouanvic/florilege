@@ -97,6 +97,13 @@
   #page .verso dt { color: rgba(255,214,120,0.8); font-size: 0.85em; text-transform: uppercase; letter-spacing: 0.05em; }
   #page .verso dd { margin: 0; overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; }
   #page .verso a { color: #9cc3ff; }
+  #page .verso .resume { margin: 0.2em 0 0; font: 15px/1.45 system-ui, sans-serif; color: #e8eef6; -webkit-user-select: text; user-select: text; }
+  #page .verso .description { margin: 0; font-size: 12.5px; color: rgba(232,230,223,0.6); -webkit-user-select: text; user-select: text;
+    display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+  #page .verso details { font-size: 13px; color: rgba(232,230,223,0.8); }
+  #page .verso summary { color: rgba(255,214,120,0.8); cursor: pointer; }
+  #page .verso details p { -webkit-user-select: text; user-select: text; line-height: 1.45; }
+  #page .verso textarea { flex: 1 0 5em; }
   #page .verso textarea { flex: 1; min-height: 6em; font: 15px/1.45 Georgia, serif; color: #e8e6df; background: #12141a;
     border: 1px solid #3a4050; border-radius: 10px; padding: 8px 10px; resize: none; -webkit-user-select: text; user-select: text; }
   #page.ecrit .legende { top: 6%; bottom: 9%; left: 8%; right: 8%; overflow-y: auto; font: 400 1em/1.45 Georgia, serif;
@@ -141,6 +148,7 @@
     <h3>Ouvrir</h3>
     <a id="export" class="bouton" href="export.html">Mon export TikTok</a>
     <button id="photos">Mes photos</button>
+    <a id="versos-tiktok" class="bouton" href="export.html?quoi=versos">Versos TikTok</a>
     <select id="jeu" aria-label="Démonstrations">
       <option value="" disabled>Démonstrations</option>
       <option value="riche">Une vie riche</option>
@@ -184,6 +192,6 @@
     d.textContent = 'Erreur : ' + (e.reason && e.reason.message || e.reason);
   });
 </script>
-<script type="module" src="florilege.js?v=20261201-1415"></script>
+<script type="module" src="florilege.js?v=20261201-1514"></script>
 </body>
 </html>

@@ -35,3 +35,8 @@ export async function reprendreExport() {
   b.name = v.nom;
   return b;
 }
+
+// Garder et reprendre n'importe quelle valeur (par exemple les versos des
+// vidéos, plusieurs mégaoctets, trop pour le petit stockage de la page).
+export const garder = (cle, valeur) => operation('readwrite', m => m.put(valeur, cle));
+export const reprendre = cle => operation('readonly', m => m.get(cle));
