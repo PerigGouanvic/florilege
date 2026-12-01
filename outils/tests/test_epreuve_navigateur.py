@@ -71,7 +71,9 @@ async def essai(port):
         # le verso : passer derrière une vignette vue de près, y écrire, c'est gardé
         await pg.evaluate("__essai.allerA(Math.floor(__essai.n() / 2))")
         await pg.wait_for_timeout(2500)
-        await pg.click("#page .retourner")   # la vue passe derrière l'élément
+        await pg.click("#page .retourner")   # la vue passe derrière l'élément, en reculant
+        await pg.wait_for_timeout(2500)
+        await pg.evaluate("__essai.allerA(Math.floor(__essai.n() / 2))")   # puis s'en approche, de dos
         await pg.wait_for_timeout(2500)
         await pg.fill("#page .verso textarea", "Un souvenir inventé pour l'essai.")
         await pg.wait_for_timeout(800)
