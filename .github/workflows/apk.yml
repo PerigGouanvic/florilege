@@ -29,6 +29,12 @@ jobs:
         with:
           gradle-version: '8.7'
 
+      - name: Dater l'application
+        run: |
+          D=$(TZ=America/Toronto date +%Y%m%d-%H%M)
+          sed -i "s/DATE = \".*\"/DATE = \"$D\"/" app/src/main/java/org/florilege/Version.java
+          cat app/src/main/java/org/florilege/Version.java
+
       - name: Construire l'APK
         run: gradle assembleDebug --no-daemon
 

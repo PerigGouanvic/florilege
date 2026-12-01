@@ -16,7 +16,7 @@
 
 import * as THREE from './lib/three.module.min.js';
 import { importerExportTikTok, lireFichierExport, GESTES } from './importeur-tiktok.js?v=10';
-import * as captures from './captures.js?v=11';
+import * as captures from './captures.js?v=12';
 import { reprendreExport } from './garde-export.js?v=10';
 import { infos, dessiner, THEMES, hacher } from './vignettes.js?v=11';
 import * as photos from './photos.js?v=11';
@@ -58,12 +58,14 @@ const mesures = {
 };
 // La version affichée vient du numéro du script dans index.html
 // (florilege.js?v=AAAAMMJJ-HHMM, heure de Montréal) : on sait sur quoi on est.
-const VERSION_VUE = (() => {
-  const m = /[?&]v=(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})/.exec(import.meta.url);
-  if (!m) return 'version inconnue';
+function dateVersion(texte) {   // AAAAMMJJ-HHMM → « 1 déc. 13 h 06 »
+  const m = /(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})/.exec(texte || '');
+  if (!m) return null;
   const mois = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'][+m[2] - 1];
-  return `v. ${+m[3]} ${mois} ${m[4]} h ${m[5]}`;
-})();
+  return `${+m[3]} ${mois} ${m[4]} h ${m[5]}`;
+}
+const datePage = dateVersion(/[?&]v=([\d-]+)/.exec(import.meta.url)?.[1]);
+const VERSION_VUE = datePage ? `v. ${datePage}` : 'version inconnue';
 const elMesures = document.getElementById('mesures');
 elMesures.classList.add('replie');
 // Les mesures sont cachées : un appui long sur Flora les montre ou les cache.
@@ -1800,7 +1802,11 @@ document.getElementById('recharger').addEventListener('click', () => {
   location.replace(location.pathname + '?' + p.toString());
 });
 
-flora.initFlora({ appuiLong: () => montrerMesures(), pied: VERSION_VUE });
+// pied de la bulle : la date de la page, et celle de l'application quand on y est
+// (deux choses distinctes : la page se recharge, l'application se réinstalle)
+const piedFlora = !captures.dansLAppli ? `page ${datePage || '?'}`
+  : `page ${datePage || '?'} · appli ${dateVersion(captures.versionAppli()) || "d'avant le 1er déc. 13 h 30"}`;
+flora.initFlora({ appuiLong: () => montrerMesures(), pied: piedFlora });
 
 // pour les essais automatiques : aller à une spica, changer son importance
 window.__essai = {

@@ -169,5 +169,6 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void prioriser(String ids) { capteur.demander(ids, true); }
         @JavascriptInterface public String etat() { return capteur.etat(); }
         @JavascriptInterface public void cadence(int ms) { capteur.reglerCadence(ms); }
+        @JavascriptInterface public String version() { return Version.DATE; }
     }
 }

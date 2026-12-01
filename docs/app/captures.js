@@ -34,3 +34,7 @@ export function etat() {
 }
 // L'application appelle window.florilegeCapture(id) après chaque capture.
 export function quandCapturee(f) { if (typeof window !== 'undefined') window.florilegeCapture = f; }
+
+// La date de construction de l'application (AAAAMMJJ-HHMM), ou rien si elle
+// est trop ancienne pour la dire.
+export const versionAppli = () => appeler('version');
