@@ -16,7 +16,10 @@ export const dansLAppli = !!pont;
 export const idDe = lien => (String(lien).match(/\/video\/(\d+)/) || [])[1];
 // L'application sert les captures à cette adresse, sur le même site que la page
 // (sans quoi le navigateur interdirait de les peindre dans la carte).
-export const urlCapture = id => new URL(`../__capture/${id}.jpg`, location.href).href;
+// La grande (<id>.jpg) et la petite (<id>-p.jpg, pour les planches lointaines) ;
+// `version` change l'adresse quand une capture est refaite.
+export const urlCapture = (id, petite = false, version = 0) =>
+  new URL(`../__capture/${id}${petite ? '-p' : ''}.jpg${version ? '?r=' + version : ''}`, location.href).href;
 
 function appeler(f, ...args) {
   try { return pont ? pont[f](...args) : undefined; } catch (_) { return undefined; }

@@ -16,10 +16,10 @@
 
 import * as THREE from './lib/three.module.min.js';
 import { importerExportTikTok, lireFichierExport, GESTES } from './importeur-tiktok.js?v=10';
-import * as captures from './captures.js?v=10';
+import * as captures from './captures.js?v=11';
 import { reprendreExport } from './garde-export.js?v=10';
-import { infos, dessiner, THEMES, hacher } from './vignettes.js';
-import * as photos from './photos.js?v=10';
+import { infos, dessiner, THEMES, hacher } from './vignettes.js?v=11';
+import * as photos from './photos.js?v=11';
 
 // ─── Réglages ────────────────────────────────────────────────────────────
 const params = new URLSearchParams(location.search);
@@ -191,6 +191,7 @@ function infosTikTok(s) {
 function installer(spicae) {
   const t = performance.now();
   if (maille) { scene.remove(maille); geo.dispose(); maille.material.dispose(); maille = null; }
+  if (halo) { scene.remove(halo); halo.geometry.dispose(); halo.material.dispose(); halo = null; }
   for (const pl of planches) {
     pl.occupant.fill(-1); pl.vueA.fill(0); pl.libres.length = 0;
     for (let c = pl.cases - 1; c >= 0; c--) pl.libres.push(c);
@@ -360,7 +361,7 @@ function peindreTuile(pl, i, maintenant) {
   return true;
 }
 
-let geo, aPos, aCouleur, aEchelle, maille;
+let geo, aPos, aCouleur, aEchelle, maille, halo;
 
 // Une photo, recadrée pour remplir le rectangle ; en grand, la date en bas.
 function peindrePhoto(ctx, w, h, s, v, { date = '' } = {}) {
@@ -379,11 +380,6 @@ function peindrePhoto(ctx, w, h, s, v, { date = '' } = {}) {
     ctx.font = `400 ${Math.round(w * 0.06)}px system-ui, sans-serif`;
     ctx.textBaseline = 'top';
     ctx.fillText(date, w * 0.07, h * 0.93);
-  }
-  if (s.fundus) {
-    ctx.strokeStyle = 'rgba(255,214,120,0.95)';
-    ctx.lineWidth = Math.max(1, w * 0.025);
-    ctx.strokeRect(ctx.lineWidth / 2, ctx.lineWidth / 2, w - ctx.lineWidth, h - ctx.lineWidth);
   }
 }
 
@@ -497,12 +493,67 @@ function construireListe() {
   maille = new THREE.Mesh(geo, mat);
   maille.frustumCulled = false;
   scene.add(maille);
+  construireHalo(mat.uniforms);
   remplirPositions();
+}
+
+// Le halo des fundus : une lueur douce autour de l'élément, sans cadre.
+// Même géométrie instanciée que la liste (positions et échelles partagées),
+// dessinée en lueur additive, seulement hors du rectangle.
+const HALO_MARGE = 0.14;   // largeur de la lueur, en part de la hauteur de l'élément
+function construireHalo(u) {
+  const g = new THREE.InstancedBufferGeometry();
+  g.index = geo.index;
+  for (const nom of ['position', 'uv', 'aPos', 'aEchelle']) g.setAttribute(nom, geo.getAttribute(nom));
+  const f = new Float32Array(N);
+  for (let i = 0; i < N; i++) f[i] = S[i].fundus ? 1 : 0;
+  g.setAttribute('aFundus', new THREE.InstancedBufferAttribute(f, 1));
+  g.instanceCount = N;
+  const mat = new THREE.ShaderMaterial({
+    uniforms: { uTaille: u.uTaille, uHautEcran: u.uHautEcran, uEcart: u.uEcart, uDebout: u.uDebout,
+      uMarge: { value: HALO_MARGE } },
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: `
+      attribute vec3 aPos; attribute float aEchelle; attribute float aFundus;
+      uniform vec2 uTaille; uniform float uHautEcran; uniform float uEcart; uniform float uDebout; uniform float uMarge;
+      varying vec2 vLocal; varying vec2 vDemi; varying float vForce;
+      void main() {
+        if (aFundus < 0.5) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vForce = 0.0; return; }
+        vec3 a = vec3(aPos.x * uEcart, aPos.yz);
+        vec4 centre = modelViewMatrix * vec4(a, 1.0);
+        float pxu = projectionMatrix[1][1] * 0.5 * uHautEcran / max(-centre.z, 1e-6);
+        float hpx = uTaille.y * aEchelle * pxu;
+        // de loin, pas de halo (il noierait les points) ; de trop près, il se dissout avec l'élément
+        vForce = smoothstep(10.0, 30.0, hpx) * (1.0 - smoothstep(1.3 * uHautEcran, 3.0 * uHautEcran, hpx));
+        vec2 demi = 0.5 * uTaille * aEchelle;
+        float m = uMarge * uTaille.y * aEchelle;
+        vec2 coin = position.xy * 2.0 * (demi + m);
+        vLocal = coin; vDemi = demi; vLocal /= m; vDemi /= m;
+        vec4 couche = projectionMatrix * modelViewMatrix * vec4(a + vec3(coin, 0.0), 1.0);
+        vec4 droit = projectionMatrix * (centre + vec4(coin, 0.0, 0.0));
+        gl_Position = mix(couche, droit, uDebout);
+      }`,
+    fragmentShader: `
+      varying vec2 vLocal; varying vec2 vDemi; varying float vForce;
+      void main() {
+        if (vForce <= 0.0) discard;
+        vec2 q = abs(vLocal) - vDemi;                    // distance au rectangle, en largeurs de lueur
+        float d = length(max(q, 0.0));
+        if (max(q.x, q.y) <= 0.0 || d >= 1.0) discard;   // dedans : l'élément ; au-delà : rien
+        float a = (1.0 - d) * (1.0 - d) * 0.55 * vForce;
+        gl_FragColor = vec4(vec3(1.0, 0.84, 0.47) * a, 1.0);
+      }`,
+  });
+  halo = new THREE.Mesh(g, mat);
+  halo.frustumCulled = false;
+  halo.position.y = maille.position.y;
+  scene.add(halo);
 }
 
 function remplirPositions() {
   origine = vue.y;
   maille.position.y = origine;
+  if (halo) halo.position.y = origine;
   lignes.position.y = origine;
   const a = aPos.array;
   for (let i = 0; i < N; i++) {
@@ -607,6 +658,7 @@ function remplirPage(i) {
   elPage.querySelector('.legende').textContent = s.inf.legende;
   elPage.querySelector('.date').textContent = dateFr.format(s.t);
   elPage.classList.toggle('photo', !!s.photo);
+  elPage.classList.toggle('fundus', !!s.fundus);
   if (s.photo) elPage.querySelector('.lien').remove();
   else elPage.querySelector('.lien').href = s.lien;
   pageI = i; pageTaille = '';
@@ -1296,6 +1348,20 @@ async function parcours() {
 
 // ─── La boucle ───────────────────────────────────────────────────────────
 let t0Jeu = t0, precedent = performance.now(), premiere = true, dernierAffichage = 0, dernierCompteTuiles = 0;
+// L'échelle du temps (lignes et dates) apparaît quand on bouge, puis s'estompe.
+let vueEchelle = '', bougeA = -1e9, echelleVis = 1, secEchelle = 0;
+function estomperEchelle(sec) {
+  const dt = Math.min(0.1, Math.max(0, sec - secEchelle)); secEchelle = sec;
+  const cle = `${vue.x},${vue.y},${vue.z},${vue.dist},${vue.incl},${modeTemps}`;
+  if (cle !== vueEchelle || doigts.size || vol) { vueEchelle = cle; bougeA = sec; }
+  const cible = sec - bougeA < 1.2 ? 1 : 0;
+  const pas = dt / (cible ? 0.15 : 0.9);   // apparaît vite, s'efface doucement (secondes)
+  echelleVis = cible ? Math.min(1, echelleVis + pas) : Math.max(0, echelleVis - pas);
+  lignes.material.opacity = 0.35 * echelleVis;
+  lignes.visible = echelleVis > 0;
+  elReperes.style.opacity = echelleVis.toFixed(3);
+}
+
 function boucle(maintenant) {
   requestAnimationFrame(boucle);
   const dt = Math.min(0.1, (maintenant - precedent) / 1000);
@@ -1345,6 +1411,7 @@ function boucle(maintenant) {
     }
   }
   if (maille) maille.material.uniforms.uTemps.value = secondes;
+  estomperEchelle(secondes);
   suivreSaisie();
   renderer.render(scene, camera);
 
@@ -1380,7 +1447,7 @@ function afficherMesures() {
     txt += `mon export : ${f0(tk.n)} vidéos (❤️ ${f0(c.aimee)} · ⭐ ${f0(c.favori)} · 🔁 ${f0(c.repost)}) · ${f1(tk.mo)} Mo lus en ${f1(tk.lecture / 1000)} s · ignorées ${f0(tk.ignorees)}\n`;
     const ec = captures.etat();
     if (!captures.dansLAppli) txt += `captures : seulement dans l'application Florilège\n`;
-    else if (ec) txt += `captures : ${f0(ec.faites)} faites (${f0(ec.seance)} cette fois) · en attente ${f0(ec.attente)} · vides ${f0(ec.vides)} · échecs ${f0(ec.echecs)} · une toutes les ${f0(ec.cadence / 1000)} s${ec.bloque ? ' · ARRÊTÉ : ' + ec.bloque : ''}${ec.enCours ? ' · en cours' : ''}\n`;
+    else if (ec) txt += `captures : ${f0(ec.faites)} faites (${f0(ec.seance)} cette fois)${ec.aRefaire ? ' · ' + f0(ec.aRefaire) + ' anciennes à refaire en grand' : ''} · en attente ${f0(ec.attente)} · vides ${f0(ec.vides)} · échecs ${f0(ec.echecs)} · une toutes les ${f0(ec.cadence / 1000)} s${ec.bloque ? ' · ARRÊTÉ : ' + ec.bloque : ''}${ec.enCours ? ' · en cours' : ''}\n`;
     txt += `vidéos montrées en image : ${f0(S.filter(x => x.capturee).length)}\n`;
     txt += `pose ${f1(ch.pose / 1000)} s · première image ${f1((ch.premiereImage || 0) / 1000)} s\n`;
   } else if (mesures.photos) {
@@ -1526,9 +1593,11 @@ async function lireExport(fichier) {
 // Une vidéo photographiée par l'application se peint comme une photo : sa
 // petite image vient de l'adresse locale où l'application la sert.
 const parId = new Map();   // identifiant de vidéo → indice de spica
-function marquerCapturee(s) {
-  s.capturee = true; s.url = captures.urlCapture(s.idv);
-  s.orientation = 1; s.vignette = null; s.largeur = 270; s.hauteur = 480;
+function marquerCapturee(s, version = 0) {
+  if (version) photos.oublier(s);   // refaite en plus grand : on repeint
+  s.capturee = true; s.url = captures.urlCapture(s.idv, false, version);
+  s.urlPetite = captures.urlCapture(s.idv, true, version);
+  s.orientation = 1; s.vignette = null; s.largeur = 540; s.hauteur = 960;
   // ses cases peintes avec le dessin d'attente sont libérées : elle sera repeinte
   for (const pl of planches) {
     const c = pl.caseDe ? pl.caseDe[s.i] : -1;
@@ -1555,14 +1624,16 @@ function brancherCaptures() {
   captures.demander(attente);
   captures.quandCapturee(id => {
     const k = parId.get(String(id));
-    if (k !== undefined && !S[k].capturee) marquerCapturee(S[k]);
+    if (k !== undefined) marquerCapturee(S[k], S[k].capturee ? Date.now() : 0);
   });
   // ce qui est à l'écran passe devant : les vidéos qui ont une case peinte
   minuteurPriorite = setInterval(() => {
-    const ids = [];
-    for (let i = 0; i < N && ids.length < 40; i++)
-      if (S[i].tiktok && !S[i].capturee && S[i].idv && petite.caseDe && petite.caseDe[i] >= 0) ids.push(S[i].idv);
-    captures.prioriser(ids);
+    // les jamais capturées d'abord ; puis les déjà capturées, que l'application
+    // refait si elles datent d'avant les grandes captures
+    const neuves = [], faites = [];
+    for (let i = 0; i < N && neuves.length < 40; i++)
+      if (S[i].tiktok && S[i].idv && petite.caseDe && petite.caseDe[i] >= 0) (S[i].capturee ? faites : neuves).push(S[i].idv);
+    captures.prioriser(neuves.concat(faites).slice(0, 40));
   }, 3000);
 }
 document.getElementById('copier').addEventListener('click', async () => {

@@ -224,6 +224,12 @@ async function decoderPetite(s) {
         stats.intégrées++;
       } catch (_) { img = null; }
     }
+    if (!img && s.urlPetite) {   // capture de l'application : sa petite version, si elle existe
+      try {
+        const r = await fetch(s.urlPetite);
+        if (r.ok) img = await createImageBitmap(await r.blob(), { resizeWidth: 128, resizeQuality: 'medium' });
+      } catch (_) { img = null; }
+    }
     if (!img) img = await createImageBitmap(await source(s), { resizeWidth: 128, resizeQuality: 'medium' });
     stats.petites++;
     stats.msPetites += performance.now() - debut;
@@ -308,11 +314,14 @@ function cache(max) {
     },
     demandee: s => m.has(s.lien),
     vider() { m.clear(); },
+    oublier: s => m.delete(s.lien),
   };
 }
 const moyennes = cache(90), grandes = cache(3);
 export const moyenneSiPrete = s => moyennes.pret(s, 320);
 export const moyenneDemandee = s => moyennes.demandee(s);
 export const demanderMoyenne = s => moyennes.demander(s, 320, 570, 'moyenne');
+// Une image refaite (capture plus grande) : on oublie les anciennes versions.
+export function oublier(s) { petites.delete(s.lien); moyennes.oublier(s); grandes.oublier(s); }
 export const grandeSiPrete = (s, largeur) => grandes.pret(s, largeur);
 export const demanderGrande = (s, largeur, hauteur) => grandes.demander(s, largeur, hauteur, 'grande');

@@ -1,7 +1,7 @@
 <!DOCTYPE html><meta charset="utf-8"><title>Vignettes fictives</title><body style="margin:0;background:#111">
 <canvas id="c" width="1240" height="900"></canvas>
 <script type="module">
-import { infos, dessiner } from './vignettes.js';
+import { infos, dessiner } from './vignettes.js?v=11';
 const ctx = document.getElementById('c').getContext('2d');
 for (let k = 0; k < 24; k++) {
   const inf = infos(`https://www.tiktokv.com/share/video/${1000000000000000000n + BigInt(k * 7919)}/`);

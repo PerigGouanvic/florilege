@@ -41,8 +41,10 @@ import java.util.function.Consumer;
 class Capteur {
     // le lecteur TikTok ne se dessine pas en dessous de 325 × 578 points
     static final int LARGEUR_CSS = 325, HAUTEUR_CSS = 578;
-    // la capture gardée, en pixels
-    static final int LARGEUR_CAPTURE = 180, HAUTEUR_CAPTURE = 320;
+    // la capture gardée, en pixels : la grande pour voir de près (<id>.jpg),
+    // la petite pour les planches lointaines (<id>-p.jpg)
+    static final int LARGEUR_CAPTURE = 540, HAUTEUR_CAPTURE = 960;
+    static final int LARGEUR_PETITE = 180, HAUTEUR_PETITE = 320;
     static final String LECTEUR = "https://www.tiktok.com/player/v1/%s?autoplay=0&controls=0&progress_bar=0"
             + "&play_button=0&volume_control=0&fullscreen_button=0&timestamp=0&loop=0&music_info=0"
             + "&description=0&rel=0&native_context_menu=0&closed_caption=0";
@@ -55,6 +57,8 @@ class Capteur {
 
     // état, partagé avec la page (fil du pont JavaScript) : protégé par `this`
     final Set<String> faites = new HashSet<>();
+    // faites avant les grandes captures (pas de petite à côté) : à refaire, après les neuves
+    final LinkedHashSet<String> anciennes = new LinkedHashSet<>();
     final ArrayDeque<String> prioritaires = new ArrayDeque<>();
     final LinkedHashSet<String> fond = new LinkedHashSet<>();
     final Map<String, Integer> echecs = new HashMap<>();
@@ -68,7 +72,14 @@ class Capteur {
         dossier = new File(ctx.getFilesDir(), "captures");
         dossier.mkdirs();
         String[] noms = dossier.list();
-        if (noms != null) for (String n : noms) if (n.endsWith(".jpg")) faites.add(n.substring(0, n.length() - 4));
+        if (noms != null) {
+            Set<String> petites = new HashSet<>();
+            for (String n : noms) {
+                if (n.endsWith("-p.jpg")) petites.add(n.substring(0, n.length() - 6));
+                else if (n.endsWith(".jpg")) faites.add(n.substring(0, n.length() - 4));
+            }
+            for (String id : faites) if (!petites.contains(id)) anciennes.add(id);
+        }
 
         float d = ctx.getResources().getDisplayMetrics().density;
         largeurPx = Math.round(LARGEUR_CSS * d);
@@ -113,7 +124,7 @@ class Capteur {
                 if (prioritaire) prioritaires.clear();
                 for (int k = 0; k < a.length(); k++) {
                     String id = a.getString(k).replaceAll("[^0-9]", "");
-                    if (id.isEmpty() || faites.contains(id)) continue;
+                    if (id.isEmpty() || (faites.contains(id) && !anciennes.contains(id))) continue;
                     if (prioritaire) prioritaires.add(id); else fond.add(id);
                 }
             } catch (Exception e) { /* demande mal formée : ignorée */ }
@@ -125,6 +136,7 @@ class Capteur {
         try {
             JSONObject o = new JSONObject();
             o.put("faites", faites.size());
+            o.put("aRefaire", anciennes.size());
             o.put("seance", seance);
             o.put("attente", fond.size());
             o.put("vides", vides);
@@ -149,7 +161,8 @@ class Capteur {
 
     // L'image servie à la page, ou 404.
     WebResourceResponse reponse(String id) {
-        File f = new File(dossier, id.replaceAll("[^0-9]", "") + ".jpg");
+        String nom = id.matches("[0-9]+(-p)?") ? id : id.replaceAll("[^0-9]", "");
+        File f = new File(dossier, nom + ".jpg");
         try {
             if (f.exists()) return new WebResourceResponse("image/jpeg", null, new FileInputStream(f));
         } catch (Exception e) { /* illisible : 404 */ }
@@ -183,7 +196,7 @@ class Capteur {
     private String prendre() {
         while (!prioritaires.isEmpty()) {
             String id = prioritaires.poll();
-            if (!faites.contains(id)) { fond.remove(id); return id; }
+            if (!faites.contains(id) || anciennes.contains(id)) { fond.remove(id); return id; }
         }
         java.util.Iterator<String> it = fond.iterator();
         while (it.hasNext()) {
@@ -191,6 +204,8 @@ class Capteur {
             it.remove();
             if (!faites.contains(id)) return id;
         }
+        java.util.Iterator<String> vieilles = anciennes.iterator();
+        if (vieilles.hasNext()) return vieilles.next();   // retirée seulement une fois refaite
         return null;
     }
 
@@ -214,17 +229,25 @@ class Capteur {
             finir(id, false);
             return;
         }
-        Bitmap petite = Bitmap.createScaledBitmap(b, LARGEUR_CAPTURE, HAUTEUR_CAPTURE, true);
+        Bitmap grande = Bitmap.createScaledBitmap(b, LARGEUR_CAPTURE, HAUTEUR_CAPTURE, true);
+        Bitmap petite = Bitmap.createScaledBitmap(b, LARGEUR_PETITE, HAUTEUR_PETITE, true);
         b.recycle();
-        try (FileOutputStream out = new FileOutputStream(new File(dossier, id + ".jpg"))) {
-            petite.compress(Bitmap.CompressFormat.JPEG, 80, out);
+        // la petite d'abord : une grande sans petite serait prise pour une ancienne
+        File fp = new File(dossier, id + "-p.jpg"), fg = new File(dossier, id + ".jpg");
+        File tmp = new File(dossier, id + ".tmp");
+        try {
+            try (FileOutputStream out = new FileOutputStream(fp)) { petite.compress(Bitmap.CompressFormat.JPEG, 80, out); }
+            try (FileOutputStream out = new FileOutputStream(tmp)) { grande.compress(Bitmap.CompressFormat.JPEG, 82, out); }
+            if (!tmp.renameTo(fg)) throw new Exception("renommage");
         } catch (Exception e) {
-            petite.recycle();
+            grande.recycle(); petite.recycle();
+            tmp.delete();
             echouer(id);
             return;
         }
-        petite.recycle();
+        grande.recycle(); petite.recycle();
         synchronized (this) {
+            anciennes.remove(id);
             faites.add(id);
             seance++;
             videsDeSuite = 0;
@@ -268,6 +291,7 @@ class Capteur {
         synchronized (this) {
             if (!id.equals(enCours)) return;
             enCours = null;
+            if (!reussi) anciennes.remove(id);   // l'ancienne petite image reste, on ne s'acharne pas
         }
         wv.loadUrl("about:blank");
         int attente;

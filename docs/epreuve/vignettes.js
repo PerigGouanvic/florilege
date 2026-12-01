@@ -126,7 +126,7 @@ export function infos(lien) {
 
 // Le dessin commun, à n'importe quelle taille.
 // texte : légende et date dans le bandeau du bas ; bandeau : le bandeau seul
-// (la page vivante écrit son texte par-dessus) ; fundus : fin cadre de couleur.
+// (la page vivante écrit son texte par-dessus) ; fundus : sans effet ici, le halo est dessiné autour (epreuve.js).
 export function dessiner(ctx, x, y, w, h, inf, { fundus = true, texte = true, bandeau = texte, date = '' } = {}) {
   ctx.save();
   ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
@@ -251,11 +251,6 @@ export function dessiner(ctx, x, y, w, h, inf, { fundus = true, texte = true, ba
       ctx.fillStyle = 'rgba(255,255,255,0.75)';
       ctx.fillText(date, x + w * 0.07, y + h * 0.93);
     }
-  }
-  if (fundus) {
-    ctx.strokeStyle = 'rgba(255,214,120,0.95)';
-    ctx.lineWidth = Math.max(1, w * 0.025);
-    ctx.strokeRect(x + ctx.lineWidth / 2, y + ctx.lineWidth / 2, w - ctx.lineWidth, h - ctx.lineWidth);
   }
   ctx.restore();
 }
