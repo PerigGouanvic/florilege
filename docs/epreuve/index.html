@@ -80,6 +80,7 @@
 </div>
 <div id="barre">
   <select id="jeu" aria-label="Jeu fictif">
+    <option value="riche">Vie riche</option>
     <option value="petit">5 000 ❤️</option>
     <option value="moyen">20 000 ❤️</option>
     <option value="grand">60 000 ❤️</option>
@@ -92,6 +93,7 @@
   <button id="plisser">Temps droit</button>
   <button id="hasard">Z au hasard</button>
   <button id="incliner">Incliner</button>
+  <button id="debout">Debout</button>
   <button id="parcours">Parcours</button>
   <button id="detail">Mesures</button>
 </div>
@@ -107,6 +109,6 @@
     d.textContent = 'Erreur : ' + (e.reason && e.reason.message || e.reason);
   });
 </script>
-<script type="module" src="epreuve.js?v=9"></script>
+<script type="module" src="epreuve.js?v=10"></script>
 </body>
 </html>

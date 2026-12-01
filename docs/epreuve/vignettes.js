@@ -16,6 +16,16 @@ export const THEMES = [
   { nom: 'humour', teinte: 55 }, { nom: 'voyage', teinte: 185 },
   { nom: 'sport', teinte: 0 }, { nom: 'bricolage', teinte: 30 },
   { nom: 'science', teinte: 230 }, { nom: 'poésie', teinte: 300 },
+  // d'autres intérêts, pour simuler une vie aux activités nombreuses
+  { nom: 'astronomie', teinte: 245 }, { nom: 'langues', teinte: 75 },
+  { nom: 'histoire', teinte: 15 }, { nom: 'architecture', teinte: 195 },
+  { nom: 'musique ancienne', teinte: 265 }, { nom: 'philosophie', teinte: 290 },
+  { nom: 'photographie', teinte: 170 }, { nom: 'couture', teinte: 345 },
+  { nom: 'échecs', teinte: 220 }, { nom: 'oiseaux', teinte: 95 },
+  { nom: 'céramique', teinte: 25 }, { nom: 'cinéma', teinte: 310 },
+  { nom: 'géologie', teinte: 35 }, { nom: 'mathématiques', teinte: 205 },
+  { nom: 'calligraphie', teinte: 0 }, { nom: 'randonnée', teinte: 125 },
+  { nom: 'menuiserie', teinte: 45 }, { nom: 'santé', teinte: 150 },
 ];
 
 // scènes les plus probables pour chaque thème (dans l'ordre de THEMES)
@@ -26,6 +36,15 @@ const SCENES_DU_THEME = [
   ['portrait', 'texte', 'spectacle'], ['paysage', 'portrait', 'interieur'],
   ['paysage', 'spectacle', 'portrait'], ['interieur', 'objet', 'texte'],
   ['objet', 'texte', 'interieur'], ['paysage', 'texte', 'feuillage'],
+  ['paysage', 'texte', 'objet'], ['texte', 'portrait', 'interieur'],
+  ['paysage', 'texte', 'interieur'], ['paysage', 'interieur', 'objet'],
+  ['spectacle', 'interieur', 'portrait'], ['texte', 'portrait', 'paysage'],
+  ['paysage', 'portrait', 'objet'], ['objet', 'interieur', 'portrait'],
+  ['objet', 'texte', 'portrait'], ['animal', 'feuillage', 'paysage'],
+  ['objet', 'interieur', 'portrait'], ['spectacle', 'portrait', 'texte'],
+  ['paysage', 'objet', 'texte'], ['texte', 'objet', 'portrait'],
+  ['texte', 'objet', 'interieur'], ['paysage', 'feuillage', 'portrait'],
+  ['objet', 'interieur', 'texte'], ['portrait', 'texte', 'interieur'],
 ];
 const TOUTES = ['paysage', 'portrait', 'interieur', 'objet', 'spectacle', 'texte', 'animal', 'feuillage'];
 

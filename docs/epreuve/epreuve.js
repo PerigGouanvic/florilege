@@ -22,7 +22,7 @@ import * as photos from './photos.js';
 
 // ─── Réglages ────────────────────────────────────────────────────────────
 const params = new URLSearchParams(location.search);
-const JEU = params.get('jeu') || 'moyen';
+const JEU = params.get('jeu') || 'riche';
 const UNITES_PAR_HEURE = 4;          // échelle de Y : réglage de vue, l'ordre seul est inviolable
 const L = 0.45, H = 0.8;             // taille d'une spica (vidéo verticale)
 const NETTES_MAX = 50;               // images nettes à la fois
@@ -72,6 +72,15 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(FOV, innerWidth / innerHeight, 0.01, 1e7);
 
 const vue = { x: 0, y: 0, z: 0, dist: 60, incl: 0 };   // point regardé, distance, inclinaison
+// L'inclinaison et les panneaux debout sont des préférences : on les retrouve
+// à l'ouverture suivante. Par défaut, à plat et couchés.
+const CLE_VUE = 'florilege-epreuve-vue-v1';
+const prefVue = (() => { try { return JSON.parse(localStorage.getItem(CLE_VUE)) || {}; } catch (_) { return {}; } })();
+let debout = !!prefVue.debout;
+const versOeil = new THREE.Vector3();
+function garderPrefVue() {
+  try { localStorage.setItem(CLE_VUE, JSON.stringify({ incl: vue.incl, debout })); } catch (_) {}
+}
 let origine = 0;                                  // origine flottante en Y (précision des grands nombres)
 // Écartement de X : désactivé (30 nov.). Il élargissait X avec la distance pour
 // que, de loin, Florilège ne ressemble pas à un fil, mais il brisait la
@@ -193,7 +202,7 @@ function installer(spicae) {
   construireListe();
   const ens = vueEnsemble();
   distMax = ens.dist * 1.6;
-  Object.assign(vue, ens);
+  Object.assign(vue, vueProche());
   vol = null; vitesse.x = vitesse.y = 0;
   remplirPositions();
   derniereVue = '';
@@ -423,14 +432,14 @@ function construireListe() {
       uHautEcran: { value: innerHeight * DPR }, uMinPx: { value: 3.0 },
       uCols: { value: new THREE.Vector2(petite.cols, fine.cols) }, uCote: { value: TAILLE_PLANCHE },
       uTuile0: { value: new THREE.Vector2(petite.tl, petite.th) }, uTuile1: { value: new THREE.Vector2(fine.tl, fine.th) },
-      uTemps: { value: 0 }, uEcart: { value: 1 },
+      uTemps: { value: 0 }, uEcart: { value: 1 }, uDebout: { value: debout ? 1 : 0 },
     },
     vertexShader: `
       attribute vec3 aPos; attribute vec3 aCouleur; attribute float aEchelle;
       attribute float aCase0; attribute float aPret0; attribute float aCase1; attribute float aPret1;
       uniform vec2 uTaille; uniform float uHautEcran; uniform float uMinPx;
       uniform vec2 uCols; uniform float uCote; uniform vec2 uTuile0; uniform vec2 uTuile1;
-      uniform float uTemps; uniform float uEcart;
+      uniform float uTemps; uniform float uEcart; uniform float uDebout;
       varying vec3 vCouleur; varying vec2 vUv0; varying vec2 vUv1; varying float vM0; varying float vM1; varying float vPorte;
       vec2 caseUv(float c, float cols, vec2 tuile) {
         float col = mod(c, cols), rang = floor(c / cols);
@@ -442,10 +451,14 @@ function construireListe() {
         float pxu = projectionMatrix[1][1] * 0.5 * uHautEcran / max(-centre.z, 1e-6);
         float hpx = uTaille.y * aEchelle * pxu;      // hauteur à l'écran, en pixels réels
         float s = max(1.0, uMinPx / hpx);          // jamais plus petit qu'un point
-        vec3 p = a + vec3(position.xy * uTaille * aEchelle * s, 0.0);
+        vec2 coin = position.xy * uTaille * aEchelle * s;
+        vec3 p = a + vec3(coin, 0.0);
         // une spica plus grande que l'écran se dissout : on la traverse
         vPorte = 1.0 - smoothstep(1.3 * uHautEcran, 3.0 * uHautEcran, hpx);
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+        // panneaux debout : le rectangle fait face à l'œil au lieu de rester couché sur le plan
+        vec4 couche = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+        vec4 droit = projectionMatrix * (centre + vec4(coin, 0.0, 0.0));
+        gl_Position = mix(couche, droit, uDebout);
         vCouleur = aCouleur;
         vM0 = 0.0; vM1 = 0.0;
         if (aCase0 >= 0.0) {
@@ -774,6 +787,26 @@ function vueEnsemble() {
   return { x: 0, z: 0, y: (yPasse + Math.min(0, yRecent)) / 2 - hauteur * 0.07, dist: Math.max(hauteur, largeur) / (2 * TAN) };
 }
 
+// Vue d'ouverture : assez près pour voir les dernières spicae comme des
+// images (une vingtaine), à l'inclinaison retrouvée de la dernière fois.
+function vueProche(n = 20) {
+  if (!N) return { x: 0, y: 0, z: 0, dist: 60, incl: 0 };
+  const recente = S[ordreY[0]].t, ancienne = S[ordreY[Math.min(n, N) - 1]].t;
+  const v = cadrerPeriode(Math.min(ancienne, recente - HEURE), recente);
+  // jamais si loin qu'une spica devienne un point : au plus loin, une spica
+  // occupe 3,5 % de la hauteur de l'écran, et l'on se centre sur les couloirs
+  // où les dernières spicae sont les plus nombreuses (médiane de leurs X)
+  const loin = (H / 0.035) / (2 * TAN);
+  if (v.dist > loin) {
+    const xs = []; for (let k = 0; k < Math.min(n, N); k++) xs.push(S[ordreY[k]].x);
+    xs.sort((a, b) => a - b);
+    v.dist = loin; v.x = xs[xs.length >> 1];
+    v.y = S[ordreY[0]].y + (H / 0.035) * 0.25;   // le plus récent au bas de l'écran, au-dessus des boutons
+  }
+  v.incl = Math.min(INCL_MAX, Math.max(0, +prefVue.incl || 0));
+  return v;
+}
+
 // Vol d'un point de vue à un autre : on s'éloigne assez pour voir le départ
 // et l'arrivée ensemble, puis on s'approche.
 let vol = null;
@@ -939,7 +972,7 @@ el.addEventListener('pointermove', e => {
 function finDoigt(e) {
   if (!doigts.has(e.pointerId)) return;
   doigts.delete(e.pointerId);
-  if (deux && deux.mode === 'incliner' && saisie < 0) elConsigne.style.display = 'none';
+  if (deux && deux.mode === 'incliner') { garderPrefVue(); if (saisie < 0) elConsigne.style.display = 'none'; }
   deux = null;
   clearTimeout(appuiLong);
   if (geste && doigts.size === 0) {
@@ -1176,6 +1209,10 @@ function servirNettes(maintenant, dt) {
     const porte = 1 - Math.min(1, Math.max(0, (hd - 1.3 * he) / (1.7 * he)));
     nt.maille.material.opacity = nt.alpha * porte * porte * (3 - 2 * porte);
     nt.maille.position.set(S[nt.i].x * ex, S[nt.i].y, S[nt.i].z + 0.002 * S[nt.i].echelle);
+    if (debout) {
+      nt.maille.quaternion.copy(camera.quaternion);
+      nt.maille.position.addScaledVector(camera.getWorldDirection(versOeil), -0.002 * S[nt.i].echelle);
+    } else nt.maille.quaternion.identity();
     nt.maille.scale.setScalar(S[nt.i].echelle);
     compte++;
   }
@@ -1366,7 +1403,7 @@ function afficherMesures() {
 // ─── Boutons ─────────────────────────────────────────────────────────────
 const boutons = {
   tout: document.getElementById('tout'), plisser: document.getElementById('plisser'),
-  incliner: document.getElementById('incliner'), parcours: document.getElementById('parcours'),
+  incliner: document.getElementById('incliner'), debout: document.getElementById('debout'), parcours: document.getElementById('parcours'),
   detail: document.getElementById('detail'), jeu: document.getElementById('jeu'),
 };
 boutons.jeu.value = JEU;
@@ -1393,7 +1430,16 @@ const INCLINAISONS = [0, 0.6, 1.25];
 boutons.incliner.addEventListener('click', () => {
   const k = (INCLINAISONS.findIndex(a => Math.abs(a - vue.incl) < 0.05) + 1) % INCLINAISONS.length;
   boutons.incliner.classList.toggle('actif', k > 0);
-  volerVers({ x: vue.x, y: vue.y, dist: vue.dist, incl: INCLINAISONS[k] }, 900);
+  volerVers({ x: vue.x, y: vue.y, dist: vue.dist, incl: INCLINAISONS[k] }, 900).then(garderPrefVue);
+});
+boutons.debout.classList.toggle('actif', debout);
+boutons.incliner.classList.toggle('actif', (+prefVue.incl || 0) > 0.01);
+boutons.debout.addEventListener('click', () => {
+  debout = !debout;
+  boutons.debout.classList.toggle('actif', debout);
+boutons.incliner.classList.toggle('actif', (+prefVue.incl || 0) > 0.01);
+  if (maille) maille.material.uniforms.uDebout.value = debout ? 1 : 0;
+  garderPrefVue();
 });
 boutons.parcours.addEventListener('click', parcours);
 let hasard = false;

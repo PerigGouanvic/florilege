@@ -129,6 +129,83 @@ def fabriquer(nom, cible, graine):
           f"{chemin.stat().st_size / 1e6:.1f} Mo")
 
 
+# ─── Une vie riche : un présent dense, aux intérêts nombreux ──────────────
+# Trente intérêts (les THEMES de docs/epreuve/vignettes.js), chacun avec sa
+# manière d'occuper le présent : quotidien, par rafales, endormi puis
+# réveillé, ou tout neuf. Sur les quatre derniers mois, une quinzaine de
+# milliers de ❤️ ; derrière, une vie clairsemée. Le thème d'une spica est tiré
+# du hachage de son lien : on choisit donc les identifiants dont le hachage
+# tombe sur l'intérêt voulu (même hachage que vignettes.js).
+
+N_THEMES = 30
+
+
+def hacher(texte):
+    h = 2166136261
+    for c in texte:
+        h ^= ord(c)
+        h = (h * 16777619) & 0xFFFFFFFF
+    h ^= h >> 16; h = (h * 0x85EBCA6B) & 0xFFFFFFFF
+    h ^= h >> 13; h = (h * 0xC2B2AE35) & 0xFFFFFFFF
+    h ^= h >> 16
+    return h
+
+
+def lien(i):
+    return f"https://www.tiktokv.com/share/video/{i}/"
+
+
+def fabriquer_riche(graine=7):
+    r = random.Random(graine)
+    jours = 120
+    debut = MAINTENANT - timedelta(days=jours)
+    par_theme = [[] for _ in range(N_THEMES)]
+    for th in range(N_THEMES):
+        sorte = r.choices(["quotidien", "rafales", "reveil", "neuf"], weights=[10, 10, 6, 4])[0]
+        base = r.uniform(0.5, 6) * (2 if th < 6 else 1)   # quelques grands intérêts
+        for j in range(jours):
+            jour = debut + timedelta(days=j)
+            if sorte == "quotidien":
+                n = r.random() < 0.8 and round(r.expovariate(1 / base))
+            elif sorte == "rafales":
+                n = round(r.expovariate(1 / (base * 12))) if r.random() < 0.08 else (r.random() < 0.15)
+            elif sorte == "reveil":
+                n = round(r.expovariate(1 / base)) if j > jours * r.uniform(0.6, 0.9) or j < 15 else 0
+            else:
+                n = round(r.expovariate(1 / (base * 1.5))) if j > jours - 30 else 0
+            if n:
+                par_theme[th] += dans_intervalle(r, jour, min(jour + timedelta(days=1), MAINTENANT), int(n))
+    # derrière le présent, une vie clairsemée, d'intérêts quelconques
+    for t in vie_clairsemee(r, 2500):
+        par_theme[r.randrange(N_THEMES)].append(t)
+    for t in dans_intervalle(r, MAINTENANT - timedelta(days=3 * 365), debut, 2500):
+        par_theme[r.randrange(N_THEMES)].append(t)
+
+    # des identifiants dont le hachage tombe sur le bon intérêt
+    besoin = [len(d) for d in par_theme]
+    ids = [[] for _ in range(N_THEMES)]
+    i = PREMIER_ID + 500_000_000
+    while any(len(ids[k]) < besoin[k] for k in range(N_THEMES)):
+        k = hacher(lien(i)) % N_THEMES
+        if len(ids[k]) < besoin[k]:
+            ids[k].append(i)
+        i += 1
+    paires = [(d, ids[k][n]) for k in range(N_THEMES) for n, d in enumerate(par_theme[k])]
+    paires.sort(reverse=True)
+    liste = [{"date": d.strftime("%Y-%m-%d %H:%M:%S"), "link": lien(i)} for d, i in paires]
+    export = {"Activity": {"Like List": {"ItemFavoriteList": liste}}}
+    chemin = SORTIE / "user_data_tiktok_riche.json"
+    chemin.write_text(json.dumps(export, ensure_ascii=False, separators=(",", ":")))
+    recents = sum(1 for d, _ in paires if d >= debut)
+    print(f"{chemin.relative_to(RACINE)} : {len(liste)} ❤️ dont {recents} sur les {jours} derniers jours, "
+          f"{chemin.stat().st_size / 1e6:.1f} Mo")
+
+
 if __name__ == "__main__":
-    for i, (nom, cible) in enumerate(JEUX.items()):
-        fabriquer(nom, cible, graine=2026 + i)
+    import sys
+    if sys.argv[1:] == ["riche"]:
+        fabriquer_riche()
+    else:
+        for i, (nom, cible) in enumerate(JEUX.items()):
+            fabriquer(nom, cible, graine=2026 + i)
+        fabriquer_riche()
