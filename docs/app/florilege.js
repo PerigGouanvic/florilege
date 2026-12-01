@@ -796,6 +796,7 @@ function remplirPage(i) {
 const CLE_VERSOS = 'florilege-versos-v1';
 let versos = (() => { try { return JSON.parse(localStorage.getItem(CLE_VERSOS)) || {}; } catch (_) { return {}; } })();
 function garderVerso(lien, texte) {
+  oublierIndex();
   if (texte.trim()) versos[lien] = { texte, t: Date.now() }; else delete versos[lien];
   try { localStorage.setItem(CLE_VERSOS, JSON.stringify(versos)); } catch (_) { /* plein : on garde en mémoire */ }
   if (coteDos) {   // le dos de cette carte, dans l'espace, est repeint
@@ -821,6 +822,7 @@ function machineDe(s) {
 }
 reprendre('versos-tiktok').then(v => {
   versosMachine = (v && v.donnees) || {};
+  oublierIndex();
   const n = Object.keys(versosMachine).length;
   if (params.get('versos') === '1') montrerMessage(n ? `Versos de ${f0(n)} vidéos rangés dans le téléphone` : 'Aucun verso dans ce fichier', 3500);
   if (n && coteDos) changerCote(true);   // de dos : repeindre avec les résumés
@@ -2072,6 +2074,104 @@ function recevoirPartages() {
 }
 captures.quandPartage(recevoirPartages);
 
+// ─── Chercher (lot 5) ────────────────────────────────────────────────────
+// Dans Flora : quelques mots, cherchés dans tout ce qu'on sait des éléments
+// (versos à soi, résumés, descriptions, auteurs, transcriptions, écrits,
+// noms de fichiers, légendes). Tous les mots doivent y être, accents et
+// majuscules ignorés. On touche un résultat : la vue vole jusqu'à lui.
+const plier = t => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+// les champs, du plus parlant au moins parlant (le poids sert à classer)
+function champsDe(s) {
+  const mv = machineDe(s);
+  return [
+    [versoDe(s.lien), 5, 'ton verso'],
+    [s.ecrit ? s.texte : '', 5, s.partage ? 'partagé' : 'écrit'],
+    [mv && mv.resume, 4, 'résumé'],
+    [mv && mv.description, 3, 'description'],
+    [mv && mv.auteur ? '@' + mv.auteur : '', 3, 'auteur'],
+    [s.photo ? (s.chemin || s.nom) : '', 2, 'fichier'],
+    [mv && mv.texte, 1, 'transcription'],
+    [!s.photo && !s.ecrit && !s.reelle ? s.inf.legende : '', 1, 'légende'],
+  ].filter(c => c[0]);
+}
+let indexRecherche = null, indexPour = null;
+function indexer() {
+  if (indexRecherche && indexPour === S) return indexRecherche;
+  indexPour = S;
+  indexRecherche = S.map(s => champsDe(s).map(([t, poids, nom]) => ({ t, p: plier(t), poids, nom })));
+  return indexRecherche;
+}
+const oublierIndex = () => { indexRecherche = null; };
+function chercherMots(question) {
+  const mots = plier(question).split(/\s+/).filter(m => m.length > 1 || /\d/.test(m));
+  if (!mots.length) return [];
+  const idx = indexer(), r = [];
+  for (let i = 0; i < idx.length; i++) {
+    const champs = idx[i];
+    if (!champs.length) continue;
+    let score = 0, meilleur = null, tous = true;
+    for (const m of mots) {
+      let vu = false;
+      for (const c of champs) if (c.p.includes(m)) { vu = true; score += c.poids; if (!meilleur || c.poids > meilleur.poids) meilleur = c; }
+      if (!vu) { tous = false; break; }
+    }
+    if (tous) r.push({ i, score: score + S[i].t / 1e13, champ: meilleur });   // à score égal, le plus récent d'abord
+  }
+  return r.sort((a, b) => b.score - a.score).slice(0, 60);
+}
+// un extrait autour du premier mot trouvé, mots surlignés
+function extrait(champ, mots) {
+  const t = champ.t, p = champ.p;
+  let k = Infinity;
+  for (const m of mots) { const j = p.indexOf(m); if (j >= 0 && j < k) k = j; }
+  const debut = Math.max(0, (k === Infinity ? 0 : k) - 50);
+  let morceau = (debut ? '…' : '') + t.slice(debut, debut + 160) + (t.length > debut + 160 ? '…' : '');
+  const frag = document.createDocumentFragment();
+  const pm = plier(morceau);
+  let pos = 0;
+  const marques = [];
+  for (const m of mots) { let j = pm.indexOf(m); while (j >= 0) { marques.push([j, j + m.length]); j = pm.indexOf(m, j + m.length); } }
+  marques.sort((a, b) => a[0] - b[0]);
+  for (const [a, b] of marques) {
+    if (a < pos) continue;
+    frag.append(morceau.slice(pos, a));
+    const mk = document.createElement('mark'); mk.textContent = morceau.slice(a, b); frag.append(mk);
+    pos = b;
+  }
+  frag.append(morceau.slice(pos));
+  return frag;
+}
+const elCherche = document.getElementById('cherche'), elTrouves = document.getElementById('trouves');
+let minuteurCherche = 0;
+function montrerResultats() {
+  const q = elCherche.value.trim();
+  elTrouves.innerHTML = '';
+  if (!q) return;
+  const res = chercherMots(q);
+  const mots = plier(q).split(/\s+/).filter(m => m.length > 1 || /\d/.test(m));
+  if (!res.length) {
+    const li = document.createElement('li'); li.className = 'rien';
+    li.textContent = N ? 'Rien trouvé.' : 'Rien n\'est encore ouvert.';
+    elTrouves.append(li); return;
+  }
+  for (const { i, champ } of res) {
+    const s = S[i];
+    const li = document.createElement('li');
+    const tete = document.createElement('div'); tete.className = 'tete';
+    tete.textContent = `${signeDe(s)}  ${dateCourte.format(s.t)} · ${champ.nom}`;
+    const corps = document.createElement('div'); corps.append(extrait(champ, mots));
+    li.append(tete, corps);
+    li.addEventListener('click', () => {
+      flora.ouvrir(false);
+      elCherche.blur();
+      volerVers(cadrerSpica(i), undefined);
+    });
+    elTrouves.append(li);
+  }
+}
+elCherche.addEventListener('input', () => { clearTimeout(minuteurCherche); minuteurCherche = setTimeout(montrerResultats, 250); });
+elCherche.addEventListener('keydown', e => { if (e.key === 'Enter') { clearTimeout(minuteurCherche); montrerResultats(); elCherche.blur(); } });
+
 // Recharger : la dernière version publiée, sans passer par la mémoire du
 // navigateur (le paramètre r change l'adresse, donc rien n'est resservi).
 document.getElementById('recharger').addEventListener('click', () => {
@@ -2088,7 +2188,7 @@ flora.initFlora({ appuiLong: () => montrerMesures(), pied: piedFlora });
 
 // pour les essais automatiques : aller à une spica, changer son importance
 window.__essai = {
-  allerA: i => volerVers(cadrerSpica(i), 600), reglerProfondeur, profondeursAuHasard, garderProfondeurs, n: () => N,
+  allerA: i => volerVers(cadrerSpica(i), 600), chercher: q => chercherMots(q).map(r => r.i), reglerProfondeur, profondeursAuHasard, garderProfondeurs, n: () => N,
   profondeur: i => S[i].prof, gardees: () => lireProfondeurs(),
   procheDe: t => { let m = 0, e = Infinity; for (let i = 0; i < N; i++) { const d = Math.abs(S[i].t - t); if (d < e) { e = d; m = i; } } return m; },
 };
