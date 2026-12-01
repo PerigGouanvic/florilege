@@ -184,8 +184,30 @@ function infosPhoto(s) {
 // le dessin reste inventé, mais la légende dit seulement ce qu'on sait,
 // les gestes faits sur la vidéo.
 function infosTikTok(s) {
-  return { ...infos(s.lien), legende: s.gestes.map(g => GESTES[g].signe + ' ' + GESTES[g].nom).join('  ') };
+  const inf = { ...infos(s.lien), legende: s.gestes.map(g => GESTES[g].signe + ' ' + GESTES[g].nom).join('  ') };
+  if (s.reelle) inf.moyenne = [0.36, 0.37, 0.42];   // vrai export en attente : une carte sombre, pas un dessin inventé
+  return inf;
 }
+
+// La carte d'attente d'une vidéo TikTok pas encore photographiée par
+// l'application : rien d'inventé, seulement ce qu'on sait (le geste, la date).
+function dessinerAttente(ctx, w, h, s, { date = '', texte = true } = {}) {
+  const g = ctx.createLinearGradient(0, 0, 0, h);
+  g.addColorStop(0, '#5a5e6c'); g.addColorStop(1, '#3a3d47');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.font = `${Math.round(w * 0.22)}px system-ui, sans-serif`;
+  ctx.fillText(s.gestes.map(x => GESTES[x].signe).join(' '), w / 2, h * 0.42);
+  if (texte && w >= 120) {
+    ctx.fillStyle = 'rgba(232,230,223,0.6)';
+    ctx.font = `400 ${Math.round(w * 0.065)}px system-ui, sans-serif`;
+    ctx.fillText('image en route', w / 2, h * 0.58);
+    if (date) { ctx.fillStyle = 'rgba(232,230,223,0.75)'; ctx.fillText(date, w / 2, h * 0.92); }
+  }
+  ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic';
+}
+// seulement pour un vrai export : les jeux fictifs gardent leurs dessins
+const enAttente = s => s.reelle && !s.capturee;
 
 // Pose un jeu de spicae dans l'espace, à la place du précédent.
 function installer(spicae) {
@@ -347,6 +369,7 @@ function peindreTuile(pl, i, maintenant) {
   if (pl.libres.length === 0) return false;
   const c = pl.libres.pop();
   if (s.photo || s.capturee) peindrePhoto(pl.ctx, pl.tl, pl.th, s, v);
+  else if (enAttente(s)) dessinerAttente(pl.ctx, pl.tl, pl.th, s, { texte: false });
   else dessiner(pl.ctx, 0, 0, pl.tl, pl.th, s.inf, { texte: false, fundus: s.fundus });
   const img = pl.ctx.getImageData(0, 0, pl.tl, pl.th);
   if ((s.photo || s.capturee) && pl === petite) poserCouleur(i, img.data);
@@ -633,7 +656,8 @@ function peindreNette(n, i, largeur, garderAlpha = false) {
     };
     if (!photos.moyenneSiPrete(s)) photos.demanderMoyenne(s).then(repeindre);
     if (largeur >= 512 && !photos.grandeSiPrete(s, w)) photos.demanderGrande(s, w, h).then(repeindre);
-  } else dessiner(ctx, 0, 0, w, h, s.inf, { fundus: s.fundus, date: dateFr.format(s.t) });
+  } else if (enAttente(s)) dessinerAttente(ctx, w, h, s, { date: dateFr.format(s.t) });
+  else dessiner(ctx, 0, 0, w, h, s.inf, { fundus: s.fundus, date: dateFr.format(s.t) });
   n.tex.needsUpdate = true;
   n.i = i; if (!garderAlpha) n.alpha = 0;
   n.maille.position.set(s.x, s.y, s.z + 0.002);
@@ -684,7 +708,8 @@ function placerPage(r) {   // r : rectangle à l'écran, en pixels CSS
       if (!g) photos.demanderGrande(s, w, h).then(img => {
         if (img && pageI === i && c.width === w) peindrePhoto(ctx, w, h, s, { img, orientation: img.tourner || 1 });
       });
-    } else dessiner(c.getContext('2d'), 0, 0, c.width, c.height, s.inf, { texte: false, bandeau: true, fundus: s.fundus });
+    } else if (enAttente(s)) dessinerAttente(c.getContext('2d'), c.width, c.height, s);
+    else dessiner(c.getContext('2d'), 0, 0, c.width, c.height, s.inf, { texte: false, bandeau: true, fundus: s.fundus });
     pageTaille = String(l);
   }
 }
@@ -1584,6 +1609,7 @@ async function lireExport(fichier) {
   photos.viderFiles();
   mesures.photos = null;
   mesures.tiktok = { n: r.spicae.length, compte: r.compte, ignorees: r.ignorees, mo: fichier.size / 1e6, lecture: performance.now() - debut, oembed: null };
+  for (const s of r.spicae) s.reelle = true;
   installer(r.spicae);
   boutons.jeu.value = '';
   brancherCaptures();
@@ -1604,12 +1630,41 @@ function marquerCapturee(s, version = 0) {
     if (c >= 0) { pl.occupant[c] = -1; pl.libres.push(c); pl.caseDe[s.i] = -1; pl.aCase.array[s.i] = -1; marquer(s.i); }
   }
   for (const nt of nettes) if (nt.i === s.i) { nt.i = -1; nt.maille.visible = false; }
+  if (pageI === s.i) remplirPage(s.i);   // la page ouverte se repeint avec la vraie image
   photos.demanderPetite(s, false);   // sa couleur de loin
 }
-let minuteurPriorite = 0;
+let minuteurPriorite = 0, minuteurArrivees = 0;
+// Pour tout le monde, pas pour le débogage : combien de vidéos ont déjà leur
+// image, et ce qui se passe quand rien n'avance.
+const elArrivees = document.getElementById('arrivees');
+function montrerArrivees() {
+  let total = 0, enImage = 0;
+  for (const s of S) if (s.tiktok && s.idv) { total++; if (s.capturee) enImage++; }
+  const e = captures.etat() || {};
+  let texte = '', part = 0, pause = false;
+  if (!total) texte = '';
+  else if (e.bloque) {
+    pause = true;
+    texte = `${f0(enImage)} vidéos sur ${f0(total)} ont leur image. TikTok ne répond plus pour l'instant : reprise à la prochaine ouverture.`;
+    part = enImage / total;
+  } else if (enImage < total) {
+    texte = `Tes vidéos arrivent en image : ${f0(enImage)} sur ${f0(total)}<br><small>une à la fois, d'abord celles que tu regardes</small>`;
+    part = enImage / total;
+  } else if (e.aRefaire > 0) {
+    texte = `Tes vidéos deviennent plus nettes : encore ${f0(e.aRefaire)}`;
+    part = 1 - e.aRefaire / total;
+  }
+  elArrivees.classList.toggle('pause', pause);
+  elArrivees.style.display = texte ? 'block' : 'none';
+  if (texte) {
+    elArrivees.querySelector('.texte').innerHTML = texte;
+    elArrivees.querySelector('.jauge div').style.width = (100 * Math.max(0.01, part)).toFixed(1) + '%';
+  }
+}
 function brancherCaptures() {
   parId.clear();
-  clearInterval(minuteurPriorite);
+  clearInterval(minuteurPriorite); clearInterval(minuteurArrivees);
+  elArrivees.style.display = 'none';
   if (!captures.dansLAppli) return;
   const deja = captures.capturees();
   const attente = [];
@@ -1635,6 +1690,8 @@ function brancherCaptures() {
       if (S[i].tiktok && S[i].idv && petite.caseDe && petite.caseDe[i] >= 0) (S[i].capturee ? faites : neuves).push(S[i].idv);
     captures.prioriser(neuves.concat(faites).slice(0, 40));
   }, 3000);
+  montrerArrivees();
+  minuteurArrivees = setInterval(montrerArrivees, 2000);
 }
 document.getElementById('copier').addEventListener('click', async () => {
   const texte = elMesures.innerText;
