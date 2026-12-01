@@ -127,24 +127,36 @@ export async function lireFichierExport(fichier) {
   return JSON.parse(new TextDecoder().decode(octets));
 }
 
-// ─── oEmbed : une seule demande, pour savoir si la page peut l'appeler ───
-// Les liens de l'export (tiktokv.com/share/video/N/) ne sont peut-être pas
-// acceptés tels quels : on essaie aussi la forme www.tiktok.com/@/video/N.
+// ─── oEmbed : quelques demandes, pour savoir quelle forme de lien rend une vignette ─
+// Les liens de l'export (tiktokv.com/share/video/N/) ne sont pas acceptés tels
+// quels. On essaie plusieurs formes, sur trois vidéos (une vidéo retirée ou
+// privée ne rend rien), et on rapporte ce que chaque réponse contient.
 export function formesDuLien(lien) {
   const m = lien.match(/\/video\/(\d+)/);
-  return m ? [lien, `https://www.tiktok.com/@/video/${m[1]}`] : [lien];
+  if (!m) return { export: lien };
+  return {
+    export: lien,
+    '@/video': `https://www.tiktok.com/@/video/${m[1]}`,
+    '/video': `https://www.tiktok.com/video/${m[1]}`,
+    'm.tiktok': `https://m.tiktok.com/v/${m[1]}.html`,
+  };
 }
-export async function sonderOEmbed(lien) {
-  const essais = [];
-  for (const forme of formesDuLien(lien)) {
-    try {
-      const r = await fetch('https://www.tiktok.com/oembed?url=' + encodeURIComponent(forme));
-      if (!r.ok) { essais.push(`HTTP ${r.status}`); continue; }
-      const j = await r.json();
-      return { ok: true, forme: forme === lien ? 'lien de l\'export' : 'tiktok.com/@/video', vignette: !!j.thumbnail_url, essais };
-    } catch (e) {
-      essais.push('bloqué (CORS ou réseau)');
+export async function sonderOEmbed(liens) {
+  const resultats = [];
+  for (const lien of liens) {
+    const ligne = [];
+    for (const [nom, forme] of Object.entries(formesDuLien(lien))) {
+      try {
+        const r = await fetch('https://www.tiktok.com/oembed?url=' + encodeURIComponent(forme));
+        if (!r.ok) { ligne.push(`${nom} HTTP ${r.status}`); continue; }
+        const j = await r.json();
+        const cles = Object.keys(j).filter(k => j[k] !== '' && j[k] != null);
+        ligne.push(`${nom} ok${j.thumbnail_url ? ' AVEC VIGNETTE' : ''} (${cles.join(', ')})`);
+      } catch (e) {
+        ligne.push(`${nom} bloqué`);
+      }
     }
+    resultats.push(ligne.join(' · '));
   }
-  return { ok: false, essais };
+  return { ok: resultats.some(l => l.includes(' ok')), lignes: resultats };
 }

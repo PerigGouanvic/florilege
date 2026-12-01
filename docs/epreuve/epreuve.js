@@ -15,7 +15,7 @@
 // Les mesures s'affichent dans l'interface, jamais dans une console.
 
 import * as THREE from './lib/three.module.min.js';
-import { importerExportTikTok, lireFichierExport, sonderOEmbed, GESTES } from './importeur-tiktok.js?v=7';
+import { importerExportTikTok, lireFichierExport, sonderOEmbed, GESTES } from './importeur-tiktok.js?v=8';
 import { reprendreExport } from './garde-export.js?v=1';
 import { infos, dessiner, THEMES, hacher } from './vignettes.js';
 import * as photos from './photos.js';
@@ -1342,7 +1342,8 @@ function afficherMesures() {
   if (mesures.tiktok) {
     const tk = mesures.tiktok, c = tk.compte;
     txt += `mon export : ${f0(tk.n)} vidéos (❤️ ${f0(c.aimee)} · ⭐ ${f0(c.favori)} · 🔁 ${f0(c.repost)}) · ${f1(tk.mo)} Mo lus en ${f1(tk.lecture / 1000)} s · ignorées ${f0(tk.ignorees)}\n`;
-    txt += `oEmbed : ${!tk.oembed ? 'essai en cours' : tk.oembed.ok ? `répond (forme ${tk.oembed.forme}, vignette ${tk.oembed.vignette ? 'oui' : 'non'})` : 'ne répond pas : ' + tk.oembed.essais.join(', ')}\n`;
+    if (!tk.oembed) txt += 'oEmbed : essai en cours\n';
+    else tk.oembed.lignes.forEach((l, k) => { txt += `oEmbed ${k + 1} : ${l}\n`; });
     txt += `pose ${f1(ch.pose / 1000)} s · première image ${f1((ch.premiereImage || 0) / 1000)} s\n`;
   } else if (mesures.photos) {
     const ph = mesures.photos, st = photos.stats;
@@ -1445,7 +1446,7 @@ const elImport = document.getElementById('import');
 // Le fichier est choisi dans la page légère export.html (sur le téléphone,
 // cette page-ci ne recevait pas le fichier choisi), gardé dans le téléphone,
 // puis lu ici à l'ouverture avec ?export=1.
-const VERSION_EXPORT = 7;
+const VERSION_EXPORT = 8;
 async function lireExport(fichier) {
   const debut = performance.now();
   elImport.textContent = `Fichier reçu : ${fichier.name}, ${f1(fichier.size / 1e6)} Mo. Lecture…`; elImport.style.display = 'block';
@@ -1468,10 +1469,12 @@ async function lireExport(fichier) {
   mesures.tiktok = { n: r.spicae.length, compte: r.compte, ignorees: r.ignorees, mo: fichier.size / 1e6, lecture: performance.now() - debut, oembed: null };
   installer(r.spicae);
   boutons.jeu.value = '';
-  // une seule demande, sur la vidéo la plus récente : la page peut-elle appeler oEmbed ?
-  const recente = r.spicae.reduce((a, b) => (b.t > a.t ? b : a));
+  // quelques demandes, sur trois vidéos aimées à des moments différents :
+  // quelle forme de lien rend une vignette ?
+  const triees = [...r.spicae].sort((a, b) => b.t - a.t);
+  const choisies = [triees[0], triees[Math.floor(triees.length / 3)], triees[Math.floor(triees.length * 2 / 3)]];
   const tk = mesures.tiktok;
-  sonderOEmbed(recente.lien).then(o => { tk.oembed = o; });
+  sonderOEmbed(choisies.map(s => s.lien)).then(o => { tk.oembed = o; });
 }
 document.getElementById('copier').addEventListener('click', async () => {
   const texte = elMesures.innerText;

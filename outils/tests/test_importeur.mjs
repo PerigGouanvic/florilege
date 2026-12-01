@@ -71,8 +71,7 @@ const texte = Buffer.from(JSON.stringify(vrai));
 assert.deepEqual(await lireFichierExport(new Blob([texte])), vrai);
 assert.deepEqual(await lireFichierExport(new Blob([zip('user_data_tiktok.json', texte)])), vrai);
 
-assert.deepEqual(formesDuLien('https://www.tiktokv.com/share/video/10/'),
-  ['https://www.tiktokv.com/share/video/10/', 'https://www.tiktok.com/@/video/10']);
+assert.equal(formesDuLien('https://www.tiktokv.com/share/video/10/')['@/video'], 'https://www.tiktok.com/@/video/10');
 
 // Le faux export de l'épreuve passe tout entier.
 const petit = JSON.parse(readFileSync(new URL('../../docs/epreuve/donnees/user_data_tiktok_petit.json', import.meta.url)));
