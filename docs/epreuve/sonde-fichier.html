@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sonde : choisir un fichier</title>
+<style>
+  body { font: 16px system-ui, sans-serif; background: #0d0f14; color: #e8e6df; margin: 16px; }
+  input { font-size: 16px; margin: 12px 0; display: block; }
+  pre { white-space: pre-wrap; background: #1a1d26; padding: 12px; border-radius: 8px; min-height: 6em; }
+  button { font: 600 15px system-ui; padding: 10px 14px; border-radius: 10px; background: #232733; color: #e8e6df; border: 1px solid #3a4050; }
+</style>
+</head>
+<body>
+<p>Page d'essai, sans 3D : elle dit seulement ce que le téléphone renvoie quand on choisit un fichier. Rien n'est envoyé nulle part.</p>
+<input type="file" id="f">
+<pre id="journal"></pre>
+<button id="copier">Copier</button>
+<script>
+  const j = document.getElementById('journal');
+  const t0 = performance.now();
+  const noter = m => { j.textContent += `${((performance.now() - t0) / 1000).toFixed(1)} s  ${m}\n`; };
+  const f = document.getElementById('f');
+  noter('page prête');
+  f.addEventListener('click', () => noter('sélecteur demandé'));
+  for (const type of ['change', 'input', 'cancel']) f.addEventListener(type, () => {
+    const x = f.files[0];
+    noter(`${type} : ${f.files.length} fichier(s)` + (x ? ` · ${x.name} · ${(x.size / 1e6).toFixed(2)} Mo · type « ${x.type} »` : ''));
+    if (type === 'change' && x) x.slice(0, 4).arrayBuffer()
+      .then(b => noter('lecture possible, début : ' + [...new Uint8Array(b)].map(o => o.toString(16).padStart(2, '0')).join(' ')))
+      .catch(e => noter('lecture impossible : ' + e.message));
+  });
+  document.addEventListener('visibilitychange', () => noter('page ' + (document.hidden ? 'cachée' : 'revenue')));
+  addEventListener('focus', () => noter('page reprend la main'));
+  addEventListener('error', e => noter('erreur : ' + e.message));
+  document.getElementById('copier').addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(j.textContent); } catch (_) {}
+  });
+</script>
+</body>
+</html>
