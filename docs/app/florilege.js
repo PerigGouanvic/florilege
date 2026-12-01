@@ -95,6 +95,7 @@ const camera = new THREE.PerspectiveCamera(FOV, innerWidth / innerHeight, 0.01, 
 
 const vue = { x: 0, y: 0, z: 0, dist: 60, incl: 0, tour: 0 };   // point regardé, distance, inclinaison, tour autour (π : de dos)
 const deDos = () => Math.cos(vue.tour) < 0;
+let coteDos = false;   // le côté que montrent les tuiles et les images nettes
 // L'inclinaison et les panneaux debout sont des préférences : on les retrouve
 // à l'ouverture suivante. Par défaut, à plat et couchés.
 const CLE_VUE = 'florilege-epreuve-vue-v1';
@@ -417,6 +418,13 @@ function liberer(pl) {
 function peindreTuile(pl, i, maintenant) {
   const s = S[i];
   let v = null;
+  if (coteDos) {   // de dos : les tuiles portent les versos
+    if (pl.libres.length === 0) liberer(pl);
+    if (pl.libres.length === 0) return false;
+    const c = pl.libres.pop();
+    dessinerVerso(pl.ctx, pl.tl, pl.th, s);
+    return poserTuile(pl, i, c, maintenant, null);
+  }
   if (s.photo || s.capturee) {
     v = photos.petiteSiPrete(s);
     if (!v) { photos.demanderPetite(s); return null; }
@@ -428,8 +436,11 @@ function peindreTuile(pl, i, maintenant) {
   else if (s.ecrit) dessinerEcrit(pl.ctx, pl.tl, pl.th, s);
   else if (enAttente(s)) dessinerAttente(pl.ctx, pl.tl, pl.th, s, { texte: false });
   else dessiner(pl.ctx, 0, 0, pl.tl, pl.th, s.inf, { texte: false, fundus: s.fundus });
+  return poserTuile(pl, i, c, maintenant, s);
+}
+function poserTuile(pl, i, c, maintenant, s) {
   const img = pl.ctx.getImageData(0, 0, pl.tl, pl.th);
-  if ((s.photo || s.capturee) && pl === petite) poserCouleur(i, img.data);
+  if (s && (s.photo || s.capturee) && pl === petite) poserCouleur(i, img.data);
   pl.tuile.image.data = new Uint8Array(img.data.buffer);
   posCase.set((c % pl.cols) * pl.tl, Math.floor(c / pl.cols) * pl.th);
   // three.js croit la planche déjà liée à l'unité 0 et n'y revient pas si une
@@ -517,14 +528,14 @@ function construireListe() {
       uHautEcran: { value: innerHeight * DPR }, uMinPx: { value: 3.0 },
       uCols: { value: new THREE.Vector2(petite.cols, fine.cols) }, uCote: { value: TAILLE_PLANCHE },
       uTuile0: { value: new THREE.Vector2(petite.tl, petite.th) }, uTuile1: { value: new THREE.Vector2(fine.tl, fine.th) },
-      uTemps: { value: 0 }, uEcart: { value: 1 }, uDebout: { value: debout ? 1 : 0 },
+      uTemps: { value: 0 }, uEcart: { value: 1 }, uDebout: { value: debout ? 1 : 0 }, uDos: { value: 0 },
     },
     vertexShader: `
       attribute vec3 aPos; attribute vec3 aCouleur; attribute float aEchelle;
       attribute float aCase0; attribute float aPret0; attribute float aCase1; attribute float aPret1;
       uniform vec2 uTaille; uniform float uHautEcran; uniform float uMinPx;
       uniform vec2 uCols; uniform float uCote; uniform vec2 uTuile0; uniform vec2 uTuile1;
-      uniform float uTemps; uniform float uEcart; uniform float uDebout;
+      uniform float uTemps; uniform float uEcart; uniform float uDebout; uniform float uDos;
       varying vec3 vCouleur; varying vec2 vUv0; varying vec2 vUv1; varying float vM0; varying float vM1; varying float vPorte;
       vec2 caseUv(float c, float cols, vec2 tuile) {
         float col = mod(c, cols), rang = floor(c / cols);
@@ -537,6 +548,7 @@ function construireListe() {
         float hpx = uTaille.y * aEchelle * pxu;      // hauteur à l'écran, en pixels réels
         float s = max(1.0, uMinPx / hpx);          // jamais plus petit qu'un point
         vec2 coin = position.xy * uTaille * aEchelle * s;
+        coin.x *= 1.0 - 2.0 * uDos;   // de dos : le rectangle est retourné, son image se lit de derrière
         vec3 p = a + vec3(coin, 0.0);
         // une spica plus grande que l'écran se dissout : on la traverse
         vPorte = 1.0 - smoothstep(1.3 * uHautEcran, 3.0 * uHautEcran, hpx);
@@ -544,7 +556,7 @@ function construireListe() {
         vec4 couche = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
         vec4 droit = projectionMatrix * (centre + vec4(coin, 0.0, 0.0));
         gl_Position = mix(couche, droit, uDebout);
-        vCouleur = aCouleur;
+        vCouleur = uDos > 0.5 ? aCouleur * 0.3 + vec3(0.10, 0.11, 0.14) : aCouleur;
         vM0 = 0.0; vM1 = 0.0;
         if (aCase0 >= 0.0) {
           vUv0 = caseUv(aCase0, uCols.x, uTuile0);
@@ -666,7 +678,8 @@ function envoyerModifs() {
 }
 
 // ─── Les images nettes ───────────────────────────────────────────────────
-const nettes = [];      // { maille, tex, canvas, i, alpha, taille }
+const nettes = [];
+const axeY = new THREE.Vector3(0, 1, 0);      // { maille, tex, canvas, i, alpha, taille }
 const geoNette = new THREE.PlaneGeometry(L, H);
 function creerNette() {
   const canvas = document.createElement('canvas');
@@ -697,6 +710,14 @@ function peindreNette(n, i, largeur, garderAlpha = false) {
   }
   const ctx = n.canvas.getContext('2d');
   const w = n.canvas.width, h = n.canvas.height;
+  n.dos = coteDos;
+  if (coteDos) {
+    dessinerVerso(ctx, w, h, s, { grand: true });
+    n.tex.needsUpdate = true;
+    n.i = i; if (!garderAlpha) n.alpha = 0;
+    n.maille.visible = true;
+    return;
+  }
   if (s.photo || s.capturee) {
     // la meilleure image déjà décodée, puis mieux quand elle arrive : la moyenne
     // (tirée de la vignette intégrée) pour les images nettes ordinaires, la
@@ -777,6 +798,14 @@ let versos = (() => { try { return JSON.parse(localStorage.getItem(CLE_VERSOS)) 
 function garderVerso(lien, texte) {
   if (texte.trim()) versos[lien] = { texte, t: Date.now() }; else delete versos[lien];
   try { localStorage.setItem(CLE_VERSOS, JSON.stringify(versos)); } catch (_) { /* plein : on garde en mémoire */ }
+  if (coteDos) {   // le dos de cette carte, dans l'espace, est repeint
+    const i = S.findIndex(x => x.lien === lien);
+    for (const pl of planches) {
+      const c = i >= 0 && pl.caseDe ? pl.caseDe[i] : -1;
+      if (c >= 0) { pl.occupant[c] = -1; pl.libres.push(c); pl.caseDe[i] = -1; pl.aCase.array[i] = -1; marquer(i); }
+    }
+    for (const nt of nettes) if (nt.i === i) { nt.i = -1; nt.maille.visible = false; }
+  }
 }
 const versoDe = lien => versos[lien]?.texte || '';
 const SOURCES_DATE = { exif: 'date de la prise de vue', nom: 'date lue dans le nom du fichier', jour: 'jour lu dans le nom du fichier', fichier: 'date du fichier' };
@@ -824,14 +853,75 @@ function construireVerso(s) {
   v.append(dl, zone);
   return v;
 }
+// La vue est passée de l'autre côté : toutes les tuiles et images nettes
+// sont repeintes avec l'autre face (recto ou verso).
+function changerCote() {
+  coteDos = deDos();
+  if (maille) maille.material.uniforms.uDos.value = coteDos ? 1 : 0;
+  for (const pl of planches) {
+    pl.occupant.fill(-1); pl.vueA.fill(0); pl.libres.length = 0;
+    for (let c = pl.cases - 1; c >= 0; c--) pl.libres.push(c);
+    if (pl.caseDe) { pl.caseDe.fill(-1); pl.aCase.array.fill(-1); pl.aCase.clearUpdateRanges(); pl.aCase.needsUpdate = true; }
+  }
+  for (const nt of nettes) { nt.i = -1; nt.maille.visible = false; }
+  derniereVue = '';
+  boutons.cote.classList.toggle('actif', coteDos);
+  boutons.cote.textContent = coteDos ? 'De face' : 'De dos';
+}
+// Le dos d'une carte, tel qu'on le voit dans l'espace : sombre, avec en haut
+// la nature et la date, puis ce qu'on en retient (s'il y a quelque chose),
+// sinon quelques faits. De loin, une carte qui porte un texte se reconnaît.
+function signeDe(s) {
+  return s.ecrit ? (s.partage ? '↪' : '✎') : s.photo ? '◻' : s.tiktok ? s.gestes.map(g => GESTES[g].signe).join('') : '•';
+}
+function dessinerVerso(ctx, w, h, s, { grand = false } = {}) {
+  const note = versoDe(s.lien);
+  ctx.save(); ctx.beginPath(); ctx.rect(0, 0, w, h); ctx.clip();
+  try { dessinerDos(ctx, w, h, s, note, grand); } finally { ctx.restore(); }
+}
+function dessinerDos(ctx, w, h, s, note, grand) {
+  ctx.fillStyle = note ? '#262a36' : '#1c1f28'; ctx.fillRect(0, 0, w, h);
+  ctx.strokeStyle = 'rgba(255,214,120,0.35)'; ctx.lineWidth = Math.max(1, w * 0.012);
+  ctx.strokeRect(ctx.lineWidth / 2, ctx.lineWidth / 2, w - ctx.lineWidth, h - ctx.lineWidth);
+  const m = w * 0.09;
+  if (w < 60) {   // de loin : des traits clairs s'il y a un texte, sinon presque rien
+    ctx.fillStyle = note ? 'rgba(255,233,190,0.75)' : 'rgba(255,214,120,0.18)';
+    const n = note ? 6 : 2;
+    for (let k = 0; k < n; k++) ctx.fillRect(m, h * (0.14 + k * 0.1), (w - 2 * m) * (k === n - 1 ? 0.55 : 1), Math.max(1, h * 0.025));
+    return;
+  }
+  ctx.textBaseline = 'top';
+  ctx.fillStyle = '#ffd678';
+  ctx.font = `600 ${Math.round(w * 0.07)}px system-ui, sans-serif`;
+  ctx.fillText(`${signeDe(s)}  ${(grand ? dateFr : dateCourte).format(s.t)}`, m, m);
+  let y = m + w * 0.12;
+  const lignes = note ? [note] : faitsDe(s).slice(1).filter(([k]) => k !== 'Lien' && k !== 'Fichier').map(([k, v]) => `${k} : ${v}`);
+  ctx.fillStyle = note ? '#efe9da' : 'rgba(232,230,223,0.7)';
+  const fs = w * (note ? 0.075 : 0.055);
+  ctx.font = `400 ${fs}px ${note ? 'Georgia, serif' : 'system-ui, sans-serif'}`;
+  for (const para of lignes) {
+    let l = '';
+    for (const mot of para.split(/\s+/)) {
+      const essai = l ? l + ' ' + mot : mot;
+      if (ctx.measureText(essai).width > w - 2 * m && l) { ctx.fillText(l, m, y); y += fs * 1.35; l = mot; if (y > h - m - fs) return; }
+      else l = essai;
+    }
+    if (l) { ctx.fillText(l, m, y); y += fs * 1.35; }
+    y += fs * 0.4;
+    if (y > h - m - fs) return;
+  }
+  ctx.textBaseline = 'alphabetic';
+}
+
 // Passer de l'autre côté : la caméra fait un demi-tour autour de l'élément
 // regardé, on le voit alors de dos (et tout l'espace avec lui).
 function retourner(i = pageI) {
   const vers = deDos() ? 0 : Math.PI;
-  const centre = i >= 0 ? { x: S[i].x, y: S[i].y, z: S[i].z } : { x: vue.x, y: vue.y, z: vue.z };
-  boutons.cote.classList.toggle('actif', vers !== 0);
-  boutons.cote.textContent = vers ? 'De face' : 'De dos';
-  return volerVers({ ...centre, dist: vue.dist, incl: 0, tour: vers }, 1300);
+  // depuis la page d'un élément, on recule un peu en tournant : on se retrouve
+  // derrière lui, avec ses voisins, dans l'espace vu de l'arrière
+  const cible = i >= 0 ? { x: S[i].x, y: S[i].y, z: S[i].z, dist: Math.max(vue.dist, cadrerSpica(i, 0.3).dist) }
+                       : { x: vue.x, y: vue.y, z: vue.z, dist: vue.dist };
+  return volerVers({ ...cible, incl: 0, tour: vers }, 1600);
 }
 function placerPage(r) {   // r : rectangle à l'écran, en pixels CSS
   elPage.style.width = r.w + 'px'; elPage.style.height = r.h + 'px';
@@ -1427,7 +1517,7 @@ function servirNettes(maintenant, dt) {
     if (nt.i < 0) continue;
     // une photo restée sur sa petite image (demande abandonnée) : on redemande
     const sp = S[nt.i];
-    if ((sp.photo || sp.capturee) && !photos.moyenneSiPrete(sp) && !photos.moyenneDemandee(sp)) {
+    if (!nt.dos && (sp.photo || sp.capturee) && !photos.moyenneSiPrete(sp) && !photos.moyenneDemandee(sp)) {
       const i = nt.i, taille = nt.taille;
       photos.demanderMoyenne(sp).then(img => { if (img && nt.i === i && nt.taille === taille) peindreNette(nt, i, taille, true); });
     }
@@ -1435,8 +1525,10 @@ function servirNettes(maintenant, dt) {
     const hd = (hauteurs.get(nt.i) || 0) * DPR, he = innerHeight * DPR;
     const porte = 1 - Math.min(1, Math.max(0, (hd - 1.3 * he) / (1.7 * he)));
     nt.maille.material.opacity = nt.alpha * porte * porte * (3 - 2 * porte);
-    nt.maille.position.set(S[nt.i].x * ex, S[nt.i].y, S[nt.i].z + 0.002 * S[nt.i].echelle);
-    if (debout) {
+    // de dos, l'image nette se pose derrière l'élément et regarde vers l'arrière
+    nt.maille.position.set(S[nt.i].x * ex, S[nt.i].y, S[nt.i].z + (nt.dos ? -0.002 : 0.002) * S[nt.i].echelle);
+    if (nt.dos) nt.maille.quaternion.setFromAxisAngle(axeY, Math.PI);
+    else if (debout) {
       nt.maille.quaternion.copy(camera.quaternion);
       nt.maille.position.addScaledVector(camera.getWorldDirection(versOeil), -0.002 * S[nt.i].echelle);
     } else nt.maille.quaternion.identity();
@@ -1578,6 +1670,7 @@ function boucle(maintenant) {
   placerCamera();
 
   const secondes = maintenant / 1000;
+  if (N && deDos() !== coteDos) changerCote();
   balayer(secondes);
   if (N) {
     servirVignettes(secondes);
