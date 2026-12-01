@@ -55,6 +55,14 @@ const mesures = {
   enEcran: 0, vignettes: 0, fines: 0, finesVoulues: 0, manquantesFines: 0, nettes: 0, page: 0, manquantes: 0, tuilesParSec: 0, tuilesCompte: 0,
   parcours: null,
 };
+// La version affichée vient du numéro du script dans index.html
+// (epreuve.js?v=AAAAMMJJ-HHMM, heure de Montréal) : on sait sur quoi on est.
+const VERSION_VUE = (() => {
+  const m = /[?&]v=(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})/.exec(import.meta.url);
+  if (!m) return 'version inconnue';
+  const mois = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'][+m[2] - 1];
+  return `v. ${+m[3]} ${mois} ${m[4]} h ${m[5]}`;
+})();
 const elMesures = document.getElementById('mesures');
 elMesures.classList.add('replie');
 const t0 = performance.now();
@@ -788,22 +796,12 @@ function vueEnsemble() {
   return { x: 0, z: 0, y: (yPasse + Math.min(0, yRecent)) / 2 - hauteur * 0.07, dist: Math.max(hauteur, largeur) / (2 * TAN) };
 }
 
-// Vue d'ouverture : assez près pour voir les dernières spicae comme des
-// images (une vingtaine), à l'inclinaison retrouvée de la dernière fois.
-function vueProche(n = 20) {
+// Vue d'ouverture : les dernières vingt-quatre heures, en entier, à
+// l'inclinaison retrouvée de la dernière fois.
+function vueProche() {
   if (!N) return { x: 0, y: 0, z: 0, dist: 60, incl: 0 };
-  const recente = S[ordreY[0]].t, ancienne = S[ordreY[Math.min(n, N) - 1]].t;
-  const v = cadrerPeriode(Math.min(ancienne, recente - HEURE), recente);
-  // jamais si loin qu'une spica devienne un point : au plus loin, une spica
-  // occupe 3,5 % de la hauteur de l'écran, et l'on se centre sur les couloirs
-  // où les dernières spicae sont les plus nombreuses (médiane de leurs X)
-  const loin = (H / 0.035) / (2 * TAN);
-  if (v.dist > loin) {
-    const xs = []; for (let k = 0; k < Math.min(n, N); k++) xs.push(S[ordreY[k]].x);
-    xs.sort((a, b) => a - b);
-    v.dist = loin; v.x = xs[xs.length >> 1];
-    v.y = S[ordreY[0]].y + (H / 0.035) * 0.25;   // le plus récent au bas de l'écran, au-dessus des boutons
-  }
+  const recente = S[ordreY[0]].t;
+  const v = cadrerPeriode(recente - 24 * HEURE, recente + 0.5 * HEURE);
   v.incl = Math.min(INCL_MAX, Math.max(0, +prefVue.incl || 0));
   return v;
 }
@@ -1370,7 +1368,7 @@ function afficherMesures() {
   const octetsNettes = nettes.reduce((a, n) => a + (n.i >= 0 ? n.canvas.width * n.canvas.height * 4 : 0), 0);
   const gpu = (2 * TAILLE_PLANCHE * TAILLE_PLANCHE * 4 + N * 10 * 4 + octetsNettes) / 1e6;
   const info = renderer.info.render;
-  let txt = `${f0(1000 / moy)} i/s  (pire ${f0(pire)} ms)   ${f0(N)} spicae\n`;
+  let txt = `${VERSION_VUE}   ${f0(1000 / moy)} i/s  (pire ${f0(pire)} ms)   ${f0(N)} spicae\n`;
   txt += `<span class="detail">`;
   txt += `à l'écran ${f0(mesures.enEcran)} · vignettes ${f0(mesures.vignettes)} · nettes ${mesures.nettes} · page ${mesures.page}\n`;
   txt += `manquantes ${f0(mesures.manquantes)} · fines ${f0(mesures.fines)}/${f0(mesures.finesVoulues)} · peintes ${f0(mesures.tuilesParSec)}/s\n` +

@@ -175,6 +175,13 @@ def fabriquer_riche(graine=7):
                 n = round(r.expovariate(1 / (base * 1.5))) if j > jours - 30 else 0
             if n:
                 par_theme[th] += dans_intervalle(r, jour, min(jour + timedelta(days=1), MAINTENANT), int(n))
+    # la dernière journée : une centaine d'éléments, de 7 h à minuit, répartis
+    # sur une vingtaine d'intérêts, pour voir ce que donne un jour chargé
+    veille = MAINTENANT - timedelta(days=1)
+    actifs = r.sample(range(N_THEMES), 22)
+    for _ in range(100):
+        th = r.choice(actifs)
+        par_theme[th].append(veille + timedelta(seconds=r.random() * 86400))
     # derrière le présent, une vie clairsemée, d'intérêts quelconques
     for t in vie_clairsemee(r, 2500):
         par_theme[r.randrange(N_THEMES)].append(t)
