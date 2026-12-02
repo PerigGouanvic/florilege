@@ -1,0 +1,76 @@
+// Le contrat de Flora : ce que se disent ses trois parties.
+//
+//   le harnais (flora-cerveau.js) : parle à l'IA, sait ce que la personne
+//     regarde, propose des actions ; rien ne se fait sans l'accord de la personne
+//     (« Flora propose, l'utilisateur dispose ») ;
+//   la bulle (flora.js, index.html) : la pastille-tête et sa conversation à la
+//     Messenger ; elle montre les messages et les propositions, reçoit ce qu'on écrit ;
+//   l'espace (flora-espace.js, branché dans florilege.js) : Flora posée dans la carte,
+//     le butinage, le rassemblement par décalage d'affichage, les voyages.
+//
+// Les trois ne s'appellent pas directement : ils passent par ce bus d'événements
+// et par l'objet « scène » que l'espace enregistre. On peut donc construire
+// chaque partie seule, avec des événements simulés dans ses essais.
+
+export const bus = new EventTarget();
+export const emettre = (type, detail = {}) => bus.dispatchEvent(new CustomEvent(type, { detail }));
+export const ecouter = (type, f) => {
+  const h = e => f(e.detail);
+  bus.addEventListener(type, h);
+  return () => bus.removeEventListener(type, h);
+};
+
+// ── Les événements ───────────────────────────────────────────────────────────
+// émis par la bulle :
+//   'flora:dire'       { texte }                         la personne écrit à Flora
+//   'flora:reponse'    { id, choix: 'accepte'|'refuse', correction? }
+//                                                      réponse à une proposition
+//   'flora:lachee'     { px, py }                        la pastille est lâchée sur la carte
+//                                                      (pixels CSS de son centre)
+//   'flora:levee'      {}                                la pastille est reprise du doigt
+// émis par l'espace :
+//   'flora:posee'      { cible }                         ce sur quoi la pastille est posée :
+//                        { type: 'spica', id } ou { type: 'lieu', t, x }  (t en ms, x de la carte)
+//   'flora:suivre'     { px, py, visible }               où dessiner la pastille quand elle est
+//                                                      accrochée à un point de l'espace (à chaque image)
+//   'flora:decrocher'  {}                                la pastille redevient libre à l'écran
+//   'flora:fait'       { id, ok, message? }              une action est terminée
+// émis par le harnais :
+//   'flora:etat'       { etat }                          'repos' | 'ecoute' | 'reflechit' | 'propose'
+//                                                      | 'agit' | 'erreur' | 'sans-ia'
+//   'flora:message'    { id, de: 'flora'|'personne', texte, quand, replie? }
+//                      replie : court message à montrer à côté de la tête, bulle fermée
+//   'flora:proposition' { id, action, args, resume }     une action à faire accepter
+//                                                      (resume : une phrase pour la personne)
+//   'flora:executer'   { id, action, args }              après accord : l'espace exécute
+
+// ── Les actions (exécutées par l'espace) ─────────────────────────────────────
+// Toute action est proposée par le harnais, montrée par la bulle, acceptée par
+// la personne, puis exécutée par l'espace, qui répond 'flora:fait'.
+export const ACTIONS = {
+  voler:      'emmener la vue jusqu\'à une spica           { id }',
+  cadrer:     'montrer une période                          { debut, fin }  (ms)',
+  montrer:    'désigner quelques spicae sans bouger la vue { ids }',
+  rassembler: 'ramener des spicae près de soi, sans rien écrire (décalage d\'affichage) { ids }',
+  disperser:  'tout renvoyer à sa place                     {}',
+  poserFleur: 'poser un texte de Flora (une fleur)          { texte, t?, pres? }  t : heure, défaut maintenant ; pres : id voisin',
+  chercher:   'chercher des mots dans les spicae            { mots }',
+};
+
+// ── La scène, enregistrée par l'espace ──────────────────────────────────────
+// api.regard()        → { debut, fin, visibles: [{ id, type, t, titre, verso }], posee }
+//                       ce que la personne regarde (au plus une cinquantaine d'éléments)
+// api.spica(id)       → { id, type, t, titre, verso, texte? } ou null
+// api.chercher(mots)  → [{ id, type, t, titre, extrait }]
+// api.executer(action, args) → Promise<{ ok, message? }>
+let scene = null;
+export const enregistrerScene = api => { scene = api; emettre('flora:scene', {}); };
+export const laScene = () => scene;
+
+// ── Réglages gardés dans le téléphone ───────────────────────────────────────
+export const CLES = {
+  cleIA: 'florilege-flora-cle-openrouter',   // la clé, saisie par la personne dans la bulle
+  modele: 'florilege-flora-modele',          // nom OpenRouter du modèle
+  conversation: 'florilege-flora-conversation',
+};
+export const MODELE_PAR_DEFAUT = 'google/gemini-2.5-flash';
