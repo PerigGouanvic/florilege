@@ -312,14 +312,16 @@ function lireCamera() {
   try {
     const c = (JSON.parse(localStorage.getItem(CLE_CAMERA)) || {})[sourceDe()];
     if (!c || !Number.isFinite(c.t) || !Number.isFinite(c.dist)) return null;
-    const y = plierPoint(plisEnY(), c.x, yDe(c.t), { y: 0, dz: 0, incl: 0 }).y;
-    return { x: c.x, y, z: c.z || 0, dist: Math.min(c.dist, distMax), incl: c.incl || 0, tour: c.tour || 0 };
+    const yd = yDe(c.t), y = plierPoint(plisEnY(), c.x, yd, { y: 0, dz: 0, incl: 0 }).y;
+    const x = plierPoint(plisEnX(), yd, c.x, { y: 0, dz: 0, incl: 0 }).y;
+    return { x, y, z: c.z || 0, dist: Math.min(c.dist, distMax), incl: c.incl || 0, tour: c.tour || 0 };
   } catch (_) { return null; }
 }
 let derniereCamera = '';
 function garderCamera() {
   if (!N || vol) return;
-  const c = { x: vue.x, t: tDe(deplier(plisEnY(), vue.x, vue.y)), z: vue.z, dist: vue.dist, incl: vue.incl, tour: vue.tour };
+  const yd = deplier(plisEnY(), vue.x, vue.y), xd = deplier(plisEnX(), yd, vue.x);
+  const c = { x: xd, t: tDe(yd), z: vue.z, dist: vue.dist, incl: vue.incl, tour: vue.tour };
   const texte = JSON.stringify(c);
   if (texte === derniereCamera) return;
   derniereCamera = texte;
@@ -393,7 +395,7 @@ function poser() {
     if (s.x < xMin) xMin = s.x; if (s.x > xMax) xMax = s.x;
   }
   X_GAUCHE = Math.min(-8, xMin - 2); X_DROITE = Math.max(8, xMax + 2);
-  for (const s of S) s.yDroit = s.y;
+  for (const s of S) { s.yDroit = s.y; s.xDroit = s.x; }
   ordreY = S.map((_, i) => i);
   ys = new Float64Array(N);
   plierTout();
@@ -406,7 +408,10 @@ function poser() {
 // survit à un changement de largeur ou de manière de compter le temps. Le
 // pli est une vue : les heures, X et la profondeur choisie restent intacts.
 const CLE_PLIS = 'florilege-plis-v1';
-let plisMain = [];   // [{ ta, tb, xc, w, angle }] : ta, la lèvre du présent ; tb, celle du passé
+// Deux sortes de plis, par le même mécanisme : en Y, le temps se plie entre
+// deux moments ; en X, l'espace des sujets se plie entre deux colonnes (pour
+// rapprocher durablement deux sujets, même s'il y en a d'autres entre eux).
+let plisMain = [];   // en Y : { ta, tb, xc, w, angle } (ta, la lèvre du présent) ; en X : { axe: 'x', xa, xb, tc, w, angle }
 function lirePlis() {
   try { return (JSON.parse(localStorage.getItem(CLE_PLIS)) || {})[sourceDe()] || []; } catch (_) { return []; }
 }
@@ -417,14 +422,21 @@ function garderPlis() {
     localStorage.setItem(CLE_PLIS, JSON.stringify(tous));
   } catch (_) { /* rien */ }
 }
-const plisEnY = () => plisMain.map(p => ({ ya: yDe(p.ta), yb: yDe(p.tb), xc: p.xc, w: p.w, angle: p.angle, p }))
+const plisEnY = () => plisMain.filter(p => p.axe !== 'x').map(p => ({ ya: yDe(p.ta), yb: yDe(p.tb), xc: p.xc, w: p.w, angle: p.angle, p }))
   .filter(q => q.yb > q.ya).sort((a, b) => a.ya - b.ya);
+// un pli en X se lit avec les mêmes fonctions, X et Y échangés
+const plisEnX = () => plisMain.filter(p => p.axe === 'x').map(p => ({ ya: p.xa, yb: p.xb, xc: yDe(p.tc), w: p.w, angle: p.angle, p }))
+  .filter(q => q.yb > q.ya).sort((a, b) => a.ya - b.ya);
+// remplace les plis d'un axe par une nouvelle liste (venue d'ajouter)
+const remplacerPlis = (axe, liste) => { plisMain = plisMain.filter(p => (p.axe === 'x') !== (axe === 'x')).concat(liste.map(z => z.p)); };
 function plierTout() {
-  const plisY = plisEnY(), o = { y: 0, dz: 0, incl: 0 };
+  const plisY = plisEnY(), plisX = plisEnX(), o = { y: 0, dz: 0, incl: 0 }, ox = { y: 0, dz: 0, incl: 0 };
   for (const s of S) {
-    plierPoint(plisY, s.x, s.yDroit, o);
-    s.y = o.y; s.dzPli = o.dz; s.incl = o.incl;
-    if (s.zBase !== undefined) s.z = s.zBase + (s.prof || 0) * AVANCE + o.dz;
+    if (s.xDroit === undefined) s.xDroit = s.x;
+    plierPoint(plisY, s.xDroit, s.yDroit, o);
+    plierPoint(plisX, s.yDroit, s.xDroit, ox);
+    s.y = o.y; s.x = ox.y; s.dzPli = o.dz + ox.dz; s.incl = o.incl; s.inclX = ox.incl;
+    if (s.zBase !== undefined) s.z = s.zBase + (s.prof || 0) * AVANCE + s.dzPli;
   }
   ordreY.sort((a, b) => S[a].y - S[b].y);
   for (let k = 0; k < N; k++) ys[k] = S[ordreY[k]].y;
@@ -462,7 +474,7 @@ function proposerLargeur(toujours = false) {
   const k = largeurProposee();
   if (fixe) { poser(); appliquerProfondeurs(); remplirPositions(); }
   let utilises = 0;
-  { const vus = new Set(S.map(x => x.x)); utilises = vus.size; }
+  { const vus = new Set(S.map(x => x.xDroit ?? x.x)); utilises = vus.size; }
   if (!toujours && (fixe || k >= utilises - 2)) return;   // rien à gagner, ou déjà choisi
   el.querySelector('.texte').textContent = fixe && fixe < COULOIRS
     ? `Largeur fixée : ${fixe} couloirs. D'après la densité, Florilège proposerait ${k}.`
@@ -579,7 +591,7 @@ function poserTuile(pl, i, c, maintenant, s) {
   return true;
 }
 
-let geo, aPos, aCouleur, aEchelle, aIncl, maille, halo;
+let geo, aPos, aCouleur, aEchelle, aIncl, aInclX, maille, halo;
 
 // Une photo, recadrée pour remplir le rectangle ; en grand, la date en bas.
 function peindrePhoto(ctx, w, h, s, v, { date = '' } = {}) {
@@ -632,8 +644,10 @@ function construireListe() {
   aEchelle = new THREE.InstancedBufferAttribute(new Float32Array(N), 1);
   aEchelle.setUsage(THREE.DynamicDrawUsage);
   geo.setAttribute('aEchelle', aEchelle);
-  aIncl = new THREE.InstancedBufferAttribute(new Float32Array(N), 1);   // inclinaison dans un pli
+  aIncl = new THREE.InstancedBufferAttribute(new Float32Array(N), 1);   // inclinaison dans un pli en Y (autour de X)
   geo.setAttribute('aIncl', aIncl);
+  aInclX = new THREE.InstancedBufferAttribute(new Float32Array(N), 1);  // et dans un pli en X (autour de Y)
+  geo.setAttribute('aInclX', aInclX);
   for (const [k, pl] of planches.entries()) {
     pl.caseDe = new Int32Array(N).fill(-1);
     pl.aCase = new THREE.InstancedBufferAttribute(new Float32Array(N).fill(-1), 1);
@@ -660,7 +674,7 @@ function construireListe() {
       uTemps: { value: 0 }, uEcart: { value: 1 }, uDebout: { value: debout ? 1 : 0 }, uDos: { value: 0 },
     },
     vertexShader: `
-      attribute vec3 aPos; attribute vec3 aCouleur; attribute float aEchelle; attribute float aIncl;
+      attribute vec3 aPos; attribute vec3 aCouleur; attribute float aEchelle; attribute float aIncl; attribute float aInclX;
       attribute float aCase0; attribute float aPret0; attribute float aCase1; attribute float aPret1;
       uniform vec2 uTaille; uniform float uHautEcran; uniform float uMinPx;
       uniform vec2 uCols; uniform float uCote; uniform vec2 uTuile0; uniform vec2 uTuile1;
@@ -679,14 +693,14 @@ function construireListe() {
         vec2 coin = position.xy * uTaille * aEchelle * s;
         coin.x *= 1.0 - 2.0 * uDos;   // de dos : le rectangle est retourné, son image se lit de derrière
         // dans un pli, le rectangle s'incline avec son pan (autour de X)
-        vec3 p = a + vec3(coin.x, coin.y * cos(aIncl), coin.y * sin(aIncl));
+        vec3 p = a + vec3(coin.x * cos(aInclX), coin.y * cos(aIncl), coin.y * sin(aIncl) + coin.x * sin(aInclX));
         // une spica plus grande que l'écran se dissout : on la traverse
         vPorte = 1.0 - smoothstep(1.3 * uHautEcran, 3.0 * uHautEcran, hpx);
         // panneaux debout : le rectangle fait face à l'œil au lieu de rester couché sur le plan
         vec4 couche = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
         vec4 droit = projectionMatrix * (centre + vec4(coin, 0.0, 0.0));
         // ce qui est dans un pli reste couché sur l'étoffe, même en vue debout
-        gl_Position = mix(couche, droit, uDebout * (1.0 - step(0.01, abs(aIncl))));
+        gl_Position = mix(couche, droit, uDebout * (1.0 - step(0.01, abs(aIncl) + abs(aInclX))));
         vCouleur = uDos > 0.5 ? aCouleur * 0.3 + vec3(0.10, 0.11, 0.14) : aCouleur;
         vM0 = 0.0; vM1 = 0.0;
         if (aCase0 >= 0.0) {
@@ -731,7 +745,7 @@ const HALO_MARGE = 0.14;   // largeur de la lueur, en part de la hauteur de l'é
 function construireHalo(u) {
   const g = new THREE.InstancedBufferGeometry();
   g.index = geo.index;
-  for (const nom of ['position', 'uv', 'aPos', 'aEchelle', 'aIncl']) g.setAttribute(nom, geo.getAttribute(nom));
+  for (const nom of ['position', 'uv', 'aPos', 'aEchelle', 'aIncl', 'aInclX']) g.setAttribute(nom, geo.getAttribute(nom));
   const f = new Float32Array(N);
   for (let i = 0; i < N; i++) f[i] = S[i].fundus ? 1 : 0;
   g.setAttribute('aFundus', new THREE.InstancedBufferAttribute(f, 1));
@@ -741,7 +755,7 @@ function construireHalo(u) {
       uMarge: { value: HALO_MARGE } },
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     vertexShader: `
-      attribute vec3 aPos; attribute float aEchelle; attribute float aFundus; attribute float aIncl;
+      attribute vec3 aPos; attribute float aEchelle; attribute float aFundus; attribute float aIncl; attribute float aInclX;
       uniform vec2 uTaille; uniform float uHautEcran; uniform float uEcart; uniform float uDebout; uniform float uMarge;
       varying vec2 vLocal; varying vec2 vDemi; varying float vForce;
       void main() {
@@ -756,9 +770,9 @@ function construireHalo(u) {
         float m = uMarge * uTaille.y * aEchelle;
         vec2 coin = position.xy * 2.0 * (demi + m);
         vLocal = coin; vDemi = demi; vLocal /= m; vDemi /= m;
-        vec4 couche = projectionMatrix * modelViewMatrix * vec4(a + vec3(coin.x, coin.y * cos(aIncl), coin.y * sin(aIncl)), 1.0);
+        vec4 couche = projectionMatrix * modelViewMatrix * vec4(a + vec3(coin.x * cos(aInclX), coin.y * cos(aIncl), coin.y * sin(aIncl) + coin.x * sin(aInclX)), 1.0);
         vec4 droit = projectionMatrix * (centre + vec4(coin, 0.0, 0.0));
-        gl_Position = mix(couche, droit, uDebout * (1.0 - step(0.01, abs(aIncl))));
+        gl_Position = mix(couche, droit, uDebout * (1.0 - step(0.01, abs(aIncl) + abs(aInclX))));
       }`,
     fragmentShader: `
       varying vec2 vLocal; varying vec2 vDemi; varying float vForce;
@@ -787,8 +801,10 @@ function remplirPositions() {
     a[i * 3] = S[i].x; a[i * 3 + 1] = S[i].y - origine; a[i * 3 + 2] = S[i].z;
     aEchelle.array[i] = S[i].echelle;
     aIncl.array[i] = S[i].incl || 0;
+    aInclX.array[i] = S[i].inclX || 0;
   }
-  aPos.clearUpdateRanges(); aEchelle.clearUpdateRanges(); aIncl.clearUpdateRanges();   // tout le tampon, pas une tranche
+  aPos.clearUpdateRanges(); aEchelle.clearUpdateRanges(); aIncl.clearUpdateRanges(); aInclX.clearUpdateRanges();   // tout le tampon, pas une tranche
+  aInclX.needsUpdate = true;
   aPos.needsUpdate = true;
   aEchelle.needsUpdate = true;
   aIncl.needsUpdate = true;
@@ -812,7 +828,7 @@ function envoyerModifs() {
 
 // ─── Les images nettes ───────────────────────────────────────────────────
 const nettes = [];
-const axeY = new THREE.Vector3(0, 1, 0), axeX = new THREE.Vector3(1, 0, 0);      // { maille, tex, canvas, i, alpha, taille }
+const axeY = new THREE.Vector3(0, 1, 0), eulerPli = new THREE.Euler();      // { maille, tex, canvas, i, alpha, taille }
 const geoNette = new THREE.PlaneGeometry(L, H);
 function creerNette() {
   const canvas = document.createElement('canvas');
@@ -1182,7 +1198,7 @@ const surTissu = { y: 0, dz: 0, incl: 0 };
 function dessinerReperes(yBas, yHaut, pxu) {
   const pos = geoLignes.attributes.position.array, col = geoLignes.attributes.color.array;
   let n = 0;
-  const plisY = plisEnY();
+  const plisY = plisEnY(), plisX = plisEnX(), surTissuX = { y: 0, dz: 0, incl: 0 };
   const segment = (xa, ya, za, xb, yb, zb, c) => {
     if (n >= MAX_SEG) return;
     const k = n * 6;
@@ -1191,17 +1207,25 @@ function dessinerReperes(yBas, yHaut, pxu) {
     n++;
   };
   // un point du tissu (x, Y droit), une fois plié
-  const pt = (x, yd) => { plierPoint(plisY, x, yd, surTissu); return [x * ex, surTissu.y, Z_GRILLE + surTissu.dz]; };
+  const pt = (x, yd) => {
+    plierPoint(plisY, x, yd, surTissu); plierPoint(plisX, yd, x, surTissuX);
+    return [surTissuX.y * ex, surTissu.y, Z_GRILLE + surTissu.dz + surTissuX.dz];
+  };
   // une ligne d'heure : droite sans pli, suivie point par point s'il y en a
   const seg = (yd, c, x0 = X_GAUCHE, x1 = X_DROITE) => {
-    const pas = plisY.length ? PAS_X_GRILLE : 1;
-    let a = pt(x0, yd);
-    for (let k = 1; k <= pas; k++) { const b = pt(x0 + (x1 - x0) * k / pas, yd); segment(...a, ...b, c); a = b; }
+    const xs = [x0, x1];
+    if (plisY.length || plisX.length) {
+      for (let k = 1; k < PAS_X_GRILLE; k++) xs.push(x0 + (x1 - x0) * k / PAS_X_GRILLE);
+      for (const q of plisX) for (let k = 0; k <= 48; k++) { const x = q.ya + (q.yb - q.ya) * k / 48; if (x > x0 && x < x1) xs.push(x); }
+      xs.sort((u, v) => u - v);
+    }
+    let a = pt(xs[0], yd);
+    for (let k = 1; k < xs.length; k++) { const b = pt(xs[k], yd); segment(...a, ...b, c); a = b; }
   };
   // une colonne : de Y droit y0 à y1, plus serrée autour des plis
   const colonne = (x, y0, y1, c) => {
     const ys = [y0, y1];
-    if (plisY.length) {
+    if (plisY.length || plisX.length) {
       for (let k = 1; k < 40; k++) ys.push(y0 + (y1 - y0) * k / 40);
       for (const q of plisY) for (let k = 0; k <= 48; k++) { const y = q.ya + (q.yb - q.ya) * k / 48; if (y > y0 && y < y1) ys.push(y); }
       ys.sort((u, v) => u - v);
@@ -1249,7 +1273,7 @@ function dessinerReperes(yBas, yHaut, pxu) {
     d = suivant(d, p); compte++;
   }
   // les colonnes, à un pas rond de couloirs, sur la largeur visible
-  if (plisY.length || pliEnCours) {
+  if (plisY.length || plisX.length || pliEnCours) {
     const PAS = L * 1.12, demi = vue.dist * TAN * camera.aspect * 1.3;
     let pasX = PAS;
     for (const m of [1, 2, 5, 10, 20, 50, 100, 200, 500]) { pasX = m * PAS; if (2 * demi / pasX <= 14) break; }
@@ -1262,6 +1286,12 @@ function dessinerReperes(yBas, yHaut, pxu) {
     const jours = (q.p.ta - q.p.tb) / 86400e3;
     const duree = jours >= 2 ? `${Math.round(jours).toLocaleString('fr-CA')} jours` : `${Math.round(jours * 24)} h`;
     etiquette(q.ya, `pli : ${duree}`, 'pli', q.xc);
+  }
+  for (const q of plisX) {
+    if (q.angle < 0.06) continue;
+    const couloirs = Math.round((q.yb - q.ya) / (L * 1.12));
+    const [xx, yy, zz] = pt(q.ya, q.xc), e = versEcran(xx, yy, zz);
+    if (e.devant && e.y > 20 && e.y < innerHeight) html.push(`<div class="repere pli" style="top:${e.y.toFixed(1)}px;left:${Math.max(6, e.x + 4).toFixed(1)}px;right:auto">pli : ${couloirs} colonnes</div>`);
   }
   // les plis du temps plissé
   if (plisse) {
@@ -1464,32 +1494,42 @@ let appuiDeux = null, pliPose = null, pliEnCours = null;
 function commencerPli() {
   const [p, q] = [...doigts.values()];
   const A = pointDuPlan(p.x, p.y), B = pointDuPlan(q.x, q.y);
-  if (!A || !B || Math.abs(p.y - q.y) < 30) return;   // les doigts doivent être l'un au-dessus de l'autre
-  const xc = (A.x + B.x) / 2 / ex;
-  const plisY = plisEnY();
-  const y1 = deplier(plisY, xc, Math.min(A.y, B.y)), y2 = deplier(plisY, xc, Math.max(A.y, B.y));
+  if (!A || !B) return;
+  // l'un au-dessus de l'autre : on plie le temps ; côte à côte : l'espace des sujets
+  const axe = Math.abs(p.y - q.y) >= Math.abs(p.x - q.x) ? 'y' : 'x';
+  if (Math.max(Math.abs(p.y - q.y), Math.abs(p.x - q.x)) < 30) return;
+  const plisY = plisEnY(), plisX = plisEnX();
+  // les deux points des doigts, ramenés au tissu à plat
+  const droit = P => { const yd = deplier(plisY, P.x / ex, P.y); return { x: deplier(plisX, yd, P.x / ex), y: yd }; };
+  const a = droit(A), b = droit(B);
+  const [l1, l2] = axe === 'y' ? [Math.min(a.y, b.y), Math.max(a.y, b.y)] : [Math.min(a.x, b.x), Math.max(a.x, b.x)];
+  const centre = axe === 'y' ? (a.x + b.x) / 2 : (a.y + b.y) / 2;
+  const liste = axe === 'y' ? plisY : plisX;
   // un pli déjà là entre les doigts : on le reprend (l'écarter le déplie)
   let repris = null, recouvre = 0;
-  for (const z of plisY) {
-    const r = Math.min(y2, z.yb) - Math.max(y1, z.ya);
+  for (const z of liste) {
+    const r = Math.min(l2, z.yb) - Math.max(l1, z.ya);
     if (r > recouvre) { recouvre = r; repris = z.p; }
   }
   let pli;
   if (repris) pli = repris;
   else {
-    const demiLargeur = vue.dist * TAN * camera.aspect;   // la moitié de la largeur visible
-    pli = { ta: tDe(y1), tb: tDe(y2), xc, w: Math.max(demiLargeur, 2 * L), angle: 0 };
-    plisMain = ajouter(plisEnY(), { ya: y1, yb: y2, xc, w: pli.w, angle: 0, p: pli }).map(z => z.p);
+    // la moitié de la largeur (ou de la hauteur) visible
+    const demi = axe === 'y' ? Math.max(vue.dist * TAN * camera.aspect, 2 * L) : Math.max(vue.dist * TAN, 2 * H);
+    pli = axe === 'y' ? { ta: tDe(l1), tb: tDe(l2), xc: centre, w: demi, angle: 0 }
+                      : { axe: 'x', xa: l1, xb: l2, tc: tDe(centre), w: demi, angle: 0 };
+    remplacerPlis(axe, ajouter(liste, { ya: l1, yb: l2, xc: centre, w: demi, angle: 0, p: pli }));
   }
-  pliEnCours = { pli, g0: ecart(pli.angle), d0: Math.abs(p.y - q.y) };
+  const ecartDoigts = () => axe === 'y' ? Math.abs(p.y - q.y) : Math.abs(p.x - q.x);
+  pliEnCours = { pli, g0: ecart(pli.angle), d0: ecartDoigts(), ecartDoigts };
   deux = { mode: 'plier', m: 0, l: 0 };
   if (navigator.vibrate) navigator.vibrate([20, 40, 20]);
-  elConsigne.textContent = repris ? 'Écarte les doigts pour déplier, rapproche-les pour plier davantage.' : 'Rapproche les doigts : le temps se plie entre eux.';
+  elConsigne.textContent = repris ? 'Écarte les doigts pour déplier, rapproche-les pour plier davantage.'
+    : axe === 'y' ? 'Rapproche les doigts : le temps se plie entre eux.' : 'Rapproche les doigts : les sujets entre eux se plient vers le fond.';
   elConsigne.style.display = 'block';
 }
 function suivrePli() {
-  const [p, q] = [...doigts.values()];
-  const d1 = Math.abs(p.y - q.y);
+  const d1 = pliEnCours.ecartDoigts();
   // l'écart entre les lèvres suit celui des doigts
   pliEnCours.pli.angle = angleDeLEcart(Math.min(1, pliEnCours.g0 * d1 / pliEnCours.d0));
   plierTout();
@@ -1771,7 +1811,7 @@ function servirVignettes(maintenant) {
 function servirNettes(maintenant, dt) {
   // les plus grandes à l'écran, au-delà de 80 pixels
   const choix = [];
-  for (let k = 0; k < visibles.n; k++) if (visibles.rects[k].h > 64 && !(Math.abs(S[visibles.i[k]].incl || 0) > 0.35)) choix.push(k);
+  for (let k = 0; k < visibles.n; k++) if (visibles.rects[k].h > 64 && !(Math.abs(S[visibles.i[k]].incl || 0) + Math.abs(S[visibles.i[k]].inclX || 0) > 0.35)) choix.push(k);
   choix.sort((a, b) => visibles.rects[b].h - visibles.rects[a].h);
   const voulues = new Map();
   for (const k of choix.slice(0, NETTES_MAX)) voulues.set(visibles.i[k], visibles.rects[k].h);
@@ -1804,7 +1844,7 @@ function servirNettes(maintenant, dt) {
     // de dos, l'image nette se pose derrière l'élément et regarde vers l'arrière
     nt.maille.position.set(S[nt.i].x * ex, S[nt.i].y, S[nt.i].z + (nt.dos ? -0.002 : 0.002) * S[nt.i].echelle);
     if (nt.dos) nt.maille.quaternion.setFromAxisAngle(axeY, Math.PI);
-    else if (S[nt.i].incl) nt.maille.quaternion.setFromAxisAngle(axeX, S[nt.i].incl);
+    else if (S[nt.i].incl || S[nt.i].inclX) nt.maille.quaternion.setFromEuler(eulerPli.set(S[nt.i].incl || 0, -(S[nt.i].inclX || 0), 0));
     else if (debout) {
       nt.maille.quaternion.copy(camera.quaternion);
       nt.maille.position.addScaledVector(camera.getWorldDirection(versOeil), -0.002 * S[nt.i].echelle);
@@ -1823,7 +1863,7 @@ function servirPage(maintenant) {
     for (let k = 0; k < visibles.n; k++) {
       const q = visibles.rects[k];
       const ecart = Math.hypot(q.x + q.w / 2 - innerWidth / 2, q.y + q.h / 2 - innerHeight / 2);
-      if (Math.abs(S[visibles.i[k]].incl || 0) > 0.2) continue;   // dans un pli : pas de page vivante
+      if (Math.abs(S[visibles.i[k]].incl || 0) + Math.abs(S[visibles.i[k]].inclX || 0) > 0.2) continue;   // dans un pli : pas de page vivante
       if (q.h > innerHeight * 0.5 && q.h < innerHeight * 1.25 && (!r || ecart < r.ecart)) { r = q; r.ecart = ecart; meilleur = visibles.i[k]; }
     }
   }
@@ -2438,7 +2478,7 @@ window.__essai = {
   profondeur: i => S[i].prof, gardees: () => lireProfondeurs(),
   plis: () => plisMain.map(p => ({ ...p })), plierEssai: (ta, tb, angle) => {   // un pli posé sans les doigts, pour les essais
     const xc = vue.x;
-    plisMain = ajouter(plisEnY(), { ya: yDe(ta), yb: yDe(tb), xc, w: vue.dist * TAN * camera.aspect, angle, p: { ta, tb, xc, w: vue.dist * TAN * camera.aspect, angle } }).map(z => z.p);
+    remplacerPlis('y', ajouter(plisEnY(), { ya: yDe(ta), yb: yDe(tb), xc, w: vue.dist * TAN * camera.aspect, angle, p: { ta, tb, xc, w: vue.dist * TAN * camera.aspect, angle } }));
     plierTout(); remplirPositions(); derniereVue = '';
   },
   ordreIntact: () => { const parX = new Map(); for (const s of S) { if (!parX.has(s.x)) parX.set(s.x, []); parX.get(s.x).push(s); }
