@@ -16,7 +16,11 @@
 // disparaît au-delà de sa demi-largeur (continu : les domaines voisins sont
 // un peu pliés eux aussi).
 //
-// Un pli : { ya, yb, xc, w, angle }, en Y « droit » (avant tout pli, ya < yb,
+// L'inverse du pli est l'étirement : écarter les doigts élargit la région
+// entre eux, à plat, sans profondeur (etire > 1 : facteur au centre). Plier
+// et étirer sont des vues ; la charge (Z) est un autre geste.
+//
+// Un pli : { ya, yb, xc, w, angle, etire? }, en Y « droit » (avant tout pli, ya < yb,
 // ya du côté du présent), angle = A, de 0 (à plat) à ANGLE_MAX (lèvres presque
 // jointes). Les plis ne se chevauchent pas ; ils sont triés par ya croissant.
 
@@ -72,7 +76,12 @@ export function plier(plis, x, y, res = sortie) {
   let retrait = 0;
   for (const p of plis) {
     if (y < p.ya) break;
-    const A = p.angle * part(p, x), L = p.yb - p.ya;
+    const k = part(p, x), A = p.angle * k, L = p.yb - p.ya, E = 1 + ((p.etire || 1) - 1) * k;
+    if (E > 1 + 1e-6) {   // étirement : à plat
+      if (y <= p.yb) { res.y = p.ya - retrait + (y - p.ya) * E; res.dz = 0; res.incl = 0; return res; }
+      retrait -= L * (E - 1);
+      continue;
+    }
     if (A < 1e-4) continue;   // hors de sa portée, un pli n'existe pas (d'autres peuvent agir ici)
     if (y <= p.yb) {
       const u = (y - p.ya) / L;
@@ -92,8 +101,9 @@ export function plier(plis, x, y, res = sortie) {
 export function deplier(plis, x, yAffiche) {
   let retrait = 0;
   for (const p of plis) {
-    const A = p.angle * part(p, x), L = p.yb - p.ya, g = L * ecart(A);
-    if (A < 1e-4) continue;
+    const k = part(p, x), A = p.angle * k, L = p.yb - p.ya, E = 1 + ((p.etire || 1) - 1) * k;
+    const g = L * (E > 1 + 1e-6 ? E : ecart(A));
+    if (A < 1e-4 && E <= 1 + 1e-6) continue;
     const debut = p.ya - retrait;
     if (yAffiche < debut) break;
     if (yAffiche <= debut + g) return g > 1e-9 ? p.ya + (yAffiche - debut) / g * L : p.ya;
@@ -101,6 +111,9 @@ export function deplier(plis, x, yAffiche) {
   }
   return yAffiche + retrait;
 }
+
+// l'écart relatif d'un pli (plus grand que 1 s'il est étiré)
+export const ouverture = p => (p.etire || 1) > 1 ? p.etire : ecart(p.angle);
 
 // Ajoute un pli, en retirant ceux qu'il chevauche (même intervalle, portées
 // qui se recouvrent) ; deux plis du même intervalle à des endroits éloignés

@@ -76,4 +76,12 @@ for (const g of [0.9, 0.5, 0.1]) proche(ecart(angleDeLEcart(g)), g, 1e-4);
   proche(plier(plis, 10, 50, r()).y, 50);
 }
 
+// L'étirement : la région s'élargit à plat, l'aval s'éloigne d'autant.
+{
+  const plis = [{ ya: 10, yb: 30, xc: 0, w: 5, angle: 0, etire: 2 }];
+  proche(plier(plis, 0, 20, r()).y, 30); proche(plier(plis, 0, 20, r()).dz, 0);
+  proche(plier(plis, 0, 50, r()).y, 70); proche(plier(plis, 9, 50, r()).y, 50);
+  proche(deplier(plis, 0, 70), 50, 1e-6); proche(deplier(plis, 0, 30), 20, 1e-6);
+}
+
 console.log('plis : tout passe');

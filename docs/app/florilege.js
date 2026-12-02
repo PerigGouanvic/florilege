@@ -21,7 +21,7 @@ import { reprendreExport, reprendre } from './garde-export.js?v=11';
 import { infos, dessiner, THEMES, hacher } from './vignettes.js?v=11';
 import * as photos from './photos.js?v=12';
 import * as flora from './flora.js?v=2';
-import { plier as plierPoint, deplier, ajouter, ecart, angleDeLEcart, part, ANGLE_MAX } from './plis.js?v=4';
+import { plier as plierPoint, deplier, ajouter, ecart, angleDeLEcart, part, ouverture, ANGLE_MAX } from './plis.js?v=5';
 
 // ─── Réglages ────────────────────────────────────────────────────────────
 const params = new URLSearchParams(location.search);
@@ -422,10 +422,10 @@ function garderPlis() {
     localStorage.setItem(CLE_PLIS, JSON.stringify(tous));
   } catch (_) { /* rien */ }
 }
-const plisEnY = () => plisMain.filter(p => p.axe !== 'x').map(p => ({ ya: yDe(p.ta), yb: yDe(p.tb), xc: p.xc, w: p.w, angle: p.angle, p }))
+const plisEnY = () => plisMain.filter(p => p.axe !== 'x').map(p => ({ ya: yDe(p.ta), yb: yDe(p.tb), xc: p.xc, w: p.w, angle: p.angle, etire: p.etire, p }))
   .filter(q => q.yb > q.ya).sort((a, b) => a.ya - b.ya);
 // un pli en X se lit avec les mêmes fonctions, X et Y échangés
-const plisEnX = () => plisMain.filter(p => p.axe === 'x').map(p => ({ ya: p.xa, yb: p.xb, xc: yDe(p.tc), w: p.w, angle: p.angle, p }))
+const plisEnX = () => plisMain.filter(p => p.axe === 'x').map(p => ({ ya: p.xa, yb: p.xb, xc: yDe(p.tc), w: p.w, angle: p.angle, etire: p.etire, p }))
   .filter(q => q.yb > q.ya).sort((a, b) => a.ya - b.ya);
 // remplace les plis d'un axe par une nouvelle liste (venue d'ajouter)
 const remplacerPlis = (axe, liste) => { plisMain = plisMain.filter(p => (p.axe === 'x') !== (axe === 'x')).concat(liste.map(z => z.p)); };
@@ -1282,16 +1282,16 @@ function dessinerReperes(yBas, yHaut, pxu) {
   }
   // les plis à la main : ce qu'ils escamotent
   for (const q of plisY) {
-    if (q.yb < ydBas || q.ya > ydHaut || q.angle < 0.06) continue;
+    if (q.yb < ydBas || q.ya > ydHaut || Math.abs(ouverture(q) - 1) < 0.03) continue;
     const jours = (q.p.ta - q.p.tb) / 86400e3;
     const duree = jours >= 2 ? `${Math.round(jours).toLocaleString('fr-CA')} jours` : `${Math.round(jours * 24)} h`;
-    etiquette(q.ya, `pli : ${duree}`, 'pli', q.xc);
+    etiquette(q.ya, (q.etire || 1) > 1 ? `étiré ×${q.etire.toFixed(1)} : ${duree}` : `pli : ${duree}`, 'pli', q.xc);
   }
   for (const q of plisX) {
-    if (q.angle < 0.06) continue;
+    if (Math.abs(ouverture(q) - 1) < 0.03) continue;
     const couloirs = Math.round((q.yb - q.ya) / (L * 1.12));
     const [xx, yy, zz] = pt(q.ya, q.xc), e = versEcran(xx, yy, zz);
-    if (e.devant && e.y > 20 && e.y < innerHeight) html.push(`<div class="repere pli" style="top:${e.y.toFixed(1)}px;left:${Math.max(6, e.x + 4).toFixed(1)}px;right:auto">pli : ${couloirs} colonnes</div>`);
+    if (e.devant && e.y > 20 && e.y < innerHeight) html.push(`<div class="repere pli" style="top:${e.y.toFixed(1)}px;left:${Math.max(6, e.x + 4).toFixed(1)}px;right:auto">${(q.etire || 1) > 1 ? `étiré ×${q.etire.toFixed(1)}` : 'pli'} : ${couloirs} colonnes</div>`);
   }
   // les plis du temps plissé
   if (plisse) {
@@ -1550,17 +1550,22 @@ function commencerPli() {
   // la lèvre du présent (en Y) ou de gauche (en X) reste sous son doigt : le
   // doigt le plus bas, ou le plus à gauche
   const doigtLevre = () => axe === 'y' ? (p.y > q.y ? p : q) : (p.x < q.x ? p : q);
-  pliEnCours = { pli, axe, g0: ecart(pli.angle), d0: ecartDoigts(), ecartDoigts, doigtLevre };
+  pliEnCours = { pli, axe, repris: !!repris, bouge: 0, g0: ouverture(pli), d0: ecartDoigts(), ecartDoigts, doigtLevre };
   deux = { mode: 'plier', m: 0, l: 0 };
   if (navigator.vibrate) navigator.vibrate([20, 40, 20]);
-  elConsigne.textContent = repris ? 'Écarte les doigts pour déplier, rapproche-les pour plier davantage.'
-    : axe === 'y' ? 'Rapproche les doigts : le temps se plie entre eux.' : 'Rapproche les doigts : les sujets entre eux se plient vers le fond.';
+  elConsigne.textContent = repris ? 'Écarte pour déplier ou étirer, rapproche pour plier. Lâche sans bouger : le pli est défait.'
+    : axe === 'y' ? 'Rapproche les doigts : le temps se plie entre eux. Écarte-les : il s\'étire.' : 'Rapproche les doigts : les sujets entre eux se plient. Écarte-les : ils s\'étirent.';
   elConsigne.style.display = 'block';
 }
 function suivrePli() {
   const d1 = pliEnCours.ecartDoigts();
   // l'écart entre les lèvres suit celui des doigts
-  pliEnCours.pli.angle = angleDeLEcart(Math.min(1, pliEnCours.g0 * d1 / pliEnCours.d0));
+  // l'écart entre les lèvres suit celui des doigts : plus petit, le tissu plonge ;
+  // plus grand, la région s'étire à plat
+  const g = Math.min(6, pliEnCours.g0 * d1 / pliEnCours.d0);
+  pliEnCours.bouge = Math.max(pliEnCours.bouge, Math.abs(d1 - pliEnCours.d0));
+  if (g >= 1) { pliEnCours.pli.angle = 0; pliEnCours.pli.etire = g; }
+  else { pliEnCours.pli.angle = angleDeLEcart(g); delete pliEnCours.pli.etire; }
   plierTout();
   // les deux lèvres suivent les doigts : la lèvre fixe dans le tissu est
   // ramenée sous son doigt en déplaçant la vue ; l'autre suit par l'écart
@@ -1577,7 +1582,10 @@ function suivrePli() {
 }
 function finirPli() {
   const pli = pliEnCours.pli;
-  if (pli.angle < 0.06) plisMain = plisMain.filter(z => z !== pli);   // presque à plat : il n'y a plus de pli
+  // presque à plat, ou un pli repris puis lâché sans bouger : il est défait
+  const defait = pliEnCours.repris && pliEnCours.bouge < 8;
+  if (defait || Math.abs(ouverture(pli) - 1) < 0.03) plisMain = plisMain.filter(z => z !== pli);
+  if (defait) montrerMessage(pliEnCours.axe === 'y' ? 'Pli défait.' : 'Pli défait (sujets).', 2000);
   plierTout(); remplirPositions(); derniereVue = '';
   garderPlis();
   pliEnCours = null;
