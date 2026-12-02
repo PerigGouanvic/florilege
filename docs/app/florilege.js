@@ -1426,7 +1426,7 @@ const elConsigne = document.getElementById('consigne');
 function saisir(i) {
   saisie = i;
   if (navigator.vibrate) navigator.vibrate(18);
-  elConsigne.textContent = 'Écarte deux doigts pour avancer cette image, rapproche-les pour la reculer. Touche l\'écran pour la relâcher.';
+  elConsigne.textContent = 'Pose un second doigt : sa distance fixe le cercle des voisines. Écarte pour avancer, rapproche pour reculer. Touche l\'écran pour relâcher.';
   elConsigne.style.display = 'block';
 }
 function relacher() {
@@ -1491,6 +1491,31 @@ el.addEventListener('pointerdown', e => {
 });
 
 let appuiDeux = null, pliPose = null, pliEnCours = null;
+
+// Le cercle de la charge : le second doigt posé fixe le rayon du voisinage.
+let charge = null;
+const elRayon = document.createElement('div');
+elRayon.style.cssText = 'position:fixed;pointer-events:none;border:1.5px solid rgba(255,214,120,0.75);border-radius:50%;box-shadow:0 0 18px rgba(255,200,100,0.35);display:none;z-index:5';
+document.body.appendChild(elRayon);
+function commencerCharge(p, q) {
+  const r0 = rectEcran(saisie);
+  if (!r0) return;
+  const cx = r0.x + r0.w / 2, cy = r0.y + r0.h / 2;
+  // le doigt qui n'est pas sur l'élément donne le rayon
+  const dp = Math.hypot(p.x - cx, p.y - cy), dq = Math.hypot(q.x - cx, q.y - cy);
+  const rayon = Math.max(30, Math.max(dp, dq));
+  const voisins = new Map([[saisie, { prof0: S[saisie].prof, poids: 1 }]]);
+  for (let k = 0; k < visibles.n; k++) {
+    const i = visibles.i[k], r = visibles.rects[k];
+    const dist = Math.hypot(r.x + r.w / 2 - cx, r.y + r.h / 2 - cy);
+    if (i !== saisie && dist < rayon) voisins.set(i, { prof0: S[i].prof, poids: 0.5 + 0.5 * Math.cos(Math.PI * dist / rayon) });
+  }
+  charge = { l0: Math.hypot(p.x - q.x, p.y - q.y), voisins };
+  elRayon.style.left = (cx - rayon) + 'px'; elRayon.style.top = (cy - rayon) + 'px';
+  elRayon.style.width = elRayon.style.height = 2 * rayon + 'px';
+  elRayon.style.display = 'block';
+}
+function finirCharge() { charge = null; elRayon.style.display = 'none'; }
 function commencerPli() {
   const [p, q] = [...doigts.values()];
   const A = pointDuPlan(p.x, p.y), B = pointDuPlan(q.x, q.y);
@@ -1574,13 +1599,20 @@ el.addEventListener('pointermove', e => {
     d.x = e.clientX; d.y = e.clientY;
     placerCamera();
   } else if (doigts.size === 2 && saisie >= 0) {
-    // la spica saisie avance ou recule ; la caméra ne bouge pas
+    // La charge : la spica saisie avance ou recule, et ses voisines dans le
+    // cercle la suivent en proportion de leur proximité. Seul Z change, tout
+    // fait face ; la caméra accompagne l'élément pour qu'il ne passe pas derrière elle.
     const [p, q] = [...doigts.values()];
-    const l0 = Math.hypot(p.x - q.x, p.y - q.y);
+    if (!charge) commencerCharge(p, q);
     d.x = e.clientX; d.y = e.clientY;
     const l1 = Math.hypot(p.x - q.x, p.y - q.y);
     // l'image suit les doigts : doigts deux fois plus écartés, image deux fois plus grande
-    if (l0 > 0 && l1 > 0) reglerProfondeur(saisie, S[saisie].prof + Math.log(l1 / l0) / K_PROF);
+    if (charge && charge.l0 > 0 && l1 > 0) {
+      const delta = Math.log(l1 / charge.l0) / K_PROF, zAvant = S[saisie].z;
+      for (const [i, v] of charge.voisins) reglerProfondeur(i, v.prof0 + delta * v.poids);
+      vue.z += S[saisie].z - zAvant;
+      placerCamera(); remplirPositions();
+    }
   } else if (doigts.size === 2 && pliEnCours) {
     d.x = e.clientX; d.y = e.clientY;
     suivrePli();
@@ -1619,6 +1651,7 @@ function finDoigt(e) {
   doigts.delete(e.pointerId);
   clearTimeout(appuiDeux); pliPose = null;
   if (pliEnCours) finirPli();
+  if (charge && doigts.size < 2) finirCharge();
   if (deux && deux.mode === 'incliner') { garderPrefVue(); if (saisie < 0) elConsigne.style.display = 'none'; }
   deux = null;
   clearTimeout(appuiLong);
