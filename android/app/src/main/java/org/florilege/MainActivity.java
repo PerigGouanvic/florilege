@@ -212,5 +212,47 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void cadence(int ms) { capteur.reglerCadence(ms); }
         @JavascriptInterface public String version() { return Version.DATE; }
         @JavascriptInterface public String partages() { return prendrePartages(); }
+        @JavascriptInterface public void resoudre(String lien) { resoudreTikTok(lien); }
+    }
+
+    // ─── Le lien court d'une vidéo TikTok partagée ───────────────────────
+    // TikTok ne partage que vt.tiktok.com/… : on suit ses redirections (sans
+    // ouvrir la page) jusqu'à l'adresse qui porte le numéro de la vidéo, et
+    // l'auteur. Seulement vers tiktok.com. Réponse à la page :
+    // window.florilegeResolu(lien, numéro, auteur), numéro vide si rien trouvé.
+    static final java.util.regex.Pattern NUMERO = java.util.regex.Pattern.compile("/video/(\\d+)");
+    static final java.util.regex.Pattern AUTEUR = java.util.regex.Pattern.compile("/@([\\w.-]+)/video/");
+
+    void resoudreTikTok(String lien) {
+        new Thread(() -> {
+            String id = "", auteur = "";
+            try {
+                java.net.URL u = new java.net.URL(lien);
+                for (int saut = 0; saut < 6; saut++) {
+                    String hote = u.getHost() == null ? "" : u.getHost().toLowerCase();
+                    if (!(hote.equals("tiktok.com") || hote.endsWith(".tiktok.com"))) break;
+                    java.util.regex.Matcher m = NUMERO.matcher(u.getPath());
+                    if (m.find()) {
+                        id = m.group(1);
+                        java.util.regex.Matcher a = AUTEUR.matcher(u.getPath());
+                        if (a.find()) auteur = a.group(1);
+                        break;
+                    }
+                    java.net.HttpURLConnection c = (java.net.HttpURLConnection) u.openConnection();
+                    c.setInstanceFollowRedirects(false);
+                    c.setConnectTimeout(10000);
+                    c.setReadTimeout(10000);
+                    c.setRequestProperty("User-Agent", android.webkit.WebSettings.getDefaultUserAgent(MainActivity.this));
+                    int code = c.getResponseCode();
+                    String suite = c.getHeaderField("Location");
+                    c.disconnect();
+                    if (code < 300 || code >= 400 || suite == null) break;
+                    u = new java.net.URL(u, suite);
+                }
+            } catch (Exception e) { /* hors ligne, lien illisible : rien trouvé */ }
+            final String rep = "window.florilegeResolu && window.florilegeResolu("
+                    + JSONObject.quote(lien) + "," + JSONObject.quote(id) + "," + JSONObject.quote(auteur) + ")";
+            runOnUiThread(() -> vue.evaluateJavascript(rep, null));
+        }).start();
     }
 }

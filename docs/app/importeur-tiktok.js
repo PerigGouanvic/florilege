@@ -43,6 +43,8 @@ export const GESTES = {
   aimee: { signe: '❤️', nom: 'aimée' },
   favori: { signe: '⭐', nom: 'favori' },
   repost: { signe: '🔁', nom: 'repartagée' },
+  // pas dans l'export : partagée vers Florilège depuis TikTok, sur le moment
+  partagee: { signe: '↪', nom: 'partagée vers Florilège' },
 };
 
 // Les listes de l'export, par geste.

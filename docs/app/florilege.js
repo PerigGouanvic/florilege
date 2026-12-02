@@ -15,8 +15,9 @@
 // Les mesures s'affichent dans l'interface, jamais dans une console.
 
 import * as THREE from './lib/three.module.min.js';
-import { importerExportTikTok, lireFichierExport, GESTES } from './importeur-tiktok.js?v=10';
-import * as captures from './captures.js?v=13';
+import { importerExportTikTok, lireFichierExport, GESTES } from './importeur-tiktok.js?v=11';
+import { enVideo, aResoudre } from './partages.js?v=1';
+import * as captures from './captures.js?v=14';
 import { reprendreExport, reprendre } from './garde-export.js?v=11';
 import { infos, dessiner, THEMES, hacher } from './vignettes.js?v=11';
 import * as photos from './photos.js?v=12';
@@ -282,7 +283,7 @@ function installer(spicae) {
   if (saisie >= 0) relacher();
   hasard = false; { const b = document.getElementById('hasard'); b.classList.remove('actif'); b.textContent = 'Z au hasard'; }
   modeTemps = 'droit'; plisse = false; boutons.plisser.classList.remove('actif'); boutons.plisser.textContent = 'Temps droit';
-  posees = spicae.filter(s => !s.ecrit);
+  posees = spicae.filter(s => !s.ecrit && !s.videoPartagee);
   spicae = posees.concat(lireEcrits());
   S = spicae.map(s => ({ ...s, inf: s.ecrit ? infosEcrit(s) : s.photo ? infosPhoto(s) : s.tiktok ? infosTikTok(s) : infos(s.lien) }));
   N = S.length;
@@ -994,8 +995,9 @@ function faitsDe(s) {
     f.push(['Fichier', s.chemin || s.nom]);
     if (s.largeur && s.hauteur) f.push(['Taille', `${s.largeur} × ${s.hauteur}`]);
   } else if (s.tiktok) {
-    f.push(['TikTok', quand]);
+    f.push([s.videoPartagee ? 'Partagée vers Florilège' : 'TikTok', quand]);
     const mv = machineDe(s);
+    if (!mv && s.auteur) f.push(['Auteur', '@' + s.auteur]);
     if (mv) {
       if (mv.auteur) f.push(['Auteur', '@' + mv.auteur]);
       if (mv.date) f.push(['Publiée', mv.date + (mv.duree ? ` · ${Math.round(mv.duree)} s` : '')]);
@@ -2265,7 +2267,7 @@ async function lireExport(fichier) {
 // ─── Les captures de l'application ───────────────────────────────────────
 // Une vidéo photographiée par l'application se peint comme une photo : sa
 // petite image vient de l'adresse locale où l'application la sert.
-const parId = new Map();   // identifiant de vidéo → indice de spica
+const parId = new Map();   // identifiant de vidéo → indices des spicae (une vidéo de l'export peut aussi avoir été partagée)
 function marquerCapturee(s, version = 0) {
   if (version) photos.oublier(s);   // refaite en plus grand : on repeint
   s.capturee = true; s.url = captures.urlCapture(s.idv, false, version);
@@ -2320,13 +2322,16 @@ function brancherCaptures() {
     if (!s.tiktok) continue;
     s.idv = captures.idDe(s.lien);
     if (!s.idv) continue;
-    parId.set(s.idv, k);
+    if (!parId.has(s.idv)) parId.set(s.idv, []);
+    parId.get(s.idv).push(k);
     if (deja.has(s.idv)) marquerCapturee(s); else attente.push(s.idv);
   }
+  // les vidéos partagées sur le moment passent en tête de file
+  const partagees = attente.filter(id => parId.get(id).some(k => S[k].videoPartagee));
+  if (partagees.length) captures.prioriser(partagees);
   captures.demander(attente);
   captures.quandCapturee(id => {
-    const k = parId.get(String(id));
-    if (k !== undefined) marquerCapturee(S[k], S[k].capturee ? Date.now() : 0);
+    for (const k of parId.get(String(id)) || []) marquerCapturee(S[k], S[k].capturee ? Date.now() : 0);
   });
   // ce qui est à l'écran passe devant : les vidéos qui ont une case peinte
   minuteurPriorite = setInterval(() => {
@@ -2376,7 +2381,7 @@ function lireEcrits() {
     return (JSON.parse(localStorage.getItem(CLE_ECRITS)) || []).map(e => ({
       ...e, ecrit: true, lien: 'ecrit:' + e.t + (e.n ? '-' + e.n : ''), tPlantation: e.recu || e.t, fundus: false,
       adresse: premierLien(e.texte),
-    }));
+    })).map(enVideo);   // une vidéo TikTok partagée dont on connaît le numéro : une carte vidéo
   } catch (_) { return []; }
 }
 // nouveaux : [{ texte, t, recu? }] ; rend vrai si tout est gardé
@@ -2396,7 +2401,7 @@ function ajouterEcrits(nouveaux) {
   const incl = vue.incl;
   installer(posees);
   if (S.some(x => x.reelle)) brancherCaptures();
-  const i = S.findIndex(x => x.ecrit && x.t === dernier.t && x.texte === dernier.texte);
+  const i = S.findIndex(x => (x.ecrit || x.videoPartagee) && x.t === dernier.t && x.texte === dernier.texte);
   vue.incl = incl;
   if (i >= 0) volerVers(cadrerSpica(i), 900);
   return true;
@@ -2418,14 +2423,59 @@ document.getElementById('poser').addEventListener('click', () => {
 function recevoirPartages() {
   if (!N) return;   // rien n'est encore posé : on les prendra après
   const recus = captures.partages();
-  if (!recus.length) return;
+  if (!recus.length) { resoudrePartages(); return; }   // les partages d'avant, s'il en reste à suivre
   ajouterEcrits(recus.map(p => {
     const texte = (p.sujet && !p.texte.includes(p.sujet) ? p.sujet + '\n' : '') + p.texte;
     return { t: heureEnTete(texte) || p.t, recu: p.t, texte, partage: true };
   }));
   montrerMessage(recus.length > 1 ? `${recus.length} partages reçus` : 'Partage reçu', 2500);
+  resoudrePartages();
 }
 captures.quandPartage(recevoirPartages);
+
+// Une vidéo TikTok partagée n'arrive qu'avec un lien court : l'application le
+// suit jusqu'au numéro, qu'on garde avec le partage ; il devient alors une
+// carte vidéo, à la même heure. Les partages anciens (reçus avant que
+// l'application sache le faire) sont repris de la même façon.
+const enResolution = new Set();
+function resoudrePartages() {
+  if (!captures.peutResoudre()) return;
+  let liste = [];
+  try { liste = JSON.parse(localStorage.getItem(CLE_ECRITS)) || []; } catch (_) { return; }
+  for (const e of liste) {
+    const lien = aResoudre(e);
+    if (!lien || enResolution.has(lien) || e.sansVideo) continue;
+    enResolution.add(lien);
+    captures.resoudre(lien);
+  }
+}
+let minuteurResolus = 0, dernierResolu = null;
+captures.quandResolu((lien, id, auteur) => {
+  enResolution.delete(lien);
+  let liste = [];
+  try { liste = JSON.parse(localStorage.getItem(CLE_ECRITS)) || []; } catch (_) { return; }
+  let change = false;
+  for (const e of liste) {
+    if (aResoudre(e) !== lien) continue;
+    if (id) { e.idv = String(id); if (auteur) e.auteur = auteur; dernierResolu = e; }
+    else e.sansVideo = true;   // le lien ne mène à aucune vidéo : il reste un texte, on ne redemande pas
+    change = true;
+  }
+  if (!change) return;
+  try { localStorage.setItem(CLE_ECRITS, JSON.stringify(liste)); } catch (_) { return; }
+  // plusieurs réponses coup sur coup : on ne repose l'espace qu'une fois
+  clearTimeout(minuteurResolus);
+  minuteurResolus = setTimeout(() => {
+    if (!N) return;
+    const incl = vue.incl, cible = dernierResolu;
+    const camera = { ...vue };
+    installer(posees);
+    if (S.some(x => x.reelle)) brancherCaptures();
+    Object.assign(vue, camera); vue.incl = incl;
+    const i = cible ? S.findIndex(x => x.videoPartagee && x.t === cible.t && x.idv === cible.idv) : -1;
+    if (i >= 0 && Date.now() - (cible.recu || cible.t) < 10 * 60e3) volerVers(cadrerSpica(i), 900);   // un partage récent : on y va
+  }, 400);
+});
 
 // ─── Chercher (lot 5) ────────────────────────────────────────────────────
 // Dans Flora : quelques mots, cherchés dans tout ce qu'on sait des éléments
@@ -2438,10 +2488,10 @@ function champsDe(s) {
   const mv = machineDe(s);
   return [
     [versoDe(s.lien), 5, 'ton verso'],
-    [s.ecrit ? s.texte : '', 5, s.partage ? 'partagé' : 'écrit'],
+    [s.ecrit || s.videoPartagee ? s.texte : '', 5, s.partage ? 'partagé' : 'écrit'],
     [mv && mv.resume, 4, 'résumé'],
     [mv && mv.description, 3, 'description'],
-    [mv && mv.auteur ? '@' + mv.auteur : '', 3, 'auteur'],
+    [mv && mv.auteur ? '@' + mv.auteur : s.auteur ? '@' + s.auteur : '', 3, 'auteur'],
     [s.photo ? (s.chemin || s.nom) : '', 2, 'fichier'],
     [mv && mv.texte, 1, 'transcription'],
     [!s.photo && !s.ecrit && !s.reelle ? s.inf.legende : '', 1, 'légende'],
@@ -2542,6 +2592,7 @@ flora.initFlora({ appuiLong: () => montrerMesures(), pied: piedFlora });
 // pour les essais automatiques : aller à une spica, changer son importance
 window.__essai = {
   occ: () => { const o = Array.from(occupation).sort((a, b) => a - b); return [0.5, 0.9, 0.95, 0.97, 0.99, 1].map(q => o[Math.min(o.length - 1, Math.floor(o.length * q))]); },
+  partagees: () => S.filter(s => s.videoPartagee).map(s => ({ idv: s.idv, tiktok: !!s.tiktok, ecrit: !!s.ecrit, t: s.t })),
   allerA: i => volerVers(cadrerSpica(i), 600), chercher: q => chercherMots(q).map(r => r.i), reglerProfondeur, profondeursAuHasard, garderProfondeurs, n: () => N,
   profondeur: i => S[i].prof, gardees: () => lireProfondeurs(),
   plis: () => plisMain.map(p => ({ ...p })), plierEssai: (ta, tb, angle) => {   // un pli posé sans les doigts, pour les essais

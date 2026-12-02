@@ -47,3 +47,11 @@ export function partages() {
   try { return JSON.parse(appeler('partages') || '[]'); } catch (_) { return []; }
 }
 export function quandPartage(f) { if (typeof window !== 'undefined') window.florilegeRecu = f; }
+
+// Suivre un lien court TikTok (vt.tiktok.com/…) jusqu'au numéro de la vidéo :
+// seule l'application le peut (une page n'a pas le droit de lire où mène un
+// lien d'un autre site). Elle répond par window.florilegeResolu(lien, numéro,
+// auteur), numéro vide si le lien ne mène à aucune vidéo.
+export const peutResoudre = () => !!(pont && typeof pont.resoudre === 'function');
+export const resoudre = lien => appeler('resoudre', lien);
+export function quandResolu(f) { if (typeof window !== 'undefined') window.florilegeResolu = f; }

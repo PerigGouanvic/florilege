@@ -147,7 +147,56 @@ async def essai_photos(port):
           f"petites images décodées, {m['tuilesCompte']} posées dans les planches")
 
 
+FAUSSE_APPLI = """
+(() => {
+  // une fausse application Florilège : un partage TikTok neuf (lien court),
+  // et un plus ancien, d'avant que l'application sache suivre les liens
+  if (!localStorage.getItem('florilege-ecrits-v1'))
+    localStorage.setItem('florilege-ecrits-v1', JSON.stringify([
+      { t: Date.now() - 12 * 3600e3, recu: Date.now() - 12 * 3600e3, texte: 'https://vt.tiktok.com/ZSancien1/', partage: true }]));
+  let envoyes = false;
+  window.__priorisees = [];
+  window.Florilege = {
+    capturees: () => '[]', demander: () => {}, prioriser: ids => { window.__priorisees.push(...JSON.parse(ids)); },
+    etat: () => '{}', cadence: () => {}, version: () => 'essai',
+    partages: () => { if (envoyes) return '[]'; envoyes = true;
+      return JSON.stringify([{ texte: 'https://vt.tiktok.com/ZSneuf22/', t: Date.now() - 60e3 }]); },
+    resoudre: lien => setTimeout(() => window.florilegeResolu(lien,
+      lien.includes('neuf') ? '7300000000000000002' : '7300000000000000001', 'quelquun'), 200),
+  };
+})();
+"""
+
+
+async def essai_partages(port):
+    """Deux vidéos TikTok partagées en lien court deviennent des cartes vidéo."""
+    async with async_playwright() as p:
+        b = await p.chromium.launch(executable_path=CHROME, args=[
+            "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
+        pg = await b.new_page(viewport={"width": 412, "height": 860}, device_scale_factor=2, has_touch=True)
+        erreurs = []
+        pg.on("pageerror", lambda e: erreurs.append(str(e)))
+        await pg.add_init_script(FAUSSE_APPLI)
+        await pg.goto(f"http://127.0.0.1:{port}/app/?jeu=petit")
+        await pg.wait_for_timeout(5000)
+        ecrits = await pg.evaluate("JSON.parse(localStorage.getItem('florilege-ecrits-v1'))")
+        videos = await pg.evaluate("__essai.partagees()")
+        priorisees = await pg.evaluate("window.__priorisees")
+        trouve = await pg.evaluate("__essai.chercher('quelquun').length")
+        visible = await pg.evaluate("document.getElementById('erreur').textContent")
+        await b.close()
+    assert not erreurs, erreurs
+    assert not visible, visible
+    assert sorted(e.get("idv") for e in ecrits) == ["7300000000000000001", "7300000000000000002"], ecrits
+    assert len(videos) == 2 and all(v["tiktok"] and not v["ecrit"] for v in videos), videos
+    assert "7300000000000000002" in priorisees, priorisees
+    assert trouve == 2, trouve
+    print("partages TikTok : deux liens courts suivis jusqu'au numéro, devenus cartes vidéo, "
+          "photographiées en tête de file, retrouvées par l'auteur")
+
+
 if __name__ == "__main__":
     s = servir()
+    asyncio.run(essai_partages(s.server_address[1]))
     asyncio.run(essai(s.server_address[1]))
     asyncio.run(essai_photos(s.server_address[1]))
