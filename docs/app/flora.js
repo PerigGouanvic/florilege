@@ -120,6 +120,7 @@ function changerMode(m) {
 }
 // le champ grandit avec le texte, jusqu'à un tiers de l'écran
 function ajusterChamp() {
+  bulle.classList.toggle('ecrit', champ.value.trim() !== '');
   champ.style.height = 'auto';
   champ.style.height = Math.min(champ.scrollHeight + 2, innerHeight * 0.3) + 'px';
 }

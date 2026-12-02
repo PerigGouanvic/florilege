@@ -66,18 +66,23 @@
   .flora-bulle-fil li.note { align-self: center; max-width: 92%; background: none; padding: 2px 6px; text-align: center;
     font-size: 12px; color: rgba(232,230,223,0.5); }
   .flora-bulle-fil li.vide { align-self: center; background: none; color: rgba(232,230,223,0.45); font-size: 13px; text-align: center; }
-  .flora-bulle-commandes { flex: 0 1 auto; min-height: 0; max-height: 60%; overflow-y: auto; border-top: 1px solid rgba(58,64,80,0.7); }
-  .flora-bulle-commandes summary { padding: 7px 2px; font: 600 11px system-ui, sans-serif; letter-spacing: 0.08em; text-transform: uppercase;
-    color: rgba(255,214,120,0.75); cursor: pointer; }
-  .flora-bulle-saisie { flex: none; display: flex; align-items: flex-end; gap: 6px; margin: 4px 0 0; }
-  #bulle .flora-bulle-saisie button { flex: none; width: 44px; padding: 0; font-size: 18px; border-radius: 22px; }
-  #bulle .flora-bulle-saisie #poser { background: #4a3f1f; border-color: #ffd678; color: #ffd678; }
+  /* discret : le dialogue d'abord, les commandes derrière un ⋯ pâle */
+  .flora-bulle-commandes { flex: 0 1 auto; min-height: 0; max-height: 60%; overflow-y: auto; }
+  .flora-bulle-commandes summary { list-style: none; align-self: flex-end; width: max-content; margin-left: auto; padding: 0 6px;
+    font: 18px/1 system-ui, sans-serif; color: rgba(232,230,223,0.28); cursor: pointer; }
+  .flora-bulle-commandes summary::-webkit-details-marker { display: none; }
+  .flora-bulle-commandes[open] summary { color: rgba(255,214,120,0.6); }
+  .flora-bulle-saisie { flex: none; display: flex; align-items: flex-end; gap: 2px; margin: 2px 0 0; }
+  #bulle .flora-bulle-saisie button { flex: none; width: 36px; height: 44px; padding: 0; font-size: 16px; border: 0;
+    background: none; opacity: 0.35; transition: opacity 0.2s, color 0.2s; }
+  #bulle .flora-bulle-saisie #poser { color: #ffd678; }
+  #bulle.ecrit .flora-bulle-saisie #poser { opacity: 1; }
   #bulle .flora-bulle-saisie textarea { flex: 1 1 auto; min-height: 44px; max-height: 30vh; resize: none; border-radius: 22px;
     padding: 11px 14px; font: 15px/1.35 system-ui, sans-serif; transition: background 0.2s, border-color 0.2s; }
   /* poser au présent : le champ devient papier */
   #bulle.poser .flora-bulle-saisie textarea { background: #f3ecdc; color: #2b2a26; border-color: #c9b27a; border-radius: 6px;
     font: 15px/1.4 Georgia, serif; }
-  #bulle.poser .flora-bulle-saisie #poser { width: auto; padding: 0 12px; font: 600 14px system-ui, sans-serif; border-radius: 10px; }
+  #bulle.poser .flora-bulle-saisie #poser { width: auto; padding: 0 8px; font: 600 14px system-ui, sans-serif; }
   #bulle h3 { margin: 10px 2px 6px; font: 600 11px system-ui, sans-serif; letter-spacing: 0.08em; text-transform: uppercase;
     color: rgba(255,214,120,0.75); }
   #bulle section { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -99,7 +104,7 @@
   #trouves li .tete { color: #ffd678; font-size: 12px; margin-bottom: 2px; }
   #trouves li mark { background: rgba(255,214,120,0.28); color: inherit; border-radius: 3px; }
   #trouves li.rien { color: rgba(232,230,223,0.55); border: 0; }
-  #bulle .pied { flex: none; margin-top: 3px; font: 11px ui-monospace, monospace; color: rgba(232,230,223,0.45); text-align: right; }
+  #bulle .pied { flex: none; margin: 8px 0 4px; font: 11px ui-monospace, monospace; color: rgba(232,230,223,0.45); text-align: right; }
   #mesures.cachees { display: none; }
   #mesures.cachees ~ #arrivees { top: calc(8px + env(safe-area-inset-top)); }
   /* pour tout le monde : les vidéos qui arrivent en image */
@@ -193,7 +198,7 @@
   <div class="flora-bulle-poignee" aria-label="Tirer pour agrandir"><span></span></div>
   <ol class="flora-bulle-fil" aria-live="polite"></ol>
   <details class="flora-bulle-commandes">
-    <summary>Commandes</summary>
+    <summary aria-label="Commandes">⋯</summary>
   <section class="chercher">
     <h3>Chercher</h3>
     <input id="cherche" type="search" placeholder="Quelques mots" autocomplete="off" enterkeyhint="search">
@@ -231,13 +236,13 @@
     <button id="hasard">Z au hasard</button>
     <button id="detail">Mesures</button>
   </section>
+  <div class="pied"></div>
   </details>
   <form class="flora-bulle-saisie" onsubmit="return false">
     <button type="button" id="flora-bulle-mode" aria-label="Parler à Flora ou poser au présent">💬</button>
     <textarea id="texte" rows="1" placeholder="Dire à Flora…" enterkeyhint="send"></textarea>
     <button type="button" id="poser" aria-label="Envoyer">➤</button>
   </form>
-  <div class="pied"></div>
 </div>
 <script>
   window.addEventListener('error', e => {
@@ -251,6 +256,6 @@
     d.textContent = 'Erreur : ' + (e.reason && e.reason.message || e.reason);
   });
 </script>
-<script type="module" src="florilege.js?v=20261202-1150"></script>
+<script type="module" src="florilege.js?v=20261202-1825"></script>
 </body>
 </html>
