@@ -45,10 +45,39 @@
     transition: transform 0.15s, box-shadow 0.2s; }
   #flora.ouverte { transform: scale(0.94); box-shadow: 0 0 0 2.5px #ffd678, 0 0 24px rgba(255,200,100,0.6); }
   #flora.portee { transform: scale(1.1); }
-  #bulle { position: fixed; z-index: 19; display: none; overflow-y: auto; box-sizing: border-box;
-    background: rgba(24,27,35,0.97); border: 1px solid rgba(255,214,120,0.35); border-radius: 16px; padding: 6px 12px 10px;
+  #bulle { position: fixed; z-index: 19; display: none; flex-direction: column; overflow: hidden; box-sizing: border-box;
+    background: rgba(24,27,35,0.97); border: 1px solid rgba(255,214,120,0.35); border-radius: 16px; padding: 0 10px 6px;
     box-shadow: 0 8px 30px rgba(0,0,0,0.6); }
-  #bulle.visible { display: block; }
+  #bulle.visible { display: flex; }
+  /* la conversation : le fil, la poignée pour agrandir, la saisie en bas */
+  .flora-bulle-poignee { flex: none; height: 18px; display: flex; align-items: center; justify-content: center; touch-action: none; }
+  .flora-bulle-poignee span { width: 38px; height: 4px; border-radius: 2px; background: rgba(255,214,120,0.35); }
+  #bulle.vers-haut .flora-bulle-poignee { order: 10; }
+  .flora-bulle-fil { flex: 1 1 auto; min-height: 0; overflow-y: auto; list-style: none; margin: 0; padding: 4px 0;
+    display: flex; flex-direction: column; gap: 6px; -webkit-user-select: text; user-select: text; }
+  .flora-bulle-fil li { max-width: 82%; padding: 7px 11px; border-radius: 16px; font: 14.5px/1.38 system-ui, sans-serif;
+    white-space: pre-wrap; overflow-wrap: anywhere; }
+  .flora-bulle-fil li.flora { align-self: flex-start; background: #2b3040; border-bottom-left-radius: 5px; }
+  .flora-bulle-fil li.personne { align-self: flex-end; background: #4a3f1f; border-bottom-right-radius: 5px; }
+  .flora-bulle-fil li.fleur { align-self: center; max-width: 88%; background: #f3ecdc; color: #2b2a26; border-radius: 4px;
+    font: 14.5px/1.45 Georgia, serif; box-shadow: 0 1px 6px rgba(0,0,0,0.4); }
+  .flora-bulle-fil li.fleur::before { content: '✎ posé au présent'; display: block; font: 600 10.5px system-ui, sans-serif;
+    letter-spacing: 0.06em; text-transform: uppercase; color: #8a7a52; margin-bottom: 3px; }
+  .flora-bulle-fil li.note { align-self: center; max-width: 92%; background: none; padding: 2px 6px; text-align: center;
+    font-size: 12px; color: rgba(232,230,223,0.5); }
+  .flora-bulle-fil li.vide { align-self: center; background: none; color: rgba(232,230,223,0.45); font-size: 13px; text-align: center; }
+  .flora-bulle-commandes { flex: 0 1 auto; min-height: 0; max-height: 60%; overflow-y: auto; border-top: 1px solid rgba(58,64,80,0.7); }
+  .flora-bulle-commandes summary { padding: 7px 2px; font: 600 11px system-ui, sans-serif; letter-spacing: 0.08em; text-transform: uppercase;
+    color: rgba(255,214,120,0.75); cursor: pointer; }
+  .flora-bulle-saisie { flex: none; display: flex; align-items: flex-end; gap: 6px; margin: 4px 0 0; }
+  #bulle .flora-bulle-saisie button { flex: none; width: 44px; padding: 0; font-size: 18px; border-radius: 22px; }
+  #bulle .flora-bulle-saisie #poser { background: #4a3f1f; border-color: #ffd678; color: #ffd678; }
+  #bulle .flora-bulle-saisie textarea { flex: 1 1 auto; min-height: 44px; max-height: 30vh; resize: none; border-radius: 22px;
+    padding: 11px 14px; font: 15px/1.35 system-ui, sans-serif; transition: background 0.2s, border-color 0.2s; }
+  /* poser au présent : le champ devient papier */
+  #bulle.poser .flora-bulle-saisie textarea { background: #f3ecdc; color: #2b2a26; border-color: #c9b27a; border-radius: 6px;
+    font: 15px/1.4 Georgia, serif; }
+  #bulle.poser .flora-bulle-saisie #poser { width: auto; padding: 0 12px; font: 600 14px system-ui, sans-serif; border-radius: 10px; }
   #bulle h3 { margin: 10px 2px 6px; font: 600 11px system-ui, sans-serif; letter-spacing: 0.08em; text-transform: uppercase;
     color: rgba(255,214,120,0.75); }
   #bulle section { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -70,7 +99,7 @@
   #trouves li .tete { color: #ffd678; font-size: 12px; margin-bottom: 2px; }
   #trouves li mark { background: rgba(255,214,120,0.28); color: inherit; border-radius: 3px; }
   #trouves li.rien { color: rgba(232,230,223,0.55); border: 0; }
-  #bulle .pied { margin-top: 10px; font: 11px ui-monospace, monospace; color: rgba(232,230,223,0.45); text-align: right; }
+  #bulle .pied { flex: none; margin-top: 3px; font: 11px ui-monospace, monospace; color: rgba(232,230,223,0.45); text-align: right; }
   #mesures.cachees { display: none; }
   #mesures.cachees ~ #arrivees { top: calc(8px + env(safe-area-inset-top)); }
   /* pour tout le monde : les vidéos qui arrivent en image */
@@ -161,6 +190,10 @@
 <!-- Flora : la pastille, et sa bulle où passent toutes les commandes -->
 <div id="flora" role="button" aria-label="Flora"></div>
 <div id="bulle">
+  <div class="flora-bulle-poignee" aria-label="Tirer pour agrandir"><span></span></div>
+  <ol class="flora-bulle-fil" aria-live="polite"></ol>
+  <details class="flora-bulle-commandes">
+    <summary>Commandes</summary>
   <section class="chercher">
     <h3>Chercher</h3>
     <input id="cherche" type="search" placeholder="Quelques mots" autocomplete="off" enterkeyhint="search">
@@ -190,17 +223,18 @@
     <button id="largeur">Largeur</button>
   </section>
   <section>
-    <h3>Écrire</h3>
-    <textarea id="texte" rows="3" placeholder="Ce qui te vient, posé maintenant"></textarea>
-    <button id="poser">Poser au présent</button>
-  </section>
-  <section>
     <h3>Outils</h3>
     <button id="recharger">Recharger</button>
     <button id="parcours">Parcours</button>
     <button id="hasard">Z au hasard</button>
     <button id="detail">Mesures</button>
   </section>
+  </details>
+  <form class="flora-bulle-saisie" onsubmit="return false">
+    <button type="button" id="flora-bulle-mode" aria-label="Parler à Flora ou poser au présent">💬</button>
+    <textarea id="texte" rows="1" placeholder="Dire à Flora…" enterkeyhint="send"></textarea>
+    <button type="button" id="poser" aria-label="Envoyer">➤</button>
+  </form>
   <div class="pied"></div>
 </div>
 <script>
