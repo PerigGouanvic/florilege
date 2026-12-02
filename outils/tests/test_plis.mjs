@@ -1,51 +1,61 @@
 // node outils/tests/test_plis.mjs
 import assert from 'node:assert/strict';
-import { plier, deplier, ajouter, part, ANGLE_MAX } from '../../docs/app/plis.js';
+import { plier, deplier, ajouter, part, ecart, angleDeLEcart, ANGLE_MAX } from '../../docs/app/plis.js';
 
 const proche = (a, b, e = 1e-6) => assert.ok(Math.abs(a - b) < e, `${a} ≠ ${b}`);
 const r = () => ({ y: 0, dz: 0, incl: 0 });
 
+// La forme : à plat, l'écart est toute la longueur ; il décroît avec l'angle
+// (fonction de Bessel J0) jusqu'à presque rien.
+proche(ecart(0), 1, 1e-6);
+proche(ecart(1), 0.7652, 1e-3);          // J0(1)
+assert.ok(ecart(ANGLE_MAX) < 0.03);
+for (const g of [0.9, 0.5, 0.1]) proche(ecart(angleDeLEcart(g)), g, 1e-4);
+
 // Sans pli : rien ne bouge.
 { const o = plier([], 0, 42, r()); proche(o.y, 42); proche(o.dz, 0); proche(o.incl, 0); }
 
-// Un pli à plat (angle 0) : rien ne bouge non plus.
+// Un pli à plat : rien ne bouge non plus.
 {
   const plis = [{ ya: 10, yb: 30, xc: 0, w: 5, angle: 0 }];
-  for (const y of [0, 10, 15, 20, 30, 50]) { const o = plier(plis, 0, y, r()); proche(o.y, y); proche(o.dz, 0); }
+  for (const y of [0, 10, 15, 20, 30, 50]) { const o = plier(plis, 0, y, r()); proche(o.y, y, 1e-4); proche(o.dz, 0); }
 }
 
-// Un pli presque fermé, au centre : les lèvres se rejoignent, l'aval glisse de presque toute la longueur.
+// Un pli presque fermé, au centre : les lèvres se rejoignent, l'aval glisse
+// de presque toute la longueur, le milieu de la boucle est au fond.
 {
-  const a = ANGLE_MAX, plis = [{ ya: 10, yb: 30, xc: 0, w: 5, angle: a }];
-  const c = Math.cos(a);
-  proche(plier(plis, 0, 5, r()).y, 5);                    // avant le pli : immobile
-  proche(plier(plis, 0, 10, r()).y, 10);                  // lèvre du présent
-  proche(plier(plis, 0, 30, r()).y, 10 + 20 * c);         // lèvre du passé, ramenée tout contre
-  proche(plier(plis, 0, 50, r()).y, 50 - 20 * (1 - c));   // après le pli : glisse d'autant
-  // le fond du pli, au milieu, est le plus profond : la moitié de la longueur
-  proche(plier(plis, 0, 20, r()).dz, -10 * Math.sin(a));
-  // pans inclinés en sens contraires
-  assert.ok(plier(plis, 0, 15, r()).incl < 0 && plier(plis, 0, 25, r()).incl > 0);
+  const A = ANGLE_MAX, plis = [{ ya: 10, yb: 30, xc: 0, w: 5, angle: A }];
+  const g = ecart(A);
+  proche(plier(plis, 0, 5, r()).y, 5);
+  proche(plier(plis, 0, 10, r()).y, 10);
+  proche(plier(plis, 0, 30, r()).y, 10 + 20 * g, 1e-4);
+  proche(plier(plis, 0, 50, r()).y, 50 - 20 * (1 - g), 1e-4);
+  const fond = plier(plis, 0, 20, r()).dz;
+  for (const y of [11, 14, 17, 23, 26, 29]) assert.ok(plier(plis, 0, y, r()).dz > fond);
+  proche(plier(plis, 0, 30, r()).dz, 0, 1e-3);   // on ressort à plat
+  // sans angle vif : la direction du tissu varie doucement
+  let avant = plier(plis, 0, 10, r()).incl;
+  for (let y = 10.1; y <= 30; y += 0.1) { const i = plier(plis, 0, y, r()).incl; assert.ok(Math.abs(i - avant) < 0.15); avant = i; }
 }
 
 // Local en X : entier au centre, atténué à côté, nul au-delà de la demi-largeur.
 {
-  const plis = [{ ya: 10, yb: 30, xc: 0, w: 5, angle: 1.2 }];
+  const plis = [{ ya: 10, yb: 30, xc: 0, w: 5, angle: 1.8 }];
   proche(part(plis[0], 0), 1); proche(part(plis[0], 5), 0); proche(part(plis[0], 9), 0);
-  const centre = plier(plis, 0, 50, r()).y, cote = plier(plis, 2.5, 50, r()).y, loin = plier(plis, 8, 50, r()).y;
+  const centre = plier(plis, 0, 50, r()).y, cote = plier(plis, 3, 50, r()).y, loin = plier(plis, 8, 50, r()).y;
   assert.ok(centre < cote && cote < loin); proche(loin, 50);
 }
 
-// L'ordre du temps ne change jamais, sur aucune colonne.
+// Hors des plis, l'ordre du temps est intact sur chaque colonne, et l'inverse retrouve le Y droit.
 {
-  let plis = ajouter([], { ya: 10, yb: 30, xc: 0, w: 5, angle: 1.4 });
+  let plis = ajouter([], { ya: 10, yb: 30, xc: 0, w: 5, angle: 2.2 });
   plis = ajouter(plis, { ya: 60, yb: 200, xc: 2, w: 8, angle: 1.0 });
+  const dehors = y => !((y > 10 && y < 30) || (y > 60 && y < 200));
   for (const x of [-6, -2, 0, 1, 3, 7, 12]) {
     let avant = -Infinity;
-    for (let y = 0; y < 260; y += 0.5) { const o = plier(plis, x, y, r()).y; assert.ok(o >= avant - 1e-9); avant = o; }
+    for (let y = 0; y < 260; y += 0.5) if (dehors(y)) { const o = plier(plis, x, y, r()).y; assert.ok(o >= avant - 1e-9); avant = o; }
+    for (const y of [5, 45, 250]) proche(deplier(plis, x, plier(plis, x, y, r()).y), y, 1e-4);
   }
-  // et l'inverse retrouve le Y droit, hors du fond des plis
-  for (const x of [-3, 0, 2]) for (const y of [5, 12, 45, 70, 150, 250]) proche(deplier(plis, x, plier(plis, x, y, r()).y), y, 1e-4);
 }
 
 // Un nouveau pli remplace ceux qu'il chevauche.

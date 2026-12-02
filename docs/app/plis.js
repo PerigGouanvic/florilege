@@ -1,20 +1,59 @@
 // Le pli à la main : le tissu du temps se replie par le fond.
 //
 // À quoi ça sert : rapprocher deux moments éloignés sans rien cacher de ce qui
-// les sépare. Entre les deux lèvres, l'étoffe plonge en arrière en deux pans
-// (un pli en V, à longueur réelle) ; ce qui est plus ancien que le pli glisse
-// vers le présent d'autant que l'écart s'est refermé. L'ordre du temps ne
-// change jamais : sur chaque colonne, Y reste croissant avec l'ancienneté.
+// les sépare. Entre les deux lèvres, l'étoffe plonge en arrière en une boucle
+// arrondie, comme un vrai tissu et non comme du papier, à longueur réelle ;
+// ce qui est plus ancien que le pli glisse vers le présent d'autant que
+// l'écart s'est refermé. L'ordre du temps ne change jamais le long du tissu.
+//
+// La forme : le long de l'étoffe (abscisse u de 0 à 1 entre les lèvres), sa
+// direction tourne d'un angle φ(u) = −A · sin(2πu) : elle plonge, s'arrondit,
+// remonte et repart à plat, sans aucun angle vif. L'écart entre les lèvres
+// vaut alors J0(A) fois la longueur (fonction de Bessel) : à A ≈ 2,405 les
+// lèvres se touchent et la boucle a la forme d'une goutte.
 //
 // Le pli est local en X : entier au centre, il s'atténue sur les côtés et
 // disparaît au-delà de sa demi-largeur (continu : les domaines voisins sont
 // un peu pliés eux aussi).
 //
 // Un pli : { ya, yb, xc, w, angle }, en Y « droit » (avant tout pli, ya < yb,
-// ya du côté du présent), angle de 0 (à plat) à près de π/2 (lèvres jointes).
-// Les plis ne se chevauchent pas ; ils sont triés par ya croissant.
+// ya du côté du présent), angle = A, de 0 (à plat) à ANGLE_MAX (lèvres presque
+// jointes). Les plis ne se chevauchent pas ; ils sont triés par ya croissant.
 
-export const ANGLE_MAX = 1.54;   // environ 88° : les deux pans ne se confondent pas tout à fait
+export const ANGLE_MAX = 2.36;
+
+// Table de la forme, calculée une fois : pour chaque A et chaque u, la
+// position (Y, Z) sur la boucle, en part de la longueur.
+const NA = 96, NU = 128, FIN = 8;
+const TY = new Float32Array((NA + 1) * (NU + 1)), TZ = new Float32Array((NA + 1) * (NU + 1));
+for (let i = 0; i <= NA; i++) {
+  const A = ANGLE_MAX * i / NA;
+  let y = 0, z = 0;
+  const pas = 1 / (NU * FIN);
+  for (let k = 0; k < NU * FIN; k++) {
+    const um = (k + 0.5) * pas, phi = -A * Math.sin(2 * Math.PI * um);
+    y += Math.cos(phi) * pas; z += Math.sin(phi) * pas;
+    if ((k + 1) % FIN === 0) { const j = (k + 1) / FIN; TY[i * (NU + 1) + j] = y; TZ[i * (NU + 1) + j] = z; }
+  }
+}
+function lire(table, A, u) {
+  const fa = Math.min(NA, Math.max(0, A / ANGLE_MAX * NA)), fu = Math.min(NU, Math.max(0, u * NU));
+  const i = Math.min(NA - 1, Math.floor(fa)), j = Math.min(NU - 1, Math.floor(fu));
+  const da = fa - i, du = fu - j, r = NU + 1;
+  const a = table[i * r + j] * (1 - du) + table[i * r + j + 1] * du;
+  const b = table[(i + 1) * r + j] * (1 - du) + table[(i + 1) * r + j + 1] * du;
+  return a * (1 - da) + b * da;
+}
+// l'écart entre les lèvres, en part de la longueur, pour un angle A
+export const ecart = A => lire(TY, A, 1);
+// et l'inverse : l'angle qui donne cet écart
+export function angleDeLEcart(g) {
+  if (g >= 1) return 0;
+  if (g <= ecart(ANGLE_MAX)) return ANGLE_MAX;
+  let a = 0, b = ANGLE_MAX;
+  for (let k = 0; k < 40; k++) { const m = (a + b) / 2; if (ecart(m) > g) a = m; else b = m; }
+  return (a + b) / 2;
+}
 
 // part du pli à l'abscisse x : entière sur le tiers central de la largeur,
 // puis décroissante sans à-coup jusqu'à zéro à la demi-largeur
@@ -27,40 +66,38 @@ export function part(p, x) {
 }
 
 // Où se pose un point (x, y droit) une fois tout plié.
-// Renvoie { y, dz, incl } : Y affiché, recul en Z, inclinaison autour de X.
+// Renvoie { y, dz, incl } : Y affiché, recul en Z, inclinaison du tissu autour de X.
 const sortie = { y: 0, dz: 0, incl: 0 };
 export function plier(plis, x, y, res = sortie) {
   let retrait = 0;
   for (const p of plis) {
     if (y < p.ya) break;
-    const a = p.angle * part(p, x);
-    const L = p.yb - p.ya, c = Math.cos(a), s = Math.sin(a);
+    const A = p.angle * part(p, x), L = p.yb - p.ya;
     if (y <= p.yb) {
-      const u = y - p.ya;
-      res.y = p.ya - retrait + u * c;
-      if (u <= L / 2) { res.dz = -u * s; res.incl = -a; }   // premier pan : il plonge
-      else { res.dz = -(L - u) * s; res.incl = a; }        // second pan : il remonte
+      const u = (y - p.ya) / L;
+      res.y = p.ya - retrait + L * lire(TY, A, u);
+      res.dz = L * lire(TZ, A, u);
+      res.incl = -A * Math.sin(2 * Math.PI * u);
       return res;
     }
-    retrait += L * (1 - c);
+    retrait += L * (1 - ecart(A));
   }
   res.y = y - retrait; res.dz = 0; res.incl = 0;
   return res;
 }
 
-// Inverse sur le plan (dz ignoré) : le Y droit d'un point affiché à (x, y).
-// À x fixé, Y affiché croît avec Y droit : une dichotomie suffit.
+// Inverse sur le plan : le Y droit d'un point affiché à (x, y). Exact hors
+// des plis ; dans l'écart d'un pli, proportionnel le long de l'écart.
 export function deplier(plis, x, yAffiche) {
-  if (!plis.length) return yAffiche;
-  let a = yAffiche - 1, b = yAffiche + 1;
-  const r = { y: 0, dz: 0, incl: 0 };
-  while (plier(plis, x, a, r).y > yAffiche) a -= (b - a) * 2;
-  while (plier(plis, x, b, r).y < yAffiche) b += (b - a) * 2;
-  for (let k = 0; k < 64; k++) {
-    const m = (a + b) / 2;
-    if (plier(plis, x, m, r).y < yAffiche) a = m; else b = m;
+  let retrait = 0;
+  for (const p of plis) {
+    const A = p.angle * part(p, x), L = p.yb - p.ya, g = L * ecart(A);
+    const debut = p.ya - retrait;
+    if (yAffiche < debut) break;
+    if (yAffiche <= debut + g) return g > 1e-9 ? p.ya + (yAffiche - debut) / g * L : p.ya;
+    retrait += L - g;
   }
-  return (a + b) / 2;
+  return yAffiche + retrait;
 }
 
 // Ajoute un pli, en retirant ceux qu'il chevauche ; garde l'ordre.
@@ -69,9 +106,4 @@ export function ajouter(plis, p) {
   reste.push(p);
   reste.sort((u, v) => u.ya - v.ya);
   return reste;
-}
-
-// Le pli dont les lèvres sont toutes deux entre ya et yb (pour le reprendre).
-export function plisEntre(plis, ya, yb) {
-  return plis.filter(q => q.ya >= ya && q.yb <= yb);
 }

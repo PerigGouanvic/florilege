@@ -21,7 +21,7 @@ import { reprendreExport, reprendre } from './garde-export.js?v=11';
 import { infos, dessiner, THEMES, hacher } from './vignettes.js?v=11';
 import * as photos from './photos.js?v=12';
 import * as flora from './flora.js?v=2';
-import { plier as plierPoint, deplier, ajouter, ANGLE_MAX } from './plis.js?v=2';
+import { plier as plierPoint, deplier, ajouter, ecart, angleDeLEcart, ANGLE_MAX } from './plis.js?v=3';
 
 // ─── Réglages ────────────────────────────────────────────────────────────
 const params = new URLSearchParams(location.search);
@@ -1203,7 +1203,7 @@ function dessinerReperes(yBas, yHaut, pxu) {
     const ys = [y0, y1];
     if (plisY.length) {
       for (let k = 1; k < 40; k++) ys.push(y0 + (y1 - y0) * k / 40);
-      for (const q of plisY) for (let k = 0; k <= 16; k++) { const y = q.ya + (q.yb - q.ya) * k / 16; if (y > y0 && y < y1) ys.push(y); }
+      for (const q of plisY) for (let k = 0; k <= 48; k++) { const y = q.ya + (q.yb - q.ya) * k / 48; if (y > y0 && y < y1) ys.push(y); }
       ys.sort((u, v) => u - v);
     }
     let a = pt(x, ys[0]);
@@ -1481,7 +1481,7 @@ function commencerPli() {
     pli = { ta: tDe(y1), tb: tDe(y2), xc, w: Math.max(demiLargeur, 2 * L), angle: 0 };
     plisMain = ajouter(plisEnY(), { ya: y1, yb: y2, xc, w: pli.w, angle: 0, p: pli }).map(z => z.p);
   }
-  pliEnCours = { pli, c0: Math.cos(pli.angle), d0: Math.abs(p.y - q.y) };
+  pliEnCours = { pli, g0: ecart(pli.angle), d0: Math.abs(p.y - q.y) };
   deux = { mode: 'plier', m: 0, l: 0 };
   if (navigator.vibrate) navigator.vibrate([20, 40, 20]);
   elConsigne.textContent = repris ? 'Écarte les doigts pour déplier, rapproche-les pour plier davantage.' : 'Rapproche les doigts : le temps se plie entre eux.';
@@ -1490,8 +1490,8 @@ function commencerPli() {
 function suivrePli() {
   const [p, q] = [...doigts.values()];
   const d1 = Math.abs(p.y - q.y);
-  const c = Math.min(1, Math.max(Math.cos(ANGLE_MAX), pliEnCours.c0 * d1 / pliEnCours.d0));
-  pliEnCours.pli.angle = Math.acos(c);
+  // l'écart entre les lèvres suit celui des doigts
+  pliEnCours.pli.angle = angleDeLEcart(Math.min(1, pliEnCours.g0 * d1 / pliEnCours.d0));
   plierTout();
   remplirPositions();
   derniereVue = '';
@@ -2444,6 +2444,7 @@ window.__essai = {
   ordreIntact: () => { const parX = new Map(); for (const s of S) { if (!parX.has(s.x)) parX.set(s.x, []); parX.get(s.x).push(s); }
     for (const l of parX.values()) { l.sort((a, b) => b.t - a.t); for (let k = 1; k < l.length; k++) if (l[k].y < l[k - 1].y - 1e-6) return false; } return true; },
   vue: () => ({ ...vue }), tVue: () => tDe(vue.y), garderCamera,
+  regarder: (incl, tour = 0) => { vue.incl = incl; vue.tour = tour; placerCamera(); derniereVue = ''; },
   spica: i => { const s = S[i]; return { t: s.t, x: s.x, y: s.y, yDroit: s.yDroit, z: s.z, incl: s.incl }; },
   procheDe: t => { let m = 0, e = Infinity; for (let i = 0; i < N; i++) { const d = Math.abs(S[i].t - t); if (d < e) { e = d; m = i; } } return m; },
 };
