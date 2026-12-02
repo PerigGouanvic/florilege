@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Icône de Florilège : le visage de Flora (la Flora de Stabies), comme sa pastille -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/flora_fond" />
+    <foreground android:drawable="@mipmap/ic_flora_avant" />
+</adaptive-icon>

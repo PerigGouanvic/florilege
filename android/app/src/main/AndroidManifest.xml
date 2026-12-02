@@ -5,6 +5,8 @@
 
     <application
         android:label="Florilège"
+        android:icon="@mipmap/ic_flora"
+        android:roundIcon="@mipmap/ic_flora"
         android:theme="@android:style/Theme.Material.NoActionBar">
 
         <activity
