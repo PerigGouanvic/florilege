@@ -66,4 +66,14 @@ for (const g of [0.9, 0.5, 0.1]) proche(ecart(angleDeLEcart(g)), g, 1e-4);
   assert.deepEqual(plis.map(p => p.ya), [25]);
 }
 
+// Deux plis du même intervalle, à des endroits éloignés : ils coexistent, chacun chez soi.
+{
+  let plis = ajouter([], { ya: 10, yb: 30, xc: 0, w: 5, angle: 2 });
+  plis = ajouter(plis, { ya: 15, yb: 40, xc: 20, w: 5, angle: 2 });
+  assert.equal(plis.length, 2);
+  proche(plier(plis, 0, 50, r()).y, 50 - 20 * (1 - ecart(2)), 1e-4);
+  proche(plier(plis, 20, 50, r()).y, 50 - 25 * (1 - ecart(2)), 1e-4);
+  proche(plier(plis, 10, 50, r()).y, 50);
+}
+
 console.log('plis : tout passe');

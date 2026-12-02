@@ -73,6 +73,7 @@ export function plier(plis, x, y, res = sortie) {
   for (const p of plis) {
     if (y < p.ya) break;
     const A = p.angle * part(p, x), L = p.yb - p.ya;
+    if (A < 1e-4) continue;   // hors de sa portée, un pli n'existe pas (d'autres peuvent agir ici)
     if (y <= p.yb) {
       const u = (y - p.ya) / L;
       res.y = p.ya - retrait + L * lire(TY, A, u);
@@ -92,6 +93,7 @@ export function deplier(plis, x, yAffiche) {
   let retrait = 0;
   for (const p of plis) {
     const A = p.angle * part(p, x), L = p.yb - p.ya, g = L * ecart(A);
+    if (A < 1e-4) continue;
     const debut = p.ya - retrait;
     if (yAffiche < debut) break;
     if (yAffiche <= debut + g) return g > 1e-9 ? p.ya + (yAffiche - debut) / g * L : p.ya;
@@ -100,9 +102,11 @@ export function deplier(plis, x, yAffiche) {
   return yAffiche + retrait;
 }
 
-// Ajoute un pli, en retirant ceux qu'il chevauche ; garde l'ordre.
+// Ajoute un pli, en retirant ceux qu'il chevauche (même intervalle, portées
+// qui se recouvrent) ; deux plis du même intervalle à des endroits éloignés
+// coexistent. Garde l'ordre.
 export function ajouter(plis, p) {
-  const reste = plis.filter(q => q.yb <= p.ya || q.ya >= p.yb);
+  const reste = plis.filter(q => q.yb <= p.ya || q.ya >= p.yb || Math.abs(q.xc - p.xc) >= Math.max(q.w, p.w));
   reste.push(p);
   reste.sort((u, v) => u.ya - v.ya);
   return reste;

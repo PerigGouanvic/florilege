@@ -21,7 +21,7 @@ import { reprendreExport, reprendre } from './garde-export.js?v=11';
 import { infos, dessiner, THEMES, hacher } from './vignettes.js?v=11';
 import * as photos from './photos.js?v=12';
 import * as flora from './flora.js?v=2';
-import { plier as plierPoint, deplier, ajouter, ecart, angleDeLEcart, ANGLE_MAX } from './plis.js?v=3';
+import { plier as plierPoint, deplier, ajouter, ecart, angleDeLEcart, part, ANGLE_MAX } from './plis.js?v=4';
 
 // ─── Réglages ────────────────────────────────────────────────────────────
 const params = new URLSearchParams(location.search);
@@ -1508,6 +1508,7 @@ function commencerPli() {
   // un pli déjà là entre les doigts : on le reprend (l'écarter le déplie)
   let repris = null, recouvre = 0;
   for (const z of liste) {
+    if (part(z, centre) < 0.3) continue;   // un pli d'ailleurs, qui n'agit pas ici
     const r = Math.min(l2, z.yb) - Math.max(l1, z.ya);
     if (r > recouvre) { recouvre = r; repris = z.p; }
   }
@@ -1521,7 +1522,10 @@ function commencerPli() {
     remplacerPlis(axe, ajouter(liste, { ya: l1, yb: l2, xc: centre, w: demi, angle: 0, p: pli }));
   }
   const ecartDoigts = () => axe === 'y' ? Math.abs(p.y - q.y) : Math.abs(p.x - q.x);
-  pliEnCours = { pli, g0: ecart(pli.angle), d0: ecartDoigts(), ecartDoigts };
+  // la lèvre du présent (en Y) ou de gauche (en X) reste sous son doigt : le
+  // doigt le plus bas, ou le plus à gauche
+  const doigtLevre = () => axe === 'y' ? (p.y > q.y ? p : q) : (p.x < q.x ? p : q);
+  pliEnCours = { pli, axe, g0: ecart(pli.angle), d0: ecartDoigts(), ecartDoigts, doigtLevre };
   deux = { mode: 'plier', m: 0, l: 0 };
   if (navigator.vibrate) navigator.vibrate([20, 40, 20]);
   elConsigne.textContent = repris ? 'Écarte les doigts pour déplier, rapproche-les pour plier davantage.'
@@ -1533,6 +1537,16 @@ function suivrePli() {
   // l'écart entre les lèvres suit celui des doigts
   pliEnCours.pli.angle = angleDeLEcart(Math.min(1, pliEnCours.g0 * d1 / pliEnCours.d0));
   plierTout();
+  // les deux lèvres suivent les doigts : la lèvre fixe dans le tissu est
+  // ramenée sous son doigt en déplaçant la vue ; l'autre suit par l'écart
+  const pl = pliEnCours.pli, o = { y: 0, dz: 0, incl: 0 }, f = pliEnCours.doigtLevre();
+  placerCamera();
+  const P = pointDuPlan(f.x, f.y);
+  if (P) {
+    if (pliEnCours.axe === 'y') { const yd = yDe(pl.ta); vue.y += plierPoint(plisEnY(), pl.xc, yd, o).y - P.y; }
+    else { const yd = yDe(pl.tc); vue.x += plierPoint(plisEnX(), yd, pl.xa, o).y - P.x / ex; }
+    placerCamera();
+  }
   remplirPositions();
   derniereVue = '';
 }
@@ -2484,6 +2498,12 @@ window.__essai = {
   ordreIntact: () => { const parX = new Map(); for (const s of S) { if (!parX.has(s.x)) parX.set(s.x, []); parX.get(s.x).push(s); }
     for (const l of parX.values()) { l.sort((a, b) => b.t - a.t); for (let k = 1; k < l.length; k++) if (l[k].y < l[k - 1].y - 1e-6) return false; } return true; },
   vue: () => ({ ...vue }), tVue: () => tDe(vue.y), garderCamera,
+  levres: () => plisMain.map(p => {   // où sont les lèvres à l'écran (pixels CSS)
+    const o = { y: 0, dz: 0, incl: 0 };
+    if (p.axe === 'x') { const yd = yDe(p.tc), y = plierPoint(plisEnY(), p.xa, yd, o).y;
+      return [p.xa, p.xb].map(x => versEcran(plierPoint(plisEnX(), yd, x, o).y, y, 0).x); }
+    return [p.ta, p.tb].map(t => versEcran(p.xc, plierPoint(plisEnY(), p.xc, yDe(t), o).y, 0).y);
+  }),
   regarder: (incl, tour = 0) => { vue.incl = incl; vue.tour = tour; placerCamera(); derniereVue = ''; },
   spica: i => { const s = S[i]; return { t: s.t, x: s.x, y: s.y, yDroit: s.yDroit, z: s.z, incl: s.incl }; },
   procheDe: t => { let m = 0, e = Infinity; for (let i = 0; i < N; i++) { const d = Math.abs(S[i].t - t); if (d < e) { e = d; m = i; } } return m; },
