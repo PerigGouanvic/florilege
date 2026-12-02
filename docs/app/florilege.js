@@ -104,7 +104,7 @@ const prefVue = (() => { try { return JSON.parse(localStorage.getItem(CLE_VUE)) 
 let debout = !!prefVue.debout;
 const versOeil = new THREE.Vector3();
 function garderPrefVue() {
-  try { localStorage.setItem(CLE_VUE, JSON.stringify({ incl: vue.incl, debout })); } catch (_) {}
+  try { localStorage.setItem(CLE_VUE, JSON.stringify({ incl: vue.incl, debout, largeurX })); } catch (_) {}
 }
 let origine = 0;                                  // origine flottante en Y (précision des grands nombres)
 // Écartement de X : désactivé (30 nov.). Il élargissait X avec la distance pour
@@ -112,6 +112,9 @@ let origine = 0;                                  // origine flottante en Y (pr�
 // proportionnalité de l'espace et rendait la profondeur illisible. L'espace
 // est désormais proportionnel : ex reste à 1.
 let ex = 1;
+// La largeur de tout l'espace en X, réglée par la personne (Flora → Voir) :
+// seuls les écarts entre colonnes grandissent, pas les images.
+let largeurX = Math.min(8, Math.max(1, +prefVue.largeurX || 1));
 const distLargeur = () => (X_DROITE - X_GAUCHE + 8) / camera.aspect / (2 * TAN);
 
 // ─── Le temps ────────────────────────────────────────────────────────────
@@ -1316,7 +1319,7 @@ function dessinerReperes(yBas, yHaut, pxu) {
 function placerCamera() {
   const a = vue.incl;
   camera.aspect = innerWidth / innerHeight;
-  ex = 1;   // écartement désactivé : l'espace reste proportionnel
+  ex = largeurX;   // la largeur choisie (1 : l'espace proportionnel)
   if (maille) maille.material.uniforms.uEcart.value = ex;
   // tour : la caméra tourne autour du point regardé ; à un demi-tour, on voit
   // l'espace de derrière, le verso de chaque élément
@@ -2124,6 +2127,16 @@ const boutons = {
   detail: document.getElementById('detail'), jeu: document.getElementById('jeu'), cote: document.getElementById('cote'),
   deplier: document.getElementById('deplier'),
 };
+{
+  const curseur = document.getElementById('largeurX'), val = document.getElementById('largeurXval');
+  curseur.value = largeurX; val.textContent = '×' + largeurX.toFixed(1);
+  curseur.addEventListener('input', () => {
+    largeurX = +curseur.value; val.textContent = '×' + largeurX.toFixed(1);
+    placerCamera(); derniereVue = '';
+    for (const nt of nettes) { nt.i = -1; nt.maille.visible = false; }
+  });
+  curseur.addEventListener('change', garderPrefVue);
+}
 boutons.deplier.addEventListener('click', () => {
   if (!plisMain.length) { montrerMessage('Aucun pli. Pour plier : deux doigts posés ensemble sur deux moments, attendre la vibration, puis les rapprocher.', 6000); return; }
   plisMain = []; garderPlis();
