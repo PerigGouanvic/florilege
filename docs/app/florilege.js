@@ -1126,7 +1126,7 @@ function placerPage(r) {   // r : rectangle à l'écran, en pixels CSS
 }
 
 // ─── Lignes du temps et repères ──────────────────────────────────────────
-const MAX_SEG = 3000;
+const MAX_SEG = 16000;
 const geoLignes = new THREE.BufferGeometry();
 geoLignes.setAttribute('position', new THREE.BufferAttribute(new Float32Array(MAX_SEG * 6), 3));
 geoLignes.setAttribute('color', new THREE.BufferAttribute(new Float32Array(MAX_SEG * 6), 3));
@@ -1173,42 +1173,68 @@ function versEcran(x, y, z) {
   return { x: (projete.x + 1) / 2 * innerWidth, y: (1 - projete.y) / 2 * innerHeight, devant: projete.z < 1 };
 }
 
+// La grille suit le tissu : chaque ligne d'heure et chaque colonne est tracée
+// point par point à travers les plis (plis.js), si bien qu'on voit la
+// courbure de l'espace-temps là où on a plié. Comme l'échelle, elle n'apparaît
+// que pendant qu'on bouge, puis s'efface.
+const Z_GRILLE = -6, PAS_X_GRILLE = 48;
+const surTissu = { y: 0, dz: 0, incl: 0 };
 function dessinerReperes(yBas, yHaut, pxu) {
   const pos = geoLignes.attributes.position.array, col = geoLignes.attributes.color.array;
   let n = 0;
-  const seg = (y, c, x0 = X_GAUCHE * ex, x1 = X_DROITE * ex) => {
+  const plisY = plisEnY();
+  const segment = (xa, ya, za, xb, yb, zb, c) => {
     if (n >= MAX_SEG) return;
-    const k = n * 6, yy = y - origine;
-    pos[k] = x0; pos[k + 1] = yy; pos[k + 2] = -6; pos[k + 3] = x1; pos[k + 4] = yy; pos[k + 5] = -6;
+    const k = n * 6;
+    pos[k] = xa; pos[k + 1] = ya - origine; pos[k + 2] = za; pos[k + 3] = xb; pos[k + 4] = yb - origine; pos[k + 5] = zb;
     col[k] = col[k + 3] = c[0]; col[k + 1] = col[k + 4] = c[1]; col[k + 2] = col[k + 5] = c[2];
     n++;
   };
+  // un point du tissu (x, Y droit), une fois plié
+  const pt = (x, yd) => { plierPoint(plisY, x, yd, surTissu); return [x * ex, surTissu.y, Z_GRILLE + surTissu.dz]; };
+  // une ligne d'heure : droite sans pli, suivie point par point s'il y en a
+  const seg = (yd, c, x0 = X_GAUCHE, x1 = X_DROITE) => {
+    const pas = plisY.length ? PAS_X_GRILLE : 1;
+    let a = pt(x0, yd);
+    for (let k = 1; k <= pas; k++) { const b = pt(x0 + (x1 - x0) * k / pas, yd); segment(...a, ...b, c); a = b; }
+  };
+  // une colonne : de Y droit y0 à y1, plus serrée autour des plis
+  const colonne = (x, y0, y1, c) => {
+    const ys = [y0, y1];
+    if (plisY.length) {
+      for (let k = 1; k < 40; k++) ys.push(y0 + (y1 - y0) * k / 40);
+      for (const q of plisY) for (let k = 0; k <= 16; k++) { const y = q.ya + (q.yb - q.ya) * k / 16; if (y > y0 && y < y1) ys.push(y); }
+      ys.sort((u, v) => u - v);
+    }
+    let a = pt(x, ys[0]);
+    for (let k = 1; k < ys.length; k++) { const b = pt(x, ys[k]); segment(...a, ...b, c); a = b; }
+  };
   const html = [];
-  const etiquette = (y, texte, cls) => {
-    const e = versEcran(X_GAUCHE * ex, y, -6);
+  const etiquette = (yd, texte, cls, x = X_GAUCHE) => {
+    const [xx, yy, zz] = pt(x, yd);
+    const e = versEcran(xx, yy, zz);
     if (!e.devant || e.y < 20 || e.y > innerHeight + 10) return false;
     const gauche = cls === 'pli' ? '' : `left:${Math.max(6, e.x + 4).toFixed(1)}px`;
     html.push(`<div class="repere ${cls}" style="top:${e.y.toFixed(1)}px;${gauche}">${texte}</div>`);
     return e.y;
   };
+  // ce que l'écran montre, en Y droit (avant les plis)
+  const xs3 = [X_GAUCHE, vue.x, X_DROITE];
+  const ydBas = Math.min(...xs3.map(x => deplier(plisY, x, yBas))), ydHaut = Math.max(...xs3.map(x => deplier(plisY, x, yHaut)));
   // la ligne du présent et l'axe du temps
-  seg(0, [1, 0.84, 0.47], (X_GAUCHE - 4) * ex, (X_DROITE + 4) * ex);
+  seg(0, [1, 0.84, 0.47], X_GAUCHE - 4, X_DROITE + 4);
   // l'axe du temps continue au-delà de la plus ancienne spica : le passé
   // existe même là où rien n'a encore été importé
-  const yPasse = N ? Math.max(yDe(S[ordreY[N - 1]].t), 10) : 10;
-  if (n < MAX_SEG) {
-    const k = n * 6, yAxe = Math.max(yPasse, Math.min(yHaut, yDe(tMaintenant - 150 * 365.25 * 86400e3)));
-    pos[k] = X_GAUCHE * ex; pos[k + 1] = -origine; pos[k + 2] = -6; pos[k + 3] = X_GAUCHE * ex; pos[k + 4] = yAxe - origine; pos[k + 5] = -6;
-    for (let j = 0; j < 6; j += 3) { col[k + j] = 0.5; col[k + j + 1] = 0.52; col[k + j + 2] = 0.6; }
-    n++;
-  }
+  const tPasse = N ? tsTries[0] : tMaintenant;
+  const yPasse = N ? Math.max(yDe(tPasse), 10) : 10;
+  colonne(X_GAUCHE, 0, Math.max(yPasse, Math.min(ydHaut, yDe(tMaintenant - 150 * 365.25 * 86400e3))), [0.5, 0.52, 0.6]);
   etiquette(0, 'maintenant', 'present');
   if (N) {
     seg(yPasse, [0.36, 0.6, 1]);
-    etiquette(yPasse, `la plus ancienne : ${dateCourte.format(S[ordreY[N - 1]].t)}`, 'pli');
+    etiquette(yPasse, `la plus ancienne : ${dateCourte.format(tPasse)}`, 'pli');
   }
   // les repères de temps, au pas qui laisse de la place aux étiquettes
-  const tHaut = Math.max(tDe(yHaut), tMaintenant - 150 * 365.25 * 86400e3), tBas = tDe(Math.max(yBas, -200));
+  const tHaut = Math.max(tDe(ydHaut), tMaintenant - 150 * 365.25 * 86400e3), tBas = tDe(Math.max(ydBas, -200));
   // le pas des repères suit l'échelle réellement affichée au milieu de l'écran
   // (en temps plissé ou au rythme, une heure n'a pas partout la même hauteur)
   const demiPas = 60 / pxu;
@@ -1218,21 +1244,36 @@ function dessinerReperes(yBas, yHaut, pxu) {
   while (d.getTime() <= tBas && compte < 400) {
     const y = yDe(d.getTime());
     seg(y, [0.32, 0.34, 0.42]);
-    const e = versEcran(X_GAUCHE * ex, y, -6);
+    const [xx, yy, zz] = pt(X_GAUCHE, y), e = versEcran(xx, yy, zz);
     if (e.y - dernierY > 28) { if (etiquette(y, libelle(d, p), '') !== false) dernierY = e.y; }
     d = suivant(d, p); compte++;
   }
-  // les plis
+  // les colonnes, à un pas rond de couloirs, sur la largeur visible
+  if (plisY.length || pliEnCours) {
+    const PAS = L * 1.12, demi = vue.dist * TAN * camera.aspect * 1.3;
+    let pasX = PAS;
+    for (const m of [1, 2, 5, 10, 20, 50, 100, 200, 500]) { pasX = m * PAS; if (2 * demi / pasX <= 14) break; }
+    const x0 = Math.max(X_GAUCHE, vue.x - demi), x1 = Math.min(X_DROITE, vue.x + demi);
+    for (let x = Math.ceil(x0 / pasX) * pasX; x <= x1; x += pasX) colonne(x, Math.max(0, ydBas), ydHaut, [0.26, 0.3, 0.4]);
+  }
+  // les plis à la main : ce qu'ils escamotent
+  for (const q of plisY) {
+    if (q.yb < ydBas || q.ya > ydHaut || q.angle < 0.06) continue;
+    const jours = (q.p.ta - q.p.tb) / 86400e3;
+    const duree = jours >= 2 ? `${Math.round(jours).toLocaleString('fr-CA')} jours` : `${Math.round(jours * 24)} h`;
+    etiquette(q.ya, `pli : ${duree}`, 'pli', q.xc);
+  }
+  // les plis du temps plissé
   if (plisse) {
     let dernierPli = -1e9;
     for (const pl of plis) {
       if (pl.b < tHaut || pl.a > tBas) continue;
       const y = yDe((pl.a + pl.b) / 2);
       seg(y, [0.36, 0.6, 1]);
-      const jours = Math.round((pl.b - pl.a) / 86400e3);
-      const e = versEcran(X_GAUCHE * ex, y, -6);
+      const joursP = Math.round((pl.b - pl.a) / 86400e3);
+      const [xx, yy, zz] = pt(X_GAUCHE, y), e = versEcran(xx, yy, zz);
       if (Math.abs(e.y - dernierPli) < 16) continue;
-      if (etiquette(y, `pli : ${jours.toLocaleString('fr-CA')} jours`, 'pli') !== false) dernierPli = e.y;
+      if (etiquette(y, `pli : ${joursP.toLocaleString('fr-CA')} jours`, 'pli') !== false) dernierPli = e.y;
     }
   }
   geoLignes.setDrawRange(0, n * 2);
