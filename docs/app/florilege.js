@@ -21,6 +21,7 @@ import { reprendreExport, reprendre } from './garde-export.js?v=11';
 import { infos, dessiner, THEMES, hacher } from './vignettes.js?v=11';
 import * as photos from './photos.js?v=12';
 import * as flora from './flora.js?v=2';
+import * as espace from './flora-espace.js?v=1';
 
 // ─── Réglages ────────────────────────────────────────────────────────────
 const params = new URLSearchParams(location.search);
@@ -329,6 +330,7 @@ const sourceDe = () => S.some(x => x.reelle) ? 'export' : S.some(x => x.photo) ?
 let occupation = [];   // pour chaque spica posée, combien de couloirs étaient déjà pris à son moment
 
 function poser() {
+  espace.oublier();   // un rassemblement en cours rentre d'abord à la maison
   const PAS = L * 1.12, ESPACE = H * 1.06;
   const K = Math.min(COULOIRS, largeurs[sourceDe()] || COULOIRS);
   const lo = MILIEU - Math.floor(K / 2), hi = lo + K - 1;
@@ -362,6 +364,7 @@ function poser() {
     if (s.x < xMin) xMin = s.x; if (s.x > xMax) xMax = s.x;
   }
   X_GAUCHE = Math.min(-8, xMin - 2); X_DROITE = Math.max(8, xMax + 2);
+  espace.placerFleurs(S, { H, echelleDe, AVANCE });   // les fleurs de Flora, au-dessus de leur voisine
   ordreY = S.map((_, i) => i).sort((a, b) => S[a].y - S[b].y);
   ys = new Float64Array(N);
   for (let k = 0; k < N; k++) ys[k] = S[ordreY[k]].y;
@@ -423,7 +426,9 @@ function appliquerProfondeurs() {
 }
 
 function reposer() {   // après le plissement : seul Y change, X et Z restent
+  espace.oublier();
   for (const s of S) s.y = yDe(s.t);
+  espace.placerFleurs(S, { H, echelleDe, AVANCE });
   ordreY.sort((a, b) => S[a].y - S[b].y);
   for (let k = 0; k < N; k++) ys[k] = S[ordreY[k]].y;
   remplirPositions();
@@ -1486,8 +1491,9 @@ function plusProche(px, py, rayonPx) {
     if (d < d2) { d2 = d; meilleur = i; }
   };
   for (const i of importantes) essayer(i);
+  for (const s of espace.deplacees()) essayer(s.i);
   const k1 = Math.min(chercher(p.y + marge), chercher(p.y - marge) + 4000);
-  for (let k = chercher(p.y - marge); k < k1; k++) essayer(ordreY[k]);
+  for (let k = chercher(p.y - marge); k < k1; k++) if (!S[ordreY[k]].ailleurs) essayer(ordreY[k]);
   return meilleur;
 }
 
@@ -1540,11 +1546,12 @@ function balayer(maintenant) {
     r.x = sx - lpx / 2; r.y = sy - hpx / 2; r.w = lpx; r.h = hpx;
     n++;
   };
-  for (const i of importantes) examiner(i);
+  for (const i of importantes) if (!S[i].ailleurs) examiner(i);
+  for (const s of espace.deplacees()) examiner(s.i);   // rassemblées par Flora : hors de leur moment
   // la plus petite spica qu'on prendra la peine de peindre d'après son image
   if (!(H * pxu * 3 < 1.2 && vue.incl < 0.01)) {
     const k0 = chercher(yBas), k1 = chercher(yHaut);
-    for (let k = k0; k < k1; k++) { const i = ordreY[k]; if (!(S[i].prof > 0)) examiner(i); }
+    for (let k = k0; k < k1; k++) { const i = ordreY[k]; if (!(S[i].prof > 0) && !S[i].ailleurs) examiner(i); }
   } else mesures.enEcran += compterEntre(yBas, yHaut);
   visibles.n = n;
 }
@@ -1649,7 +1656,9 @@ function servirPage(maintenant) {
   if (pageI >= 0 && elPage.classList.contains('retourne') && document.activeElement?.closest?.('#page .verso')) return;
   let meilleur = -1, r = null;
   if (vue.incl < 0.01 && !vol) {
+    const rassemblement = espace.rassemblees() > 0;   // devant, seules les rassemblées ont une page
     for (let k = 0; k < visibles.n; k++) {
+      if (rassemblement && !S[visibles.i[k]].ailleurs) continue;
       const q = visibles.rects[k];
       const ecart = Math.hypot(q.x + q.w / 2 - innerWidth / 2, q.y + q.h / 2 - innerHeight / 2);
       if (q.h > innerHeight * 0.5 && q.h < innerHeight * 1.25 && (!r || ecart < r.ecart)) { r = q; r.ecart = ecart; meilleur = visibles.i[k]; }
@@ -1774,6 +1783,7 @@ function boucle(maintenant) {
   }
   if (N && Math.abs(vue.y - origine) > 2e4) remplirPositions();
   placerCamera();
+  espace.image(maintenant);
 
   const secondes = maintenant / 1000;
   if (N && deDos() !== coteDos) changerCote();
@@ -2251,6 +2261,43 @@ document.getElementById('recharger').addEventListener('click', () => {
 const piedFlora = !captures.dansLAppli ? `page ${datePage || '?'}`
   : `page ${datePage || '?'} · appli ${dateVersion(captures.versionAppli()) || "d'avant le 1er déc. 13 h 30"}`;
 flora.initFlora({ appuiLong: () => montrerMesures(), pied: piedFlora });
+
+// ─── Flora dans l'espace (flora-espace.js) ───────────────────────────────
+// Ce que la carte prête à Flora : la scène du contrat se construit là-bas.
+function decrireSpica(s, complet = false) {
+  const mv = machineDe(s);
+  const type = s.ecrit ? (s.flora ? 'fleur' : s.partage ? 'partage' : 'ecrit') : s.photo ? 'photo' : s.tiktok ? 'tiktok' : 'element';
+  const court = t => String(t || '').replace(/\s+/g, ' ').trim().slice(0, 140);
+  const titre = s.ecrit ? court(s.texte.split('\n')[0]) : s.photo ? (s.nom || '')
+    : court(mv && (mv.resume || mv.description)) || [signeDe(s), s.inf.theme && s.inf.theme.nom].filter(Boolean).join(' ');
+  const d = { id: s.lien, type, t: s.t, titre, verso: versoDe(s.lien) || (mv && mv.resume) || '' };
+  if (complet) d.texte = s.ecrit ? s.texte : mv ? [mv.description, mv.texte].filter(Boolean).join('\n\n') : '';
+  return d;
+}
+let origineEcrite = NaN;
+function ecrireIndices(liste) {   // places affichées de quelques spicae vers la carte graphique
+  if (!liste.length || !aPos) return;
+  if (origine !== origineEcrite || liste.length > N / 4) { remplirPositions(); origineEcrite = origine; return; }   // l'origine a bougé : tout
+  liste.sort((a, b) => a - b);
+  aPos.clearUpdateRanges(); aEchelle.clearUpdateRanges();
+  let debut = liste[0], prec = liste[0];
+  const fermer = () => { aPos.addUpdateRange(debut * 3, (prec - debut + 1) * 3); aEchelle.addUpdateRange(debut, prec - debut + 1); };
+  for (const i of liste) {
+    const s = S[i];
+    aPos.array[i * 3] = s.x; aPos.array[i * 3 + 1] = s.y - origine; aPos.array[i * 3 + 2] = s.z;
+    aEchelle.array[i] = s.echelle;
+    if (i > prec + 1) { fermer(); debut = i; }
+    prec = i;
+  }
+  fermer();
+  aPos.needsUpdate = true; aEchelle.needsUpdate = true;
+}
+espace.brancher({
+  S: () => S, N: () => N, vue, visibles, TAN, L, H,
+  decrire: decrireSpica, chercherMots, rectEcran, versEcran, pointDuPlan, sousLeDoigt, tDe, yDe,
+  volerVers, cadrerSpica, cadrerPeriode, ajouterEcrits, ecrire: ecrireIndices,
+  rafraichir: () => { derniereVue = ''; },
+});
 
 // pour les essais automatiques : aller à une spica, changer son importance
 window.__essai = {
