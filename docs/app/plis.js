@@ -7,10 +7,13 @@
 // l'écart s'est refermé. L'ordre du temps ne change jamais le long du tissu.
 //
 // La forme : le long de l'étoffe (abscisse u de 0 à 1 entre les lèvres), sa
-// direction tourne d'un angle φ(u) = −A · sin(2πu) : elle plonge, s'arrondit,
-// remonte et repart à plat, sans aucun angle vif. L'écart entre les lèvres
-// vaut alors J0(A) fois la longueur (fonction de Bessel) : à A ≈ 2,405 les
-// lèvres se touchent et la boucle a la forme d'une goutte.
+// direction tourne d'un angle φ(u) = −A · s(u), où s est une onde adoucie
+// (tanh(k·sin 2πu) / tanh k) : le tissu plonge, tourne en arrondi au fond,
+// remonte et repart à plat. Un seul pli, en épingle à cheveux : |φ| ne
+// dépasse jamais un quart de tour, si bien que le tissu ne revient jamais
+// sur lui-même (une première forme, en goutte, faisait des zigzags illisibles).
+// La fermeture f va de 0 (à plat) à 1 : d'abord A monte jusqu'à π/2, puis
+// les tournants se resserrent (k grandit) et les lèvres se rapprochent.
 //
 // Le pli est local en X : entier au centre, il s'atténue sur les côtés et
 // disparaît au-delà de sa demi-largeur (continu : les domaines voisins sont
@@ -24,18 +27,20 @@
 // ya du côté du présent), angle = A, de 0 (à plat) à ANGLE_MAX (lèvres presque
 // jointes). Les plis ne se chevauchent pas ; ils sont triés par ya croissant.
 
-export const ANGLE_MAX = 2.36;
+export const ANGLE_MAX = 1;   // la fermeture maximale (le champ « angle » d'un pli est sa fermeture)
+const formeDe = f => f <= 0.5 ? { A: Math.PI / 2 * f * 2, k: 3 } : { A: Math.PI / 2, k: 3 + (f - 0.5) * 2 * 9 };
+const onde = (k, u) => Math.tanh(k * Math.sin(2 * Math.PI * u)) / Math.tanh(k);
 
 // Table de la forme, calculée une fois : pour chaque A et chaque u, la
 // position (Y, Z) sur la boucle, en part de la longueur.
 const NA = 96, NU = 128, FIN = 8;
 const TY = new Float32Array((NA + 1) * (NU + 1)), TZ = new Float32Array((NA + 1) * (NU + 1));
 for (let i = 0; i <= NA; i++) {
-  const A = ANGLE_MAX * i / NA;
+  const { A, k: kf } = formeDe(ANGLE_MAX * i / NA);
   let y = 0, z = 0;
   const pas = 1 / (NU * FIN);
   for (let k = 0; k < NU * FIN; k++) {
-    const um = (k + 0.5) * pas, phi = -A * Math.sin(2 * Math.PI * um);
+    const um = (k + 0.5) * pas, phi = -A * onde(kf, um);
     y += Math.cos(phi) * pas; z += Math.sin(phi) * pas;
     if ((k + 1) % FIN === 0) { const j = (k + 1) / FIN; TY[i * (NU + 1) + j] = y; TZ[i * (NU + 1) + j] = z; }
   }
@@ -87,7 +92,8 @@ export function plier(plis, x, y, res = sortie) {
       const u = (y - p.ya) / L;
       res.y = p.ya - retrait + L * lire(TY, A, u);
       res.dz = L * lire(TZ, A, u);
-      res.incl = -A * Math.sin(2 * Math.PI * u);
+      const f = formeDe(Math.min(ANGLE_MAX, A));
+      res.incl = -f.A * onde(f.k, u);
       return res;
     }
     retrait += L * (1 - ecart(A));
