@@ -21,6 +21,7 @@ import { reprendreExport, reprendre } from './garde-export.js?v=11';
 import { infos, dessiner, THEMES, hacher } from './vignettes.js?v=11';
 import * as photos from './photos.js?v=12';
 import * as flora from './flora.js?v=2';
+import { plier as plierPoint, deplier, ajouter, ANGLE_MAX } from './plis.js?v=2';
 
 // ─── Réglages ────────────────────────────────────────────────────────────
 const params = new URLSearchParams(location.search);
@@ -286,6 +287,7 @@ function installer(spicae) {
   const gardes = lireProfondeurs();
   for (const sp of S) { sp.prof = gardes[sp.lien] || 0; sp.reglee = sp.lien in gardes; }
   calculerPlis();
+  plisMain = lirePlis();
   poser();
   appliquerProfondeurs();
   construireListe();
@@ -362,8 +364,40 @@ function poser() {
     if (s.x < xMin) xMin = s.x; if (s.x > xMax) xMax = s.x;
   }
   X_GAUCHE = Math.min(-8, xMin - 2); X_DROITE = Math.max(8, xMax + 2);
-  ordreY = S.map((_, i) => i).sort((a, b) => S[a].y - S[b].y);
+  for (const s of S) s.yDroit = s.y;
+  ordreY = S.map((_, i) => i);
   ys = new Float64Array(N);
+  plierTout();
+}
+
+// ─── Le pli à la main ────────────────────────────────────────────────────
+// Deux doigts posés ensemble sur deux moments, immobiles un instant : le
+// téléphone vibre, et en rapprochant les doigts on plie le tissu du temps
+// entre eux (plis.js). Les lèvres sont gardées en heures, si bien qu'un pli
+// survit à un changement de largeur ou de manière de compter le temps. Le
+// pli est une vue : les heures, X et la profondeur choisie restent intacts.
+const CLE_PLIS = 'florilege-plis-v1';
+let plisMain = [];   // [{ ta, tb, xc, w, angle }] : ta, la lèvre du présent ; tb, celle du passé
+function lirePlis() {
+  try { return (JSON.parse(localStorage.getItem(CLE_PLIS)) || {})[sourceDe()] || []; } catch (_) { return []; }
+}
+function garderPlis() {
+  try {
+    const tous = JSON.parse(localStorage.getItem(CLE_PLIS)) || {};
+    if (plisMain.length) tous[sourceDe()] = plisMain; else delete tous[sourceDe()];
+    localStorage.setItem(CLE_PLIS, JSON.stringify(tous));
+  } catch (_) { /* rien */ }
+}
+const plisEnY = () => plisMain.map(p => ({ ya: yDe(p.ta), yb: yDe(p.tb), xc: p.xc, w: p.w, angle: p.angle, p }))
+  .filter(q => q.yb > q.ya).sort((a, b) => a.ya - b.ya);
+function plierTout() {
+  const plisY = plisEnY(), o = { y: 0, dz: 0, incl: 0 };
+  for (const s of S) {
+    plierPoint(plisY, s.x, s.yDroit, o);
+    s.y = o.y; s.dzPli = o.dz; s.incl = o.incl;
+    if (s.zBase !== undefined) s.z = s.zBase + (s.prof || 0) * AVANCE + o.dz;
+  }
+  ordreY.sort((a, b) => S[a].y - S[b].y);
   for (let k = 0; k < N; k++) ys[k] = S[ordreY[k]].y;
 }
 
@@ -415,7 +449,7 @@ function proposerLargeur(toujours = false) {
 // taille et place en Z de chaque spica selon sa profondeur
 function appliquerProfondeur(sp) {
   sp.echelle = echelleDe(sp.prof);
-  sp.z = sp.zBase + sp.prof * AVANCE;
+  sp.z = sp.zBase + sp.prof * AVANCE + (sp.dzPli || 0);
 }
 function appliquerProfondeurs() {
   importantes = [];
@@ -423,9 +457,8 @@ function appliquerProfondeurs() {
 }
 
 function reposer() {   // après le plissement : seul Y change, X et Z restent
-  for (const s of S) s.y = yDe(s.t);
-  ordreY.sort((a, b) => S[a].y - S[b].y);
-  for (let k = 0; k < N; k++) ys[k] = S[ordreY[k]].y;
+  for (const s of S) s.yDroit = yDe(s.t);
+  plierTout();
   remplirPositions();
 }
 
@@ -517,7 +550,7 @@ function poserTuile(pl, i, c, maintenant, s) {
   return true;
 }
 
-let geo, aPos, aCouleur, aEchelle, maille, halo;
+let geo, aPos, aCouleur, aEchelle, aIncl, maille, halo;
 
 // Une photo, recadrée pour remplir le rectangle ; en grand, la date en bas.
 function peindrePhoto(ctx, w, h, s, v, { date = '' } = {}) {
@@ -570,6 +603,8 @@ function construireListe() {
   aEchelle = new THREE.InstancedBufferAttribute(new Float32Array(N), 1);
   aEchelle.setUsage(THREE.DynamicDrawUsage);
   geo.setAttribute('aEchelle', aEchelle);
+  aIncl = new THREE.InstancedBufferAttribute(new Float32Array(N), 1);   // inclinaison dans un pli
+  geo.setAttribute('aIncl', aIncl);
   for (const [k, pl] of planches.entries()) {
     pl.caseDe = new Int32Array(N).fill(-1);
     pl.aCase = new THREE.InstancedBufferAttribute(new Float32Array(N).fill(-1), 1);
@@ -596,7 +631,7 @@ function construireListe() {
       uTemps: { value: 0 }, uEcart: { value: 1 }, uDebout: { value: debout ? 1 : 0 }, uDos: { value: 0 },
     },
     vertexShader: `
-      attribute vec3 aPos; attribute vec3 aCouleur; attribute float aEchelle;
+      attribute vec3 aPos; attribute vec3 aCouleur; attribute float aEchelle; attribute float aIncl;
       attribute float aCase0; attribute float aPret0; attribute float aCase1; attribute float aPret1;
       uniform vec2 uTaille; uniform float uHautEcran; uniform float uMinPx;
       uniform vec2 uCols; uniform float uCote; uniform vec2 uTuile0; uniform vec2 uTuile1;
@@ -614,13 +649,15 @@ function construireListe() {
         float s = max(1.0, uMinPx / hpx);          // jamais plus petit qu'un point
         vec2 coin = position.xy * uTaille * aEchelle * s;
         coin.x *= 1.0 - 2.0 * uDos;   // de dos : le rectangle est retourné, son image se lit de derrière
-        vec3 p = a + vec3(coin, 0.0);
+        // dans un pli, le rectangle s'incline avec son pan (autour de X)
+        vec3 p = a + vec3(coin.x, coin.y * cos(aIncl), coin.y * sin(aIncl));
         // une spica plus grande que l'écran se dissout : on la traverse
         vPorte = 1.0 - smoothstep(1.3 * uHautEcran, 3.0 * uHautEcran, hpx);
         // panneaux debout : le rectangle fait face à l'œil au lieu de rester couché sur le plan
         vec4 couche = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
         vec4 droit = projectionMatrix * (centre + vec4(coin, 0.0, 0.0));
-        gl_Position = mix(couche, droit, uDebout);
+        // ce qui est dans un pli reste couché sur l'étoffe, même en vue debout
+        gl_Position = mix(couche, droit, uDebout * (1.0 - step(0.01, abs(aIncl))));
         vCouleur = uDos > 0.5 ? aCouleur * 0.3 + vec3(0.10, 0.11, 0.14) : aCouleur;
         vM0 = 0.0; vM1 = 0.0;
         if (aCase0 >= 0.0) {
@@ -665,7 +702,7 @@ const HALO_MARGE = 0.14;   // largeur de la lueur, en part de la hauteur de l'é
 function construireHalo(u) {
   const g = new THREE.InstancedBufferGeometry();
   g.index = geo.index;
-  for (const nom of ['position', 'uv', 'aPos', 'aEchelle']) g.setAttribute(nom, geo.getAttribute(nom));
+  for (const nom of ['position', 'uv', 'aPos', 'aEchelle', 'aIncl']) g.setAttribute(nom, geo.getAttribute(nom));
   const f = new Float32Array(N);
   for (let i = 0; i < N; i++) f[i] = S[i].fundus ? 1 : 0;
   g.setAttribute('aFundus', new THREE.InstancedBufferAttribute(f, 1));
@@ -675,7 +712,7 @@ function construireHalo(u) {
       uMarge: { value: HALO_MARGE } },
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     vertexShader: `
-      attribute vec3 aPos; attribute float aEchelle; attribute float aFundus;
+      attribute vec3 aPos; attribute float aEchelle; attribute float aFundus; attribute float aIncl;
       uniform vec2 uTaille; uniform float uHautEcran; uniform float uEcart; uniform float uDebout; uniform float uMarge;
       varying vec2 vLocal; varying vec2 vDemi; varying float vForce;
       void main() {
@@ -690,9 +727,9 @@ function construireHalo(u) {
         float m = uMarge * uTaille.y * aEchelle;
         vec2 coin = position.xy * 2.0 * (demi + m);
         vLocal = coin; vDemi = demi; vLocal /= m; vDemi /= m;
-        vec4 couche = projectionMatrix * modelViewMatrix * vec4(a + vec3(coin, 0.0), 1.0);
+        vec4 couche = projectionMatrix * modelViewMatrix * vec4(a + vec3(coin.x, coin.y * cos(aIncl), coin.y * sin(aIncl)), 1.0);
         vec4 droit = projectionMatrix * (centre + vec4(coin, 0.0, 0.0));
-        gl_Position = mix(couche, droit, uDebout);
+        gl_Position = mix(couche, droit, uDebout * (1.0 - step(0.01, abs(aIncl))));
       }`,
     fragmentShader: `
       varying vec2 vLocal; varying vec2 vDemi; varying float vForce;
@@ -720,10 +757,12 @@ function remplirPositions() {
   for (let i = 0; i < N; i++) {
     a[i * 3] = S[i].x; a[i * 3 + 1] = S[i].y - origine; a[i * 3 + 2] = S[i].z;
     aEchelle.array[i] = S[i].echelle;
+    aIncl.array[i] = S[i].incl || 0;
   }
-  aPos.clearUpdateRanges(); aEchelle.clearUpdateRanges();   // tout le tampon, pas une tranche
+  aPos.clearUpdateRanges(); aEchelle.clearUpdateRanges(); aIncl.clearUpdateRanges();   // tout le tampon, pas une tranche
   aPos.needsUpdate = true;
   aEchelle.needsUpdate = true;
+  aIncl.needsUpdate = true;
 }
 
 function envoyerModifs() {
@@ -744,7 +783,7 @@ function envoyerModifs() {
 
 // ─── Les images nettes ───────────────────────────────────────────────────
 const nettes = [];
-const axeY = new THREE.Vector3(0, 1, 0);      // { maille, tex, canvas, i, alpha, taille }
+const axeY = new THREE.Vector3(0, 1, 0), axeX = new THREE.Vector3(1, 0, 0);      // { maille, tex, canvas, i, alpha, taille }
 const geoNette = new THREE.PlaneGeometry(L, H);
 function creerNette() {
   const canvas = document.createElement('canvas');
@@ -1337,8 +1376,64 @@ el.addEventListener('pointerdown', e => {
       if (i >= 0) { saisir(i); geste = null; }
     }, 450);
   } else geste = null;
+  // deux doigts posés ensemble, immobiles un instant : on saisit le tissu pour plier
+  clearTimeout(appuiDeux); pliPose = null;
+  if (doigts.size === 2 && saisie < 0 && N) {
+    pliPose = [...doigts.values()].map(d => ({ x: d.x, y: d.y }));
+    appuiDeux = setTimeout(() => {
+      if (doigts.size !== 2 || !pliPose || (deux && deux.mode)) return;
+      const ici = [...doigts.values()];
+      if (ici.some((d, k) => Math.hypot(d.x - pliPose[k].x, d.y - pliPose[k].y) > 12)) return;
+      commencerPli();
+    }, 450);
+  }
   cacherAide();
 });
+
+let appuiDeux = null, pliPose = null, pliEnCours = null;
+function commencerPli() {
+  const [p, q] = [...doigts.values()];
+  const A = pointDuPlan(p.x, p.y), B = pointDuPlan(q.x, q.y);
+  if (!A || !B || Math.abs(p.y - q.y) < 30) return;   // les doigts doivent être l'un au-dessus de l'autre
+  const xc = (A.x + B.x) / 2 / ex;
+  const plisY = plisEnY();
+  const y1 = deplier(plisY, xc, Math.min(A.y, B.y)), y2 = deplier(plisY, xc, Math.max(A.y, B.y));
+  // un pli déjà là entre les doigts : on le reprend (l'écarter le déplie)
+  let repris = null, recouvre = 0;
+  for (const z of plisY) {
+    const r = Math.min(y2, z.yb) - Math.max(y1, z.ya);
+    if (r > recouvre) { recouvre = r; repris = z.p; }
+  }
+  let pli;
+  if (repris) pli = repris;
+  else {
+    const demiLargeur = vue.dist * TAN * camera.aspect;   // la moitié de la largeur visible
+    pli = { ta: tDe(y1), tb: tDe(y2), xc, w: Math.max(demiLargeur, 2 * L), angle: 0 };
+    plisMain = ajouter(plisEnY(), { ya: y1, yb: y2, xc, w: pli.w, angle: 0, p: pli }).map(z => z.p);
+  }
+  pliEnCours = { pli, c0: Math.cos(pli.angle), d0: Math.abs(p.y - q.y) };
+  deux = { mode: 'plier', m: 0, l: 0 };
+  if (navigator.vibrate) navigator.vibrate([20, 40, 20]);
+  elConsigne.textContent = repris ? 'Écarte les doigts pour déplier, rapproche-les pour plier davantage.' : 'Rapproche les doigts : le temps se plie entre eux.';
+  elConsigne.style.display = 'block';
+}
+function suivrePli() {
+  const [p, q] = [...doigts.values()];
+  const d1 = Math.abs(p.y - q.y);
+  const c = Math.min(1, Math.max(Math.cos(ANGLE_MAX), pliEnCours.c0 * d1 / pliEnCours.d0));
+  pliEnCours.pli.angle = Math.acos(c);
+  plierTout();
+  remplirPositions();
+  derniereVue = '';
+}
+function finirPli() {
+  const pli = pliEnCours.pli;
+  if (pli.angle < 0.06) plisMain = plisMain.filter(z => z !== pli);   // presque à plat : il n'y a plus de pli
+  plierTout(); remplirPositions(); derniereVue = '';
+  garderPlis();
+  pliEnCours = null;
+  elConsigne.style.display = 'none';
+}
 el.addEventListener('pointermove', e => {
   const d = doigts.get(e.pointerId);
   if (!d) return;
@@ -1362,6 +1457,9 @@ el.addEventListener('pointermove', e => {
     const l1 = Math.hypot(p.x - q.x, p.y - q.y);
     // l'image suit les doigts : doigts deux fois plus écartés, image deux fois plus grande
     if (l0 > 0 && l1 > 0) reglerProfondeur(saisie, S[saisie].prof + Math.log(l1 / l0) / K_PROF);
+  } else if (doigts.size === 2 && pliEnCours) {
+    d.x = e.clientX; d.y = e.clientY;
+    suivrePli();
   } else if (doigts.size === 2) {
     const [p, q] = [...doigts.values()];
     const m0 = { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 }, l0 = Math.hypot(p.x - q.x, p.y - q.y);
@@ -1395,6 +1493,8 @@ el.addEventListener('pointermove', e => {
 function finDoigt(e) {
   if (!doigts.has(e.pointerId)) return;
   doigts.delete(e.pointerId);
+  clearTimeout(appuiDeux); pliPose = null;
+  if (pliEnCours) finirPli();
   if (deux && deux.mode === 'incliner') { garderPrefVue(); if (saisie < 0) elConsigne.style.display = 'none'; }
   deux = null;
   clearTimeout(appuiLong);
@@ -1601,7 +1701,7 @@ function servirVignettes(maintenant) {
 function servirNettes(maintenant, dt) {
   // les plus grandes à l'écran, au-delà de 80 pixels
   const choix = [];
-  for (let k = 0; k < visibles.n; k++) if (visibles.rects[k].h > 64) choix.push(k);
+  for (let k = 0; k < visibles.n; k++) if (visibles.rects[k].h > 64 && !(Math.abs(S[visibles.i[k]].incl || 0) > 0.35)) choix.push(k);
   choix.sort((a, b) => visibles.rects[b].h - visibles.rects[a].h);
   const voulues = new Map();
   for (const k of choix.slice(0, NETTES_MAX)) voulues.set(visibles.i[k], visibles.rects[k].h);
@@ -1634,6 +1734,7 @@ function servirNettes(maintenant, dt) {
     // de dos, l'image nette se pose derrière l'élément et regarde vers l'arrière
     nt.maille.position.set(S[nt.i].x * ex, S[nt.i].y, S[nt.i].z + (nt.dos ? -0.002 : 0.002) * S[nt.i].echelle);
     if (nt.dos) nt.maille.quaternion.setFromAxisAngle(axeY, Math.PI);
+    else if (S[nt.i].incl) nt.maille.quaternion.setFromAxisAngle(axeX, S[nt.i].incl);
     else if (debout) {
       nt.maille.quaternion.copy(camera.quaternion);
       nt.maille.position.addScaledVector(camera.getWorldDirection(versOeil), -0.002 * S[nt.i].echelle);
@@ -1652,6 +1753,7 @@ function servirPage(maintenant) {
     for (let k = 0; k < visibles.n; k++) {
       const q = visibles.rects[k];
       const ecart = Math.hypot(q.x + q.w / 2 - innerWidth / 2, q.y + q.h / 2 - innerHeight / 2);
+      if (Math.abs(S[visibles.i[k]].incl || 0) > 0.2) continue;   // dans un pli : pas de page vivante
       if (q.h > innerHeight * 0.5 && q.h < innerHeight * 1.25 && (!r || ecart < r.ecart)) { r = q; r.ecart = ecart; meilleur = visibles.i[k]; }
     }
   }
@@ -1855,7 +1957,14 @@ const boutons = {
   tout: document.getElementById('tout'), plisser: document.getElementById('plisser'),
   incliner: document.getElementById('incliner'), debout: document.getElementById('debout'), parcours: document.getElementById('parcours'),
   detail: document.getElementById('detail'), jeu: document.getElementById('jeu'), cote: document.getElementById('cote'),
+  deplier: document.getElementById('deplier'),
 };
+boutons.deplier.addEventListener('click', () => {
+  if (!plisMain.length) { montrerMessage('Aucun pli. Pour plier : deux doigts posés ensemble sur deux moments, attendre la vibration, puis les rapprocher.', 6000); return; }
+  plisMain = []; garderPlis();
+  plierTout(); remplirPositions(); derniereVue = '';
+  for (const nt of nettes) { nt.i = -1; nt.maille.visible = false; }
+});
 boutons.jeu.value = JEU;
 boutons.jeu.addEventListener('change', () => {
   params.delete('export');   // choisir un jeu, c'est quitter l'export (sinon ?export=1 l'emporte)
@@ -2257,6 +2366,15 @@ window.__essai = {
   occ: () => { const o = Array.from(occupation).sort((a, b) => a - b); return [0.5, 0.9, 0.95, 0.97, 0.99, 1].map(q => o[Math.min(o.length - 1, Math.floor(o.length * q))]); },
   allerA: i => volerVers(cadrerSpica(i), 600), chercher: q => chercherMots(q).map(r => r.i), reglerProfondeur, profondeursAuHasard, garderProfondeurs, n: () => N,
   profondeur: i => S[i].prof, gardees: () => lireProfondeurs(),
+  plis: () => plisMain.map(p => ({ ...p })), plierEssai: (ta, tb, angle) => {   // un pli posé sans les doigts, pour les essais
+    const xc = vue.x;
+    plisMain = ajouter(plisEnY(), { ya: yDe(ta), yb: yDe(tb), xc, w: vue.dist * TAN * camera.aspect, angle, p: { ta, tb, xc, w: vue.dist * TAN * camera.aspect, angle } }).map(z => z.p);
+    plierTout(); remplirPositions(); derniereVue = '';
+  },
+  ordreIntact: () => { const parX = new Map(); for (const s of S) { if (!parX.has(s.x)) parX.set(s.x, []); parX.get(s.x).push(s); }
+    for (const l of parX.values()) { l.sort((a, b) => b.t - a.t); for (let k = 1; k < l.length; k++) if (l[k].y < l[k - 1].y - 1e-6) return false; } return true; },
+  vue: () => ({ ...vue }), tVue: () => tDe(vue.y),
+  spica: i => { const s = S[i]; return { t: s.t, x: s.x, y: s.y, yDroit: s.yDroit, z: s.z, incl: s.incl }; },
   procheDe: t => { let m = 0, e = Infinity; for (let i = 0; i < N; i++) { const d = Math.abs(S[i].t - t); if (d < e) { e = d; m = i; } } return m; },
 };
 
