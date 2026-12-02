@@ -27,7 +27,8 @@ async def essai(port):
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path=CHROME, args=[
             "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
-        pg = await b.new_page(viewport={"width": 412, "height": 860}, device_scale_factor=2, has_touch=True)
+        ctx = await b.new_context(viewport={"width": 412, "height": 860}, device_scale_factor=2, has_touch=True)
+        pg = await ctx.new_page()
         erreurs = []
         pg.on("pageerror", lambda e: erreurs.append(str(e)))
         await pg.goto(f"http://127.0.0.1:{port}/app/?jeu=petit&flora-bulle-essai=1")
@@ -76,8 +77,31 @@ async def essai(port):
         await pg.screenshot(path=str(SORTIE / "5-agrandie.png"))
 
         assert not erreurs, erreurs
+
+        # la bulle seule (bulle.html, ouverte par la bulle Android) : même fil,
+        # et ce qu'on y pose rejoint la carte quand on y revient
+        seule = await ctx.new_page()
+        await seule.set_viewport_size({"width": 360, "height": 640})
+        seule.on("pageerror", lambda e: erreurs.append(str(e)))
+        await seule.goto(f"http://127.0.0.1:{port}/app/bulle.html")
+        await seule.wait_for_timeout(800)
+        fil = await seule.eval_on_selector_all(".flora-bulle-fil li", "l => l.map(x => x.className)")
+        assert "fleur" in fil and "personne" in fil, fil
+        if not await seule.eval_on_selector("#bulle", "b => b.classList.contains('poser')"):
+            await seule.click("#flora-bulle-mode")
+        n0 = await pg.evaluate("__essai.n()")
+        await seule.fill("#texte", "Posée depuis la bulle")
+        await seule.click("#poser")
+        await seule.wait_for_timeout(300)
+        ecrits = await seule.evaluate("JSON.parse(localStorage.getItem('florilege-ecrits-v1')).map(e => e.texte)")
+        assert "Posée depuis la bulle" in ecrits, ecrits
+        await seule.screenshot(path=str(SORTIE / "6-seule.png"))
+        await pg.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+        await pg.wait_for_timeout(500)
+        assert await pg.evaluate("__essai.n()") == n0 + 1
+        assert not erreurs, erreurs
         await b.close()
-        print("bulle : fil, réponse, fleur, commandes, poignée : bon")
+        print("bulle : fil, réponse, fleur, commandes, poignée, bulle seule : bon")
 
 
 if __name__ == "__main__":

@@ -97,6 +97,26 @@ public class MainActivity extends Activity {
         // ouverture, le téléphone ne ressert donc pas une page gardée en mémoire
         vue.loadUrl(PAGE + "?r=" + Long.toString(System.currentTimeMillis(), 36));
         recevoir(getIntent());
+        // la bulle de Flora, toujours présente (Android 13 et plus : demander d'abord)
+        if (android.os.Build.VERSION.SDK_INT >= 33
+                && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED)
+            requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, DEMANDE_NOTIFS);
+        else Bulle.poser(this);
+    }
+
+    static final int DEMANDE_NOTIFS = 2;
+
+    @Override
+    public void onRequestPermissionsResult(int code, String[] permissions, int[] resultats) {
+        super.onRequestPermissionsResult(code, permissions, resultats);
+        if (code == DEMANDE_NOTIFS) Bulle.poser(this);
+    }
+
+    // en quittant la carte : la bulle reste (reposée si on l'avait écartée)
+    @Override
+    protected void onStop() {
+        super.onStop();
+        Bulle.poser(this);
     }
 
     @Override

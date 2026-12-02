@@ -12,6 +12,11 @@
 // petite ; on l'agrandit ou la réduit en tirant sa poignée.
 //
 // Flora ne parle aux autres parties que par le contrat (flora-contrat.js).
+//
+// La bulle seule (bulle.html, ouverte par la bulle Android, par-dessus les
+// autres applications) n'a ni carte ni pastille : la conversation occupe tout ;
+// ce qu'on y pose au présent est gardé avec les écrits, et la carte le prend
+// quand on y revient. Le fil est le même des deux côtés.
 // Florilège compte aussi ce qu'on touche dans la bulle, pour ranger plus tard
 // les commandes selon l'usage (plan après les épreuves, lot 2).
 
@@ -29,6 +34,7 @@ let pastille, bulle, fil, champ, boutonMode;
 let mode = 'dire';           // 'dire' (💬) ou 'poser' (✎)
 let messages = [];           // [{ id, de: 'flora'|'personne'|'fleur'|'note', texte, quand }]
 let cerveauVu = false;       // un harnais a-t-il déjà répondu ?
+let seule = false;           // bulle.html : la conversation sans la carte
 
 const lire = (cle, defaut) => { try { return JSON.parse(localStorage.getItem(cle)) ?? defaut; } catch (_) { return defaut; } };
 const ecrire = (cle, v) => { try { localStorage.setItem(cle, JSON.stringify(v)); } catch (_) { /* rien */ } };
@@ -44,11 +50,12 @@ function placer(x, y) {
 }
 
 const ouverte = () => bulle.classList.contains('visible');
-const commandesOuvertes = () => bulle.querySelector('.flora-bulle-commandes').open;
+const commandesOuvertes = () => !!bulle.querySelector('.flora-bulle-commandes')?.open;
 
 // La bulle s'ouvre vers le centre, au-dessus ou en dessous de la tête,
 // à la hauteur retenue, bornée par la place disponible.
 function placerBulle() {
+  if (seule) return;
   const p = pastille.getBoundingClientRect();
   const larg = Math.min(360, innerWidth - 2 * MARGE);
   const aDroite = p.left + p.width / 2 > innerWidth / 2;
@@ -69,6 +76,7 @@ function placerBulle() {
 }
 
 export function ouvrir(oui = !ouverte()) {
+  if (seule) { descendre(); return; }
   bulle.classList.toggle('visible', oui);
   pastille.classList.toggle('ouverte', oui);
   if (oui) { placerBulle(); descendre(); }
@@ -136,6 +144,56 @@ function dire() {
   }, ATTENTE_CERVEAU);
 }
 
+// La bulle seule pose elle-même, dans la même liste que la carte
+// (florilege.js, CLE_ECRITS ; la carte la relit quand on y revient).
+const CLE_ECRITS = 'florilege-ecrits-v1';
+function poserSeule(texte) {
+  let liste = [];
+  try { liste = JSON.parse(localStorage.getItem(CLE_ECRITS)) || []; } catch (_) { /* rien */ }
+  const t = Date.now();
+  liste.push({ t, recu: t, texte });
+  try { localStorage.setItem(CLE_ECRITS, JSON.stringify(liste)); return true; }
+  catch (_) { ajouter({ de: 'note', texte: 'Impossible de le garder dans le téléphone.' }); return false; }
+}
+
+// Le fil a pu grandir ailleurs (la bulle seule et la carte le partagent).
+function relireFil() {
+  const l = lire(CLE_FIL, []);
+  if (!Array.isArray(l) || JSON.stringify(l) === JSON.stringify(messages)) return;
+  messages = l; peindreTout(); descendre();
+}
+
+function initSaisie() {
+  // la saisie : 💬 dit à Flora ; ✎ laisse florilege.js poser le texte, après
+  // l'avoir montré dans le fil comme une fleur
+  boutonMode.addEventListener('click', () => { changerMode(mode === 'poser' ? 'dire' : 'poser'); champ.focus(); });
+  document.getElementById('poser').addEventListener('click', e => {
+    if (mode === 'dire') { e.stopImmediatePropagation(); dire(); return; }
+    const texte = champ.value.trim();
+    if (!texte) { champ.focus(); return; }
+    if (seule) { if (poserSeule(texte)) { ajouter({ de: 'fleur', texte }); champ.value = ''; ajusterChamp(); } return; }
+    ajouter({ de: 'fleur', texte });
+    setTimeout(ajusterChamp, 0);
+  }, true);
+  champ.addEventListener('input', ajusterChamp);
+  champ.addEventListener('keydown', e => {
+    if (mode === 'dire' && e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); dire(); }
+  });
+
+  // ce que disent les autres parties
+  ecouter('flora:message', m => {
+    cerveauVu = true;
+    // la bulle montre déjà ce que la personne a écrit : pas de double
+    if (m.de === 'personne') {
+      const der = [...messages].reverse().find(x => x.de === 'personne');
+      if (der && der.texte === m.texte) return;
+    }
+    ajouter({ id: m.id, de: m.de === 'personne' ? 'personne' : 'flora', texte: m.texte, quand: m.quand });
+  });
+  ecouter('flora:etat', () => { cerveauVu = true; });
+
+}
+
 // ── La poignée : tirer pour agrandir ou réduire ──────────────────────────────
 function brancherPoignee() {
   const poignee = bulle.querySelector('.flora-bulle-poignee');
@@ -157,18 +215,25 @@ function brancherPoignee() {
   poignee.addEventListener('pointercancel', fin);
 }
 
-export function initFlora({ appuiLong = () => {}, pied = '' } = {}) {
+export function initFlora({ appuiLong = () => {}, pied = '', seule: s = false } = {}) {
+  seule = s;
   pastille = document.getElementById('flora');
   bulle = document.getElementById('bulle');
   fil = bulle.querySelector('.flora-bulle-fil');
   champ = document.getElementById('texte');
   boutonMode = document.getElementById('flora-bulle-mode');
-  bulle.querySelector('.pied').textContent = pied;
+  const elPied = bulle.querySelector('.pied');
+  if (elPied) elPied.textContent = pied;
 
   messages = lire(CLE_FIL, []);
   if (!Array.isArray(messages)) messages = [];
   peindreTout();
   changerMode(lire(CLE_MODE, 'dire') === 'poser' ? 'poser' : 'dire');
+
+  addEventListener('storage', e => { if (e.key === CLE_FIL) relireFil(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) relireFil(); });
+
+  if (seule) { initSaisie(); bulle.classList.add('seule', 'visible'); descendre(); return; }
 
   const pos = lire(CLE_POS, null);
   placer(...(pos && Number.isFinite(pos.x) ? [pos.x, pos.y] : [innerWidth - TAILLE - 14, innerHeight - TAILLE - 28]));
@@ -223,31 +288,7 @@ export function initFlora({ appuiLong = () => {}, pied = '' } = {}) {
     const t = touches(); t[e.target.id] = (t[e.target.id] || 0) + 1; ecrire(CLE_TOUCHES, t);
   });
 
-  // la saisie : 💬 dit à Flora ; ✎ laisse florilege.js poser le texte, après
-  // l'avoir montré dans le fil comme une fleur
-  boutonMode.addEventListener('click', () => { changerMode(mode === 'poser' ? 'dire' : 'poser'); champ.focus(); });
-  document.getElementById('poser').addEventListener('click', e => {
-    if (mode === 'dire') { e.stopImmediatePropagation(); dire(); return; }
-    const texte = champ.value.trim();
-    if (texte) ajouter({ de: 'fleur', texte });
-    setTimeout(ajusterChamp, 0);
-  }, true);
-  champ.addEventListener('input', ajusterChamp);
-  champ.addEventListener('keydown', e => {
-    if (mode === 'dire' && e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); dire(); }
-  });
-
-  // ce que disent les autres parties
-  ecouter('flora:message', m => {
-    cerveauVu = true;
-    // la bulle montre déjà ce que la personne a écrit : pas de double
-    if (m.de === 'personne') {
-      const der = [...messages].reverse().find(x => x.de === 'personne');
-      if (der && der.texte === m.texte) return;
-    }
-    ajouter({ id: m.id, de: m.de === 'personne' ? 'personne' : 'flora', texte: m.texte, quand: m.quand });
-  });
-  ecouter('flora:etat', () => { cerveauVu = true; });
+  initSaisie();
 
   brancherPoignee();
   bulle.querySelector('.flora-bulle-commandes').addEventListener('toggle', () => { if (ouverte()) { placerBulle(); descendre(); } });

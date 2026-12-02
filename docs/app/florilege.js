@@ -21,7 +21,7 @@ import * as captures from './captures.js?v=14';
 import { reprendreExport, reprendre } from './garde-export.js?v=11';
 import { infos, dessiner, THEMES, hacher } from './vignettes.js?v=11';
 import * as photos from './photos.js?v=12';
-import * as flora from './flora.js?v=20261202-1825';
+import * as flora from './flora.js?v=20261202-1900';
 import { plier as plierPoint, deplier, ajouter, ecart, angleDeLEcart, part, ouverture, ANGLE_MAX } from './plis.js?v=6';
 
 // ─── Réglages ────────────────────────────────────────────────────────────
@@ -2397,6 +2397,7 @@ function ajouterEcrits(nouveaux) {
   }
   try { localStorage.setItem(CLE_ECRITS, JSON.stringify(liste)); }
   catch (err) { montrerMessage('Impossible de le garder dans le téléphone : ' + err.message); return false; }
+  ecritsVus = localStorage.getItem(CLE_ECRITS);
   const dernier = nouveaux[nouveaux.length - 1];
   const incl = vue.incl;
   installer(posees);
@@ -2406,6 +2407,22 @@ function ajouterEcrits(nouveaux) {
   if (i >= 0) volerVers(cadrerSpica(i), 900);
   return true;
 }
+// ce qu'on a posé depuis la bulle seule (bulle.html) pendant qu'on était
+// ailleurs : la carte le prend en revenant
+let ecritsVus = null;
+function relireEcrits() {
+  const s = localStorage.getItem(CLE_ECRITS);
+  if (ecritsVus === null || s === ecritsVus) { ecritsVus = s; return; }
+  ecritsVus = s;
+  if (!N) return;
+  const incl = vue.incl;
+  installer(posees);
+  if (S.some(x => x.reelle)) brancherCaptures();
+  vue.incl = incl;
+}
+setTimeout(relireEcrits, 0);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) relireEcrits(); });
+addEventListener('storage', e => { if (e.key === CLE_ECRITS) relireEcrits(); });
 function montrerMessage(texte, ms = 4000) {
   elImport.textContent = texte; elImport.style.display = 'block';
   setTimeout(() => { elImport.style.display = 'none'; }, ms);

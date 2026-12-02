@@ -1,0 +1,75 @@
+/* Flora : la pastille, sa bulle, et la bulle seule. Partagé par index.html et bulle.html. */
+/* Flora : la pastille et sa bulle */
+/* la Flora de Stabies (fresque romaine, Ier siècle), entière, dans un médaillon */
+#flora { position: fixed; width: 58px; height: 58px; border-radius: 50%; z-index: 20; touch-action: none;
+  background: #1a1a2e url('flora.png') center / cover no-repeat;
+  box-shadow: 0 0 0 1.5px rgba(255,214,120,0.7), 0 0 16px rgba(255,190,90,0.35), 0 2px 8px rgba(0,0,0,0.5);
+  transition: transform 0.15s, box-shadow 0.2s; }
+#flora.ouverte { transform: scale(0.94); box-shadow: 0 0 0 2.5px #ffd678, 0 0 24px rgba(255,200,100,0.6); }
+#flora.portee { transform: scale(1.1); }
+#bulle { position: fixed; z-index: 19; display: none; flex-direction: column; overflow: hidden; box-sizing: border-box;
+  background: rgba(24,27,35,0.97); border: 1px solid rgba(255,214,120,0.35); border-radius: 16px; padding: 0 10px 6px;
+  box-shadow: 0 8px 30px rgba(0,0,0,0.6); }
+#bulle.visible { display: flex; }
+/* la conversation : le fil, la poignée pour agrandir, la saisie en bas */
+.flora-bulle-poignee { flex: none; height: 18px; display: flex; align-items: center; justify-content: center; touch-action: none; }
+.flora-bulle-poignee span { width: 38px; height: 4px; border-radius: 2px; background: rgba(255,214,120,0.35); }
+#bulle.vers-haut .flora-bulle-poignee { order: 10; }
+.flora-bulle-fil { flex: 1 1 auto; min-height: 0; overflow-y: auto; list-style: none; margin: 0; padding: 4px 0;
+  display: flex; flex-direction: column; gap: 6px; -webkit-user-select: text; user-select: text; }
+.flora-bulle-fil li { max-width: 82%; padding: 7px 11px; border-radius: 16px; font: 14.5px/1.38 system-ui, sans-serif;
+  white-space: pre-wrap; overflow-wrap: anywhere; }
+.flora-bulle-fil li.flora { align-self: flex-start; background: #2b3040; border-bottom-left-radius: 5px; }
+.flora-bulle-fil li.personne { align-self: flex-end; background: #4a3f1f; border-bottom-right-radius: 5px; }
+.flora-bulle-fil li.fleur { align-self: center; max-width: 88%; background: #f3ecdc; color: #2b2a26; border-radius: 4px;
+  font: 14.5px/1.45 Georgia, serif; box-shadow: 0 1px 6px rgba(0,0,0,0.4); }
+.flora-bulle-fil li.fleur::before { content: '✎ posé au présent'; display: block; font: 600 10.5px system-ui, sans-serif;
+  letter-spacing: 0.06em; text-transform: uppercase; color: #8a7a52; margin-bottom: 3px; }
+.flora-bulle-fil li.note { align-self: center; max-width: 92%; background: none; padding: 2px 6px; text-align: center;
+  font-size: 12px; color: rgba(232,230,223,0.5); }
+.flora-bulle-fil li.vide { align-self: center; background: none; color: rgba(232,230,223,0.45); font-size: 13px; text-align: center; }
+/* discret : le dialogue d'abord, les commandes derrière un ⋯ pâle */
+.flora-bulle-commandes { flex: 0 1 auto; min-height: 0; max-height: 60%; overflow-y: auto; }
+.flora-bulle-commandes summary { list-style: none; align-self: flex-end; width: max-content; margin-left: auto; padding: 0 6px;
+  font: 18px/1 system-ui, sans-serif; color: rgba(232,230,223,0.28); cursor: pointer; }
+.flora-bulle-commandes summary::-webkit-details-marker { display: none; }
+.flora-bulle-commandes[open] summary { color: rgba(255,214,120,0.6); }
+.flora-bulle-saisie { flex: none; display: flex; align-items: flex-end; gap: 2px; margin: 2px 0 0; }
+#bulle .flora-bulle-saisie button { flex: none; width: 36px; height: 44px; padding: 0; font-size: 16px; border: 0;
+  background: none; opacity: 0.35; transition: opacity 0.2s, color 0.2s; }
+#bulle .flora-bulle-saisie #poser { color: #ffd678; }
+#bulle.ecrit .flora-bulle-saisie #poser { opacity: 1; }
+#bulle .flora-bulle-saisie textarea { flex: 1 1 auto; min-height: 44px; max-height: 30vh; resize: none; border-radius: 22px;
+  padding: 11px 14px; font: 15px/1.35 system-ui, sans-serif; transition: background 0.2s, border-color 0.2s; }
+/* poser au présent : le champ devient papier */
+#bulle.poser .flora-bulle-saisie textarea { background: #f3ecdc; color: #2b2a26; border-color: #c9b27a; border-radius: 6px;
+  font: 15px/1.4 Georgia, serif; }
+#bulle.poser .flora-bulle-saisie #poser { width: auto; padding: 0 8px; font: 600 14px system-ui, sans-serif; }
+#bulle h3 { margin: 10px 2px 6px; font: 600 11px system-ui, sans-serif; letter-spacing: 0.08em; text-transform: uppercase;
+  color: rgba(255,214,120,0.75); }
+#bulle section { display: flex; flex-wrap: wrap; gap: 6px; }
+#bulle section h3 { flex-basis: 100%; }
+#bulle button, #bulle select { font: 600 14px system-ui, sans-serif; color: #e8e6df; background: #232733;
+  border: 1px solid #3a4050; border-radius: 10px; padding: 10px 12px; min-height: 44px; }
+#bulle .bouton { text-decoration: none; font: 600 14px system-ui, sans-serif; color: #e8e6df; background: #232733;
+  border: 1px solid #3a4050; border-radius: 10px; padding: 10px 12px; min-height: 44px; box-sizing: border-box;
+  display: inline-flex; align-items: center; }
+#bulle button.actif { background: #4a3f1f; border-color: #ffd678; }
+#bulle textarea { flex-basis: 100%; box-sizing: border-box; font: 15px/1.4 system-ui, sans-serif; color: #e8e6df;
+  background: #12141a; border: 1px solid #3a4050; border-radius: 10px; padding: 8px 10px; resize: vertical;
+  -webkit-user-select: text; user-select: text; }
+#bulle input[type=search] { flex-basis: 100%; box-sizing: border-box; font: 16px system-ui, sans-serif; color: #e8e6df;
+  background: #12141a; border: 1px solid #3a4050; border-radius: 10px; padding: 10px 12px; -webkit-user-select: text; user-select: text; }
+#trouves { flex-basis: 100%; list-style: none; margin: 0; padding: 0; max-height: 42vh; overflow-y: auto; }
+#trouves:empty { display: none; }
+#trouves li { padding: 8px 4px; border-bottom: 1px solid rgba(58,64,80,0.6); font-size: 13.5px; line-height: 1.35; }
+#trouves li .tete { color: #ffd678; font-size: 12px; margin-bottom: 2px; }
+#trouves li mark { background: rgba(255,214,120,0.28); color: inherit; border-radius: 3px; }
+#trouves li.rien { color: rgba(232,230,223,0.55); border: 0; }
+#bulle .pied { flex: none; margin: 8px 0 4px; font: 11px ui-monospace, monospace; color: rgba(232,230,223,0.45); text-align: right; }
+
+/* La bulle seule (bulle.html) : la conversation, sur le téléphone, hors de la carte */
+html.seule, html.seule body { margin: 0; height: 100%; background: #181b23; color: #e8e6df; font-family: system-ui, sans-serif; }
+#bulle.seule { display: flex; inset: 0; width: auto; height: auto; border: 0; border-radius: 0; box-shadow: none;
+  padding: calc(6px + env(safe-area-inset-top)) 10px calc(8px + env(safe-area-inset-bottom)); }
+#bulle.seule .flora-bulle-poignee { display: none; }

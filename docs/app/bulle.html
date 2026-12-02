@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="fr" class="seule">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
+<title>Flora</title>
+<link rel="stylesheet" href="flora.css?v=20261202-1900">
+</head>
+<body>
+<!-- Flora seule : la conversation, ouverte par la bulle Android par-dessus les
+     autres applications. Même fil que la carte ; ce qu'on pose au présent
+     rejoint la carte quand on y revient. -->
+<div id="bulle">
+  <ol class="flora-bulle-fil" aria-live="polite"></ol>
+  <form class="flora-bulle-saisie" onsubmit="return false">
+    <button type="button" id="flora-bulle-mode" aria-label="Parler à Flora ou poser au présent">💬</button>
+    <textarea id="texte" rows="1" placeholder="Dire à Flora…" enterkeyhint="send"></textarea>
+    <button type="button" id="poser" aria-label="Envoyer">➤</button>
+  </form>
+</div>
+<script type="module">
+  import { initFlora } from './flora.js?v=20261202-1900';
+  initFlora({ seule: true });
+</script>
+</body>
+</html>
