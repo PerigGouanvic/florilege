@@ -293,7 +293,7 @@ function installer(spicae) {
   construireListe();
   const ens = vueEnsemble();
   distMax = ens.dist * 1.6;
-  Object.assign(vue, vueProche());
+  Object.assign(vue, lireCamera() || vueProche());
   vol = null; vitesse.x = vitesse.y = 0;
   remplirPositions();
   derniereVue = '';
@@ -303,6 +303,35 @@ function installer(spicae) {
   minuteurLargeur = setTimeout(() => proposerLargeur(), 6000);   // une fois la vie posée et regardée un moment
 }
 let minuteurLargeur = 0;
+
+// La caméra retrouvée : à chaque ouverture, on reprend la vue de la fois
+// précédente (une par source). La hauteur est gardée en heure (avant tout pli),
+// pour rester juste si la largeur, la manière de compter le temps ou les plis changent.
+const CLE_CAMERA = 'florilege-camera-v1';
+function lireCamera() {
+  try {
+    const c = (JSON.parse(localStorage.getItem(CLE_CAMERA)) || {})[sourceDe()];
+    if (!c || !Number.isFinite(c.t) || !Number.isFinite(c.dist)) return null;
+    const y = plierPoint(plisEnY(), c.x, yDe(c.t), { y: 0, dz: 0, incl: 0 }).y;
+    return { x: c.x, y, z: c.z || 0, dist: Math.min(c.dist, distMax), incl: c.incl || 0, tour: c.tour || 0 };
+  } catch (_) { return null; }
+}
+let derniereCamera = '';
+function garderCamera() {
+  if (!N || vol) return;
+  const c = { x: vue.x, t: tDe(deplier(plisEnY(), vue.x, vue.y)), z: vue.z, dist: vue.dist, incl: vue.incl, tour: vue.tour };
+  const texte = JSON.stringify(c);
+  if (texte === derniereCamera) return;
+  derniereCamera = texte;
+  try {
+    const toutes = JSON.parse(localStorage.getItem(CLE_CAMERA)) || {};
+    toutes[sourceDe()] = c;
+    localStorage.setItem(CLE_CAMERA, JSON.stringify(toutes));
+  } catch (_) { /* rien */ }
+}
+setInterval(garderCamera, 1000);
+addEventListener('pagehide', garderCamera);
+document.addEventListener('visibilitychange', () => { if (document.hidden) garderCamera(); });
 
 function calculerPlis() {
   const ts = S.map(s => s.t).sort((a, b) => a - b);
@@ -2373,7 +2402,7 @@ window.__essai = {
   },
   ordreIntact: () => { const parX = new Map(); for (const s of S) { if (!parX.has(s.x)) parX.set(s.x, []); parX.get(s.x).push(s); }
     for (const l of parX.values()) { l.sort((a, b) => b.t - a.t); for (let k = 1; k < l.length; k++) if (l[k].y < l[k - 1].y - 1e-6) return false; } return true; },
-  vue: () => ({ ...vue }), tVue: () => tDe(vue.y),
+  vue: () => ({ ...vue }), tVue: () => tDe(vue.y), garderCamera,
   spica: i => { const s = S[i]; return { t: s.t, x: s.x, y: s.y, yDroit: s.yDroit, z: s.z, incl: s.incl }; },
   procheDe: t => { let m = 0, e = Infinity; for (let i = 0; i < N; i++) { const d = Math.abs(S[i].t - t); if (d < e) { e = d; m = i; } } return m; },
 };
