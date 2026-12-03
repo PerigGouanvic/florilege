@@ -17,7 +17,7 @@
 // bulle seule), Flora converse sans agir sur l'espace.
 
 import { emettre, ecouter, laScene, ACTIONS, CLES, MODELE_PAR_DEFAUT } from './flora-contrat.js';
-import { priseOpenRouter } from './flora-cerveau-prise.js?v=20261202-2310';
+import { priseOpenRouter } from './flora-cerveau-prise.js?v=20261202-2345';
 import { lireReponse, ligneAction } from './flora-cerveau-actions.js';
 
 const TOURS_MAX = 24;             // messages gardés tels quels ; avant, un résumé
@@ -33,7 +33,7 @@ function consignes(avecScene) {
 
 Ta règle : tu proposes, la personne dispose. Tu ne décides rien.
 Ton style : réponds dans la langue de la personne (le français par défaut), brièvement (une à trois phrases), sans flatterie ni formule de politesse ; plus longuement seulement si la personne demande un résumé, une explication ou un texte.
-Un texte à emporter (que la personne copiera pour une autre IA, un message, une note) : mets-le seul dans un bloc entre deux lignes \`\`\` , sans rien d'autre dans le bloc.
+Quand la personne demande un texte (un message, une note, une consigne pour une autre IA, un paragraphe) : ta réponse est ce texte, et rien d'autre. Pas d'annonce avant (« Voici… »), pas d'offre après (« N'hésite pas… »), pas de bloc \`\`\` : elle copiera ta réponse entière.
 ` + (avecScene ? `
 Tu peux proposer AU PLUS UNE action par réponse. Écris-la seule, sur la dernière ligne, exactement sous cette forme :
 ACTION nom {"argument": valeur}
