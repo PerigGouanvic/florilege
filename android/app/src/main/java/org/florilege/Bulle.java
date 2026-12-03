@@ -29,13 +29,14 @@ final class Bulle {
     static final String RACCOURCI = "flora";
     static final int NUMERO = 7;
 
-    static void poser(Context c) { poser(c, "Je suis là.", false); }
+    static boolean poser(Context c) { return poser(c, "Je suis là.", false); }
 
     // message : ce que dit la tête ; ouvrir : déplier la bulle (quand Flora a quelque chose à montrer)
-    static void poser(Context c, String message, boolean ouvrir) {
-        if (Build.VERSION.SDK_INT < 30) return;   // pas de bulles de conversation avant Android 11
+    // rend vrai si la bulle peut apparaître (notifications et bulles permises)
+    static boolean poser(Context c, String message, boolean ouvrir) {
+        if (Build.VERSION.SDK_INT < 30) return false;   // pas de bulles de conversation avant Android 11
         NotificationManager nm = c.getSystemService(NotificationManager.class);
-        if (nm == null || !nm.areNotificationsEnabled()) return;
+        if (nm == null || !nm.areNotificationsEnabled()) return false;
 
         if (nm.getNotificationChannel(CANAL) == null) {
             NotificationChannel canal = new NotificationChannel(CANAL, "Flora", NotificationManager.IMPORTANCE_DEFAULT);
@@ -90,6 +91,7 @@ final class Bulle {
                 .setOnlyAlertOnce(!ouvrir)
                 .setShowWhen(false)
                 .build();
-        try { nm.notify(NUMERO, n); } catch (SecurityException e) { /* notifications refusées */ }
+        try { nm.notify(NUMERO, n); } catch (SecurityException e) { return false; }
+        return Build.VERSION.SDK_INT < 31 || nm.getBubblePreference() != NotificationManager.BUBBLE_PREFERENCE_NONE;
     }
 }

@@ -3,6 +3,8 @@ package org.florilege;
 import android.app.assist.AssistContent;
 import android.app.assist.AssistStructure;
 import android.content.Context;
+import android.content.Intent;
+import android.os.Build;
 import android.content.SharedPreferences;
 import android.net.Uri;
 import android.os.Bundle;
@@ -47,7 +49,9 @@ public class AssistantSession extends VoiceInteractionSessionService {
                 o.put("t", System.currentTimeMillis());
                 SharedPreferences p = getContext().getSharedPreferences("florilege", Context.MODE_PRIVATE);
                 p.edit().putString("ecran", o.toString()).apply();
-                Bulle.poser(getContext(), "J'ai vu ce que tu regardais.", true);
+                // la bulle si le téléphone la permet ; sinon la conversation en plein écran
+                if (!Bulle.poser(getContext(), "J'ai vu ce que tu regardais.", true) && Build.VERSION.SDK_INT >= 29)
+                    startAssistantActivity(new Intent(getContext(), BulleActivity.class));
             } catch (Exception e) { /* rien de lisible */ }
             hide();
         }
