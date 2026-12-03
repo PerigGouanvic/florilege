@@ -6,9 +6,6 @@ import android.database.Cursor;
 import android.net.Uri;
 import android.os.StatFs;
 
-import com.google.ai.edge.litertlm.Backend;
-import com.google.ai.edge.litertlm.Engine;
-import com.google.ai.edge.litertlm.EngineConfig;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -41,7 +38,7 @@ final class IaLocale {
 
     interface Retour { void rendre(String id, String sorte, String texte); }
 
-    private static Engine moteur;
+    private static Object moteur;   // l'Engine de LiteRT-LM
     private static String backendNom = "";
     private static String erreur = "";
     private static long msChargement = 0;
@@ -138,7 +135,7 @@ final class IaLocale {
     private static void fermer() {
         try { if (enCours != null) appeler(enCours, "close"); } catch (Exception e) { /* rien */ }
         enCours = null;
-        try { if (moteur != null) moteur.close(); } catch (Exception e) { /* rien */ }
+        try { if (moteur != null) appeler(moteur, "close"); } catch (Exception e) { /* rien */ }
         moteur = null; charge = false;
     }
 
@@ -151,16 +148,21 @@ final class IaLocale {
         long debut = System.currentTimeMillis();
         String cache = c.getCacheDir().getPath();
         Exception derniere = null;
-        for (Backend b : new Backend[]{new Backend.GPU(), new Backend.CPU()}) {
+        for (String nom : new String[]{"GPU", "CPU"}) {
             try {
-                Engine e = new Engine(new EngineConfig(f.getPath(), b, null, null, 8192, null, cache));
-                e.initialize();
+                Object b = k("Backend$" + nom).getConstructor().newInstance();
+                Object config = k("EngineConfig").getConstructor(String.class, k("Backend"), k("Backend"), k("Backend"),
+                        Integer.class, Integer.class, String.class).newInstance(f.getPath(), b, null, null, 8192, null, cache);
+                Object e = k("Engine").getConstructor(k("EngineConfig")).newInstance(config);
+                appeler(e, "initialize");
                 moteur = e;
-                backendNom = b instanceof Backend.GPU ? "GPU" : "CPU";
+                backendNom = nom;
                 charge = true;
                 erreur = "";
                 break;
-            } catch (Exception ex) { derniere = ex; }
+            } catch (Exception ex) {
+                derniere = ex instanceof java.lang.reflect.InvocationTargetException && ex.getCause() instanceof Exception ? (Exception) ex.getCause() : ex;
+            }
         }
         enChargement = false;
         msChargement = System.currentTimeMillis() - debut;
@@ -168,9 +170,8 @@ final class IaLocale {
     }
 
     // ─── LiteRT-LM par réflexion ─────────────────────────────────────────
-    // javac ne lit pas certaines classes Kotlin de la bibliothèque (compagnons,
-    // classes imbriquées) : la conversation se manie par réflexion. Engine,
-    // EngineConfig et Backend, eux, se lisent directement.
+    // la bibliothèque est compilée pour Java 25, que le compilateur de la
+    // construction (Java 21) ne lit pas : tout passe par réflexion, à l'exécution.
     static Class<?> k(String nom) throws ClassNotFoundException { return Class.forName("com.google.ai.edge.litertlm." + nom); }
     static Object compagnon(String nom) throws Exception { return k(nom).getField("Companion").get(null); }
     static Object appeler(Object o, String m, Object... args) throws Exception {
@@ -231,7 +232,7 @@ final class IaLocale {
                 Object echant = k("SamplerConfig").getConstructor(int.class, double.class, double.class, int.class).newInstance(40, 0.95, temp, 0);
                 Object cc = k("ConversationConfig").getConstructor(k("Contents"), List.class, List.class, k("SamplerConfig"))
                         .newInstance(consigne, avant, new ArrayList<>(), echant);
-                final Object conv = Engine.class.getMethod("createConversation", k("ConversationConfig")).invoke(moteur, cc);
+                final Object conv = k("Engine").getMethod("createConversation", k("ConversationConfig")).invoke(moteur, cc);
                 synchronized (IaLocale.class) {
                     if (enCours != null) try { appeler(enCours, "close"); } catch (Exception e) { /* rien */ }
                     enCours = conv;
@@ -250,11 +251,11 @@ final class IaLocale {
                             r.rendre(id, "morceau", texte(args[0]));
                             return null;
                         case "onDone": {
-                            long ms = System.currentTimeMillis() - debut;
+                            long duree = System.currentTimeMillis() - debut;
                             String mesure = "";
                             try {
                                 JSONObject b = new JSONObject();
-                                b.put("backend", backendNom); b.put("msPremier", premier[0]); b.put("msTotal", ms);
+                                b.put("backend", backendNom); b.put("msPremier", premier[0]); b.put("msTotal", duree);
                                 b.put("morceaux", morceaux[0]); b.put("msChargement", msChargement);
                                 try { b.put("jetons", appeler(conv, "getTokenCount")); } catch (Exception e) { /* rien */ }
                                 try {
