@@ -17,7 +17,7 @@
 // bulle seule), Flora converse sans agir sur l'espace.
 
 import { emettre, ecouter, laScene, ACTIONS, CLES, MODELE_PAR_DEFAUT } from './flora-contrat.js';
-import { priseOpenRouter } from './flora-cerveau-prise.js?v=20261203-0130';
+import { priseOpenRouter } from './flora-cerveau-prise.js?v=20261203-0140';
 import { lireReponse, ligneAction } from './flora-cerveau-actions.js';
 
 const TOURS_MAX = 24;             // messages gardés tels quels ; avant, un résumé
@@ -143,13 +143,16 @@ export function demarrerCerveau({
     messages.push(...mem.tours);
     const joint = [contexte(scene, maintenant(), posee)];
     // la page que la personne regardait (une demi-heure au plus) : pour résumer, expliquer, poser
-    if (!ecran) { try { ecran = JSON.parse(stockage?.getItem(CLE_ECRAN) || 'null'); } catch (_) { /* rien */ } }
+    // la plus récente : en mémoire, ou gardée dans le téléphone par une autre fenêtre
+    try { const g = JSON.parse(stockage?.getItem(CLE_ECRAN) || 'null'); if (g && (!ecran || g.quand > ecran.quand)) ecran = g; } catch (_) { /* rien */ }
+    let vu = '';
     if (ecran && maintenant() - ecran.quand < 30 * 60000) {
       const e = ecran;
       joint.push(`La page que la personne regardait sur son téléphone${e.app ? ' (' + e.app + ')' : ''}, que tu as sous les yeux :\n`
         + (e.titre ? `Titre : ${e.titre}\n` : '') + (e.url ? `Adresse : ${e.url}\n` : '')
         + (e.texte ? `Texte :\n${String(e.texte).slice(0, ECRAN_MAX)}` : '')
         + (e.texte ? `\n(Quand la personne parle de « la page » ou de « l'article », c'est ce texte. Ne lui demande jamais de le copier.)` : ''));
+      vu = e.texte ? `la page${e.titre ? ' « ' + court(e.titre, 50) + ' »' : ''} (${Math.min(String(e.texte).length, ECRAN_MAX).toLocaleString('fr-CA')} caractères)` : 'l\'adresse de la page';
     }
     // les extraits que la personne a donnés à Flora, jusqu'à ce qu'elle les retire
     let extraits = [];
@@ -158,6 +161,10 @@ export function demarrerCerveau({
       joint.push('Extraits que la personne a sélectionnés et t\'a donnés (« → Flora »), du plus ancien au plus récent ; '
         + 'quand elle parle de « l\'extrait » ou de « ce que j\'ai sélectionné », c\'est d\'eux, surtout du dernier :\n'
         + extraits.slice(-20).map((e, k) => `[${k + 1}] ${String(e.texte).slice(0, 4000)}`).join('\n\n'));
+    // ce qui accompagne la demande, dit en petit dans le fil : on sait ce que Flora a sous les yeux
+    const nEx = Array.isArray(extraits) ? Math.min(extraits.length, 20) : 0;
+    const vus = [vu, nEx ? nEx + (nEx > 1 ? ' extraits' : ' extrait') : ''].filter(Boolean);
+    if (vus.length) emettre('flora:message', { id: nouvelId('fj'), de: 'note', systeme: true, texte: 'Joint : ' + vus.join(' · '), quand: maintenant() });
     messages.push({ role: 'user', content: '[Ce que Florilège te joint, la personne ne l\'a pas écrit]\n'
       + joint.filter(Boolean).join('\n\n') + '\n\n[Message de la personne]\n' + demande });
 

@@ -31,8 +31,8 @@
 // les commandes selon l'usage (plan après les épreuves, lot 2).
 
 import { emettre, ecouter, CLES, MODELE_PAR_DEFAUT } from './flora-contrat.js';
-import { initMenu } from './flora-menu.js?v=20261203-0130';
-import { rendre } from './texte-riche.js?v=20261203-0130';
+import { initMenu } from './flora-menu.js?v=20261203-0140';
+import { rendre } from './texte-riche.js?v=20261203-0140';
 
 const CLE_POS = 'florilege-flora-pos';
 const CLE_TOUCHES = 'florilege-flora-touches';
@@ -455,6 +455,7 @@ function initSaisie() {
       const der = [...messages].reverse().find(x => x.de === 'personne');
       if (der && der.texte === m.texte) return;
     }
+    if (m.de === 'note') { ajouter({ id: m.id, de: 'note', texte: m.texte, quand: m.quand }); return; }
     ajouter({ id: m.id, de: m.de === 'personne' ? 'personne' : 'flora', texte: m.texte, quand: m.quand });
     if (m.de !== 'personne') nouveauDeFlora(m.texte);
   });
@@ -490,6 +491,8 @@ function recevoirEcran() {
   if (o.url) ajouter({ de: 'adresse', intro: 'Tu regardais' + (o.app ? ' dans ' + o.app : ''), url: o.url, titre: o.titre, texte: o.url });
   else ajouter({ de: 'flora', texte: `Tu regardais ${quoi}, mais l'application ne m'a pas donné d'adresse.` });
   // tout le texte de l'écran : gardé par le cerveau comme contexte du prochain échange
+  // gardé aussi dans le téléphone, pour le cerveau de n'importe quelle fenêtre
+  try { localStorage.setItem('florilege-flora-ecran', JSON.stringify({ url: o.url, titre: o.titre, app: o.app, texte: o.texte, quand: Date.now() })); } catch (_) { /* trop grand */ }
   emettre('flora:ecran', { url: o.url, titre: o.titre, app: o.app, texte: o.texte });
   if (o.texte) {
     ajouter({ de: 'page', texte: o.texte, titre: o.titre, app: o.app });
