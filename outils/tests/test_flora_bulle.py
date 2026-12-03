@@ -162,7 +162,8 @@ async def essai(port):
 
         # ── Outils : la clé et le modèle ──────────────────────────────────────
         await pg.evaluate("window.__cles = 0; __floraEssai.ecouter('flora:cle', () => __cles++); 0")
-        await pg.click(".flora-bulle-commandes summary")
+        await pg.click(".flora-bulle-commandes summary")   # ⋯ : les plus utilisées
+        await pg.click(".flora-bulle-commandes summary")   # tout : la clé est dans Outils
         await pg.wait_for_timeout(200)
         await pg.eval_on_selector("#flora-cle", "c => c.scrollIntoView()")
         assert await pg.get_attribute("#flora-cle", "type") == "password"
