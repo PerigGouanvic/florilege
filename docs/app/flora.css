@@ -29,7 +29,7 @@
   font-size: 12px; color: rgba(232,230,223,0.5); }
 .flora-bulle-fil li.vide { align-self: center; background: none; color: rgba(232,230,223,0.45); font-size: 13px; text-align: center; }
 /* discret : le dialogue d'abord, les commandes derrière un ⋯ pâle */
-.flora-bulle-commandes { flex: 0 1 auto; min-height: 0; max-height: 60%; overflow-y: auto; }
+.flora-bulle-commandes { flex: 0 0 auto;   /* jamais écrasé par un long fil */ min-height: 0; max-height: 60%; overflow-y: auto; }
 .flora-bulle-commandes summary { list-style: none; align-self: flex-end; width: max-content; margin-left: auto; padding: 0 6px;
   font: 18px/1 system-ui, sans-serif; color: rgba(232,230,223,0.28); cursor: pointer; }
 .flora-bulle-commandes summary::-webkit-details-marker { display: none; }
