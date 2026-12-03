@@ -194,6 +194,23 @@ function initSaisie() {
 
 }
 
+// Ce que l'assistant du téléphone a vu à l'écran (Florilège choisi comme
+// assistant, AssistantSession dans l'APK) : Flora le dit, et prépare l'adresse
+// à poser au présent ; un toucher la plante dans la carte.
+function recevoirEcran() {
+  let o = null;
+  try { o = JSON.parse(window.FloraBulle?.prendreEcran?.() || 'null'); } catch (_) { return; }
+  if (!o) return;
+  const quoi = o.titre || o.app || 'une page';
+  ajouter({ de: 'flora', texte: o.url ? `Tu regardais « ${quoi} ».\n${o.url}\nJe te l'ai préparée : touche Poser pour la planter.`
+                                      : `Tu regardais « ${quoi} », mais l'application ne m'a pas donné d'adresse.` });
+  if (o.url) {
+    changerMode('poser');
+    champ.value = (o.titre ? o.titre + '\n' : '') + o.url;
+    ajusterChamp();
+  }
+}
+
 // ── La poignée : tirer pour agrandir ou réduire ──────────────────────────────
 function brancherPoignee() {
   const poignee = bulle.querySelector('.flora-bulle-poignee');
@@ -233,7 +250,12 @@ export function initFlora({ appuiLong = () => {}, pied = '', seule: s = false } 
   addEventListener('storage', e => { if (e.key === CLE_FIL) relireFil(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) relireFil(); });
 
-  if (seule) { initSaisie(); bulle.classList.add('seule', 'visible'); descendre(); return; }
+  if (seule) {
+    initSaisie(); bulle.classList.add('seule', 'visible');
+    recevoirEcran();
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) recevoirEcran(); });
+    descendre(); return;
+  }
 
   const pos = lire(CLE_POS, null);
   placer(...(pos && Number.isFinite(pos.x) ? [pos.x, pos.y] : [innerWidth - TAILLE - 14, innerHeight - TAILLE - 28]));

@@ -99,9 +99,17 @@ async def essai(port):
         await pg.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
         await pg.wait_for_timeout(500)
         assert await pg.evaluate("__essai.n()") == n0 + 1
+        # ce que l'assistant du téléphone a vu (pont simulé) : Flora le dit et prépare l'adresse
+        await seule.add_init_script("""window.FloraBulle = { prendreEcran: (() => { let s = JSON.stringify({ titre: 'Une page inventée', url: 'https://exemple.org/article', app: 'com.android.chrome' }); return () => { const r = s; s = null; return r; }; })() };""")
+        await seule.reload()
+        await seule.wait_for_timeout(800)
+        dernier = await seule.eval_on_selector_all(".flora-bulle-fil li.flora", "l => l.at(-1).textContent")
+        assert "exemple.org/article" in dernier, dernier
+        assert "exemple.org/article" in await seule.input_value("#texte")
+        await seule.screenshot(path=str(SORTIE / "7-ecran.png"))
         assert not erreurs, erreurs
         await b.close()
-        print("bulle : fil, réponse, fleur, commandes, poignée, bulle seule : bon")
+        print("bulle : fil, réponse, fleur, commandes, poignée, bulle seule, écran vu : bon")
 
 
 if __name__ == "__main__":

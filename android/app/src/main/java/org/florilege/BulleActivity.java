@@ -4,6 +4,8 @@ import android.app.Activity;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
+import android.content.SharedPreferences;
+import android.webkit.JavascriptInterface;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
@@ -25,6 +27,7 @@ public class BulleActivity extends Activity {
         r.setJavaScriptEnabled(true);
         r.setDomStorageEnabled(true);
         vue.setBackgroundColor(0xFF181B23);
+        vue.addJavascriptInterface(new Pont(), "FloraBulle");
         vue.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest q) {
@@ -46,5 +49,16 @@ public class BulleActivity extends Activity {
         super.onResume();
         // la bulle rouverte : relire le fil (la carte a pu y écrire)
         if (vue != null) vue.evaluateJavascript("document.dispatchEvent(new Event('visibilitychange'))", null);
+    }
+
+    // ce que l'assistant a vu à l'écran (AssistantSession), pris une seule fois
+    final class Pont {
+        @JavascriptInterface
+        public String prendreEcran() {
+            SharedPreferences p = getSharedPreferences("florilege", MODE_PRIVATE);
+            String s = p.getString("ecran", null);
+            if (s != null) p.edit().remove("ecran").apply();
+            return s;
+        }
     }
 }

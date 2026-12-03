@@ -29,7 +29,10 @@ final class Bulle {
     static final String RACCOURCI = "flora";
     static final int NUMERO = 7;
 
-    static void poser(Context c) {
+    static void poser(Context c) { poser(c, "Je suis là.", false); }
+
+    // message : ce que dit la tête ; ouvrir : déplier la bulle (quand Flora a quelque chose à montrer)
+    static void poser(Context c, String message, boolean ouvrir) {
         if (Build.VERSION.SDK_INT < 30) return;   // pas de bulles de conversation avant Android 11
         NotificationManager nm = c.getSystemService(NotificationManager.class);
         if (nm == null || !nm.areNotificationsEnabled()) return;
@@ -67,24 +70,24 @@ final class Bulle {
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_MUTABLE);
         Notification.BubbleMetadata bulle = new Notification.BubbleMetadata.Builder(dans, visage)
                 .setDesiredHeight(4000)   // le système borne à la hauteur maximale : la taille standard
-                .setAutoExpandBubble(false)
+                .setAutoExpandBubble(ouvrir)
                 .setSuppressNotification(true)   // la tête seule, pas de notification dans la liste
                 .build();
 
         Notification.MessagingStyle style = new Notification.MessagingStyle(moi)
-                .addMessage("Je suis là.", System.currentTimeMillis(), flora);
+                .addMessage(message, System.currentTimeMillis(), flora);
 
         Notification n = new Notification.Builder(c, CANAL)
                 .setSmallIcon(R.drawable.ic_flora_petite)
                 .setContentTitle("Flora")
-                .setContentText("Je suis là.")
+                .setContentText(message)
                 .setStyle(style)
                 .setShortcutId(RACCOURCI)
                 .addPerson(flora)
                 .setCategory(Notification.CATEGORY_MESSAGE)
                 .setBubbleMetadata(bulle)
                 .setContentIntent(dans)
-                .setOnlyAlertOnce(true)
+                .setOnlyAlertOnce(!ouvrir)
                 .setShowWhen(false)
                 .build();
         try { nm.notify(NUMERO, n); } catch (SecurityException e) { /* notifications refusées */ }
