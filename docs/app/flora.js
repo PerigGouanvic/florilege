@@ -182,7 +182,7 @@ function initSaisie() {
 
   // ce que disent les autres parties
   ecouter('flora:message', m => {
-    cerveauVu = true;
+    if (!m.systeme) cerveauVu = true;
     // la bulle montre déjà ce que la personne a écrit : pas de double
     if (m.de === 'personne') {
       const der = [...messages].reverse().find(x => x.de === 'personne');

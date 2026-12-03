@@ -52,6 +52,9 @@ class Capteur {
     final Handler h = new Handler(Looper.getMainLooper());
     final WebView wv;
     final File dossier;
+    final Context ctx;
+    // les copies vers le dossier de sauvegarde, une à la fois, hors du fil principal
+    final java.util.concurrent.ExecutorService copies = java.util.concurrent.Executors.newSingleThreadExecutor();
     final Consumer<String> annonce;
     final int largeurPx, hauteurPx;
 
@@ -69,17 +72,11 @@ class Capteur {
 
     Capteur(Context ctx, FrameLayout racine, Consumer<String> annonce) {
         this.annonce = annonce;
+        this.ctx = ctx;
         dossier = new File(ctx.getFilesDir(), "captures");
         dossier.mkdirs();
-        String[] noms = dossier.list();
-        if (noms != null) {
-            Set<String> petites = new HashSet<>();
-            for (String n : noms) {
-                if (n.endsWith("-p.jpg")) petites.add(n.substring(0, n.length() - 6));
-                else if (n.endsWith(".jpg")) faites.add(n.substring(0, n.length() - 4));
-            }
-            for (String id : faites) if (!petites.contains(id)) anciennes.add(id);
-        }
+        recompter();
+
 
         float d = ctx.getResources().getDisplayMetrics().density;
         largeurPx = Math.round(LARGEUR_CSS * d);
@@ -110,6 +107,20 @@ class Capteur {
             }
         });
         racine.addView(wv, new FrameLayout.LayoutParams(largeurPx, hauteurPx));
+    }
+
+    // Ce qui est dans le dossier des captures (au départ, et après le retour
+    // des captures gardées dans le dossier de sauvegarde).
+    synchronized void recompter() {
+        String[] noms = dossier.list();
+        if (noms == null) return;
+        Set<String> petites = new HashSet<>();
+        for (String n : noms) {
+            if (n.endsWith("-p.jpg")) petites.add(n.substring(0, n.length() - 6));
+            else if (n.endsWith(".jpg")) faites.add(n.substring(0, n.length() - 4));
+        }
+        anciennes.clear();
+        for (String id : faites) if (!petites.contains(id)) anciennes.add(id);
     }
 
     // ─── Ce que la page demande ──────────────────────────────────────────
@@ -252,6 +263,8 @@ class Capteur {
             seance++;
             videsDeSuite = 0;
         }
+        // une copie dans le dossier de sauvegarde, s'il y en a un
+        copies.execute(() -> { Dossier.copierCapture(ctx, fp); Dossier.copierCapture(ctx, fg); });
         annonce.accept(id);
         finir(id, true);
     }

@@ -21,7 +21,8 @@ import * as captures from './captures.js?v=14';
 import { reprendreExport, reprendre } from './garde-export.js?v=11';
 import { infos, dessiner, THEMES, hacher } from './vignettes.js?v=11';
 import * as photos from './photos.js?v=12';
-import * as flora from './flora.js?v=20261202-1945';
+import * as flora from './flora.js?v=20261202-2000';
+import * as sauvegarde from './sauvegarde.js?v=20261202-2000';
 import { plier as plierPoint, deplier, ajouter, ecart, angleDeLEcart, part, ouverture, ANGLE_MAX } from './plis.js?v=6';
 
 // ─── Réglages ────────────────────────────────────────────────────────────
@@ -2605,6 +2606,7 @@ document.getElementById('recharger').addEventListener('click', () => {
 const piedFlora = !captures.dansLAppli ? `page ${datePage || '?'}`
   : `page ${datePage || '?'} · appli ${dateVersion(captures.versionAppli()) || "d'avant le 1er déc. 13 h 30"}`;
 flora.initFlora({ appuiLong: () => montrerMesures(), pied: piedFlora });
+sauvegarde.initSauvegarde();
 
 // pour les essais automatiques : aller à une spica, changer son importance
 window.__essai = {

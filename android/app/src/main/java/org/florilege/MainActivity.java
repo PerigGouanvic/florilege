@@ -102,6 +102,8 @@ public class MainActivity extends Activity {
                 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED)
             requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, DEMANDE_NOTIFS);
         else Bulle.poser(this);
+        // le dossier de sauvegarde, s'il est choisi : ce qui manque d'un côté ou de l'autre
+        if (Dossier.arbre(this) != null) synchroniser(false);
     }
 
     static final int DEMANDE_NOTIFS = 2;
@@ -121,6 +123,10 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onActivityResult(int code, int resultat, Intent donnees) {
+        if (code == Dossier.CHOIX) {
+            if (resultat == RESULT_OK && Dossier.retenir(this, donnees)) synchroniser(true);
+            return;
+        }
         if (code != CHOIX_FICHIER || choix == null) {
             super.onActivityResult(code, resultat, donnees);
             return;
@@ -210,6 +216,22 @@ public class MainActivity extends Activity {
         return true;
     }
 
+    // ─── Le dossier de sauvegarde ────────────────────────────────────────
+    // Dans les deux sens, hors du fil principal ; si des captures sont revenues
+    // (après une réinstallation), le capteur les recompte et la page se recharge.
+    // choisi : la personne vient de le désigner ; la page reprend alors la
+    // sauvegarde si elle est vide, sinon en écrit une tout de suite.
+    void synchroniser(boolean choisi) {
+        new Thread(() -> {
+            int revenues = Dossier.synchroniser(this, capteur.dossier);
+            if (revenues > 0) capteur.recompter();
+            runOnUiThread(() -> {
+                if (choisi) vue.evaluateJavascript("window.florilegeDossier && window.florilegeDossier(" + revenues + ")", null);
+                else if (revenues > 0) vue.reload();
+            });
+        }).start();
+    }
+
     SharedPreferences prefs() { return getSharedPreferences("florilege", MODE_PRIVATE); }
 
     synchronized String prendrePartages() {
@@ -232,6 +254,10 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void cadence(int ms) { capteur.reglerCadence(ms); }
         @JavascriptInterface public String version() { return Version.DATE; }
         @JavascriptInterface public String partages() { return prendrePartages(); }
+        @JavascriptInterface public boolean dossierChoisi() { return Dossier.arbre(MainActivity.this) != null; }
+        @JavascriptInterface public void choisirDossier() { runOnUiThread(() -> Dossier.choisir(MainActivity.this)); }
+        @JavascriptInterface public void ecrireSauvegarde(String json) { new Thread(() -> Dossier.ecrireSauvegarde(MainActivity.this, json)).start(); }
+        @JavascriptInterface public String lireSauvegarde() { return Dossier.lireSauvegarde(MainActivity.this); }
         @JavascriptInterface public void resoudre(String lien) { resoudreTikTok(lien); }
     }
 
