@@ -178,11 +178,26 @@ function peindreProposition(li, m) {
   }
 }
 
+// Le texte entier d'une page vue par l'assistant du téléphone : replié sous son
+// titre, un toucher le déplie (il se sélectionne et se copie). Il ne passe pas
+// par l'IA, dont les réponses sont courtes.
+function peindrePage(li, m) {
+  const tete = document.createElement('div');
+  tete.className = 'flora-page-tete';
+  tete.textContent = `📄 ${m.titre || m.app || 'La page'} · ${m.texte.length.toLocaleString('fr-CA')} caractères`;
+  const corps = document.createElement('div');
+  corps.className = 'flora-page-corps';
+  corps.textContent = m.texte;
+  tete.addEventListener('click', () => li.classList.toggle('ouverte'));
+  li.append(tete, corps);
+}
+
 function peindre(m) {
   const li = document.createElement('li');
   li.className = m.de;
   li.dataset.id = m.id;
   if (m.de === 'proposition') peindreProposition(li, m);
+  else if (m.de === 'page') peindrePage(li, m);
   else li.textContent = m.texte;
   if (m.quand) li.title = heure.format(m.quand);
   fil.querySelector('li.vide')?.remove();
@@ -203,6 +218,11 @@ function ajouter(m) {
   m = { id: m.id || 'b' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), quand: m.quand || Date.now(), ...m };
   messages.push(m);
   if (messages.length > FIL_MAX) messages = messages.slice(-FIL_MAX);
+  // les pages pèsent lourd : seules les trois dernières gardent leur texte entier
+  let pages = 0;
+  for (let i = messages.length - 1; i >= 0; i--)
+    if (messages[i].de === 'page' && ++pages > 3 && messages[i].texte.length > 2000)
+      messages[i] = { ...messages[i], texte: messages[i].texte.slice(0, 2000) + '\n[…]' };
   ecrire(CLE_FIL, messages);
   peindre(m);
   descendre();
@@ -358,7 +378,10 @@ function recevoirEcran() {
                                       : `Tu regardais ${quoi}, mais l'application ne m'a pas donné d'adresse.` });
   // tout le texte de l'écran : gardé par le cerveau comme contexte du prochain échange
   emettre('flora:ecran', { url: o.url, titre: o.titre, app: o.app, texte: o.texte });
-  if (o.texte) ajouter({ de: 'note', texte: `J'ai aussi lu le texte de l'écran (${o.texte.length.toLocaleString('fr-CA')} caractères) : demande-moi de le résumer ou de l'expliquer.` });
+  if (o.texte) {
+    ajouter({ de: 'page', texte: o.texte, titre: o.titre, app: o.app });
+    ajouter({ de: 'note', texte: 'Touche la page pour la lire en entier ; demande-moi de la résumer ou de l\'expliquer.' });
+  }
   if (o.url) {
     vuDansPressePapiers(o.url);   // la même adresse ne sera pas reproposée par le presse-papiers
     champ.value = '';

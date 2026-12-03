@@ -235,12 +235,18 @@ async def essai(port):
         await pg.wait_for_timeout(500)
         assert await pg.evaluate("__essai.n()") == n0 + 1
         # ce que l'assistant du téléphone a vu (pont simulé) : Flora le dit et prépare l'adresse
-        await seule.add_init_script("""window.FloraBulle = { prendreEcran: (() => { let s = JSON.stringify({ titre: 'Une page inventée', app: 'Navigateur', url: 'https://exemple.org/article'}); return () => { const r = s; s = null; return r; }; })() };""")
+        await seule.add_init_script("""window.FloraBulle = { prendreEcran: (() => { let s = JSON.stringify({ titre: 'Une page inventée', app: 'Navigateur', url: 'https://exemple.org/article', texte: 'Premier paragraphe inventé.\\n'.repeat(400) }); return () => { const r = s; s = null; return r; }; })() };""")
         await seule.reload()
         await seule.wait_for_timeout(800)
         dernier = await seule.eval_on_selector_all(".flora-bulle-fil li.flora", "l => l.at(-1).textContent")
         assert "exemple.org/article" in dernier, dernier
         assert "exemple.org/article" in await seule.input_value("#texte")
+        # le texte entier de la page : replié, déplié d'un toucher
+        assert await seule.is_visible("li.page .flora-page-tete")
+        assert not await seule.is_visible("li.page .flora-page-corps")
+        await seule.click("li.page .flora-page-tete")
+        assert await seule.is_visible("li.page .flora-page-corps")
+        assert len(await seule.inner_text("li.page .flora-page-corps")) > 10000
         await seule.screenshot(path=str(SORTIE / "7-ecran.png"))
 
         # le presse-papiers (pont Android simulé) : une adresse nouvelle est préparée, une seule fois

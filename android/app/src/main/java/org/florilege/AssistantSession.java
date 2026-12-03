@@ -53,7 +53,7 @@ public class AssistantSession extends VoiceInteractionSessionService {
                         lire(f.getRootViewNode(), texte);
                     }
                     if (titre != null) o.put("titre", titre);
-                    if (texte.length() > 0) o.put("texte", texte.length() > 20000 ? texte.substring(0, 20000) : texte.toString());
+                    if (texte.length() > 0) o.put("texte", texte.length() > 100000 ? texte.substring(0, 100000) : texte.toString());
                 }
                 o.put("t", System.currentTimeMillis());
                 SharedPreferences p = getContext().getSharedPreferences("florilege", Context.MODE_PRIVATE);
@@ -68,7 +68,7 @@ public class AssistantSession extends VoiceInteractionSessionService {
         static final String Intent_EXTRA_ASSIST_PACKAGE = "android.intent.extra.ASSIST_PACKAGE";
 
         static void lire(AssistStructure.ViewNode n, StringBuilder texte) {
-            if (n == null || texte.length() > 20000) return;
+            if (n == null || texte.length() > 100000) return;
             CharSequence t = n.getText();
             if (t != null && t.length() > 0) texte.append(t).append('\n');
             for (int k = 0; k < n.getChildCount(); k++) lire(n.getChildAt(k), texte);

@@ -17,7 +17,7 @@
 // bulle seule), Flora converse sans agir sur l'espace.
 
 import { emettre, ecouter, laScene, ACTIONS, CLES, MODELE_PAR_DEFAUT } from './flora-contrat.js';
-import { priseOpenRouter } from './flora-cerveau-prise.js?v=20261202-2235';
+import { priseOpenRouter } from './flora-cerveau-prise.js?v=20261202-2300';
 import { lireReponse, ligneAction } from './flora-cerveau-actions.js';
 
 const TOURS_MAX = 24;             // messages gardés tels quels ; avant, un résumé
@@ -53,7 +53,7 @@ const deux = n => String(n).padStart(2, '0');
 const date = t => { const d = new Date(t); return `${d.getFullYear()}-${deux(d.getMonth() + 1)}-${deux(d.getDate())} ${deux(d.getHours())}:${deux(d.getMinutes())}`; };
 const court = (s, n) => { s = String(s ?? '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
 
-const ECRAN_MAX = 12000;   // le texte d'écran donné à l'IA, en caractères
+const ECRAN_MAX = 60000;   // le texte d'écran donné à l'IA, en caractères (une longue page)
 
 // Ce que la personne regarde, borné en taille.
 function contexte(scene, maintenant, posee) {

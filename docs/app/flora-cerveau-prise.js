@@ -44,7 +44,7 @@ export function priseOpenRouter({ cle, modele, confidentialite = 'stricte', fetc
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + nettoyerCle(cle) },
           body: JSON.stringify({
-            models: [modele, ...REPLIS.filter(m => m !== modele)].slice(0, 3), messages, temperature: 0.4, max_tokens: 800,
+            models: [modele, ...REPLIS.filter(m => m !== modele)].slice(0, 3), messages, temperature: 0.4, max_tokens: 2000,
             // jamais de fournisseur qui entraîne ; sans aucune rétention, sauf si la personne
             // a permis la conservation de sécurité (Gemini par Google)
             provider: confidentialite === 'securite' ? { data_collection: 'deny' } : { data_collection: 'deny', zdr: true },
