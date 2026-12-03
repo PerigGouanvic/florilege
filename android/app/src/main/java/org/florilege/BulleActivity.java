@@ -138,6 +138,18 @@ public class BulleActivity extends Activity {
 
         // le texte du presse-papiers (la page n'en garde qu'une adresse web) ;
         // null si Android ne le laisse pas lire
+        // Flora sur le téléphone (IaLocale) : l'état, le téléchargement, une demande, l'annulation
+        @JavascriptInterface
+        public String iaEtat() { return IaLocale.etat(BulleActivity.this); }
+        @JavascriptInterface
+        public String iaTelecharger(boolean wifi) { return IaLocale.telecharger(BulleActivity.this, wifi); }
+        @JavascriptInterface
+        public void iaEffacer() { IaLocale.effacer(BulleActivity.this); }
+        @JavascriptInterface
+        public void iaDemander(String id, String json) { IaLocale.demander(BulleActivity.this, id, json, IaLocale.vers(vue)); }
+        @JavascriptInterface
+        public void iaAnnuler(String id) { IaLocale.annuler(id); }
+
         // le nom de la dernière image copiée, gardée par l'application, ou null
         @JavascriptInterface
         public String imagePressePapiers() { return imagePresse; }

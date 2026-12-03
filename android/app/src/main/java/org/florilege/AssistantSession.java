@@ -101,6 +101,12 @@ public class AssistantSession extends VoiceInteractionSessionService {
                 if (s != null) p.edit().remove("ecran").apply();
                 return s;
             }
+        // Flora sur le téléphone (IaLocale) : l'état, le téléchargement, une demande, l'annulation
+        @android.webkit.JavascriptInterface public String iaEtat() { return IaLocale.etat(getContext()); }
+        @android.webkit.JavascriptInterface public String iaTelecharger(boolean wifi) { return IaLocale.telecharger(getContext(), wifi); }
+        @android.webkit.JavascriptInterface public void iaEffacer() { IaLocale.effacer(getContext()); }
+        @android.webkit.JavascriptInterface public void iaDemander(String id, String json) { IaLocale.demander(getContext(), id, json, IaLocale.vers(vue)); }
+        @android.webkit.JavascriptInterface public void iaAnnuler(String id) { IaLocale.annuler(id); }
             @android.webkit.JavascriptInterface
             public void fermer() { if (vue != null) vue.post(() -> hide()); }
             @android.webkit.JavascriptInterface

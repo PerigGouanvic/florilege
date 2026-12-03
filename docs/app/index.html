@@ -5,7 +5,7 @@
 <meta name="color-scheme" content="dark">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Florilège</title>
-<link rel="stylesheet" href="flora.css?v=20261203-0300">
+<link rel="stylesheet" href="flora.css?v=20261203-0330">
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: #0d0f14; color: #e8e6df;
     font-family: system-ui, sans-serif; -webkit-user-select: none; user-select: none; }
@@ -181,6 +181,17 @@
         <option value="securite">Permettre Gemini (conservation de sécurité)</option>
       </select>
     </div>
+    <!-- Flora sur le téléphone : un modèle qui tourne sans réseau (seulement dans l'application) -->
+    <div class="flora-ia-locale" hidden>
+      <select id="flora-cerveau" aria-label="Cerveau de Flora">
+        <option value="openrouter">Cerveau : OpenRouter (en ligne)</option>
+        <option value="local">Cerveau : sur le téléphone (sans réseau)</option>
+      </select>
+      <div class="flora-ia-etat" aria-live="polite"></div>
+      <button type="button" id="flora-ia-telecharger">Télécharger le modèle (2,6 Go, Wi-Fi)</button>
+      <button type="button" id="flora-ia-essayer">Essayer</button>
+      <button type="button" id="flora-ia-effacer" class="flora-cle-oublier">Effacer le modèle</button>
+    </div>
   </section>
   <div class="pied"></div>
   </details>
@@ -202,6 +213,6 @@
     d.textContent = 'Erreur : ' + (e.reason && e.reason.message || e.reason);
   });
 </script>
-<script type="module" src="florilege.js?v=20261203-0300"></script>
+<script type="module" src="florilege.js?v=20261203-0330"></script>
 </body>
 </html>

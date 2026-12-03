@@ -184,7 +184,11 @@ final class IaLocale {
     // Une demande : { messages: [{ role: system|user|assistant, content }], temperature? }.
     // Le système devient la consigne, les tours précédents la mémoire, le dernier la question.
     static void demander(Context c, String id, String json, Retour r) {
-        fil.execute(() -> {
+        fil.execute(() -> executer(c, id, json, r));
+    }
+
+    private static void executer(Context c, String id, String json, Retour r) {
+        {
             long debut = System.currentTimeMillis();
             try {
                 charger(c);
@@ -243,7 +247,7 @@ final class IaLocale {
             } catch (Throwable e) {
                 r.rendre(id, "erreur", e.getMessage() == null ? e.toString() : e.getMessage());
             }
-        });
+        }
     }
 
     static void annuler(String id) {

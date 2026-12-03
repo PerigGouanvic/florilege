@@ -17,7 +17,8 @@
 // bulle seule), Flora converse sans agir sur l'espace.
 
 import { emettre, ecouter, laScene, ACTIONS, CLES, MODELE_PAR_DEFAUT } from './flora-contrat.js';
-import { priseOpenRouter } from './flora-cerveau-prise.js?v=20261203-0300';
+import { priseOpenRouter } from './flora-cerveau-prise.js?v=20261203-0330';
+import * as iaLocale from './flora-ia-locale.js?v=20261203-0330';
 import { lireReponse, ligneAction } from './flora-cerveau-actions.js';
 
 const TOURS_MAX = 24;             // messages gardés tels quels ; avant, un résumé
@@ -96,6 +97,8 @@ export function demarrerCerveau({
   delaiFait = DELAI_FAIT,
 } = {}) {
   const prise = fabriquerPrise || (() => {
+    // le modèle du téléphone, si la personne l'a choisi et que l'application le porte
+    if (lireCle(stockage, CLES.cerveau) === 'local' && iaLocale.disponible()) return iaLocale.priseLocale();
     const cle = lireCle(stockage, CLES.cleIA);
     if (!cle) return null;
     return priseOpenRouter({ cle, modele: lireCle(stockage, CLES.modele) || MODELE_PAR_DEFAUT, fetch,

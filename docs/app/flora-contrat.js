@@ -87,5 +87,7 @@ export const CLES = {
   confidentialite: 'florilege-flora-confidentialite',
   // [{ id, texte, quand }] : les extraits que la personne a donnés à Flora (« → Flora »)
   extraits: 'florilege-flora-extraits',
+  // 'openrouter' (défaut) ou 'local' : le modèle qui tourne dans le téléphone (APK, flora-ia-locale.js)
+  cerveau: 'florilege-flora-cerveau',
 };
 export const MODELE_PAR_DEFAUT = 'deepseek/deepseek-v3.2';   // a des fournisseurs sans rétention (les modèles Google servis par Vertex gardent les échanges depuis le 18 oct. 2026)

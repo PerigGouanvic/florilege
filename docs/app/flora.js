@@ -31,9 +31,10 @@
 // les commandes selon l'usage (plan après les épreuves, lot 2).
 
 import { emettre, ecouter, CLES, MODELE_PAR_DEFAUT } from './flora-contrat.js';
-import { initMenu } from './flora-menu.js?v=20261203-0300';
-import { rendre, reglerImages } from './texte-riche.js?v=20261203-0300';
-import * as images from './images.js?v=20261203-0300';
+import { initMenu } from './flora-menu.js?v=20261203-0330';
+import * as iaLocale from './flora-ia-locale.js?v=20261203-0330';
+import { rendre, reglerImages } from './texte-riche.js?v=20261203-0330';
+import * as images from './images.js?v=20261203-0330';
 reglerImages(images.adresseLisible);
 
 const CLE_POS = 'florilege-flora-pos';
@@ -641,6 +642,76 @@ function brancherCle() {
     emettre('flora:cle', {});
   });
   peindreCle();
+  brancherIaLocale();
+}
+
+// ── Flora sur le téléphone (Outils) : choisir le cerveau, télécharger le modèle, l'essayer ──
+const Mo = o => (o / 1e6).toLocaleString('fr-CA', { maximumFractionDigits: 0 }) + ' Mo';
+const Go = o => (o / 1e9).toLocaleString('fr-CA', { maximumFractionDigits: 1 }) + ' Go';
+function brancherIaLocale() {
+  const boite = bulle.querySelector('.flora-ia-locale');
+  if (!boite || !iaLocale.disponible()) return;
+  boite.hidden = false;
+  const choix = document.getElementById('flora-cerveau');
+  const elEtat = boite.querySelector('.flora-ia-etat');
+  const bTel = document.getElementById('flora-ia-telecharger');
+  const bEss = document.getElementById('flora-ia-essayer');
+  const bEff = document.getElementById('flora-ia-effacer');
+  choix.value = lireBrut(CLES.cerveau) === 'local' ? 'local' : 'openrouter';
+  choix.addEventListener('change', () => {
+    try { localStorage.setItem(CLES.cerveau, choix.value); } catch (_) { return; }
+    ajouter({ de: 'note', texte: choix.value === 'local'
+      ? 'Flora répondra avec le modèle du téléphone : rien ne sort, mais elle est plus lente et moins fine.'
+      : 'Flora répondra par OpenRouter.' });
+    emettre('flora:cle', {});
+    peindre();
+  });
+  let minuteur = 0;
+  function peindre() {
+    clearTimeout(minuteur);
+    const e = iaLocale.etat();
+    if (!e) { elEtat.textContent = 'L\'application ne répond pas.'; return; }
+    let t;
+    if (e.present) t = `Modèle présent (${Go(e.taille)})` + (e.charge ? `, chargé sur ${e.backend} en ${(e.msChargement / 1000).toFixed(1)} s` : e.enChargement ? ', en chargement…' : '') + '.';
+    else if (e.telecharge != null) t = `Téléchargement ${e.statut || ''} : ${Mo(e.telecharge)} sur ${Mo(e.total > 0 ? e.total : e.tailleAttendue)}`
+      + (e.statut === 'échoué' ? ` (raison ${e.raison}). Relance-le.` : '.');
+    else t = `Pas de modèle. Il faut ${Go(e.tailleAttendue * 1.1)} de libre (il y a ${Go(e.libre)}).`;
+    if (e.erreur) t += ` Erreur : ${e.erreur}`;
+    t += ` Mémoire du téléphone : ${Go(e.memoire)}.`;
+    elEtat.textContent = t;
+    bTel.hidden = !!e.present || e.statut === 'en cours' || e.statut === 'en attente';
+    bEss.hidden = !e.present;
+    bEff.hidden = !e.present;
+    if (!e.present && e.telecharge != null && e.statut !== 'échoué' || e.enChargement) minuteur = setTimeout(peindre, 2000);
+  }
+  bTel.addEventListener('click', () => {
+    const r = iaLocale.telecharger(true);
+    ajouter({ de: 'note', texte: r === 'lancé' ? 'Téléchargement du modèle lancé (Wi-Fi seulement). Android le poursuit même si tu fermes Florilège.'
+      : r === 'place insuffisante' ? 'Pas assez de place dans le téléphone pour le modèle (2,6 Go et un peu plus).' : 'Le modèle est déjà là.' });
+    setTimeout(peindre, 800);
+  });
+  bEff.addEventListener('click', () => { iaLocale.effacer(); ajouter({ de: 'note', texte: 'Modèle effacé du téléphone.' }); setTimeout(peindre, 800); });
+  bEss.addEventListener('click', async () => {
+    bEss.disabled = true;
+    ajouter({ de: 'note', texte: 'Essai du modèle du téléphone : le premier chargement peut prendre une demi-minute.' });
+    setTimeout(peindre, 500);
+    const debut = Date.now();
+    try {
+      const texte = await iaLocale.priseLocale().envoyer([
+        { role: 'system', content: 'Tu es Flora. Réponds en français, en trois phrases au plus.' },
+        { role: 'user', content: 'Explique en trois phrases ce qu\'est un florilège, et pourquoi on en ferait un de sa propre vie.' },
+      ]);
+      const m = iaLocale.derniereMesure || {};
+      ajouter({ de: 'flora', texte });
+      ajouter({ de: 'note', texte: `Mesures : ${m.backend || '?'} ; chargement ${((m.msChargement || 0) / 1000).toFixed(1)} s ; premier morceau ${((m.msPremier || 0) / 1000).toFixed(1)} s ; `
+        + `total ${((Date.now() - debut) / 1000).toFixed(1)} s ; ${texte.length} caractères` + (m.bench ? ` ; ${m.bench}` : '') + '.' });
+    } catch (err) { ajouter({ de: 'note', texte: 'Essai raté : ' + err.message }); }
+    bEss.disabled = false;
+    peindre();
+  });
+  // l'état se rafraîchit quand on ouvre les commandes
+  bulle.querySelector('.flora-bulle-commandes')?.addEventListener('toggle', peindre);
+  peindre();
 }
 
 // ── La poignée : tirer pour agrandir ou réduire ──────────────────────────────

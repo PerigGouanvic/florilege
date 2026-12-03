@@ -309,6 +309,13 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void ecrireSauvegarde(String json) { new Thread(() -> Dossier.ecrireSauvegarde(MainActivity.this, json)).start(); }
         @JavascriptInterface public String lireSauvegarde() { return Dossier.lireSauvegarde(MainActivity.this); }
         @JavascriptInterface public void resoudre(String lien) { resoudreTikTok(lien); }
+        // Flora sur le téléphone (IaLocale) : l'état, le téléchargement, une demande, l'annulation
+        @JavascriptInterface public String iaEtat() { return IaLocale.etat(MainActivity.this); }
+        @JavascriptInterface public String iaTelecharger(boolean wifi) { return IaLocale.telecharger(MainActivity.this, wifi); }
+        @JavascriptInterface public void iaEffacer() { IaLocale.effacer(MainActivity.this); }
+        @JavascriptInterface public void iaDemander(String id, String json) { IaLocale.demander(MainActivity.this, id, json, IaLocale.vers(vue)); }
+        @JavascriptInterface public void iaAnnuler(String id) { IaLocale.annuler(id); }
+
     }
 
     // ─── Le lien court d'une vidéo TikTok partagée ───────────────────────
