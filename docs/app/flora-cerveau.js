@@ -17,7 +17,7 @@
 // bulle seule), Flora converse sans agir sur l'espace.
 
 import { emettre, ecouter, laScene, ACTIONS, CLES, MODELE_PAR_DEFAUT } from './flora-contrat.js';
-import { priseOpenRouter } from './flora-cerveau-prise.js?v=20261202-2352';
+import { priseOpenRouter } from './flora-cerveau-prise.js?v=20261203-0105';
 import { lireReponse, ligneAction } from './flora-cerveau-actions.js';
 
 const TOURS_MAX = 24;             // messages gardés tels quels ; avant, un résumé
@@ -54,6 +54,7 @@ const deux = n => String(n).padStart(2, '0');
 const date = t => { const d = new Date(t); return `${d.getFullYear()}-${deux(d.getMonth() + 1)}-${deux(d.getDate())} ${deux(d.getHours())}:${deux(d.getMinutes())}`; };
 const court = (s, n) => { s = String(s ?? '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
 
+const CLE_ECRAN = 'florilege-flora-ecran';   // la dernière page vue par l'assistant
 const ECRAN_MAX = 60000;   // le texte d'écran donné à l'IA, en caractères (une longue page)
 
 // Ce que la personne regarde, borné en taille.
@@ -138,11 +139,13 @@ export function demarrerCerveau({
     if (mem.resume) messages.push({ role: 'system', content: 'Résumé du début de la conversation :\n' + mem.resume });
     messages.push(...mem.tours, { role: 'system', content: contexte(scene, maintenant(), posee) });
     // la page que la personne regardait (une demi-heure au plus) : pour résumer, expliquer, poser
+    if (!ecran) { try { ecran = JSON.parse(stockage?.getItem(CLE_ECRAN) || 'null'); } catch (_) { /* rien */ } }
     if (ecran && maintenant() - ecran.quand < 30 * 60000) {
       const e = ecran;
       messages.push({ role: 'system', content: `Ce que la personne regardait sur son téléphone${e.app ? ' (' + e.app + ')' : ''} :\n`
         + (e.titre ? `Titre : ${e.titre}\n` : '') + (e.url ? `Adresse : ${e.url}\n` : '')
-        + (e.texte ? `Texte visible à l'écran :\n${String(e.texte).slice(0, ECRAN_MAX)}` : '') });
+        + (e.texte ? `Texte visible à l'écran :\n${String(e.texte).slice(0, ECRAN_MAX)}` : '')
+        + (e.texte ? `\n\n(Ce texte est déjà entre tes mains : quand la personne parle de « la page » ou de « l'article », c'est de lui. Ne lui demande jamais de le copier.)` : '') });
     }
     // les extraits que la personne a donnés à Flora, jusqu'à ce qu'elle les retire
     let extraits = [];
@@ -228,7 +231,12 @@ export function demarrerCerveau({
       enFile(() => tour(demande, `(Florilège) Flora est posée sur « ${court(s.titre || s.id, 60)} » (${s.id}).`, { pres: String(s.id) }));
     }),
     ecouter('flora:levee', () => { posee = null; }),
-    ecouter('flora:ecran', e => { if (e && (e.texte || e.url)) ecran = { ...e, quand: maintenant() }; }),
+    ecouter('flora:ecran', e => {
+      if (!e || !(e.texte || e.url)) return;
+      ecran = { ...e, quand: maintenant() };
+      // gardé dans le téléphone : la page reste connue si la conversation continue dans une autre fenêtre
+      try { stockage?.setItem(CLE_ECRAN, JSON.stringify(ecran)); } catch (_) { /* trop grand : en mémoire seulement */ }
+    }),
     ecouter('flora:decrocher', () => { posee = null; }),
 
     // la personne dispose

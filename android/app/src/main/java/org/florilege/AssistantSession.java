@@ -25,11 +25,30 @@ public class AssistantSession extends VoiceInteractionSessionService {
         android.webkit.WebView vue;
         Session(Context c) { super(c); }
 
-        // La fenêtre de l'assistant : la conversation de Flora (bulle.html), par-dessus
-        // ce qu'on regardait, la page déjà lue. Retour (ou ↗) la referme.
+        // La fenêtre de l'assistant : la conversation de Flora (bulle.html) dans un panneau
+        // en bas de l'écran, par-dessus ce qu'on regardait, la page déjà lue. Le haut reste
+        // transparent : on voit la page, et le toucher referme Flora. Retour, ✕ ou ↗ aussi.
+        // Le clavier pousse le panneau vers le haut au lieu de le couvrir.
         @Override
         public android.view.View onCreateContentView() {
+            final android.widget.LinearLayout racine = new android.widget.LinearLayout(getContext());
+            racine.setOrientation(android.widget.LinearLayout.VERTICAL);
+            android.view.View dehors = new android.view.View(getContext());
+            dehors.setOnClickListener(v -> hide());
+            racine.addView(dehors, new android.widget.LinearLayout.LayoutParams(
+                    android.view.ViewGroup.LayoutParams.MATCH_PARENT, 0, 2f));
             vue = new android.webkit.WebView(getContext());
+            racine.addView(vue, new android.widget.LinearLayout.LayoutParams(
+                    android.view.ViewGroup.LayoutParams.MATCH_PARENT, 0, 3f));
+            racine.setOnApplyWindowInsetsListener((v, ins) -> {
+                int bas = 0;
+                if (Build.VERSION.SDK_INT >= 30)
+                    bas = Math.max(ins.getInsets(android.view.WindowInsets.Type.ime()).bottom,
+                                   ins.getInsets(android.view.WindowInsets.Type.navigationBars()).bottom);
+                else bas = ins.getSystemWindowInsetBottom();
+                v.setPadding(0, 0, 0, bas);
+                return ins;
+            });
             android.webkit.WebSettings r = vue.getSettings();
             r.setJavaScriptEnabled(true);
             r.setDomStorageEnabled(true);
@@ -45,9 +64,22 @@ public class AssistantSession extends VoiceInteractionSessionService {
                     return true;
                 }
             });
-            vue.loadUrl(BulleActivity.PAGE + "?r=" + Long.toString(System.currentTimeMillis(), 36));
-            return vue;
+            vue.loadUrl(BulleActivity.PAGE + "?assistant=1&r=" + Long.toString(System.currentTimeMillis(), 36));
+            return racine;
         }
+
+        @Override
+        public void onCreate() {
+            super.onCreate();
+            android.view.Window w = getWindow() == null ? null : getWindow().getWindow();
+            if (w != null) {
+                w.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+                w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0x00000000));
+            }
+        }
+
+        @Override
+        public void onBackPressed() { hide(); }
 
         final class Pont {
             @android.webkit.JavascriptInterface
@@ -57,6 +89,8 @@ public class AssistantSession extends VoiceInteractionSessionService {
                 if (s != null) p.edit().remove("ecran").apply();
                 return s;
             }
+            @android.webkit.JavascriptInterface
+            public void fermer() { if (vue != null) vue.post(() -> hide()); }
             @android.webkit.JavascriptInterface
             public void ouvrirFlorilege() {
                 getContext().startActivity(new Intent(getContext(), MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));

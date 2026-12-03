@@ -21,10 +21,10 @@ import * as captures from './captures.js?v=14';
 import { reprendreExport, reprendre } from './garde-export.js?v=11';
 import { infos, dessiner, THEMES, hacher } from './vignettes.js?v=11';
 import * as photos from './photos.js?v=12';
-import * as flora from './flora.js?v=20261202-2352';
-import './flora-cerveau.js?v=20261202-2352';   // le cerveau de Flora (sans clé, il se tait)
-import * as sauvegarde from './sauvegarde.js?v=20261202-2352';
-import { rendre, brut } from './texte-riche.js?v=20261202-2352';
+import * as flora from './flora.js?v=20261203-0105';
+import './flora-cerveau.js?v=20261203-0105';   // le cerveau de Flora (sans clé, il se tait)
+import * as sauvegarde from './sauvegarde.js?v=20261203-0105';
+import { rendre, brut } from './texte-riche.js?v=20261203-0105';
 import { plier as plierPoint, deplier, ajouter, ecart, angleDeLEcart, part, ouverture, ANGLE_MAX } from './plis.js?v=6';
 
 // ─── Réglages ────────────────────────────────────────────────────────────

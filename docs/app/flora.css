@@ -144,6 +144,8 @@ html.seule, html.seule body { margin: 0; height: 100%; background: #181b23; colo
 #flora-ouvrir-appli { position: absolute; top: calc(4px + env(safe-area-inset-top)); right: 6px; z-index: 2; width: 36px; height: 36px;
   border: 0; background: none; color: rgba(255,214,120,0.45); font: 18px/1 system-ui, sans-serif; }
 #bulle.seule { position: fixed; }
+#flora-fermer { position: absolute; top: calc(4px + env(safe-area-inset-top)); right: 42px; z-index: 2; width: 36px; height: 36px;
+  border: 0; background: none; color: rgba(232,230,223,0.45); font: 16px/1 system-ui, sans-serif; }
 
 /* Sur la carte, la conversation flotte : fond transparent, on voit l'espace à travers.
    Les messages gardent leur fond ; ce qui n'est pas un message reste lisible par une ombre
