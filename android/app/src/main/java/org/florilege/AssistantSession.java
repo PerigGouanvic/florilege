@@ -63,6 +63,10 @@ public class AssistantSession extends VoiceInteractionSessionService {
                     hide();
                     return true;
                 }
+                @Override
+                public android.webkit.WebResourceResponse shouldInterceptRequest(android.webkit.WebView v, android.webkit.WebResourceRequest q) {
+                    return Images.intercepter(getContext(), q);   // les images gardées (…/__image/)
+                }
             });
             vue.loadUrl(BulleActivity.PAGE + "?assistant=1&r=" + Long.toString(System.currentTimeMillis(), 36));
             return racine;

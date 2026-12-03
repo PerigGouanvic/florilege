@@ -31,8 +31,10 @@
 // les commandes selon l'usage (plan après les épreuves, lot 2).
 
 import { emettre, ecouter, CLES, MODELE_PAR_DEFAUT } from './flora-contrat.js';
-import { initMenu } from './flora-menu.js?v=20261203-0155';
-import { rendre } from './texte-riche.js?v=20261203-0155';
+import { initMenu } from './flora-menu.js?v=20261203-0300';
+import { rendre, reglerImages } from './texte-riche.js?v=20261203-0300';
+import * as images from './images.js?v=20261203-0300';
+reglerImages(images.adresseLisible);
 
 const CLE_POS = 'florilege-flora-pos';
 const CLE_TOUCHES = 'florilege-flora-touches';
@@ -523,7 +525,10 @@ function peindreAdresse(li, m) {
   li.dataset.etat = m.etat || 'attente';
   const tete = document.createElement('div'); tete.className = 'flora-adresse-tete'; tete.textContent = m.intro || 'Tu as copié';
   const corps = document.createElement('div');
-  rendre(corps, m.titre ? `[${m.titre.replace(/[[\]]/g, '')}](${m.url})` : m.url);
+  if (m.image) {   // une image copiée, déjà gardée par l'application
+    const img = document.createElement('img'); img.className = 'flora-image-recue'; img.alt = ''; img.src = images.urlImage(m.image);
+    corps.append(img);
+  } else rendre(corps, m.titre ? `[${m.titre.replace(/[[\]]/g, '')}](${m.url})` : m.url);
   li.append(tete, corps);
   if ((m.etat || 'attente') === 'attente') {
     const choix = document.createElement('div'); choix.className = 'flora-proposition-choix';
@@ -542,7 +547,11 @@ function peindreAdresse(li, m) {
 function traiterAdresse(id, quoi) {
   const m = messages.find(x => x.de === 'adresse' && x.id === id);
   if (!m) return;
-  if (quoi === 'poser') {
+  if (quoi === 'poser' && m.image) {
+    // une image : elle rejoint la liste des écrits comme une photo, à l'heure de sa prise de vue
+    images.planter({ image: m.image, recu: Date.now(), source: 'presse-papiers' })
+      .then(e => { if (!e) ajouter({ de: 'note', texte: 'Impossible de garder l\'image dans le téléphone.' }); });
+  } else if (quoi === 'poser') {
     // le chemin ordinaire de ✎, comme si on l'avait écrit : la bulle seule garde, la carte plante
     const avant = champ.value, modeAvant = mode;
     changerMode('poser');
@@ -566,6 +575,10 @@ function vuDansPressePapiers(url) {
   return false;
 }
 function lirePressePapiers() {
+  // une image copiée : l'application l'a déjà gardée ; Flora la montre une fois
+  let nom = null;
+  try { nom = window.FloraBulle?.imagePressePapiers?.(); } catch (_) { nom = null; }
+  if (nom && !vuDansPressePapiers('image:' + nom)) ajouter({ de: 'adresse', intro: 'Tu as copié une image', image: nom, texte: '' });
   let texte = null;
   try { texte = window.FloraBulle?.pressePapiers?.(); } catch (_) { return; }
   const url = (texte || '').match(/https?:\/\/[^\s<>"']+/)?.[0]?.replace(/[.,;:!?)\]»]+$/, '');

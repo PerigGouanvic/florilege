@@ -21,10 +21,12 @@ import * as captures from './captures.js?v=14';
 import { reprendreExport, reprendre } from './garde-export.js?v=11';
 import { infos, dessiner, THEMES, hacher } from './vignettes.js?v=11';
 import * as photos from './photos.js?v=12';
-import * as flora from './flora.js?v=20261203-0155';
-import './flora-cerveau.js?v=20261203-0155';   // le cerveau de Flora (sans clé, il se tait)
-import * as sauvegarde from './sauvegarde.js?v=20261203-0155';
-import { rendre, brut } from './texte-riche.js?v=20261203-0155';
+import * as flora from './flora.js?v=20261203-0300';
+import './flora-cerveau.js?v=20261203-0300';   // le cerveau de Flora (sans clé, il se tait)
+import * as sauvegarde from './sauvegarde.js?v=20261203-0300';
+import { rendre, brut, reglerImages } from './texte-riche.js?v=20261203-0300';
+import * as images from './images.js?v=20261203-0300';
+reglerImages(images.adresseLisible);   // dans l'application, les images des fleurs sont gardées
 import { plier as plierPoint, deplier, ajouter, ecart, angleDeLEcart, part, ouverture, ANGLE_MAX } from './plis.js?v=6';
 
 // ─── Réglages ────────────────────────────────────────────────────────────
@@ -210,15 +212,28 @@ function dessinerEcrit(ctx, w, h, s, { date = '', papier = false } = {}) {
     if (date) { ctx.fillStyle = 'rgba(43,42,38,0.55)'; ctx.font = `400 ${Math.round(w * 0.04)}px system-ui, sans-serif`; ctx.textBaseline = 'top'; ctx.fillText(date, w * 0.07, h * 0.94); ctx.textBaseline = 'alphabetic'; }
     return;
   }
+  // une image dans la fleur (![…](adresse) ou adresse d'image) : peinte en tête de la carte,
+  // quand l'application la garde (sinon le navigateur refuse de la peindre dans la carte)
+  const adresse = images.peutPeindreDistante() ? images.premiereImage(s.texte) : null;
+  const img = adresse ? images.imageFleur(adresse, () => repeindreSpica(s)) : null;
+  const reste = brut(s.texte).replace(/\[[^\]]*\]/g, '').replace(/https?:\/\/\S+/g, '').trim();
+  let haut = 0;
+  if (img) {
+    haut = reste ? Math.round(h * 0.56) : h;
+    photos.peindreImage(ctx, img, 0, 0, w, haut, 1);
+    if (!reste) return;
+  }
   ctx.fillStyle = '#2b2a26'; ctx.textBaseline = 'top';
   const marge = w * 0.09;
+  const hDispo = h - haut;
   if (w < 60) {   // de loin : quelques traits d'écriture
     ctx.fillStyle = 'rgba(43,42,38,0.45)';
-    for (let k = 0; k < 6; k++) ctx.fillRect(marge, h * (0.12 + k * 0.1), (w - 2 * marge) * (k === 5 ? 0.55 : 1), Math.max(1, h * 0.025));
+    const n = img ? 3 : 6;
+    for (let k = 0; k < n; k++) ctx.fillRect(marge, haut + hDispo * (0.12 + k * (img ? 0.22 : 0.1)), (w - 2 * marge) * (k === n - 1 ? 0.55 : 1), Math.max(1, h * 0.025));
     return;
   }
-  let fs = w * 0.085;
-  const mots = brut(s.texte).split(/\s+/);   // de loin, le texte sans ses marques
+  let fs = w * (img ? 0.07 : 0.085);
+  const mots = (img ? reste : brut(s.texte)).split(/\s+/);   // de loin, le texte sans ses marques
   let lignes;
   for (;;) {   // la plus grande taille où le texte tient
     ctx.font = `400 ${fs}px Georgia, serif`;
@@ -228,15 +243,27 @@ function dessinerEcrit(ctx, w, h, s, { date = '', papier = false } = {}) {
       if (ctx.measureText(essai).width > w - 2 * marge && l) { lignes.push(l); l = m; } else l = essai;
     }
     if (l) lignes.push(l);
-    if (lignes.length * fs * 1.3 < h * 0.8 || fs < w * 0.035) break;
+    if (lignes.length * fs * 1.3 < hDispo * 0.8 || fs < w * 0.035) break;
     fs *= 0.9;
   }
-  lignes.forEach((l, k) => { if (marge + k * fs * 1.3 < h * 0.86) ctx.fillText(l, marge, marge + k * fs * 1.3); });
+  const y0 = haut + (img ? marge * 0.6 : marge);
+  lignes.forEach((l, k) => { if (y0 + k * fs * 1.3 < haut + hDispo * 0.86) ctx.fillText(l, marge, y0 + k * fs * 1.3); });
   if (date) {
     ctx.fillStyle = 'rgba(43,42,38,0.55)'; ctx.font = `400 ${Math.round(w * 0.05)}px system-ui, sans-serif`;
     ctx.fillText(date, marge, h * 0.92);
   }
   ctx.textBaseline = 'alphabetic';
+}
+
+// Une spica dont l'image vient d'arriver : ses cases peintes sont libérées, elle sera repeinte.
+function repeindreSpica(sp) {
+  const s = S && S[sp.i] && S[sp.i].lien === sp.lien ? S[sp.i] : S && S.find(x => x.lien === sp.lien);
+  if (!s) return;
+  for (const pl of planches) {
+    const c = pl.caseDe ? pl.caseDe[s.i] : -1;
+    if (c >= 0) { pl.occupant[c] = -1; pl.libres.push(c); pl.caseDe[s.i] = -1; pl.aCase.array[s.i] = -1; marquer(s.i); }
+  }
+  for (const nt of nettes) if (nt.i === s.i) { nt.i = -1; nt.maille.visible = false; }
 }
 
 function infosPhoto(s) {
@@ -286,7 +313,7 @@ function installer(spicae) {
   if (saisie >= 0) relacher();
   hasard = false; { const b = document.getElementById('hasard'); b.classList.remove('actif'); b.textContent = 'Z au hasard'; }
   modeTemps = 'droit'; plisse = false; boutons.plisser.classList.remove('actif'); boutons.plisser.textContent = 'Temps droit';
-  posees = spicae.filter(s => !s.ecrit && !s.videoPartagee);
+  posees = spicae.filter(s => !s.ecrit && !s.videoPartagee && !s.imageRecue);
   spicae = posees.concat(lireEcrits());
   S = spicae.map(s => ({ ...s, inf: s.ecrit ? infosEcrit(s) : s.photo ? infosPhoto(s) : s.tiktok ? infosTikTok(s) : infos(s.lien) }));
   N = S.length;
@@ -928,7 +955,7 @@ function remplirPage(i) {
   if (s.ecrit) {   // un texte : vivant, lisible de près, sélectionnable, qu'on fait défiler
     rendre(elPage.querySelector('.legende'), s.texte);   // Markdown : gras, listes, liens, images
   }
-  else elPage.querySelector('.lien').href = s.lien;
+  else { const a = elPage.querySelector('.lien'); if (a) a.href = s.lien; }   // une photo n'a pas de lien
   // le verso : un bouton dans le coin fait passer la vue de l'autre côté
   elPage.classList.toggle('retourne', deDos());
   const b = document.createElement('button');
@@ -2365,7 +2392,11 @@ boutons.detail.addEventListener('click', () => {
 // Une fleur du développement porte son heure en première ligne
 // (« 🌸 Fleur · 2026-12-01 13:40 ») : elle se pose à cette heure-là.
 const CLE_ECRITS = 'florilege-ecrits-v1';
-const premierLien = texte => (/https?:\/\/[^\s<>"]+/.exec(texte) || [])[0];
+// le premier lien qui n'est pas une image montrée dans la fleur (![…](…) ou adresse d'image)
+const premierLien = texte => {
+  const sans = String(texte || '').replace(/!\[[^\]]*\]\([^)\s]+\)/g, ' ').replace(/https?:\/\/[^\s<>"]+\.(?:jpe?g|png|gif|webp|avif)(?:\?[^\s<>"]*)?/gi, ' ');
+  return (/https?:\/\/[^\s<>")\]]+/.exec(sans) || [])[0];
+};
 function heureEnTete(texte) {
   const l = texte.split('\n')[0];
   const m = /fleur\b.*?(\d{4})-(\d{2})-(\d{2})[ T](\d{1,2})[:h](\d{2})/i.exec(l);
@@ -2378,7 +2409,7 @@ function lireEcrits() {
     return (JSON.parse(localStorage.getItem(CLE_ECRITS)) || []).map(e => ({
       ...e, ecrit: true, lien: 'ecrit:' + e.t + (e.n ? '-' + e.n : ''), tPlantation: e.recu || e.t, fundus: false,
       adresse: premierLien(e.texte),
-    })).map(enVideo);   // une vidéo TikTok partagée dont on connaît le numéro : une carte vidéo
+    })).map(enVideo).map(images.enImage);   // une vidéo TikTok partagée : une carte vidéo ; une image reçue : une photo
   } catch (_) { return []; }
 }
 // nouveaux : [{ texte, t, recu? }] ; rend vrai si tout est gardé
@@ -2387,7 +2418,7 @@ function ajouterEcrits(nouveaux) {
   let liste = [];
   try { liste = JSON.parse(localStorage.getItem(CLE_ECRITS)) || []; } catch (_) { /* rien */ }
   for (const e of nouveaux) {
-    if (liste.some(x => x.t === e.t && x.texte === e.texte)) continue;   // déjà reçu
+    if (e.image ? liste.some(x => x.image === e.image) : liste.some(x => x.t === e.t && x.texte === e.texte)) continue;   // déjà reçu
     e.n = liste.filter(x => x.t === e.t).length;                         // deux à la même milliseconde
     if (!e.n) delete e.n;
     liste.push(e);
@@ -2399,7 +2430,8 @@ function ajouterEcrits(nouveaux) {
   const incl = vue.incl;
   installer(posees);
   if (S.some(x => x.reelle)) brancherCaptures();
-  const i = S.findIndex(x => (x.ecrit || x.videoPartagee) && x.t === dernier.t && x.texte === dernier.texte);
+  const i = dernier.image ? S.findIndex(x => x.lien === 'image:' + dernier.image)
+    : S.findIndex(x => (x.ecrit || x.videoPartagee) && x.t === dernier.t && x.texte === dernier.texte);
   vue.incl = incl;
   if (i >= 0) volerVers(cadrerSpica(i), 900);
   return true;
@@ -2420,6 +2452,7 @@ function relireEcrits() {
 setTimeout(relireEcrits, 0);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) relireEcrits(); });
 addEventListener('storage', e => { if (e.key === CLE_ECRITS) relireEcrits(); });
+addEventListener('florilege-ecrits', relireEcrits);
 function montrerMessage(texte, ms = 4000) {
   elImport.textContent = texte; elImport.style.display = 'block';
   setTimeout(() => { elImport.style.display = 'none'; }, ms);
@@ -2436,8 +2469,14 @@ document.getElementById('poser').addEventListener('click', () => {
 // l'application en annonce un
 function recevoirPartages() {
   if (!N) return;   // rien n'est encore posé : on les prendra après
-  const recus = captures.partages();
-  if (!recus.length) { resoudrePartages(); return; }   // les partages d'avant, s'il en reste à suivre
+  const tous = captures.partages();
+  if (!tous.length) { resoudrePartages(); return; }   // les partages d'avant, s'il en reste à suivre
+  // les images : décrites (date de prise de vue) avant d'être posées
+  const imgs = tous.filter(p => p.image);
+  if (imgs.length) Promise.all(imgs.map(p => images.entree({ image: p.image, nomFichier: p.nomFichier, texte: p.texte, recu: p.t })))
+    .then(es => { ajouterEcrits(es); montrerMessage(es.length > 1 ? `${es.length} images reçues` : 'Image reçue', 2500); });
+  const recus = tous.filter(p => !p.image && p.texte);
+  if (!recus.length) { resoudrePartages(); return; }
   ajouterEcrits(recus.map(p => {
     const texte = (p.sujet && !p.texte.includes(p.sujet) ? p.sujet + '\n' : '') + p.texte;
     return { t: heureEnTete(texte) || p.t, recu: p.t, texte, partage: true };
@@ -2608,6 +2647,8 @@ sauvegarde.initSauvegarde();
 window.__essai = {
   occ: () => { const o = Array.from(occupation).sort((a, b) => a - b); return [0.5, 0.9, 0.95, 0.97, 0.99, 1].map(q => o[Math.min(o.length - 1, Math.floor(o.length * q))]); },
   partagees: () => S.filter(s => s.videoPartagee).map(s => ({ idv: s.idv, tiktok: !!s.tiktok, ecrit: !!s.ecrit, t: s.t })),
+  images: () => S.filter(s => s.imageRecue).map(s => ({ lien: s.lien, t: s.t, photo: !!s.photo, i: s.i })),
+  imageFleurPeinte: texte => { const s = S.find(x => x.ecrit && x.texte === texte); return !!(s && images.imageFleur(images.premiereImage(s.texte))); },
   allerA: i => volerVers(cadrerSpica(i), 600), chercher: q => chercherMots(q).map(r => r.i), reglerProfondeur, profondeursAuHasard, garderProfondeurs, n: () => N,
   profondeur: i => S[i].prof, gardees: () => lireProfondeurs(),
   plis: () => plisMain.map(p => ({ ...p })), plierEssai: (ta, tb, angle) => {   // un pli posé sans les doigts, pour les essais

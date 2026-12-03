@@ -62,6 +62,8 @@ public class MainActivity extends Activity {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest q) {
                 String chemin = q.getUrl().getPath();
+                WebResourceResponse image = Images.intercepter(MainActivity.this, q);
+                if (image != null) return image;
                 if (chemin != null && chemin.contains("/__capture/")) {
                     String nom = q.getUrl().getLastPathSegment();
                     String id = nom == null ? "" : nom.replace(".jpg", "");
@@ -198,7 +200,9 @@ public class MainActivity extends Activity {
     }
 
     boolean recevoir(Intent i) {
-        if (i == null || !Intent.ACTION_SEND.equals(i.getAction())) return false;
+        if (i == null) return false;
+        if (recevoirImages(i)) return false;   // la page sera prévenue quand les copies seront faites
+        if (!Intent.ACTION_SEND.equals(i.getAction())) return false;
         String texte = i.getStringExtra(Intent.EXTRA_TEXT);
         if (texte == null || texte.trim().isEmpty()) return false;
         try {
@@ -214,6 +218,51 @@ public class MainActivity extends Activity {
             }
         } catch (Exception e) { return false; }
         i.setAction(null);   // ne pas le recevoir deux fois (rotation, retour)
+        return true;
+    }
+
+    // Une ou plusieurs images partagées : copiées dans l'application (et le
+    // dossier de sauvegarde), hors du fil principal, puis annoncées à la page
+    // comme les autres partages : { image, nomFichier, texte?, t }.
+    @SuppressWarnings("deprecation")
+    boolean recevoirImages(Intent i) {
+        String action = i.getAction();
+        String type = i.getType();
+        if (type == null || !type.startsWith("image/")) return false;
+        final java.util.ArrayList<Uri> uris = new java.util.ArrayList<>();
+        if (Intent.ACTION_SEND.equals(action)) {
+            Uri u = i.getParcelableExtra(Intent.EXTRA_STREAM);
+            if (u != null) uris.add(u);
+        } else if (Intent.ACTION_SEND_MULTIPLE.equals(action)) {
+            java.util.ArrayList<Uri> l = i.getParcelableArrayListExtra(Intent.EXTRA_STREAM);
+            if (l != null) uris.addAll(l);
+        } else return false;
+        if (uris.isEmpty()) return false;
+        final String texte = i.getStringExtra(Intent.EXTRA_TEXT);
+        final long t = System.currentTimeMillis();
+        i.setAction(null);   // ne pas le recevoir deux fois
+        new Thread(() -> {
+            int n = 0;
+            for (Uri u : uris) {
+                String nom = Images.garder(this, u, null);
+                if (nom == null) continue;
+                try {
+                    JSONObject o = new JSONObject();
+                    o.put("image", nom);
+                    String origine = Images.nomAffiche(this, u);
+                    if (origine != null) o.put("nomFichier", origine);
+                    if (texte != null && !texte.trim().isEmpty()) o.put("texte", texte);
+                    o.put("t", t + n);
+                    synchronized (this) {
+                        JSONArray a = new JSONArray(prefs().getString("partages", "[]"));
+                        a.put(o);
+                        prefs().edit().putString("partages", a.toString()).apply();
+                    }
+                    n++;
+                } catch (Exception e) { /* suivante */ }
+            }
+            if (n > 0) runOnUiThread(() -> vue.evaluateJavascript("window.florilegeRecu && window.florilegeRecu()", null));
+        }).start();
         return true;
     }
 

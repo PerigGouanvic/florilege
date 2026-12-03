@@ -139,45 +139,71 @@ final class Dossier {
         } catch (Exception e) { /* la prochaine synchronisation */ }
     }
 
+    // une image gardée (partage, presse-papiers, fleur) : copiée dans le dossier
+    static synchronized void copierImage(Context c, File f) {
+        Uri a = arbre(c);
+        if (a == null) return;
+        ContentResolver cr = c.getContentResolver();
+        try {
+            String sous = sousDossier(cr, a, "images");
+            if (enfant(cr, a, sous, f.getName()) != null) return;   // le nom est l'empreinte : déjà là
+            try (OutputStream o = ecrire(cr, a, sous, f.getName(), Images.mime(f.getName())); InputStream i = new FileInputStream(f)) {
+                copier(i, o);
+            }
+        } catch (Exception e) { /* la prochaine synchronisation */ }
+    }
+
     // Dans les deux sens : ce qui manque au dossier y est copié, ce qui manque
-    // au téléphone (après une réinstallation) en revient. Rend le nombre de
-    // captures revenues.
+    // au téléphone (après une réinstallation) en revient. Les captures et les
+    // images gardées. Rend le nombre de fichiers revenus.
     static synchronized int synchroniser(Context c, File local) {
         Uri a = arbre(c);
         if (a == null) return 0;
         ContentResolver cr = c.getContentResolver();
         int revenues = 0;
-        try {
-            String cap = sousDossier(cr, a, "captures");
-            Set<String> dehors = noms(cr, a, cap);
-            String[] ici = local.list();
-            Set<String> dedans = new HashSet<>();
-            if (ici != null) for (String n : ici) if (n.endsWith(".jpg")) dedans.add(n);
-            Uri listeCap = DocumentsContract.buildChildDocumentsUriUsingTree(a, cap);
-            try (Cursor k = cr.query(listeCap, new String[]{
-                    DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME}, null, null, null)) {
-                if (k != null) while (k.moveToNext()) {
-                    String nom = k.getString(1);
-                    if (nom == null || !nom.endsWith(".jpg") || dedans.contains(nom)) continue;
-                    File tmp = new File(local, nom + ".tmp");
-                    try (InputStream i = cr.openInputStream(DocumentsContract.buildDocumentUriUsingTree(a, k.getString(0)));
-                         OutputStream o = new FileOutputStream(tmp)) {
-                        copier(i, o);
-                    }
-                    if (tmp.renameTo(new File(local, nom))) revenues++;
-                }
-            }
-            Uri parent = DocumentsContract.buildDocumentUriUsingTree(a, cap);
-            for (String nom : dedans) {
-                if (dehors.contains(nom)) continue;
-                // absent du dossier : on le crée sans chercher (des milliers de fichiers)
-                Uri u = DocumentsContract.createDocument(cr, parent, "image/jpeg", nom);
-                if (u == null) continue;
-                try (OutputStream o = cr.openOutputStream(u, "wt"); InputStream i = new FileInputStream(new File(local, nom))) {
+        try { revenues += synchroniserSous(c, cr, a, "captures", local, true); }
+        catch (Exception e) { /* à moitié fait : la prochaine fois finira */ }
+        try { revenues += synchroniserSous(c, cr, a, "images", Images.dossier(c), false); }
+        catch (Exception e) { /* idem */ }
+        return revenues;
+    }
+
+    static int synchroniserSous(Context c, ContentResolver cr, Uri a, String sous, File local, boolean jpgSeuls) throws Exception {
+        int revenues = 0;
+        String cap = sousDossier(cr, a, sous);
+        Set<String> dehors = noms(cr, a, cap);
+        String[] ici = local.list();
+        Set<String> dedans = new HashSet<>();
+        if (ici != null) for (String n : ici) if (garde(n, jpgSeuls)) dedans.add(n);
+        Uri listeCap = DocumentsContract.buildChildDocumentsUriUsingTree(a, cap);
+        try (Cursor k = cr.query(listeCap, new String[]{
+                DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME}, null, null, null)) {
+            if (k != null) while (k.moveToNext()) {
+                String nom = k.getString(1);
+                if (nom == null || !garde(nom, jpgSeuls) || dedans.contains(nom)) continue;
+                File tmp = new File(local, nom + ".tmp");
+                try (InputStream i = cr.openInputStream(DocumentsContract.buildDocumentUriUsingTree(a, k.getString(0)));
+                     OutputStream o = new FileOutputStream(tmp)) {
                     copier(i, o);
                 }
+                if (tmp.renameTo(new File(local, nom))) revenues++;
             }
-        } catch (Exception e) { /* à moitié fait : la prochaine fois finira */ }
+        }
+        Uri parent = DocumentsContract.buildDocumentUriUsingTree(a, cap);
+        for (String nom : dedans) {
+            if (dehors.contains(nom)) continue;
+            // absent du dossier : on le crée sans chercher (des milliers de fichiers)
+            Uri u = DocumentsContract.createDocument(cr, parent, jpgSeuls ? "image/jpeg" : Images.mime(nom), nom);
+            if (u == null) continue;
+            try (OutputStream o = cr.openOutputStream(u, "wt"); InputStream i = new FileInputStream(new File(local, nom))) {
+                copier(i, o);
+            }
+        }
         return revenues;
+    }
+
+    static boolean garde(String nom, boolean jpgSeuls) {
+        if (nom.endsWith(".tmp")) return false;
+        return jpgSeuls ? nom.endsWith(".jpg") : nom.matches("[0-9a-f]{32}\\.[a-z]{3,4}");
     }
 }

@@ -43,6 +43,10 @@ public class BulleActivity extends Activity {
                 } catch (Exception e) { /* rien pour l'ouvrir */ }
                 return true;
             }
+            @Override
+            public android.webkit.WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest q) {
+                return Images.intercepter(BulleActivity.this, q);   // les images gardées (…/__image/)
+            }
         });
         setContentView(vue);
         // toujours la dernière version publiée
@@ -73,6 +77,33 @@ public class BulleActivity extends Activity {
         if (!focus || vue == null) return;
         presse = lirePressePapiers();
         vue.evaluateJavascript("window.dispatchEvent(new Event('flora-focus'))", null);
+        lireImagePressePapiers();
+    }
+
+    // Une image copiée (capture, image d'une page, d'une conversation) : on la
+    // garde tout de suite, tant qu'Android laisse la lire, puis on prévient la page.
+    volatile String imagePresse;
+    String derniereUri;
+    void lireImagePressePapiers() {
+        try {
+            ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+            if (cm == null || !cm.hasPrimaryClip()) return;
+            ClipData c = cm.getPrimaryClip();
+            if (c == null || c.getItemCount() == 0) return;
+            final Uri u = c.getItemAt(0).getUri();
+            if (u == null) return;
+            String type = getContentResolver().getType(u);
+            boolean image = type != null ? type.startsWith("image/")
+                    : c.getDescription() != null && c.getDescription().hasMimeType("image/*");
+            if (!image || u.toString().equals(derniereUri)) return;
+            derniereUri = u.toString();
+            new Thread(() -> {
+                String nom = Images.garder(this, u, null);
+                if (nom == null) return;
+                imagePresse = nom;
+                runOnUiThread(() -> vue.evaluateJavascript("window.dispatchEvent(new Event('flora-focus'))", null));
+            }).start();
+        } catch (Exception e) { /* pas le focus, ou refusé */ }
     }
 
     String lirePressePapiers() {
@@ -107,6 +138,10 @@ public class BulleActivity extends Activity {
 
         // le texte du presse-papiers (la page n'en garde qu'une adresse web) ;
         // null si Android ne le laisse pas lire
+        // le nom de la dernière image copiée, gardée par l'application, ou null
+        @JavascriptInterface
+        public String imagePressePapiers() { return imagePresse; }
+
         @JavascriptInterface
         public String pressePapiers() {
             String s = presse;

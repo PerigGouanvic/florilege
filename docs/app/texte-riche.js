@@ -15,9 +15,14 @@ function lien(u, texte) {
   a.textContent = texte;
   return a;
 }
+// L'application garde les images des autres sites et les sert elle-même :
+// elle règle ici l'adresse à laquelle les lire (images.js, adresseLisible).
+let adresseImage = u => u;
+export function reglerImages(f) { if (typeof f === 'function') adresseImage = f; }
+
 function image(u, alt) {
   const img = document.createElement('img');
-  img.src = u; img.alt = alt || ''; img.loading = 'lazy'; img.className = 'md-image';
+  img.src = adresseImage(u); img.alt = alt || ''; img.loading = 'lazy'; img.className = 'md-image';
   img.addEventListener('error', () => img.replaceWith(lien(u, alt || u)), { once: true });
   return img;
 }
