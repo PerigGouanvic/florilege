@@ -9,7 +9,7 @@
 // comprises) : on garde la consigne, la question, et ce qui tient de la
 // conversation et de la page jointe, en coupant ce qui dépasse.
 
-import { ErreurPrise } from './flora-cerveau-prise.js?v=20261203-0330';
+import { ErreurPrise } from './flora-cerveau-prise.js?v=20261203-0400';
 
 const pont = () => (typeof window === 'undefined' ? null
   : window.Florilege?.iaDemander ? window.Florilege : window.FloraBulle?.iaDemander ? window.FloraBulle : null);
