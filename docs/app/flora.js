@@ -356,6 +356,9 @@ function recevoirEcran() {
   const quoi = o.titre ? `« ${o.titre} »` + (o.app ? ` dans ${o.app}` : '') : (o.app || 'une page');
   ajouter({ de: 'flora', texte: o.url ? `Tu regardais ${quoi}.\n${o.url}\nJe te l'ai préparée : touche Poser pour la planter.`
                                       : `Tu regardais ${quoi}, mais l'application ne m'a pas donné d'adresse.` });
+  // tout le texte de l'écran : gardé par le cerveau comme contexte du prochain échange
+  emettre('flora:ecran', { url: o.url, titre: o.titre, app: o.app, texte: o.texte });
+  if (o.texte) ajouter({ de: 'note', texte: `J'ai aussi lu le texte de l'écran (${o.texte.length.toLocaleString('fr-CA')} caractères) : demande-moi de le résumer ou de l'expliquer.` });
   if (o.url) {
     vuDansPressePapiers(o.url);   // la même adresse ne sera pas reproposée par le presse-papiers
     champ.value = '';
@@ -417,6 +420,18 @@ function brancherCle() {
   champCle.addEventListener('change', garderCle);
   champCle.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); garderCle(); } });
   champModele?.addEventListener('change', garderModele);
+  // la confidentialité : stricte (aucune rétention) ou conservation de sécurité permise (Gemini)
+  const choixConf = document.getElementById('flora-confidentialite');
+  if (choixConf) {
+    choixConf.value = lireBrut(CLES.confidentialite) === 'securite' ? 'securite' : 'stricte';
+    choixConf.addEventListener('change', () => {
+      try { localStorage.setItem(CLES.confidentialite, choixConf.value); } catch (_) { return; }
+      ajouter({ de: 'note', texte: choixConf.value === 'securite'
+        ? 'Gemini permis : Google peut garder un temps les messages que ses filtres signalent (jamais pour entraîner).'
+        : 'Stricte : seulement des fournisseurs qui ne gardent rien.' });
+      emettre('flora:cle', {});
+    });
+  }
   champModele?.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); champModele.blur(); } });
   oublier?.addEventListener('click', () => {
     try { localStorage.removeItem(CLES.cleIA); } catch (_) { /* rien */ }

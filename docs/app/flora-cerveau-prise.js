@@ -32,7 +32,7 @@ export const nettoyerCle = c => String(c || '').replace(/[^\x21-\x7E]/g, '');
 // liste des points d'accès sans rétention d'OpenRouter, 2 déc. 2026.
 export const REPLIS = ['deepseek/deepseek-v3.2', 'google/gemma-4-31b-it', 'meta-llama/llama-3.3-70b-instruct'];
 
-export function priseOpenRouter({ cle, modele, fetch: f = globalThis.fetch?.bind(globalThis), delai = 60000 }) {
+export function priseOpenRouter({ cle, modele, confidentialite = 'stricte', fetch: f = globalThis.fetch?.bind(globalThis), delai = 60000 }) {
   return {
     nom: 'openrouter:' + modele,
     async envoyer(messages) {
@@ -45,7 +45,9 @@ export function priseOpenRouter({ cle, modele, fetch: f = globalThis.fetch?.bind
           headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + nettoyerCle(cle) },
           body: JSON.stringify({
             models: [modele, ...REPLIS.filter(m => m !== modele)].slice(0, 3), messages, temperature: 0.4, max_tokens: 800,
-            provider: { data_collection: 'deny', zdr: true },
+            // jamais de fournisseur qui entraîne ; sans aucune rétention, sauf si la personne
+            // a permis la conservation de sécurité (Gemini par Google)
+            provider: confidentialite === 'securite' ? { data_collection: 'deny' } : { data_collection: 'deny', zdr: true },
           }),
           signal: ctl?.signal,
         });

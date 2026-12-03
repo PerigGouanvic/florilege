@@ -17,7 +17,7 @@
 // bulle seule), Flora converse sans agir sur l'espace.
 
 import { emettre, ecouter, laScene, ACTIONS, CLES, MODELE_PAR_DEFAUT } from './flora-contrat.js';
-import { priseOpenRouter } from './flora-cerveau-prise.js?v=20261202-2225';
+import { priseOpenRouter } from './flora-cerveau-prise.js?v=20261202-2235';
 import { lireReponse, ligneAction } from './flora-cerveau-actions.js';
 
 const TOURS_MAX = 24;             // messages gardés tels quels ; avant, un résumé
@@ -52,6 +52,8 @@ Ici, la carte n'est pas ouverte : tu converses seulement, n'écris aucune ligne 
 const deux = n => String(n).padStart(2, '0');
 const date = t => { const d = new Date(t); return `${d.getFullYear()}-${deux(d.getMonth() + 1)}-${deux(d.getDate())} ${deux(d.getHours())}:${deux(d.getMinutes())}`; };
 const court = (s, n) => { s = String(s ?? '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
+
+const ECRAN_MAX = 12000;   // le texte d'écran donné à l'IA, en caractères
 
 // Ce que la personne regarde, borné en taille.
 function contexte(scene, maintenant, posee) {
@@ -93,7 +95,8 @@ export function demarrerCerveau({
   const prise = fabriquerPrise || (() => {
     const cle = lireCle(stockage, CLES.cleIA);
     if (!cle) return null;
-    return priseOpenRouter({ cle, modele: lireCle(stockage, CLES.modele) || MODELE_PAR_DEFAUT, fetch });
+    return priseOpenRouter({ cle, modele: lireCle(stockage, CLES.modele) || MODELE_PAR_DEFAUT, fetch,
+      confidentialite: lireCle(stockage, CLES.confidentialite) === 'securite' ? 'securite' : 'stricte' });
   });
 
   // ── la mémoire : { resume, tours: [{ role, content }] } ──
@@ -120,6 +123,7 @@ export function demarrerCerveau({
   const attente = new Map();     // propositions en attente de réponse
   const enCours = new Map();     // actions exécutées, en attente de 'flora:fait'
   let posee = null;              // où la pastille est posée
+  let ecran = null;              // ce que l'assistant du téléphone a vu à l'écran ('flora:ecran')
   let file = Promise.resolve();
   const enFile = f => (file = file.then(f).catch(() => {}));
 
@@ -131,7 +135,15 @@ export function demarrerCerveau({
     changer('reflechit');
     const messages = [{ role: 'system', content: consignes(!!scene) }];
     if (mem.resume) messages.push({ role: 'system', content: 'Résumé du début de la conversation :\n' + mem.resume });
-    messages.push(...mem.tours, { role: 'system', content: contexte(scene, maintenant(), posee) }, { role: 'user', content: demande });
+    messages.push(...mem.tours, { role: 'system', content: contexte(scene, maintenant(), posee) });
+    // la page que la personne regardait (une demi-heure au plus) : pour résumer, expliquer, poser
+    if (ecran && maintenant() - ecran.quand < 30 * 60000) {
+      const e = ecran;
+      messages.push({ role: 'system', content: `Ce que la personne regardait sur son téléphone${e.app ? ' (' + e.app + ')' : ''} :\n`
+        + (e.titre ? `Titre : ${e.titre}\n` : '') + (e.url ? `Adresse : ${e.url}\n` : '')
+        + (e.texte ? `Texte visible à l'écran :\n${String(e.texte).slice(0, ECRAN_MAX)}` : '') });
+    }
+    messages.push({ role: 'user', content: demande });
 
     let rep;
     try { rep = await p.envoyer(messages); }
@@ -209,6 +221,7 @@ export function demarrerCerveau({
       enFile(() => tour(demande, `(Florilège) Flora est posée sur « ${court(s.titre || s.id, 60)} » (${s.id}).`, { pres: String(s.id) }));
     }),
     ecouter('flora:levee', () => { posee = null; }),
+    ecouter('flora:ecran', e => { if (e && (e.texte || e.url)) ecran = { ...e, quand: maintenant() }; }),
     ecouter('flora:decrocher', () => { posee = null; }),
 
     // la personne dispose

@@ -72,6 +72,9 @@ let scene = null;
 export const enregistrerScene = api => { scene = api; emettre('flora:scene', {}); };
 export const laScene = () => scene;
 
+// 'flora:ecran' { url?, titre?, app?, texte? } : ce que l'assistant du téléphone a vu à
+// l'écran (bulle seule) ; le cerveau le garde comme contexte du prochain échange.
+
 // ── Réglages gardés dans le téléphone ───────────────────────────────────────
 // localStorage ; cleIA et modele sont des chaînes brutes (pas du JSON) ;
 // modele absent : MODELE_PAR_DEFAUT.
@@ -79,5 +82,8 @@ export const CLES = {
   cleIA: 'florilege-flora-cle-openrouter',   // la clé, saisie par la personne dans la bulle
   modele: 'florilege-flora-modele',          // nom OpenRouter du modèle
   conversation: 'florilege-flora-conversation',
+  // 'stricte' (défaut) : fournisseurs sans aucune rétention ; 'securite' : permet aussi
+  // la conservation de sécurité (Gemini par Google : messages signalés gardés un temps, jamais pour entraîner)
+  confidentialite: 'florilege-flora-confidentialite',
 };
 export const MODELE_PAR_DEFAUT = 'deepseek/deepseek-v3.2';   // a des fournisseurs sans rétention (les modèles Google servis par Vertex gardent les échanges depuis le 18 oct. 2026)
