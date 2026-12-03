@@ -254,7 +254,8 @@ function ajusterChamp() {
 function dire() {
   const texte = champ.value.trim();
   if (!texte) { champ.focus(); return; }
-  ajouter({ de: 'personne', texte });
+  // une clé dite à Flora (le harnais la garde) ne reste pas en clair dans le fil
+  ajouter({ de: 'personne', texte: /^sk-or-/.test(texte) ? '🔑 clé OpenRouter' : texte });
   champ.value = ''; ajusterChamp();
   if (correction) {
     const id = correction;

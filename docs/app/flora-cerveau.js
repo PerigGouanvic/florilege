@@ -1,0 +1,257 @@
+// Le cerveau de Flora : le harnais entre la personne, l'espace et une IA.
+//
+// Il écoute ce que la personne dit ('flora:dire') et où la pastille se pose
+// ('flora:posee'), donne à l'IA ce que la personne regarde, lit sa réponse,
+// la montre ('flora:message'), et transforme une action proposée en
+// 'flora:proposition'. Rien ne se fait sans 'flora:reponse' acceptée : alors
+// 'flora:executer', puis on attend 'flora:fait' et on le dit à l'IA au tour
+// suivant. Il annonce son état à chaque changement ('flora:etat').
+//
+// L'IA passe par une seule prise (flora-cerveau-prise.js), remplaçable par une
+// IA locale. Le harnais est fait pour des IA faibles : une action au plus par
+// tour, sur une ligne simple, vérifiée, réparée si c'est évident, redemandée
+// une fois sinon, abandonnée ensuite (le texte reste).
+//
+// Sans clé, il ne fait rien (la bulle le dit). On donne la clé en l'écrivant à
+// Flora (sk-or-…), le modèle par « modèle : nom/du-modele ». Sans scène (la
+// bulle seule), Flora converse sans agir sur l'espace.
+
+import { emettre, ecouter, laScene, ACTIONS, CLES, MODELE_PAR_DEFAUT } from './flora-contrat.js';
+import { priseOpenRouter } from './flora-cerveau-prise.js';
+import { lireReponse, ligneAction } from './flora-cerveau-actions.js';
+
+const TOURS_MAX = 24;             // messages gardés tels quels ; avant, un résumé
+const RESUME_MAX = 1500, CONTEXTE_MAX = 2800, VISIBLES_MAX = 20;
+const DELAI_FAIT = 20000;         // sans 'flora:fait' après ce délai, l'action est tenue pour perdue
+
+// Ce qu'est Florilège, en paraphrase du texte d'ouverture.
+const FLORILEGE = `Florilège est une carte de la vie d'une personne dans le temps, sur son téléphone. Le temps est l'axe principal : on vole de loin pour voir une vie entière, de près pour un moment. Chaque élément (une spica : photo, vidéo, écrit, lien partagé) est posé à son heure, et a un verso, ce qu'on en retient. Une fleur est un court texte posé dans la carte. Les souvenirs sans trace s'écrivent sur le mode du souvenir et se posent à l'époque qu'ils évoquent. Tout reste dans le téléphone.`;
+
+function consignes(avecScene) {
+  const actions = Object.entries(ACTIONS).map(([n, d]) => `- ${n} : ${d.replace(/\s{2,}/g, ' ')}`).join('\n');
+  return `Tu es Flora, la voix de Florilège. ${FLORILEGE}
+
+Ta règle : tu proposes, la personne dispose. Tu ne décides rien.
+Ton style : réponds dans la langue de la personne (le français par défaut), en une à trois phrases, sans flatterie ni formule de politesse.
+` + (avecScene ? `
+Tu peux proposer AU PLUS UNE action par réponse. Écris-la seule, sur la dernière ligne, exactement sous cette forme :
+ACTION nom {"argument": valeur}
+Actions possibles :
+${actions}
+N'utilise que des identifiants vus dans le contexte. Les dates s'écrivent "AAAA-MM-JJ", ou une année seule ("1987").
+Exemple :
+Je peux garder cette idée dans ta carte.
+ACTION poserFleur {"texte": "Penser à rappeler Jeanne pour le jardin."}
+
+Quand la personne raconte un souvenir : propose-en une version écrite à la première personne, sur le mode du souvenir (« Je me souviens… »), sans rien inventer ni embellir, et propose ACTION poserFleur avec "t" à l'époque évoquée.
+Si aucune action n'est utile, n'écris pas de ligne ACTION.`
+  : `
+Ici, la carte n'est pas ouverte : tu converses seulement, n'écris aucune ligne ACTION.`);
+}
+
+const deux = n => String(n).padStart(2, '0');
+const date = t => { const d = new Date(t); return `${d.getFullYear()}-${deux(d.getMonth() + 1)}-${deux(d.getDate())} ${deux(d.getHours())}:${deux(d.getMinutes())}`; };
+const court = (s, n) => { s = String(s ?? '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
+
+// Ce que la personne regarde, borné en taille.
+function contexte(scene, maintenant, posee) {
+  const l = [`Maintenant : ${date(maintenant)}.`];
+  let r = null;
+  try { r = scene?.regard?.(); } catch (_) { /* rien */ }
+  if (r) {
+    if (Number.isFinite(r.debut) && Number.isFinite(r.fin)) l.push(`La personne regarde du ${date(r.debut)} au ${date(r.fin)}.`);
+    const vis = (r.visibles || []).slice(0, VISIBLES_MAX);
+    if (vis.length) {
+      l.push('Éléments visibles (id | type | date | titre | verso) :');
+      for (const v of vis) l.push(`- ${v.id} | ${v.type || '?'} | ${Number.isFinite(v.t) ? date(v.t) : '?'} | ${court(v.titre, 60)} | ${court(v.verso, 100)}`);
+    }
+  }
+  if (posee?.type === 'lieu') l.push(`Flora est posée sur un lieu vide, vers le ${date(posee.t)}.`);
+  else if (posee?.type === 'spica') l.push(`Flora est posée sur l'élément ${posee.id}.`);
+  let s = l.join('\n');
+  if (s.length > CONTEXTE_MAX) s = s.slice(0, CONTEXTE_MAX - 1) + '…';
+  return 'Contexte (ce que la personne voit maintenant) :\n' + s;
+}
+
+// localStorage garde parfois des chaînes en JSON (flora.js le fait)
+const lireCle = (st, cle) => {
+  let v = null;
+  try { v = st?.getItem(cle); } catch (_) { return null; }
+  if (v && v.startsWith('"')) { try { v = JSON.parse(v); } catch (_) { /* tel quel */ } }
+  return v ? String(v).trim() : null;
+};
+
+let lance = null;
+
+export function demarrerCerveau({
+  stockage = globalThis.localStorage,
+  fetch,                                    // pour les essais : une fausse IA
+  fabriquerPrise,                           // pour une IA locale : () => prise ou null
+  maintenant = () => Date.now(),
+  delaiFait = DELAI_FAIT,
+} = {}) {
+  const prise = fabriquerPrise || (() => {
+    const cle = lireCle(stockage, CLES.cleIA);
+    if (!cle) return null;
+    return priseOpenRouter({ cle, modele: lireCle(stockage, CLES.modele) || MODELE_PAR_DEFAUT, fetch });
+  });
+
+  // ── la mémoire : { resume, tours: [{ role, content }] } ──
+  let mem = { resume: '', tours: [] };
+  try { const m = JSON.parse(stockage?.getItem(CLES.conversation)); if (m && Array.isArray(m.tours)) mem = { resume: String(m.resume || ''), tours: m.tours }; } catch (_) { /* neuve */ }
+  function garder(role, content) {
+    mem.tours.push({ role, content });
+    if (mem.tours.length > TOURS_MAX) {
+      const vieux = mem.tours.splice(0, mem.tours.length - TOURS_MAX);
+      mem.resume = (mem.resume + '\n' + vieux.map(t => (t.role === 'assistant' ? 'Flora : ' : 'Personne : ') + court(t.content, 100)).join('\n')).trim();
+      if (mem.resume.length > RESUME_MAX) mem.resume = '…' + mem.resume.slice(-RESUME_MAX);
+    }
+    try { stockage?.setItem(CLES.conversation, JSON.stringify(mem)); } catch (_) { /* rien */ }
+  }
+  const noter = s => garder('user', `(Florilège) ${s}`);
+
+  // ── les états et les messages ──
+  let etat = null;
+  const changer = e => { if (e !== etat) { etat = e; emettre('flora:etat', { etat: e }); } };
+  let n = 0;
+  const nouvelId = p => `${p}${Date.now().toString(36)}${(n++).toString(36)}`;
+  const dire = texte => emettre('flora:message', { id: nouvelId('fc'), de: 'flora', texte, quand: maintenant() });
+
+  const attente = new Map();     // propositions en attente de réponse
+  const enCours = new Map();     // actions exécutées, en attente de 'flora:fait'
+  let posee = null;              // où la pastille est posée
+  let file = Promise.resolve();
+  const enFile = f => (file = file.then(f).catch(() => {}));
+
+  // ── un tour de conversation ──
+  async function tour(demande, memo = demande, defauts = {}) {
+    const p = prise();
+    if (!p) return;
+    const scene = laScene();
+    changer('reflechit');
+    const messages = [{ role: 'system', content: consignes(!!scene) }];
+    if (mem.resume) messages.push({ role: 'system', content: 'Résumé du début de la conversation :\n' + mem.resume });
+    messages.push(...mem.tours, { role: 'system', content: contexte(scene, maintenant(), posee) }, { role: 'user', content: demande });
+
+    let rep;
+    try { rep = await p.envoyer(messages); }
+    catch (e) { changer('erreur'); dire(e?.message || 'Je n\'arrive pas à joindre l\'IA.'); return; }
+
+    let lu = lireReponse(rep, scene, defauts);
+    if (!scene && (lu.action || lu.erreur)) lu = { texte: lu.texte };   // pas d'espace : pas d'action
+    if (lu.erreur) {
+      // une seule seconde chance, en disant l'erreur à l'IA
+      try {
+        const rep2 = await p.envoyer([...messages, { role: 'assistant', content: rep },
+          { role: 'user', content: `(Florilège) Ta ligne ACTION n'a pas pu être lue : ${lu.erreur}. Redonne ta réponse, avec au plus une ligne ACTION correcte, ou sans ligne ACTION.` }]);
+        const lu2 = lireReponse(rep2, scene, defauts);
+        lu = lu2.erreur ? { texte: lu2.texte || lu.texte } : lu2;
+      } catch (_) { lu = { texte: lu.texte }; }
+    }
+
+    garder('user', memo);
+    garder('assistant', [lu.texte, lu.action && ligneAction(lu.action)].filter(Boolean).join('\n') || '…');
+    if (lu.texte) dire(lu.texte);
+    if (!lu.action) { changer('repos'); return; }
+    const id = nouvelId('fp');
+    attente.set(id, lu.action);
+    emettre('flora:proposition', { id, ...lu.action });
+    changer('propose');
+  }
+
+  // ── les réglages dits à Flora ──
+  function reglage(texte) {
+    const t = texte.trim();
+    if (/^sk-or-[\w-]{10,}$/.test(t)) {
+      try { stockage.setItem(CLES.cleIA, t); dire('Clé gardée dans ce téléphone. Je t\'écoute.'); changer('repos'); }
+      catch (_) { dire('Je n\'ai pas pu garder la clé dans ce téléphone.'); }
+      return true;
+    }
+    let m = t.match(/^mod[eè]le\s*:?\s*([\w.-]+\/[\w.:-]+)$/i);
+    if (m) {
+      try { stockage.setItem(CLES.modele, m[1]); dire(`Je passe par le modèle ${m[1]}.`); } catch (_) { /* rien */ }
+      return true;
+    }
+    if (/^oublie (la|ma|ta) clé\.?$/i.test(t)) {
+      try { stockage.removeItem(CLES.cleIA); } catch (_) { /* rien */ }
+      dire('Clé oubliée. Je me tais jusqu\'à la prochaine.');
+      changer('sans-ia');
+      return true;
+    }
+    return false;
+  }
+
+  const arrets = [
+    ecouter('flora:dire', ({ texte } = {}) => {
+      if (!texte || !String(texte).trim()) return;
+      if (reglage(String(texte))) return;
+      if (!prise()) return;                  // sans clé : la bulle a sa note
+      changer('ecoute');
+      const defauts = posee?.type === 'lieu' ? { t: posee.t } : posee?.type === 'spica' ? { pres: posee.id } : {};
+      enFile(() => tour(String(texte), String(texte), defauts));
+    }),
+
+    // le butinage : posée sur une spica, Flora en propose la sève
+    ecouter('flora:posee', ({ cible } = {}) => {
+      posee = cible || null;
+      if (!cible || !prise()) return;
+      if (cible.type === 'lieu') {
+        dire(`Je suis posée vers le ${date(cible.t).slice(0, 10)}. Qu'est-ce qu'on y fait naître ?`);
+        return;
+      }
+      if (cible.type !== 'spica') return;
+      let s = null;
+      try { s = laScene()?.spica?.(String(cible.id)); } catch (_) { /* rien */ }
+      if (!s) return;
+      const fiche = `id ${s.id} | ${s.type || '?'} | ${Number.isFinite(s.t) ? date(s.t) : '?'} | titre : ${court(s.titre, 120)} | verso : ${court(s.verso, 400)}` + (s.texte ? ` | texte : ${court(s.texte, 1200)}` : '');
+      const demande = `(Florilège) La personne a posé Flora sur cet élément :\n${fiche}\nButine-le : en une ou deux phrases, dans la voix de la personne (« je »), dis ce qu'elle en retient, sans rien embellir ni inventer, et propose de le poser juste au-dessus :\nACTION poserFleur {"texte": "...", "pres": "${s.id}"}`;
+      changer('ecoute');
+      enFile(() => tour(demande, `(Florilège) Flora est posée sur « ${court(s.titre || s.id, 60)} » (${s.id}).`, { pres: String(s.id) }));
+    }),
+    ecouter('flora:levee', () => { posee = null; }),
+    ecouter('flora:decrocher', () => { posee = null; }),
+
+    // la personne dispose
+    ecouter('flora:reponse', ({ id, choix, correction } = {}) => {
+      const a = attente.get(id);
+      if (!a) return;
+      attente.delete(id);
+      if (choix !== 'accepte') {
+        const c = typeof correction === 'string' ? correction.trim() : '';
+        // « Corriger » de la bulle : un refus accompagné de ce qu'il faudrait changer, qui relance un tour
+        if (c && prise()) { changer('ecoute'); enFile(() => tour(`Corrige ta proposition (${a.resume}) : ${c}`, c)); return; }
+        noter(`La personne a refusé : ${a.resume}.`); changer(attente.size ? 'propose' : 'repos'); return;
+      }
+      const args = { ...a.args };
+      if (a.action === 'poserFleur' && typeof correction === 'string' && correction.trim()) args.texte = correction.trim();
+      const minuteur = setTimeout(() => {
+        if (!enCours.delete(id)) return;
+        noter(`Rien n'a répondu pour : ${a.resume}.`);
+        changer('repos');
+      }, delaiFait);
+      enCours.set(id, { ...a, args, minuteur });
+      changer('agit');
+      emettre('flora:executer', { id, action: a.action, args });
+    }),
+    ecouter('flora:fait', ({ id, ok, message } = {}) => {
+      const a = enCours.get(id);
+      if (!a) return;
+      clearTimeout(a.minuteur);
+      enCours.delete(id);
+      if (ok) noter(`Fait : ${a.resume}.` + (message ? ` ${message}` : ''));
+      else { noter(`Échec : ${a.resume}.` + (message ? ` ${message}` : '')); dire('Ça n\'a pas marché' + (message ? ` : ${message}` : '.')); }
+      changer(enCours.size ? 'agit' : attente.size ? 'propose' : 'repos');
+    }),
+  ];
+
+  if (prise()) changer('repos');
+  return {
+    arreter() { arrets.forEach(f => f()); for (const a of enCours.values()) clearTimeout(a.minuteur); },
+    etat: () => etat,
+    memoire: () => mem,
+    attendre: () => file,
+  };
+}
+
+// Dans la page : démarre seul, une fois (florilege.js et bulle.html l'importent).
+if (typeof document !== 'undefined' && !lance) lance = demarrerCerveau();
