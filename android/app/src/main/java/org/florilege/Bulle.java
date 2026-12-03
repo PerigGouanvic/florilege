@@ -66,7 +66,7 @@ final class Bulle {
         PendingIntent dans = PendingIntent.getActivity(c, 0, i,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_MUTABLE);
         Notification.BubbleMetadata bulle = new Notification.BubbleMetadata.Builder(dans, visage)
-                .setDesiredHeight(640)
+                .setDesiredHeight(4000)   // le système borne à la hauteur maximale : la taille standard
                 .setAutoExpandBubble(false)
                 .setSuppressNotification(true)   // la tête seule, pas de notification dans la liste
                 .build();
