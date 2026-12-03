@@ -5,21 +5,6 @@ on:
     branches: [sonde-ia]
 
 jobs:
-  classes:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: '25' }
-      - name: Nullabilité et compagnons
-        run: |
-          B=https://dl.google.com/android/maven2/com/google/ai/edge/litertlm/litertlm-android/0.20.0
-          curl -s -o l.aar $B/litertlm-android-0.20.0.aar && mkdir a && cd a && unzip -q ../l.aar && mkdir c && cd c && unzip -q ../classes.jar
-          for k in 'Contents$Companion' 'Role' 'BenchmarkInfo'; do echo "=== $k"; javap -cp . "com.google.ai.edge.litertlm.$k"; done
-          echo "=== ConversationConfig : contrôles de nullité du constructeur complet"
-          javap -c -p -cp . com.google.ai.edge.litertlm.ConversationConfig | awk '/ConversationConfig\(com.google.ai.edge.litertlm.Contents, java.util.List<com.google.ai.edge.litertlm.Message>, java.util.List<\? extends com.google.ai.edge.litertlm.ToolProvider>, com.google.ai.edge.litertlm.SamplerConfig, boolean, java.util.List<com.google.ai.edge.litertlm.Channel>, java.util.Map<java.lang.String, \? extends java.lang.Object>, com.google.ai.edge.litertlm.LoraConfig, boolean, java.lang.Integer, com.google.ai.edge.litertlm.ThinkingConfig, boolean, java.lang.Boolean, java.lang.String, com.google.ai.edge.litertlm.SpeculativeDecodingConfig\);/{p=1} p&&/ldc|checkNotNull/{print} p&&/return/{exit}'
-          echo "=== EngineConfig : contrôles de nullité"
-          javap -c -p -cp . com.google.ai.edge.litertlm.EngineConfig | awk '/public com.google.ai.edge.litertlm.EngineConfig\(java.lang.String, com.google.ai.edge.litertlm.Backend, com.google.ai.edge.litertlm.Backend, com.google.ai.edge.litertlm.Backend, java.lang.Integer, java.lang.Integer, java.lang.String, com.google.ai.edge.litertlm.ActivationDataType, com.google.ai.edge.litertlm.SpeculativeDecodingConfig\);/{p=1} p&&/ldc|checkNotNull/{print} p&&/return/{exit}'
-
   construire:
     runs-on: ubuntu-latest
     strategy:

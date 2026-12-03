@@ -200,9 +200,9 @@ final class IaLocale {
                     if (k == ms.length() - 1 && "user".equals(role)) { derniere = contenu; continue; }
                     avant.add("assistant".equals(role) ? Message.Companion.model(contenu) : Message.Companion.user(contenu));
                 }
-                if (systeme.length() > 0) avant.add(0, Message.Companion.system(systeme.toString()));
                 double temp = o.optDouble("temperature", 0.4);
-                ConversationConfig cc = new ConversationConfig(null, avant, new ArrayList<>(), new SamplerConfig(40, 0.95, temp, 0));
+                ConversationConfig cc = new ConversationConfig(
+                        systeme.length() > 0 ? Contents.Companion.of(systeme.toString()) : null, avant, new ArrayList<>(), new SamplerConfig(40, 0.95, temp, 0));
                 synchronized (IaLocale.class) {
                     if (enCours != null) try { enCours.close(); } catch (Exception e) { /* rien */ }
                     enCours = moteur.createConversation(cc);
