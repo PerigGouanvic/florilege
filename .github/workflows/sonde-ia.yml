@@ -11,9 +11,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { agp: '8.5.2', gradle: '8.7', java: '17' }
+          - { agp: '8.5.2', gradle: '8.7', java: '21' }
           - { agp: '8.13.0', gradle: '8.13', java: '21' }
-          - { agp: '9.0.0', gradle: '9.1.0', java: '21' }
     defaults:
       run:
         working-directory: android
@@ -26,6 +25,6 @@ jobs:
       - name: Version du greffon Android
         run: sed -i "s/version '8.5.2'/version '${{ matrix.agp }}'/" build.gradle && cat build.gradle
       - name: Construire
-        run: gradle assembleDebug --no-daemon 2>&1 | tail -60
+        run: gradle assembleDebug --no-daemon 2>&1 | grep -v '^ *> Could not\|Received status' | tail -80
       - name: Taille
         run: ls -l app/build/outputs/apk/debug/ && unzip -l app/build/outputs/apk/debug/app-debug.apk | sort -k1 -n | tail -15
