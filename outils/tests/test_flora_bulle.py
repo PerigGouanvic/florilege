@@ -4,7 +4,10 @@
 Ouvre Florilège avec le petit jeu et la fausse Flora (?flora-bulle-essai=1),
 dans un Chrome sans écran au format téléphone, puis : ouvre la bulle, parle à
 Flora, attend sa réponse, passe en ✎ et pose un texte, déplie les commandes,
-tire la poignée. Vérifie le fil et l'absence d'erreur ; garde des captures
+tire la poignée ; puis les états de la tête, le petit message replié, les
+non-lus, les propositions (oui, corriger, non), la clé et le modèle, la tête
+lâchée, accrochée puis décrochée, et dans la bulle seule le presse-papiers
+(pont Android simulé). Vérifie le fil et l'absence d'erreur ; garde des captures
 d'écran dans /tmp/flora-bulle/.
 
 Usage : python3 outils/tests/test_flora_bulle.py [chemin de Chrome]
@@ -76,6 +79,138 @@ async def essai(port):
         assert h1 > h0 + 50, (h0, h1)
         await pg.screenshot(path=str(SORTIE / "5-agrandie.png"))
 
+        # ── la tête : l'état de Flora ─────────────────────────────────────────
+        await pg.click(".flora-bulle-commandes summary")
+        await pg.click("#flora")   # refermer
+        await pg.wait_for_timeout(200)
+        assert not await pg.is_visible("#bulle")
+        for etat in ["ecoute", "reflechit", "propose", "erreur", "sans-ia", "repos"]:
+            await pg.evaluate(f"__floraEssai.emettre('flora:etat', {{ etat: '{etat}' }})")
+            assert await pg.eval_on_selector("#flora", "f => f.dataset.etat") == etat
+            if etat in ("reflechit", "sans-ia"):
+                await pg.wait_for_timeout(450)
+                await pg.screenshot(path=str(SORTIE / f"8-etat-{etat}.png"), clip={"x": 250, "y": 680, "width": 162, "height": 180})
+
+        # ── bulle fermée : le petit message replié et les non-lus ──────────────
+        await pg.evaluate("localStorage.setItem('florilege-flora-nonlus', '0')")
+        await pg.evaluate("""__floraEssai.emettre('flora:message', { id: 'r1', de: 'flora', replie: true,
+            texte: 'J\\'ai trouvé trois photos de ce jour-là.', quand: Date.now() })""")
+        await pg.wait_for_timeout(300)
+        assert await pg.is_visible(".flora-replie")
+        assert await pg.text_content(".flora-nonlus") == "1"
+        tete = await pg.eval_on_selector("#flora", "f => f.getBoundingClientRect().toJSON()")
+        rep = await pg.eval_on_selector(".flora-replie", "f => f.getBoundingClientRect().toJSON()")
+        # la tête est à droite : le message à sa gauche, dans l'écran, sans la couvrir
+        assert rep["right"] <= tete["left"] and rep["left"] >= 0, (rep, tete)
+        assert rep["top"] < tete["bottom"] and rep["bottom"] > tete["top"], (rep, tete)
+        await pg.evaluate("__floraEssai.emettre('flora:message', { id: 'r2', de: 'flora', texte: 'Et une vidéo.', quand: Date.now() })")
+        assert await pg.text_content(".flora-nonlus") == "2"
+        await pg.screenshot(path=str(SORTIE / "9-replie.png"))
+        await pg.click(".flora-replie")
+        await pg.wait_for_timeout(250)
+        assert await pg.is_visible("#bulle")
+        assert not await pg.is_visible(".flora-nonlus")
+        assert not await pg.is_visible(".flora-replie")
+        # tête à gauche : le message passe à droite
+        await pg.click("#flora")
+        await pg.evaluate("localStorage.setItem('florilege-flora-pos', JSON.stringify({x: 14, y: 300}))")
+        await pg.evaluate("__floraEssai.emettre('flora:decrocher', {})")
+        await pg.evaluate("__floraEssai.emettre('flora:message', { id: 'r3', de: 'flora', replie: true, texte: 'Je suis là.', quand: Date.now() })")
+        tete = await pg.eval_on_selector("#flora", "f => f.getBoundingClientRect().toJSON()")
+        rep = await pg.eval_on_selector(".flora-replie", "f => f.getBoundingClientRect().toJSON()")
+        assert rep["left"] >= tete["right"] and rep["right"] <= 412, (rep, tete)
+        await pg.screenshot(path=str(SORTIE / "10-replie-droite.png"))
+
+        # ── les propositions : oui, corriger, non ─────────────────────────────
+        await pg.evaluate("window.__reponses = []; __floraEssai.ecouter('flora:reponse', r => __reponses.push(r)); 0")  # « ; 0 » : Playwright appellerait la fonction rendue
+        await pg.evaluate("__floraEssai.emettre('flora:proposition', { id: 'p1', action: 'voler', args: { id: 'x' }, resume: 'Je t\\'emmène à la photo du lac ?' })")
+        assert await pg.text_content(".flora-nonlus") == "2"   # r3 + p1
+        await pg.click("#flora")
+        await pg.wait_for_timeout(200)
+        carte = "li.proposition[data-id=p1]"
+        assert await pg.eval_on_selector_all(f"{carte} button", "l => l.map(b => b.textContent)") == ["Oui", "Corriger", "Non"]
+        await pg.screenshot(path=str(SORTIE / "11-proposition.png"))
+        await pg.click(f"{carte} button[data-choix=accepte]")
+        await pg.wait_for_timeout(1000)   # la fausse Flora fait semblant, puis flora:fait
+        assert await pg.evaluate("__reponses.at(-1)") == {"id": "p1", "choix": "accepte"}, (await pg.evaluate("__reponses"), await pg.text_content(carte))
+        assert "Fait." in await pg.text_content(carte)
+        assert await pg.eval_on_selector_all(f"{carte} button", "l => l.length") == 0
+        await pg.screenshot(path=str(SORTIE / "12-faite.png"))
+
+        await pg.evaluate("__floraEssai.emettre('flora:proposition', { id: 'p2', action: 'cadrer', args: {}, resume: 'Je te montre juillet ?' })")
+        await pg.click("li.proposition[data-id=p2] button[data-choix=corrige]")
+        assert "changer" in await pg.get_attribute("#texte", "placeholder")
+        n_dire = await pg.evaluate("window.__dits = 0; __floraEssai.ecouter('flora:dire', () => __dits++); 0")
+        await pg.fill("#texte", "Plutôt août")
+        await pg.click("#poser")
+        await pg.wait_for_timeout(200)
+        assert await pg.evaluate("__reponses.at(-1)") == {"id": "p2", "choix": "refuse", "correction": "Plutôt août"}
+        assert await pg.evaluate("__dits") == n_dire   # la correction n'est pas un message à Flora
+        assert "Corrigé" in await pg.text_content("li.proposition[data-id=p2]")
+        await pg.wait_for_timeout(900)   # la fausse Flora repropose avec la correction
+        assert "Plutôt août" in await pg.eval_on_selector_all("li.proposition", "l => l.at(-1).textContent")
+
+        await pg.evaluate("__floraEssai.emettre('flora:proposition', { id: 'p3', action: 'disperser', args: {}, resume: 'Je range tout ?' })")
+        await pg.click("li.proposition[data-id=p3] button[data-choix=refuse]")
+        assert await pg.evaluate("__reponses.at(-1)") == {"id": "p3", "choix": "refuse"}
+        assert "Refusé" in await pg.text_content("li.proposition[data-id=p3]")
+        await pg.evaluate("__floraEssai.emettre('flora:fait', { id: 'inconnu', ok: false })")   # sans carte : rien
+        await pg.screenshot(path=str(SORTIE / "13-propositions.png"))
+        # la carte garde son état d'une ouverture à l'autre
+        fil_garde = await pg.evaluate("JSON.parse(localStorage.getItem('florilege-flora-bulle-fil')).filter(m => m.de === 'proposition').map(m => [m.id, m.etat])")
+        assert {k: v for k, v in fil_garde if k in ("p1", "p2", "p3")} == {"p1": "faite", "p2": "corrigee", "p3": "refusee"}, fil_garde
+
+        # ── Outils : la clé et le modèle ──────────────────────────────────────
+        await pg.evaluate("window.__cles = 0; __floraEssai.ecouter('flora:cle', () => __cles++); 0")
+        await pg.click(".flora-bulle-commandes summary")
+        await pg.wait_for_timeout(200)
+        await pg.eval_on_selector("#flora-cle", "c => c.scrollIntoView()")
+        assert await pg.get_attribute("#flora-cle", "type") == "password"
+        await pg.fill("#flora-cle", "sk-or-inventee-0123456789")
+        await pg.press("#flora-cle", "Enter")
+        assert await pg.evaluate("localStorage.getItem('florilege-flora-cle-openrouter')") == "sk-or-inventee-0123456789"
+        assert await pg.input_value("#flora-cle") == ""
+        assert "gardée" in await pg.get_attribute("#flora-cle", "placeholder")
+        assert "0123456789" not in await pg.evaluate("document.body.innerHTML")
+        assert await pg.is_visible(".flora-cle-oublier")
+        await pg.fill("#flora-modele", "exemple/modele-invente")
+        await pg.press("#flora-modele", "Enter")
+        await pg.wait_for_timeout(100)
+        assert await pg.evaluate("localStorage.getItem('florilege-flora-modele')") == "exemple/modele-invente"
+        assert await pg.evaluate("__cles") == 2
+        assert await pg.is_visible("#bulle")   # remplir la clé ne referme pas la bulle
+        await pg.screenshot(path=str(SORTIE / "14-cle.png"))
+        await pg.click(".flora-cle-oublier")
+        assert await pg.evaluate("localStorage.getItem('florilege-flora-cle-openrouter')") is None
+        assert not await pg.is_visible(".flora-cle-oublier")
+        await pg.click(".flora-bulle-commandes summary")
+        await pg.click("#flora")   # refermer
+
+        # ── la tête dans l'espace : lâchée, levée, accrochée, décrochée ────────
+        await pg.evaluate("window.__tete = []; for (const t of ['flora:lachee', 'flora:levee']) __floraEssai.ecouter(t, d => __tete.push([t, d])); 0")
+        c = await pg.eval_on_selector("#flora", "f => { const r = f.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }")
+        await pg.mouse.move(*c)
+        await pg.mouse.down()
+        await pg.mouse.move(c[0] + 120, c[1] - 200, steps=8)
+        await pg.mouse.up()
+        tete = await pg.evaluate("__tete")
+        assert [t[0] for t in tete] == ["flora:levee", "flora:lachee"], tete
+        lachee = tete[1][1]
+        assert abs(lachee["px"] - (c[0] + 120)) < 2 and abs(lachee["py"] - (c[1] - 200)) < 2, (lachee, c)
+        assert not await pg.is_visible("#bulle")   # glisser n'ouvre pas la bulle
+        retenue = await pg.evaluate("JSON.parse(localStorage.getItem('florilege-flora-pos'))")
+        await pg.evaluate("__floraEssai.emettre('flora:suivre', { px: 150, py: 220, visible: true })")
+        centre = await pg.eval_on_selector("#flora", "f => { const r = f.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }")
+        assert abs(centre[0] - 150) < 1 and abs(centre[1] - 220) < 1, centre
+        await pg.screenshot(path=str(SORTIE / "15-accrochee.png"))
+        await pg.evaluate("__floraEssai.emettre('flora:suivre', { px: 150, py: 2000, visible: false })")
+        assert not await pg.is_visible("#flora")
+        assert await pg.evaluate("JSON.parse(localStorage.getItem('florilege-flora-pos'))") == retenue   # suivre ne change pas la place retenue
+        await pg.evaluate("__floraEssai.emettre('flora:decrocher', {})")
+        assert await pg.is_visible("#flora")
+        pos = await pg.eval_on_selector("#flora", "f => [f.getBoundingClientRect().x, f.getBoundingClientRect().y]")
+        assert abs(pos[0] - retenue["x"]) < 1 and abs(pos[1] - retenue["y"]) < 1, (pos, retenue)
+
         assert not erreurs, erreurs
 
         # la bulle seule (bulle.html, ouverte par la bulle Android) : même fil,
@@ -107,9 +242,41 @@ async def essai(port):
         assert "exemple.org/article" in dernier, dernier
         assert "exemple.org/article" in await seule.input_value("#texte")
         await seule.screenshot(path=str(SORTIE / "7-ecran.png"))
+
+        # le presse-papiers (pont Android simulé) : une adresse nouvelle est préparée, une seule fois
+        pp = await ctx.new_page()
+        await pp.set_viewport_size({"width": 360, "height": 640})
+        pp.on("pageerror", lambda e: erreurs.append(str(e)))
+        await pp.add_init_script("""window.__presse = 'Regarde ça : https://exemple.org/copiee/page?x=1.';
+            window.FloraBulle = { prendreEcran: () => null, pressePapiers: () => window.__presse };""")
+        await pp.goto(f"http://127.0.0.1:{port}/app/bulle.html")
+        await pp.wait_for_timeout(600)
+        if await pp.eval_on_selector("#bulle", "b => b.classList.contains('poser')"):
+            await pp.click("#flora-bulle-mode")   # partir de 💬 : Flora doit passer d'elle-même en ✎
+        await pp.fill("#texte", "")
+        await pp.evaluate("localStorage.removeItem('florilege-flora-presse-papiers-vus')")
+        await pp.reload()
+        await pp.wait_for_timeout(600)
+        dernier = await pp.eval_on_selector_all(".flora-bulle-fil li.flora", "l => l.at(-1).textContent")
+        assert "https://exemple.org/copiee/page?x=1" in dernier and "x=1." not in dernier, dernier
+        assert await pp.input_value("#texte") == "https://exemple.org/copiee/page?x=1"
+        assert await pp.eval_on_selector("#bulle", "b => b.classList.contains('poser')")
+        await pp.screenshot(path=str(SORTIE / "16-presse-papiers.png"))
+        n = await pp.eval_on_selector_all(".flora-bulle-fil li", "l => l.length")
+        await pp.evaluate("window.dispatchEvent(new Event('flora-focus'))")   # déjà proposée : rien
+        assert await pp.eval_on_selector_all(".flora-bulle-fil li", "l => l.length") == n
+        await pp.evaluate("window.__presse = 'du texte sans adresse'; window.dispatchEvent(new Event('flora-focus'))")
+        assert await pp.eval_on_selector_all(".flora-bulle-fil li", "l => l.length") == n
+        # une nouvelle adresse pendant qu'on écrit : montrée, mais le champ n'est pas écrasé
+        await pp.fill("#texte", "Ce que j'écris")
+        await pp.evaluate("window.__presse = 'https://exemple.org/autre'; window.dispatchEvent(new Event('flora-focus'))")
+        assert "exemple.org/autre" in await pp.eval_on_selector_all(".flora-bulle-fil li.flora", "l => l.at(-1).textContent")
+        assert await pp.input_value("#texte") == "Ce que j'écris"
+        assert await pp.evaluate("localStorage.getItem('florilege-flora-nonlus')") == "0"   # ouverte, tout est lu
         assert not erreurs, erreurs
         await b.close()
-        print("bulle : fil, réponse, fleur, commandes, poignée, bulle seule, écran vu : bon")
+        print("bulle : fil, réponse, fleur, commandes, poignée, état, replié, non-lus, propositions, clé, "
+              "tête dans l'espace, bulle seule, écran vu, presse-papiers : bon")
 
 
 if __name__ == "__main__":

@@ -73,3 +73,63 @@ html.seule, html.seule body { margin: 0; height: 100%; background: #181b23; colo
 #bulle.seule { display: flex; inset: 0; width: auto; height: auto; border: 0; border-radius: 0; box-shadow: none;
   padding: calc(6px + env(safe-area-inset-top)) 10px calc(8px + env(safe-area-inset-bottom)); }
 #bulle.seule .flora-bulle-poignee { display: none; }
+
+/* La tête : l'état de Flora, en anneau discret autour du visage (flora:etat) */
+#flora::before { content: ''; position: absolute; inset: -5px; border-radius: 50%; pointer-events: none; opacity: 0;
+  transition: opacity 0.4s; }
+/* écoute : un souffle bleuté */
+#flora[data-etat=ecoute]::before { opacity: 1; border: 2px solid rgba(150,200,255,0.75); animation: flora-souffle 1.8s ease-in-out infinite; }
+/* réflexion, action : un arc doré qui tourne */
+#flora[data-etat=reflechit]::before, #flora[data-etat=agit]::before { opacity: 1;
+  background: conic-gradient(from 0deg, transparent 0 62%, rgba(255,214,120,0.95) 92%, transparent 100%);
+  -webkit-mask: radial-gradient(circle, transparent 30px, #000 31px); mask: radial-gradient(circle, transparent 30px, #000 31px);
+  animation: flora-tourne 1.3s linear infinite; }
+#flora[data-etat=agit]::before { animation-duration: 0.7s; }
+/* proposition en attente : une lueur dorée qui respire lentement */
+#flora[data-etat=propose]::before { opacity: 1; border: 2px solid rgba(255,214,120,0.9);
+  box-shadow: 0 0 14px rgba(255,200,100,0.7); animation: flora-souffle 2.6s ease-in-out infinite; }
+/* erreur : un anneau rouille, immobile */
+#flora[data-etat=erreur]::before { opacity: 1; border: 2px solid rgba(220,110,90,0.85); box-shadow: 0 0 10px rgba(220,90,70,0.5); }
+/* sans IA : le visage pâlit (Florilège marche quand même) */
+#flora::after { content: ''; position: absolute; inset: 0; border-radius: 50%; pointer-events: none; opacity: 0;
+  background: rgba(24,27,35,0.35); -webkit-backdrop-filter: grayscale(1); backdrop-filter: grayscale(1); transition: opacity 0.4s; }
+#flora[data-etat=sans-ia]::after { opacity: 1; }
+@keyframes flora-souffle { 0%, 100% { transform: scale(1); opacity: 0.35; } 50% { transform: scale(1.07); opacity: 1; } }
+@keyframes flora-tourne { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { #flora::before { animation: none !important; } }
+#flora.accrochee { transition: box-shadow 0.2s; }
+
+/* le chiffre des non-lus */
+.flora-nonlus { position: absolute; top: -3px; right: -3px; z-index: 1; min-width: 19px; height: 19px; padding: 0 5px; box-sizing: border-box;
+  border-radius: 10px; background: #c8503c; color: #fff; font: 700 11px/19px system-ui, sans-serif; text-align: center;
+  box-shadow: 0 0 0 2px #0d0f14; pointer-events: none; }
+.flora-nonlus[hidden] { display: none; }
+
+/* le petit message replié, à côté de la tête */
+.flora-replie { position: fixed; z-index: 20; box-sizing: border-box; padding: 7px 11px;
+  background: rgba(43,48,64,0.97); color: #e8e6df; border: 1px solid rgba(255,214,120,0.3); border-radius: 14px;
+  font: 13.5px/1.35 system-ui, sans-serif; box-shadow: 0 4px 16px rgba(0,0,0,0.5); white-space: pre-wrap; overflow-wrap: anywhere;
+  overflow: hidden; display: none; -webkit-line-clamp: 3; -webkit-box-orient: vertical; animation: flora-paraitre 0.25s ease-out; }
+.flora-replie.visible { display: -webkit-box; }
+.flora-replie.a-gauche { border-bottom-right-radius: 5px; }
+.flora-replie:not(.a-gauche) { border-bottom-left-radius: 5px; }
+@keyframes flora-paraitre { from { opacity: 0; transform: scale(0.92); } }
+
+/* une proposition de Flora, dans le fil : sa phrase, trois gestes très discrets */
+.flora-bulle-fil li.proposition { align-self: flex-start; max-width: 88%; background: #2b3040; border: 1px solid rgba(255,214,120,0.4);
+  border-bottom-left-radius: 5px; }
+.flora-bulle-fil li.proposition .suite { margin-top: 4px; font-size: 12.5px; color: rgba(255,214,120,0.75); }
+.flora-bulle-fil li.proposition[data-etat=refusee] .suite, .flora-bulle-fil li.proposition[data-etat=ratee] .suite { color: rgba(232,230,223,0.5); }
+.flora-bulle-fil li.proposition:not([data-etat=attente]) { border-color: rgba(255,214,120,0.15); }
+.flora-proposition-choix { display: flex; gap: 2px; margin: 4px -6px -4px; }
+#bulle .flora-proposition-choix button { min-height: 34px; padding: 4px 8px; background: none; border: 0; border-radius: 8px;
+  font: 600 13.5px system-ui, sans-serif; color: rgba(255,214,120,0.9); }
+#bulle .flora-proposition-choix button[data-choix=corrige], #bulle .flora-proposition-choix button[data-choix=refuse] { color: rgba(232,230,223,0.55); }
+
+/* Outils : la clé OpenRouter et le modèle */
+#bulle .flora-cle { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+#bulle .flora-cle input { flex: 1 1 60%; min-width: 0; box-sizing: border-box; font: 14px system-ui, sans-serif; color: #e8e6df;
+  background: #12141a; border: 1px solid #3a4050; border-radius: 10px; padding: 9px 11px; -webkit-user-select: text; user-select: text; }
+#bulle .flora-cle .flora-cle-oublier { min-height: 36px; padding: 4px 8px; background: none; border: 0; font: 600 12.5px system-ui, sans-serif;
+  color: rgba(232,230,223,0.5); }
+#bulle .flora-cle .flora-cle-oublier[hidden] { display: none; }
