@@ -18,6 +18,9 @@
         android:icon="@mipmap/ic_flora"
         android:roundIcon="@mipmap/ic_flora"
         android:theme="@android:style/Theme.Material.NoActionBar">
+        <!-- l'IA sur le téléphone : le GPU, s'il est là (LiteRT-LM) -->
+        <uses-native-library android:name="libvndksupport.so" android:required="false" />
+        <uses-native-library android:name="libOpenCL.so" android:required="false" />
 
         <activity
             android:name=".MainActivity"

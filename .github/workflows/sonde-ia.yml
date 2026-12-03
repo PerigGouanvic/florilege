@@ -5,33 +5,42 @@ on:
     branches: [sonde-ia]
 
 jobs:
-  sonde:
+  classes:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '21'
-      - name: Versions publiées
+        with: { distribution: temurin, java-version: '25' }
+      - name: Nullabilité et compagnons
         run: |
-          curl -s https://dl.google.com/android/maven2/com/google/ai/edge/litertlm/litertlm-android/maven-metadata.xml | tee meta.xml
-          V=$(grep -o '<release>[^<]*' meta.xml | sed 's/<release>//')
-          echo "VERSION=$V" >> $GITHUB_ENV
-      - name: POM et AAR
-        run: |
-          B=https://dl.google.com/android/maven2/com/google/ai/edge/litertlm/litertlm-android/$VERSION
-          curl -s $B/litertlm-android-$VERSION.pom | tee pom.xml
-          curl -s -o l.aar $B/litertlm-android-$VERSION.aar
-          ls -l l.aar
-          mkdir aar && cd aar && unzip -q ../l.aar && ls -R | head -50 && cat AndroidManifest.xml
-      - name: Classes publiques (javap)
-        run: |
-          cd aar && mkdir cls && cd cls && unzip -q ../classes.jar
-          find . -name '*.class' | grep -v '\$' | sed 's#^\./##; s#\.class$##; s#/#.#g' | sort > ../../classes.txt
-          wc -l ../../classes.txt; cat ../../classes.txt | head -120
-          for c in $(grep -E 'litertlm\.(Engine|EngineConfig|Backend|Conversation|ConversationConfig|MessageCallback|Message|Content|Contents|SamplerConfig|InputData|Session|SessionConfig)$' ../../classes.txt); do
-            echo "=== $c"; javap -cp . $c; done
-          for c in $(grep -E 'litertlm\.Backend' ../../classes.txt); do echo "=== $c"; javap -cp . "$c"; done
-          echo "=== versions de classe"; javap -v -cp . $(head -1 ../../classes.txt) | grep major
-          find . -name '*.class' -path '*litertlm*' | grep '\$' | head -40
-          for c in $(find . -name 'Backend$*.class' -o -name 'Content$*.class' -o -name 'Message*.class' | sed 's#^\./##; s#\.class$##; s#/#.#g'); do echo "=== $c"; javap -cp . "$c"; done
+          B=https://dl.google.com/android/maven2/com/google/ai/edge/litertlm/litertlm-android/0.20.0
+          curl -s -o l.aar $B/litertlm-android-0.20.0.aar && mkdir a && cd a && unzip -q ../l.aar && mkdir c && cd c && unzip -q ../classes.jar
+          for k in 'Contents$Companion' 'Role' 'BenchmarkInfo'; do echo "=== $k"; javap -cp . "com.google.ai.edge.litertlm.$k"; done
+          echo "=== ConversationConfig : contrôles de nullité du constructeur complet"
+          javap -c -p -cp . com.google.ai.edge.litertlm.ConversationConfig | awk '/ConversationConfig\(com.google.ai.edge.litertlm.Contents, java.util.List<com.google.ai.edge.litertlm.Message>, java.util.List<\? extends com.google.ai.edge.litertlm.ToolProvider>, com.google.ai.edge.litertlm.SamplerConfig, boolean, java.util.List<com.google.ai.edge.litertlm.Channel>, java.util.Map<java.lang.String, \? extends java.lang.Object>, com.google.ai.edge.litertlm.LoraConfig, boolean, java.lang.Integer, com.google.ai.edge.litertlm.ThinkingConfig, boolean, java.lang.Boolean, java.lang.String, com.google.ai.edge.litertlm.SpeculativeDecodingConfig\);/{p=1} p&&/ldc|checkNotNull/{print} p&&/return/{exit}'
+          echo "=== EngineConfig : contrôles de nullité"
+          javap -c -p -cp . com.google.ai.edge.litertlm.EngineConfig | awk '/public com.google.ai.edge.litertlm.EngineConfig\(java.lang.String, com.google.ai.edge.litertlm.Backend, com.google.ai.edge.litertlm.Backend, com.google.ai.edge.litertlm.Backend, java.lang.Integer, java.lang.Integer, java.lang.String, com.google.ai.edge.litertlm.ActivationDataType, com.google.ai.edge.litertlm.SpeculativeDecodingConfig\);/{p=1} p&&/ldc|checkNotNull/{print} p&&/return/{exit}'
+
+  construire:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { agp: '8.5.2', gradle: '8.7', java: '17' }
+          - { agp: '8.13.0', gradle: '8.13', java: '21' }
+          - { agp: '9.0.0', gradle: '9.1.0', java: '21' }
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '${{ matrix.java }}' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '${{ matrix.gradle }}' }
+      - name: Version du greffon Android
+        run: sed -i "s/version '8.5.2'/version '${{ matrix.agp }}'/" build.gradle && cat build.gradle
+      - name: Construire
+        run: gradle assembleDebug --no-daemon 2>&1 | tail -60
+      - name: Taille
+        run: ls -l app/build/outputs/apk/debug/ && unzip -l app/build/outputs/apk/debug/app-debug.apk | sort -k1 -n | tail -15

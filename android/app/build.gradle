@@ -35,3 +35,9 @@ android {
         targetCompatibility JavaVersion.VERSION_17
     }
 }
+
+// L'IA sur le téléphone (IaLocale.java) : LiteRT-LM de Google, Apache-2.0.
+// Version fixée : la bibliothèque change vite.
+dependencies {
+    implementation 'com.google.ai.edge.litertlm:litertlm-android:0.20.0'
+}
