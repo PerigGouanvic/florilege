@@ -399,7 +399,8 @@ function brancherCle() {
     if (champModele) { champModele.value = lireBrut(CLES.modele); champModele.placeholder = MODELE_PAR_DEFAUT; }
   };
   const garderCle = () => {
-    const v = champCle.value.trim();
+    // sans caractères invisibles (copiés avec la clé), que le navigateur refuserait d'envoyer
+    const v = champCle.value.replace(/[^\x21-\x7E]/g, '');
     if (!v) return;
     try { localStorage.setItem(CLES.cleIA, v); } catch (_) { ajouter({ de: 'note', texte: 'Impossible de garder la clé dans le téléphone.' }); return; }
     peindreCle(); champCle.blur();

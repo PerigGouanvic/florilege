@@ -22,6 +22,11 @@ function messageErreur(statut, d) {
   return `L'IA a répondu par une erreur (${statut})` + (detail ? ` : ${detail}` : '.');
 }
 
+// Une clé copiée depuis un courriel ou une page peut porter des caractères
+// invisibles (espace insécable, saut de ligne, espace de largeur nulle) :
+// le navigateur refuse alors d'envoyer la demande, sans dire pourquoi.
+export const nettoyerCle = c => String(c || '').replace(/[^\x21-\x7E]/g, '');
+
 export function priseOpenRouter({ cle, modele, fetch: f = globalThis.fetch?.bind(globalThis), delai = 60000 }) {
   return {
     nom: 'openrouter:' + modele,
@@ -32,7 +37,7 @@ export function priseOpenRouter({ cle, modele, fetch: f = globalThis.fetch?.bind
       try {
         r = await f(ADRESSE_OPENROUTER, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + cle, 'X-Title': 'Florilege' },
+          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + nettoyerCle(cle) },
           body: JSON.stringify({
             model: modele, messages, temperature: 0.4, max_tokens: 800,
             provider: { data_collection: 'deny', zdr: true },
@@ -40,7 +45,9 @@ export function priseOpenRouter({ cle, modele, fetch: f = globalThis.fetch?.bind
           signal: ctl?.signal,
         });
       } catch (e) {
-        throw new ErreurPrise(e?.name === 'AbortError' ? 'L\'IA met trop de temps à répondre.' : 'Pas de réseau, ou l\'IA est injoignable.');
+        // la raison exacte, pour comprendre sur le téléphone sans console
+        throw new ErreurPrise(e?.name === 'AbortError' ? 'L\'IA met trop de temps à répondre.'
+          : `Pas de réseau, ou l'IA est injoignable (${String(e?.message || e).slice(0, 120)}).`);
       } finally { clearTimeout(minuteur); }
       let d = null;
       try { d = await r.json(); } catch (_) { /* rien */ }
