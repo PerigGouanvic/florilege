@@ -77,7 +77,7 @@ const pause = (ms = 0) => new Promise(r => setTimeout(r, ms));
   assert.equal(await p.envoyer([{ role: 'user', content: 'x' }]), 'Bonjour.');
   assert.equal(appels[0].url, ADRESSE_OPENROUTER);
   assert.deepEqual(appels[0].corps.provider, { data_collection: 'deny', zdr: true });
-  assert.equal(appels[0].corps.model, 'un/modele');
+  assert.equal(appels[0].corps.models[0], 'un/modele');   // le choix d'abord, puis les replis sans rétention
   assert.equal(appels[0].entetes.Authorization, 'Bearer sk-or-v1-essai');
   await assert.rejects(p.envoyer([]), /clé/);
   await assert.rejects(p.envoyer([]), /réseau/);
@@ -112,7 +112,7 @@ const pause = (ms = 0) => new Promise(r => setTimeout(r, ms));
   emettre('flora:dire', { texte: 'Salut' });
   await c.attendre();
   assert.equal(appels.length, 1);
-  assert.equal(appels[0].corps.model, MODELE_PAR_DEFAUT);
+  assert.equal(appels[0].corps.models[0], MODELE_PAR_DEFAUT);
   assert.equal(appels[0].entetes.Authorization, 'Bearer sk-or-v1-essai');
   assert.match(appels[0].corps.messages[0].content, /n'écris aucune ligne ACTION/);
   assert.deepEqual(j.de('flora:message').map(m => m.texte), ['Bonjour, je t\'écoute.']);

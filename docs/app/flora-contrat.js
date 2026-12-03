@@ -80,4 +80,4 @@ export const CLES = {
   modele: 'florilege-flora-modele',          // nom OpenRouter du modèle
   conversation: 'florilege-flora-conversation',
 };
-export const MODELE_PAR_DEFAUT = 'google/gemini-2.5-flash';
+export const MODELE_PAR_DEFAUT = 'deepseek/deepseek-v3.2';   // a des fournisseurs sans rétention (les modèles Google servis par Vertex gardent les échanges depuis le 18 oct. 2026)

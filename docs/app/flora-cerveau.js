@@ -17,7 +17,7 @@
 // bulle seule), Flora converse sans agir sur l'espace.
 
 import { emettre, ecouter, laScene, ACTIONS, CLES, MODELE_PAR_DEFAUT } from './flora-contrat.js';
-import { priseOpenRouter } from './flora-cerveau-prise.js?v=20261202-2205';
+import { priseOpenRouter } from './flora-cerveau-prise.js?v=20261202-2225';
 import { lireReponse, ligneAction } from './flora-cerveau-actions.js';
 
 const TOURS_MAX = 24;             // messages gardés tels quels ; avant, un résumé

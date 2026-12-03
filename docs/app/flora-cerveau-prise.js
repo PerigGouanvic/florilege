@@ -27,6 +27,11 @@ function messageErreur(statut, d) {
 // le navigateur refuse alors d'envoyer la demande, sans dire pourquoi.
 export const nettoyerCle = c => String(c || '').replace(/[^\x21-\x7E]/g, '');
 
+// Les replis, dans l'ordre, quand le modèle choisi n'a aucun fournisseur sans
+// rétention : OpenRouter essaie la liste (paramètre models). Vérifiés dans la
+// liste des points d'accès sans rétention d'OpenRouter, 2 déc. 2026.
+export const REPLIS = ['deepseek/deepseek-v3.2', 'google/gemma-4-31b-it', 'meta-llama/llama-3.3-70b-instruct'];
+
 export function priseOpenRouter({ cle, modele, fetch: f = globalThis.fetch?.bind(globalThis), delai = 60000 }) {
   return {
     nom: 'openrouter:' + modele,
@@ -39,7 +44,7 @@ export function priseOpenRouter({ cle, modele, fetch: f = globalThis.fetch?.bind
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + nettoyerCle(cle) },
           body: JSON.stringify({
-            model: modele, messages, temperature: 0.4, max_tokens: 800,
+            models: [modele, ...REPLIS.filter(m => m !== modele)].slice(0, 3), messages, temperature: 0.4, max_tokens: 800,
             provider: { data_collection: 'deny', zdr: true },
           }),
           signal: ctl?.signal,
