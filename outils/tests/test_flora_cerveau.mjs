@@ -132,7 +132,9 @@ enregistrerScene(scene);
   emettre('flora:dire', { texte: 'Je veux des courges' });
   await c.attendre();
   // le contexte : ce que la personne regarde, borné
-  const ctx = appels[0].corps.messages.find(m => m.content.startsWith('Contexte'));
+  const ctx = appels[0].corps.messages.at(-1);   // le contexte voyage avec la demande
+  assert.equal(appels[0].corps.messages.filter(m => m.role === 'system').length, 1, 'un seul message système, en tête');
+  assert.match(ctx.content, /Contexte/); assert.match(ctx.content, /Je veux des courges/);
   assert.match(ctx.content, /s1 \| photo/); assert.match(ctx.content, /Maintenant/);
   assert.match(appels[0].corps.messages[0].content, /ACTION nom/);
   const [p] = j.de('flora:proposition');

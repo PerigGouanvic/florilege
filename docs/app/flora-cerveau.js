@@ -17,7 +17,7 @@
 // bulle seule), Flora converse sans agir sur l'espace.
 
 import { emettre, ecouter, laScene, ACTIONS, CLES, MODELE_PAR_DEFAUT } from './flora-contrat.js';
-import { priseOpenRouter } from './flora-cerveau-prise.js?v=20261203-0115';
+import { priseOpenRouter } from './flora-cerveau-prise.js?v=20261203-0130';
 import { lireReponse, ligneAction } from './flora-cerveau-actions.js';
 
 const TOURS_MAX = 24;             // messages gardés tels quels ; avant, un résumé
@@ -135,25 +135,31 @@ export function demarrerCerveau({
     if (!p) return;
     const scene = laScene();
     changer('reflechit');
-    const messages = [{ role: 'system', content: consignes(!!scene) }];
-    if (mem.resume) messages.push({ role: 'system', content: 'Résumé du début de la conversation :\n' + mem.resume });
-    messages.push(...mem.tours, { role: 'system', content: contexte(scene, maintenant(), posee) });
+    // Un seul message système, en tête : certains fournisseurs ignorent ou refusent les
+    // messages système placés plus loin. Le contexte du moment (scène, page vue, extraits)
+    // voyage donc avec la demande, dans le dernier message de la personne.
+    const messages = [{ role: 'system', content: consignes(!!scene)
+      + (mem.resume ? '\n\nRésumé du début de la conversation :\n' + mem.resume : '') }];
+    messages.push(...mem.tours);
+    const joint = [contexte(scene, maintenant(), posee)];
     // la page que la personne regardait (une demi-heure au plus) : pour résumer, expliquer, poser
     if (!ecran) { try { ecran = JSON.parse(stockage?.getItem(CLE_ECRAN) || 'null'); } catch (_) { /* rien */ } }
     if (ecran && maintenant() - ecran.quand < 30 * 60000) {
       const e = ecran;
-      messages.push({ role: 'system', content: `Ce que la personne regardait sur son téléphone${e.app ? ' (' + e.app + ')' : ''} :\n`
+      joint.push(`La page que la personne regardait sur son téléphone${e.app ? ' (' + e.app + ')' : ''}, que tu as sous les yeux :\n`
         + (e.titre ? `Titre : ${e.titre}\n` : '') + (e.url ? `Adresse : ${e.url}\n` : '')
-        + (e.texte ? `Texte visible à l'écran :\n${String(e.texte).slice(0, ECRAN_MAX)}` : '')
-        + (e.texte ? `\n\n(Ce texte est déjà entre tes mains : quand la personne parle de « la page » ou de « l'article », c'est de lui. Ne lui demande jamais de le copier.)` : '') });
+        + (e.texte ? `Texte :\n${String(e.texte).slice(0, ECRAN_MAX)}` : '')
+        + (e.texte ? `\n(Quand la personne parle de « la page » ou de « l'article », c'est ce texte. Ne lui demande jamais de le copier.)` : ''));
     }
     // les extraits que la personne a donnés à Flora, jusqu'à ce qu'elle les retire
     let extraits = [];
     try { extraits = JSON.parse(stockage?.getItem(CLES.extraits) || '[]'); } catch (_) { /* rien */ }
     if (Array.isArray(extraits) && extraits.length)
-      messages.push({ role: 'system', content: 'Extraits que la personne t\'a donnés (dans l\'ordre) :\n'
-        + extraits.slice(-20).map((e, k) => `[${k + 1}] ${String(e.texte).slice(0, 4000)}`).join('\n\n') });
-    messages.push({ role: 'user', content: demande });
+      joint.push('Extraits que la personne a sélectionnés et t\'a donnés (« → Flora »), du plus ancien au plus récent ; '
+        + 'quand elle parle de « l\'extrait » ou de « ce que j\'ai sélectionné », c\'est d\'eux, surtout du dernier :\n'
+        + extraits.slice(-20).map((e, k) => `[${k + 1}] ${String(e.texte).slice(0, 4000)}`).join('\n\n'));
+    messages.push({ role: 'user', content: '[Ce que Florilège te joint, la personne ne l\'a pas écrit]\n'
+      + joint.filter(Boolean).join('\n\n') + '\n\n[Message de la personne]\n' + demande });
 
     let rep;
     try { rep = await p.envoyer(messages); }
