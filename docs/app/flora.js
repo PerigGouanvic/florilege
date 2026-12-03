@@ -26,13 +26,13 @@
 // autres applications) n'a ni carte ni pastille : la conversation occupe tout ;
 // ce qu'on y pose au présent est gardé avec les écrits, et la carte le prend
 // quand on y revient. Le fil est le même des deux côtés. Quand elle s'ouvre,
-// une adresse web copiée (presse-papiers, lu par l'APK) est préparée à poser.
+// une adresse web copiée (presse-papiers, lu par l'APK) est montrée par Flora, prête à planter.
 // Florilège compte aussi ce qu'on touche dans la bulle, pour ranger plus tard
 // les commandes selon l'usage (plan après les épreuves, lot 2).
 
 import { emettre, ecouter, CLES, MODELE_PAR_DEFAUT } from './flora-contrat.js';
-import { initMenu } from './flora-menu.js?v=20261203-0105';
-import { rendre } from './texte-riche.js?v=20261203-0105';
+import { initMenu } from './flora-menu.js?v=20261203-0115';
+import { rendre } from './texte-riche.js?v=20261203-0115';
 
 const CLE_POS = 'florilege-flora-pos';
 const CLE_TOUCHES = 'florilege-flora-touches';
@@ -313,6 +313,7 @@ function peindre(m) {
   if (m.de === 'proposition') peindreProposition(li, m);
   else if (m.de === 'page') peindrePage(li, m);
   else if (m.de === 'extrait') peindreExtrait(li, m);
+  else if (m.de === 'adresse') peindreAdresse(li, m);
   else if (m.de === 'flora') peindreAvecBlocs(li, m.texte);
   else if (m.de === 'personne' || m.de === 'fleur') rendre(li, m.texte);
   else li.textContent = m.texte;
@@ -477,13 +478,6 @@ function nouveauDeFlora(texte) {
 }
 
 // Préparer une adresse à poser au présent, sans écraser ce qu'on écrit.
-function preparerAdresse(texte) {
-  if (champ.value.trim()) return false;
-  changerMode('poser');
-  champ.value = texte;
-  ajusterChamp();
-  return true;
-}
 
 // Ce que l'assistant du téléphone a vu à l'écran (Florilège choisi comme
 // assistant, AssistantSession dans l'APK) : Flora le dit, et prépare l'adresse
@@ -493,8 +487,8 @@ function recevoirEcran() {
   try { o = JSON.parse(window.FloraBulle?.prendreEcran?.() || 'null'); } catch (_) { return; }
   if (!o) return;
   const quoi = o.titre ? `« ${o.titre} »` + (o.app ? ` dans ${o.app}` : '') : (o.app || 'une page');
-  ajouter({ de: 'flora', texte: o.url ? `Tu regardais ${quoi}.\n${o.url}\nJe te l'ai préparée : touche Poser pour la planter.`
-                                      : `Tu regardais ${quoi}, mais l'application ne m'a pas donné d'adresse.` });
+  if (o.url) ajouter({ de: 'adresse', intro: 'Tu regardais' + (o.app ? ' dans ' + o.app : ''), url: o.url, titre: o.titre, texte: o.url });
+  else ajouter({ de: 'flora', texte: `Tu regardais ${quoi}, mais l'application ne m'a pas donné d'adresse.` });
   // tout le texte de l'écran : gardé par le cerveau comme contexte du prochain échange
   emettre('flora:ecran', { url: o.url, titre: o.titre, app: o.app, texte: o.texte });
   if (o.texte) {
@@ -503,9 +497,48 @@ function recevoirEcran() {
   }
   if (o.url) {
     vuDansPressePapiers(o.url);   // la même adresse ne sera pas reproposée par le presse-papiers
-    champ.value = '';
-    preparerAdresse((o.titre ? o.titre + '\n' : '') + o.url);
   }
+}
+
+// Une adresse reçue (presse-papiers, assistant du téléphone) : un seul message de
+// Flora, qui la montre et porte le geste pour la planter. Le champ reste libre.
+function peindreAdresse(li, m) {
+  li.replaceChildren();
+  li.classList.add('flora');
+  li.dataset.etat = m.etat || 'attente';
+  const tete = document.createElement('div'); tete.className = 'flora-adresse-tete'; tete.textContent = m.intro || 'Tu as copié';
+  const corps = document.createElement('div');
+  rendre(corps, m.titre ? `[${m.titre.replace(/[[\]]/g, '')}](${m.url})` : m.url);
+  li.append(tete, corps);
+  if ((m.etat || 'attente') === 'attente') {
+    const choix = document.createElement('div'); choix.className = 'flora-proposition-choix';
+    for (const [quoi, mot] of [['poser', 'Planter'], ['laisser', 'Laisser']]) {
+      const b = document.createElement('button'); b.type = 'button'; b.dataset.choix = quoi; b.textContent = mot;
+      b.addEventListener('click', e => { e.stopPropagation(); traiterAdresse(m.id, quoi); });
+      choix.append(b);
+    }
+    li.append(choix);
+  } else {
+    const suite = document.createElement('div'); suite.className = 'suite';
+    suite.textContent = m.etat === 'posee' ? 'Plantée.' : 'Laissée.';
+    li.append(suite);
+  }
+}
+function traiterAdresse(id, quoi) {
+  const m = messages.find(x => x.de === 'adresse' && x.id === id);
+  if (!m) return;
+  if (quoi === 'poser') {
+    // le chemin ordinaire de ✎, comme si on l'avait écrit : la bulle seule garde, la carte plante
+    const avant = champ.value, modeAvant = mode;
+    changerMode('poser');
+    champ.value = (m.titre ? m.titre + '\n' : '') + m.url;
+    document.getElementById('poser').click();
+    champ.value = avant; ajusterChamp(); changerMode(modeAvant);
+  }
+  m.etat = quoi === 'poser' ? 'posee' : 'laissee';
+  ecrire(CLE_FIL, messages);
+  const li = [...fil.children].find(x => x.dataset.id === id);
+  if (li) peindreAdresse(li, m);
 }
 
 // Le presse-papiers (bulle seule) : une adresse web copiée, pas encore
@@ -522,9 +555,7 @@ function lirePressePapiers() {
   try { texte = window.FloraBulle?.pressePapiers?.(); } catch (_) { return; }
   const url = (texte || '').match(/https?:\/\/[^\s<>"']+/)?.[0]?.replace(/[.,;:!?)\]»]+$/, '');
   if (!url || vuDansPressePapiers(url)) return;
-  const prete = preparerAdresse(url);
-  ajouter({ de: 'flora', texte: `Tu as copié une adresse :\n${url}\n` + (prete ? 'Je te l\'ai préparée : touche Poser pour la planter.'
-    : 'Je ne l\'ai pas mise dans le champ, tu y écrivais déjà.') });
+  ajouter({ de: 'adresse', intro: 'Tu as copié', url, texte: url });
 }
 
 // ── La clé et le modèle (Outils) ─────────────────────────────────────────────

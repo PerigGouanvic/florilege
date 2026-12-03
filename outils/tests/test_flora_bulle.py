@@ -239,9 +239,15 @@ async def essai(port):
         await seule.add_init_script("""window.FloraBulle = { prendreEcran: (() => { let s = JSON.stringify({ titre: 'Une page inventée', app: 'Navigateur', url: 'https://exemple.org/article', texte: 'Premier paragraphe inventé.\\n'.repeat(400) }); return () => { const r = s; s = null; return r; }; })() };""")
         await seule.reload()
         await seule.wait_for_timeout(800)
-        dernier = await seule.eval_on_selector_all(".flora-bulle-fil li.flora", "l => l.at(-1).textContent")
-        assert "exemple.org/article" in dernier, dernier
-        assert "exemple.org/article" in await seule.input_value("#texte")
+        # un seul message de Flora porte l'adresse (lien titré) et le geste ; le champ reste libre
+        href = await seule.eval_on_selector_all(".flora-bulle-fil li.adresse a", "l => l.at(-1).href")
+        assert "exemple.org/article" in href, href
+        assert "exemple.org/article" not in await seule.input_value("#texte")
+        await seule.eval_on_selector_all(".flora-bulle-fil li.adresse button[data-choix=poser]", "l => l.at(-1).click()")
+        await seule.wait_for_timeout(200)
+        ecrits = await seule.evaluate("JSON.parse(localStorage.getItem('florilege-ecrits-v1')).map(e => e.texte)")
+        assert any("exemple.org/article" in e for e in ecrits), ecrits
+        assert "Plantée" in await seule.eval_on_selector_all(".flora-bulle-fil li.adresse", "l => l.at(-1).textContent")
         # le texte entier de la page : replié, déplié d'un toucher
         assert await seule.is_visible("li.page .flora-page-tete")
         assert not await seule.is_visible("li.page .flora-page-corps")
@@ -264,10 +270,9 @@ async def essai(port):
         await pp.evaluate("localStorage.removeItem('florilege-flora-presse-papiers-vus')")
         await pp.reload()
         await pp.wait_for_timeout(600)
-        dernier = await pp.eval_on_selector_all(".flora-bulle-fil li.flora", "l => l.at(-1).textContent")
+        dernier = await pp.eval_on_selector_all(".flora-bulle-fil li.adresse", "l => l.at(-1).textContent")
         assert "https://exemple.org/copiee/page?x=1" in dernier and "x=1." not in dernier, dernier
-        assert await pp.input_value("#texte") == "https://exemple.org/copiee/page?x=1"
-        assert await pp.eval_on_selector("#bulle", "b => b.classList.contains('poser')")
+        assert await pp.input_value("#texte") == ""
         await pp.screenshot(path=str(SORTIE / "16-presse-papiers.png"))
         n = await pp.eval_on_selector_all(".flora-bulle-fil li", "l => l.length")
         await pp.evaluate("window.dispatchEvent(new Event('flora-focus'))")   # déjà proposée : rien
@@ -277,7 +282,7 @@ async def essai(port):
         # une nouvelle adresse pendant qu'on écrit : montrée, mais le champ n'est pas écrasé
         await pp.fill("#texte", "Ce que j'écris")
         await pp.evaluate("window.__presse = 'https://exemple.org/autre'; window.dispatchEvent(new Event('flora-focus'))")
-        assert "exemple.org/autre" in await pp.eval_on_selector_all(".flora-bulle-fil li.flora", "l => l.at(-1).textContent")
+        assert "exemple.org/autre" in await pp.eval_on_selector_all(".flora-bulle-fil li.adresse", "l => l.at(-1).textContent")
         assert await pp.input_value("#texte") == "Ce que j'écris"
         assert await pp.evaluate("localStorage.getItem('florilege-flora-nonlus')") == "0"   # ouverte, tout est lu
         # le texte qui circule : un bloc à copier, un extrait donné à Flora puis retiré
