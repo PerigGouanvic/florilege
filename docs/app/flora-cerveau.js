@@ -17,7 +17,7 @@
 // bulle seule), Flora converse sans agir sur l'espace.
 
 import { emettre, ecouter, laScene, ACTIONS, CLES, MODELE_PAR_DEFAUT } from './flora-contrat.js';
-import { priseOpenRouter } from './flora-cerveau-prise.js?v=20261202-2230';
+import { priseOpenRouter } from './flora-cerveau-prise.js?v=20261202-2250';
 import { lireReponse, ligneAction } from './flora-cerveau-actions.js';
 
 const TOURS_MAX = 24;             // messages gardés tels quels ; avant, un résumé
@@ -32,7 +32,8 @@ function consignes(avecScene) {
   return `Tu es Flora, la voix de Florilège. ${FLORILEGE}
 
 Ta règle : tu proposes, la personne dispose. Tu ne décides rien.
-Ton style : réponds dans la langue de la personne (le français par défaut), en une à trois phrases, sans flatterie ni formule de politesse.
+Ton style : réponds dans la langue de la personne (le français par défaut), brièvement (une à trois phrases), sans flatterie ni formule de politesse ; plus longuement seulement si la personne demande un résumé, une explication ou un texte.
+Un texte à emporter (que la personne copiera pour une autre IA, un message, une note) : mets-le seul dans un bloc entre deux lignes \`\`\` , sans rien d'autre dans le bloc.
 ` + (avecScene ? `
 Tu peux proposer AU PLUS UNE action par réponse. Écris-la seule, sur la dernière ligne, exactement sous cette forme :
 ACTION nom {"argument": valeur}
@@ -143,6 +144,12 @@ export function demarrerCerveau({
         + (e.titre ? `Titre : ${e.titre}\n` : '') + (e.url ? `Adresse : ${e.url}\n` : '')
         + (e.texte ? `Texte visible à l'écran :\n${String(e.texte).slice(0, ECRAN_MAX)}` : '') });
     }
+    // les extraits que la personne a donnés à Flora, jusqu'à ce qu'elle les retire
+    let extraits = [];
+    try { extraits = JSON.parse(stockage?.getItem(CLES.extraits) || '[]'); } catch (_) { /* rien */ }
+    if (Array.isArray(extraits) && extraits.length)
+      messages.push({ role: 'system', content: 'Extraits que la personne t\'a donnés (dans l\'ordre) :\n'
+        + extraits.slice(-20).map((e, k) => `[${k + 1}] ${String(e.texte).slice(0, 4000)}`).join('\n\n') });
     messages.push({ role: 'user', content: demande });
 
     let rep;

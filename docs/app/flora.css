@@ -157,3 +157,25 @@ html.seule, html.seule body { margin: 0; height: 100%; background: #181b23; colo
 #bulle:not(.seule) .flora-bulle-commandes summary { color: rgba(232,230,223,0.55); text-shadow: 0 1px 4px #000; }
 #bulle:not(.seule) .flora-bulle-saisie button { opacity: 0.7; text-shadow: 0 1px 4px #000; }
 #bulle:not(.seule) .flora-bulle-poignee span { background: rgba(255,214,120,0.55); }
+
+/* le texte qui circule : blocs à copier, extraits donnés à Flora, « → Flora », « Copié. » */
+.flora-bloc { position: relative; margin: 6px 0 2px; padding: 8px 34px 8px 10px; background: rgba(13,15,20,0.55);
+  border-left: 2px solid rgba(255,214,120,0.5); border-radius: 6px; font: 13.5px/1.45 system-ui, sans-serif; white-space: pre-wrap; }
+#bulle .flora-bloc-copier { position: absolute; padding: 0; border-radius: 6px; top: 2px; right: 2px; width: 30px; height: 30px; border: 0; background: none;
+  color: rgba(255,214,120,0.75); font: 16px/1 system-ui, sans-serif; }
+.flora-bulle-fil li.extrait { align-self: flex-end; max-width: 86%; position: relative; background: rgba(58,50,26,0.95);
+  border-left: 2px solid #ffd678; border-radius: 6px 14px 14px 6px; padding: 6px 30px 6px 10px; font-style: italic; }
+.flora-bulle-fil li.extrait.retire { opacity: 0.45; text-decoration: line-through; text-decoration-color: rgba(232,230,223,0.3); }
+.flora-extrait-texte { display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; }
+#bulle .flora-extrait-retirer { position: absolute; padding: 0; border-radius: 6px; top: 2px; right: 2px; width: 26px; height: 26px; border: 0; background: none;
+  color: rgba(232,230,223,0.5); font: 13px/1 system-ui, sans-serif; }
+#flora-vers-flora { position: fixed; z-index: 40; padding: 7px 12px; border: 1px solid #ffd678; border-radius: 16px;
+  background: rgba(74,63,31,0.96); color: #ffd678; font: 600 13px system-ui, sans-serif; box-shadow: 0 2px 10px rgba(0,0,0,0.5); }
+#flora-bref { position: fixed; z-index: 41; left: 50%; bottom: calc(90px + env(safe-area-inset-bottom)); transform: translateX(-50%);
+  padding: 6px 14px; border-radius: 14px; background: rgba(13,15,20,0.9); color: #e8e6df; font: 13px system-ui, sans-serif;
+  opacity: 0; transition: opacity 0.2s; pointer-events: none; }
+#flora-bref.visible { opacity: 1; }
+.flora-bulle-fil li.flora { position: relative; }
+#bulle .flora-message-copier { display: none; padding: 0; position: absolute; right: -8px; bottom: -8px; width: 30px; height: 30px; border-radius: 50%;
+  border: 1px solid rgba(255,214,120,0.5); background: #2b3040; color: #ffd678; font: 15px/1 system-ui, sans-serif; }
+#bulle .flora-bulle-fil li.flora.outils .flora-message-copier { display: block; }

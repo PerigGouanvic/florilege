@@ -279,10 +279,31 @@ async def essai(port):
         assert "exemple.org/autre" in await pp.eval_on_selector_all(".flora-bulle-fil li.flora", "l => l.at(-1).textContent")
         assert await pp.input_value("#texte") == "Ce que j'écris"
         assert await pp.evaluate("localStorage.getItem('florilege-flora-nonlus')") == "0"   # ouverte, tout est lu
+        # le texte qui circule : un bloc à copier, un extrait donné à Flora puis retiré
+        await ctx.grant_permissions(["clipboard-read", "clipboard-write"])
+        await pg.bring_to_front()
+        if not await pg.eval_on_selector("#bulle", "b => b.classList.contains('visible')"):
+            await pg.click("#flora")
+        await pg.evaluate("""__floraEssai.emettre('flora:message', { id: 'bloc1', de: 'flora', texte: 'Voici pour Kagi :\\n```\\nUne question inventée à copier.\\n```', quand: Date.now() })""")
+        await pg.wait_for_timeout(300)
+        await pg.click("li[data-id='bloc1'] .flora-bloc-copier")
+        await pg.wait_for_timeout(200)
+        assert await pg.evaluate("navigator.clipboard.readText()") == "Une question inventée à copier."
+        await pg.evaluate("""() => { const t = document.querySelector("li[data-id='bloc1'] .flora-bloc-texte");
+          const r = document.createRange(); r.selectNodeContents(t); getSelection().removeAllRanges(); getSelection().addRange(r); }""")
+        await pg.wait_for_timeout(300)
+        assert await pg.is_visible("#flora-vers-flora")
+        await pg.click("#flora-vers-flora")
+        await pg.wait_for_timeout(200)
+        ex = await pg.evaluate("JSON.parse(localStorage.getItem('florilege-flora-extraits'))")
+        assert ex and ex[-1]["texte"] == "Une question inventée à copier.", ex
+        await pg.screenshot(path=str(SORTIE / "17-extrait.png"))
+        await pg.click("li.extrait:last-of-type .flora-extrait-retirer")
+        assert await pg.evaluate("JSON.parse(localStorage.getItem('florilege-flora-extraits')).length") == len(ex) - 1
         assert not erreurs, erreurs
         await b.close()
         print("bulle : fil, réponse, fleur, commandes, poignée, état, replié, non-lus, propositions, clé, "
-              "tête dans l'espace, bulle seule, écran vu, presse-papiers : bon")
+              "tête dans l'espace, bulle seule, écran vu, presse-papiers, blocs, extraits : bon")
 
 
 if __name__ == "__main__":

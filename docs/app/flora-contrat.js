@@ -85,5 +85,7 @@ export const CLES = {
   // 'stricte' (défaut) : fournisseurs sans aucune rétention ; 'securite' : permet aussi
   // la conservation de sécurité (Gemini par Google : messages signalés gardés un temps, jamais pour entraîner)
   confidentialite: 'florilege-flora-confidentialite',
+  // [{ id, texte, quand }] : les extraits que la personne a donnés à Flora (« → Flora »)
+  extraits: 'florilege-flora-extraits',
 };
 export const MODELE_PAR_DEFAUT = 'deepseek/deepseek-v3.2';   // a des fournisseurs sans rétention (les modèles Google servis par Vertex gardent les échanges depuis le 18 oct. 2026)

@@ -192,12 +192,124 @@ function peindrePage(li, m) {
   li.append(tete, corps);
 }
 
+// ── Le texte qui circule ─────────────────────────────────────────────────────
+// Copier : dans le presse-papiers, avec un mot bref qui s'efface.
+function copier(texte) {
+  const fait = () => montrerBref('Copié.');
+  if (navigator.clipboard?.writeText) navigator.clipboard.writeText(texte).then(fait, () => copierAncien(texte));
+  else copierAncien(texte);
+}
+function copierAncien(texte) {
+  const z = document.createElement('textarea');
+  z.value = texte; z.style.position = 'fixed'; z.style.opacity = '0';
+  document.body.append(z); z.select();
+  try { document.execCommand('copy'); montrerBref('Copié.'); } catch (_) { montrerBref('Copie impossible.'); }
+  z.remove();
+}
+function montrerBref(texte) {
+  let b = document.getElementById('flora-bref');
+  if (!b) { b = document.createElement('div'); b.id = 'flora-bref'; document.body.append(b); }
+  b.textContent = texte; b.classList.add('visible');
+  clearTimeout(montrerBref.minuteur);
+  montrerBref.minuteur = setTimeout(() => b.classList.remove('visible'), 1400);
+}
+
+// Un message de Flora : ses blocs (entre deux lignes ```) se copient d'un toucher sur ⧉.
+function peindreAvecBlocs(li, texte) {
+  const morceaux = String(texte).split(/^```[^\n]*\n?/m);
+  morceaux.forEach((m, k) => {
+    if (k % 2 === 0) { if (m.trim()) li.append(document.createTextNode(m.replace(/^\n+|\n+$/g, ''))); return; }
+    const bloc = document.createElement('div');
+    bloc.className = 'flora-bloc';
+    const t = document.createElement('div'); t.className = 'flora-bloc-texte'; t.textContent = m.replace(/\n+$/, '');
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'flora-bloc-copier'; b.textContent = '⧉';
+    b.setAttribute('aria-label', 'Copier le bloc');
+    b.addEventListener('click', e => { e.stopPropagation(); copier(t.textContent); });
+    bloc.append(t, b);
+    li.append(bloc);
+  });
+}
+
+// Les extraits : un passage sélectionné, donné à Flora (« → Flora »), gardé dans
+// son contexte jusqu'à ce qu'on le retire (✕).
+const lireExtraits = () => { const l = lire(CLES.extraits, []); return Array.isArray(l) ? l : []; };
+function peindreExtrait(li, m) {
+  const t = document.createElement('div'); t.className = 'flora-extrait-texte'; t.textContent = m.texte;
+  const x = document.createElement('button'); x.type = 'button'; x.className = 'flora-extrait-retirer'; x.textContent = '✕';
+  x.setAttribute('aria-label', 'Retirer l\'extrait');
+  const retire = !lireExtraits().some(e => e.id === m.id);
+  li.classList.toggle('retire', retire);
+  x.hidden = retire;
+  x.addEventListener('click', e => {
+    e.stopPropagation();
+    ecrire(CLES.extraits, lireExtraits().filter(e2 => e2.id !== m.id));
+    li.classList.add('retire'); x.hidden = true;
+  });
+  li.append(t, x);
+}
+function donnerExtrait(texte) {
+  texte = texte.trim();
+  if (!texte) return;
+  const m = ajouter({ de: 'extrait', texte });
+  ecrire(CLES.extraits, [...lireExtraits(), { id: m.id, texte, quand: m.quand }].slice(-20));
+  // repeindre : l'extrait vient d'entrer dans la liste
+  const li = fil.querySelector(`li[data-id="${m.id}"]`);
+  if (li) { li.replaceChildren(); li.classList.remove('retire'); peindreExtrait(li, m); }
+}
+// la pastille « → Flora » près d'un passage sélectionné dans le fil
+function brancherSelection() {
+  const puce = document.createElement('button');
+  puce.type = 'button'; puce.id = 'flora-vers-flora'; puce.textContent = '→ Flora'; puce.hidden = true;
+  document.body.append(puce);
+  let choisi = '';
+  puce.addEventListener('pointerdown', e => e.preventDefault());   // ne pas perdre la sélection
+  puce.addEventListener('click', () => {
+    donnerExtrait(choisi); choisi = ''; puce.hidden = true;
+    getSelection()?.removeAllRanges();
+  });
+  document.addEventListener('selectionchange', () => {
+    const s = getSelection();
+    const t = s && !s.isCollapsed ? String(s).trim() : '';
+    const dansFil = t && s.anchorNode && fil.contains(s.anchorNode);
+    if (!dansFil) { puce.hidden = true; return; }
+    choisi = t;
+    const r = s.getRangeAt(0).getBoundingClientRect();
+    puce.hidden = false;
+    puce.style.left = Math.min(Math.max(8, r.left + r.width / 2 - 36), innerWidth - 90) + 'px';
+    puce.style.top = Math.max(8, r.top - 44) + 'px';
+  });
+}
+// un toucher sur un message de Flora fait paraître son ⧉ (copier tout le message) ;
+// l'appui long reste à la sélection, pour les extraits
+function brancherCopieLongue() {
+  fil.addEventListener('click', e => {
+    const li = e.target.closest('li.flora');
+    if (!li || e.target.closest('button') || !getSelection()?.isCollapsed) return;
+    let b = li.querySelector(':scope > .flora-message-copier');
+    if (!b) {
+      b = document.createElement('button'); b.type = 'button'; b.className = 'flora-message-copier'; b.textContent = '⧉';
+      b.setAttribute('aria-label', 'Copier le message');
+      b.addEventListener('click', ev => {
+        ev.stopPropagation();
+        const c = li.cloneNode(true);
+        c.querySelectorAll('button').forEach(x => x.remove());
+        copier(c.textContent.trim());
+        li.classList.remove('outils');
+      });
+      li.append(b);
+    }
+    li.classList.toggle('outils');
+  });
+}
+
 function peindre(m) {
   const li = document.createElement('li');
   li.className = m.de;
   li.dataset.id = m.id;
   if (m.de === 'proposition') peindreProposition(li, m);
   else if (m.de === 'page') peindrePage(li, m);
+  else if (m.de === 'extrait') peindreExtrait(li, m);
+  else if (m.de === 'flora') peindreAvecBlocs(li, m.texte);
   else li.textContent = m.texte;
   if (m.quand) li.title = heure.format(m.quand);
   fil.querySelector('li.vide')?.remove();
@@ -311,6 +423,8 @@ function relireFil() {
 }
 
 function initSaisie() {
+  brancherSelection();
+  brancherCopieLongue();
   // la saisie : 💬 dit à Flora ; ✎ laisse florilege.js poser le texte, après
   // l'avoir montré dans le fil comme une fleur
   boutonMode.addEventListener('click', () => { changerMode(mode === 'poser' ? 'dire' : 'poser'); champ.focus(); });
