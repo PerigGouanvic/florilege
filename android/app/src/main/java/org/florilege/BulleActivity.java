@@ -49,11 +49,20 @@ public class BulleActivity extends Activity {
         vue.loadUrl(PAGE + "?r=" + Long.toString(System.currentTimeMillis(), 36));
     }
 
+    long quitte = 0;   // quand la bulle a été repliée pour la dernière fois
+
+    @Override
+    protected void onPause() { super.onPause(); quitte = System.currentTimeMillis(); }
+
     @Override
     protected void onResume() {
         super.onResume();
-        // la bulle rouverte : relire le fil (la carte a pu y écrire)
-        if (vue != null) vue.evaluateJavascript("document.dispatchEvent(new Event('visibilitychange'))", null);
+        if (vue == null) return;
+        // repliée plus de cinq minutes : la page est rechargée (une version neuve a pu paraître)
+        if (quitte > 0 && System.currentTimeMillis() - quitte > 5 * 60000)
+            vue.loadUrl(PAGE + "?r=" + Long.toString(System.currentTimeMillis(), 36));
+        // sinon, relire le fil (la carte a pu y écrire)
+        else vue.evaluateJavascript("document.dispatchEvent(new Event('visibilitychange'))", null);
     }
 
     // La bulle prend le focus : c'est le seul moment où Android laisse lire le

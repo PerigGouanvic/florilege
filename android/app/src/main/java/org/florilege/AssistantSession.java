@@ -81,6 +81,14 @@ public class AssistantSession extends VoiceInteractionSessionService {
         @Override
         public void onBackPressed() { hide(); }
 
+        // à chaque appel, la page neuve : la fenêtre de l'assistant peut vivre longtemps
+        @Override
+        public void onShow(Bundle args, int drapeaux) {
+            super.onShow(args, drapeaux);
+            if (vue != null && vue.getUrl() != null)
+                vue.loadUrl(BulleActivity.PAGE + "?assistant=1&r=" + Long.toString(System.currentTimeMillis(), 36));
+        }
+
         final class Pont {
             @android.webkit.JavascriptInterface
             public String prendreEcran() {

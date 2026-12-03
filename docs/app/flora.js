@@ -31,8 +31,8 @@
 // les commandes selon l'usage (plan après les épreuves, lot 2).
 
 import { emettre, ecouter, CLES, MODELE_PAR_DEFAUT } from './flora-contrat.js';
-import { initMenu } from './flora-menu.js?v=20261203-0140';
-import { rendre } from './texte-riche.js?v=20261203-0140';
+import { initMenu } from './flora-menu.js?v=20261203-0145';
+import { rendre } from './texte-riche.js?v=20261203-0145';
 
 const CLE_POS = 'florilege-flora-pos';
 const CLE_TOUCHES = 'florilege-flora-touches';
