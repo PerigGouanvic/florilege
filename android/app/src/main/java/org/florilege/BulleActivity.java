@@ -1,6 +1,9 @@
 package org.florilege;
 
 import android.app.Activity;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
@@ -18,6 +21,8 @@ public class BulleActivity extends Activity {
     static final String PAGE = "https://periggouanvic.github.io/florilege/app/bulle.html";
 
     WebView vue;
+    // le presse-papiers lu au dernier focus (Android ne le laisse lire qu'alors)
+    volatile String presse;
 
     @Override
     protected void onCreate(Bundle etat) {
@@ -51,6 +56,31 @@ public class BulleActivity extends Activity {
         if (vue != null) vue.evaluateJavascript("document.dispatchEvent(new Event('visibilitychange'))", null);
     }
 
+    // La bulle prend le focus : c'est le seul moment où Android laisse lire le
+    // presse-papiers. On le lit ici, puis on prévient la page, qui le demande.
+    @Override
+    public void onWindowFocusChanged(boolean focus) {
+        super.onWindowFocusChanged(focus);
+        if (!focus || vue == null) return;
+        presse = lirePressePapiers();
+        vue.evaluateJavascript("window.dispatchEvent(new Event('flora-focus'))", null);
+    }
+
+    String lirePressePapiers() {
+        try {
+            ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+            if (cm == null || !cm.hasPrimaryClip()) return null;
+            ClipData c = cm.getPrimaryClip();
+            if (c == null || c.getItemCount() == 0) return null;
+            CharSequence t = c.getItemAt(0).coerceToText(this);
+            if (t == null) return null;
+            String s = t.toString();
+            return s.length() > 2000 ? s.substring(0, 2000) : s;
+        } catch (Exception e) {
+            return null;   // pas le focus, ou refusé
+        }
+    }
+
     // ce que l'assistant a vu à l'écran (AssistantSession), pris une seule fois
     final class Pont {
         @JavascriptInterface
@@ -59,6 +89,14 @@ public class BulleActivity extends Activity {
             String s = p.getString("ecran", null);
             if (s != null) p.edit().remove("ecran").apply();
             return s;
+        }
+
+        // le texte du presse-papiers (la page n'en garde qu'une adresse web) ;
+        // null si Android ne le laisse pas lire
+        @JavascriptInterface
+        public String pressePapiers() {
+            String s = presse;
+            return s != null ? s : lirePressePapiers();
         }
     }
 }

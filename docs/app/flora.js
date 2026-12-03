@@ -4,37 +4,54 @@
 // la tête, du côté où il y a le plus de place ; glisser déplace la pastille (sa
 // place est retenue) ; un appui long fait le geste caché (montrer les mesures).
 //
+// La tête montre l'état de Flora ('flora:etat') par une animation discrète,
+// porte le chiffre des non-lus, et, bulle fermée, laisse paraître un instant
+// à côté d'elle le dernier mot de Flora (le toucher ouvre la bulle).
+// Lâchée sur la carte, elle le dit ('flora:lachee') ; l'espace peut alors
+// l'accrocher à un point ('flora:suivre') puis la rendre ('flora:decrocher').
+//
 // La bulle : le fil de la conversation, la saisie en bas, et les commandes
 // d'aujourd'hui repliées entre les deux. Un seul champ sert à deux choses,
 // selon le commutateur à sa gauche : 💬 parler à Flora (émet 'flora:dire'),
 // ✎ poser au présent (le champ devient papier ; c'est l'« Écrire » d'avant,
 // branché dans florilege.js par les id « texte » et « poser »). La bulle reste
 // petite ; on l'agrandit ou la réduit en tirant sa poignée.
+// Les propositions de Flora ('flora:proposition') sont des cartes dans le fil,
+// avec trois gestes : oui, corriger, non ('flora:reponse') ; la carte dit
+// ensuite ce qui s'est passé ('flora:fait').
 //
 // Flora ne parle aux autres parties que par le contrat (flora-contrat.js).
 //
 // La bulle seule (bulle.html, ouverte par la bulle Android, par-dessus les
 // autres applications) n'a ni carte ni pastille : la conversation occupe tout ;
 // ce qu'on y pose au présent est gardé avec les écrits, et la carte le prend
-// quand on y revient. Le fil est le même des deux côtés.
+// quand on y revient. Le fil est le même des deux côtés. Quand elle s'ouvre,
+// une adresse web copiée (presse-papiers, lu par l'APK) est préparée à poser.
 // Florilège compte aussi ce qu'on touche dans la bulle, pour ranger plus tard
 // les commandes selon l'usage (plan après les épreuves, lot 2).
 
-import { emettre, ecouter } from './flora-contrat.js';
+import { emettre, ecouter, CLES, MODELE_PAR_DEFAUT } from './flora-contrat.js';
 
 const CLE_POS = 'florilege-flora-pos';
 const CLE_TOUCHES = 'florilege-flora-touches';
 const CLE_HAUTEUR = 'florilege-flora-bulle-hauteur';
 const CLE_FIL = 'florilege-flora-bulle-fil';   // ce que la bulle montre (le harnais garde sa propre mémoire)
 const CLE_MODE = 'florilege-flora-bulle-mode';
+const CLE_NONLUS = 'florilege-flora-nonlus';
+const CLE_PRESSE = 'florilege-flora-presse-papiers-vus';   // adresses déjà proposées
 const TAILLE = 58, MARGE = 8, ECART = 8, SEUIL_GLISSE = 8, APPUI_LONG = 550;
 const HAUTEUR_DEFAUT = 300, HAUTEUR_COMMANDES = 460, HAUTEUR_MIN = 170, FIL_MAX = 200, ATTENTE_CERVEAU = 2500;
+const DUREE_REPLIE = 6000;
+const ETATS = ['repos', 'ecoute', 'reflechit', 'propose', 'agit', 'erreur', 'sans-ia'];
 
-let pastille, bulle, fil, champ, boutonMode;
+let pastille, bulle, fil, champ, boutonMode, pastilleNonlus, replie;
 let mode = 'dire';           // 'dire' (💬) ou 'poser' (✎)
-let messages = [];           // [{ id, de: 'flora'|'personne'|'fleur'|'note', texte, quand }]
+let messages = [];           // [{ id, de: 'flora'|'personne'|'fleur'|'note'|'proposition', texte, quand, etat?, suite? }]
 let cerveauVu = false;       // un harnais a-t-il déjà répondu ?
 let seule = false;           // bulle.html : la conversation sans la carte
+let correction = null;       // id de la proposition qu'on est en train de corriger
+let accrochee = false;       // la tête suit un point de l'espace
+let depart = null;           // le doigt sur la tête
 
 const lire = (cle, defaut) => { try { return JSON.parse(localStorage.getItem(cle)) ?? defaut; } catch (_) { return defaut; } };
 const ecrire = (cle, v) => { try { localStorage.setItem(cle, JSON.stringify(v)); } catch (_) { /* rien */ } };
@@ -47,6 +64,7 @@ function placer(x, y) {
   [x, y] = borner(x, y);
   pastille.style.left = x + 'px'; pastille.style.top = y + 'px';
   if (ouverte()) placerBulle();
+  if (replie?.classList.contains('visible')) placerReplie();
 }
 
 const ouverte = () => bulle.classList.contains('visible');
@@ -79,18 +97,93 @@ export function ouvrir(oui = !ouverte()) {
   if (seule) { descendre(); return; }
   bulle.classList.toggle('visible', oui);
   pastille.classList.toggle('ouverte', oui);
-  if (oui) { placerBulle(); descendre(); }
+  if (oui) { placerBulle(); descendre(); cacherReplie(); compterNonlus(0); }
 }
 
 export const touches = () => lire(CLE_TOUCHES, {});
 
+// ── La tête : l'état, les non-lus, le petit message replié ───────────────────
+function montrerEtat(etat) {
+  if (!pastille) return;
+  pastille.dataset.etat = ETATS.includes(etat) ? etat : 'repos';
+}
+
+function peindreNonlus() {
+  if (!pastilleNonlus) return;
+  const n = lire(CLE_NONLUS, 0) | 0;
+  pastilleNonlus.textContent = n > 9 ? '9+' : String(n);
+  pastilleNonlus.hidden = n <= 0;
+}
+function compterNonlus(n) {
+  ecrire(CLE_NONLUS, Math.max(0, n));
+  peindreNonlus();
+}
+
+// À côté de la tête, du côté où il y a de la place, centré sur elle en hauteur.
+function placerReplie() {
+  const p = pastille.getBoundingClientRect();
+  const st = replie.style;
+  const aDroite = p.left + p.width / 2 > innerWidth / 2;   // la tête est à droite : le message à gauche
+  st.maxWidth = Math.max(120, Math.min(240, (aDroite ? p.left : innerWidth - p.right) - ECART - MARGE)) + 'px';
+  if (aDroite) { st.right = (innerWidth - p.left + ECART) + 'px'; st.left = 'auto'; }
+  else { st.left = (p.right + ECART) + 'px'; st.right = 'auto'; }
+  replie.classList.toggle('a-gauche', aDroite);
+  const h = replie.offsetHeight;
+  st.top = Math.min(Math.max(p.top + p.height / 2 - h / 2, MARGE), innerHeight - h - MARGE) + 'px';
+}
+let minuteurReplie = 0;
+function montrerReplie(texte) {
+  if (seule || !replie || ouverte() || pastille.style.visibility === 'hidden') return;
+  replie.textContent = texte;
+  replie.classList.add('visible');
+  placerReplie();
+  clearTimeout(minuteurReplie);
+  minuteurReplie = setTimeout(cacherReplie, DUREE_REPLIE);
+}
+function cacherReplie() {
+  clearTimeout(minuteurReplie);
+  replie?.classList.remove('visible');
+}
+
 // ── Le fil ───────────────────────────────────────────────────────────────────
 const heure = new Intl.DateTimeFormat('fr-CA', { hour: 'numeric', minute: '2-digit' });
+
+// ce que dit une carte de proposition, selon où elle en est
+const SUITES = {
+  attente: null,
+  acceptee: 'Accepté, en cours…',
+  refusee: 'Refusé.',
+  corrigee: 'Corrigé, Flora reprend.',
+  faite: 'Fait.',
+  ratee: 'Pas fait.',
+};
+
+function peindreProposition(li, m) {
+  li.innerHTML = '';
+  li.dataset.etat = m.etat || 'attente';
+  const p = document.createElement('div'); p.className = 'resume'; p.textContent = m.texte;
+  li.append(p);
+  if ((m.etat || 'attente') === 'attente') {
+    const choix = document.createElement('div'); choix.className = 'flora-proposition-choix';
+    for (const [quoi, mot] of [['accepte', 'Oui'], ['corrige', 'Corriger'], ['refuse', 'Non']]) {
+      const b = document.createElement('button'); b.type = 'button'; b.dataset.choix = quoi; b.textContent = mot;
+      b.addEventListener('click', () => repondre(m.id, quoi));
+      choix.append(b);
+    }
+    li.append(choix);
+  } else {
+    const s = document.createElement('div'); s.className = 'suite';
+    s.textContent = [SUITES[m.etat], m.suite].filter(Boolean).join(' ');
+    li.append(s);
+  }
+}
 
 function peindre(m) {
   const li = document.createElement('li');
   li.className = m.de;
-  li.textContent = m.texte;
+  li.dataset.id = m.id;
+  if (m.de === 'proposition') peindreProposition(li, m);
+  else li.textContent = m.texte;
   if (m.quand) li.title = heure.format(m.quand);
   fil.querySelector('li.vide')?.remove();
   fil.append(li);
@@ -116,9 +209,35 @@ function ajouter(m) {
   return m;
 }
 
+function changerProposition(id, changement) {
+  const m = messages.find(x => x.de === 'proposition' && x.id === id);
+  if (!m) return null;
+  Object.assign(m, changement);
+  ecrire(CLE_FIL, messages);
+  const li = [...fil.children].find(x => x.dataset.id === id);
+  if (li) peindreProposition(li, m);
+  return m;
+}
+
+// Flora propose, la personne dispose : oui, non, ou corriger (le champ s'ouvre ;
+// ce qu'on y écrit part avec la réponse, pas comme un message à Flora).
+function repondre(id, quoi) {
+  if (quoi === 'corrige') {
+    correction = id;
+    changerMode('dire');
+    champ.placeholder = 'Ce qu\'il faudrait changer…';
+    champ.focus();
+    return;
+  }
+  if (correction === id) { correction = null; changerMode(mode); }
+  changerProposition(id, { etat: quoi === 'accepte' ? 'acceptee' : 'refusee' });
+  emettre('flora:reponse', { id, choix: quoi === 'accepte' ? 'accepte' : 'refuse' });
+}
+
 // ── La saisie ────────────────────────────────────────────────────────────────
 function changerMode(m) {
   mode = m;
+  if (m === 'poser') correction = null;
   ecrire(CLE_MODE, m);
   bulle.classList.toggle('poser', m === 'poser');
   boutonMode.textContent = m === 'poser' ? '✎' : '💬';
@@ -137,6 +256,13 @@ function dire() {
   if (!texte) { champ.focus(); return; }
   ajouter({ de: 'personne', texte });
   champ.value = ''; ajusterChamp();
+  if (correction) {
+    const id = correction;
+    correction = null; changerMode('dire');
+    changerProposition(id, { etat: 'corrigee' });
+    emettre('flora:reponse', { id, choix: 'refuse', correction: texte });
+    return;
+  }
   emettre('flora:dire', { texte });
   // sans harnais, personne ne répond : le dire plutôt que laisser attendre
   if (!cerveauVu) setTimeout(() => {
@@ -189,9 +315,34 @@ function initSaisie() {
       if (der && der.texte === m.texte) return;
     }
     ajouter({ id: m.id, de: m.de === 'personne' ? 'personne' : 'flora', texte: m.texte, quand: m.quand });
+    if (m.de !== 'personne') nouveauDeFlora(m.texte);
   });
-  ecouter('flora:etat', () => { cerveauVu = true; });
+  ecouter('flora:etat', ({ etat }) => { cerveauVu = true; montrerEtat(etat); });
+  ecouter('flora:proposition', p => {
+    cerveauVu = true;
+    if (!p || !p.id || messages.some(x => x.de === 'proposition' && x.id === p.id)) return;
+    ajouter({ id: p.id, de: 'proposition', texte: p.resume || p.action || 'Une proposition', etat: 'attente' });
+    nouveauDeFlora(p.resume || 'Une proposition');
+  });
+  ecouter('flora:fait', ({ id, ok, message }) => {
+    changerProposition(id, { etat: ok ? 'faite' : 'ratee', suite: message || '' });
+  });
+}
 
+// Un mot de Flora, bulle fermée : un non-lu de plus, et un aperçu à côté de la tête.
+function nouveauDeFlora(texte) {
+  if (seule ? !document.hidden : ouverte()) return;
+  compterNonlus((lire(CLE_NONLUS, 0) | 0) + 1);
+  montrerReplie(texte);
+}
+
+// Préparer une adresse à poser au présent, sans écraser ce qu'on écrit.
+function preparerAdresse(texte) {
+  if (champ.value.trim()) return false;
+  changerMode('poser');
+  champ.value = texte;
+  ajusterChamp();
+  return true;
 }
 
 // Ce que l'assistant du téléphone a vu à l'écran (Florilège choisi comme
@@ -205,10 +356,73 @@ function recevoirEcran() {
   ajouter({ de: 'flora', texte: o.url ? `Tu regardais ${quoi}.\n${o.url}\nJe te l'ai préparée : touche Poser pour la planter.`
                                       : `Tu regardais ${quoi}, mais l'application ne m'a pas donné d'adresse.` });
   if (o.url) {
-    changerMode('poser');
-    champ.value = (o.titre ? o.titre + '\n' : '') + o.url;
-    ajusterChamp();
+    vuDansPressePapiers(o.url);   // la même adresse ne sera pas reproposée par le presse-papiers
+    champ.value = '';
+    preparerAdresse((o.titre ? o.titre + '\n' : '') + o.url);
   }
+}
+
+// Le presse-papiers (bulle seule) : une adresse web copiée, pas encore
+// proposée, est montrée par Flora et préparée à poser. L'APK la lit quand la
+// bulle a le focus (Android ne le permet qu'alors) : FloraBulle.pressePapiers().
+function vuDansPressePapiers(url) {
+  const vus = lire(CLE_PRESSE, []);
+  if (vus.includes(url)) return true;
+  ecrire(CLE_PRESSE, [...vus, url].slice(-30));
+  return false;
+}
+function lirePressePapiers() {
+  let texte = null;
+  try { texte = window.FloraBulle?.pressePapiers?.(); } catch (_) { return; }
+  const url = (texte || '').match(/https?:\/\/[^\s<>"']+/)?.[0]?.replace(/[.,;:!?)\]»]+$/, '');
+  if (!url || vuDansPressePapiers(url)) return;
+  const prete = preparerAdresse(url);
+  ajouter({ de: 'flora', texte: `Tu as copié une adresse :\n${url}\n` + (prete ? 'Je te l\'ai préparée : touche Poser pour la planter.'
+    : 'Je ne l\'ai pas mise dans le champ, tu y écrivais déjà.') });
+}
+
+// ── La clé et le modèle (Outils) ─────────────────────────────────────────────
+// Gardés dans le téléphone, tels quels (localStorage, CLES.cleIA, CLES.modele) ;
+// la clé n'est jamais réaffichée : le champ dit seulement qu'elle est gardée.
+const lireBrut = cle => { try { return localStorage.getItem(cle) || ''; } catch (_) { return ''; } };
+function brancherCle() {
+  const champCle = document.getElementById('flora-cle');
+  const champModele = document.getElementById('flora-modele');
+  const oublier = bulle.querySelector('.flora-cle-oublier');
+  if (!champCle) return;
+  const peindreCle = () => {
+    const gardee = !!lireBrut(CLES.cleIA);
+    champCle.value = '';
+    champCle.placeholder = gardee ? 'Clé OpenRouter gardée ✓ (coller pour la changer)' : 'Clé OpenRouter (sk-or-…)';
+    if (oublier) oublier.hidden = !gardee;
+    if (champModele) { champModele.value = lireBrut(CLES.modele); champModele.placeholder = MODELE_PAR_DEFAUT; }
+  };
+  const garderCle = () => {
+    const v = champCle.value.trim();
+    if (!v) return;
+    try { localStorage.setItem(CLES.cleIA, v); } catch (_) { ajouter({ de: 'note', texte: 'Impossible de garder la clé dans le téléphone.' }); return; }
+    peindreCle(); champCle.blur();
+    ajouter({ de: 'note', texte: 'Clé gardée dans ce téléphone, nulle part ailleurs.' });
+    emettre('flora:cle', {});
+  };
+  const garderModele = () => {
+    const v = champModele.value.trim();
+    if (v === lireBrut(CLES.modele)) return;
+    try { if (v) localStorage.setItem(CLES.modele, v); else localStorage.removeItem(CLES.modele); } catch (_) { return; }
+    ajouter({ de: 'note', texte: `Modèle : ${v || MODELE_PAR_DEFAUT}.` });
+    emettre('flora:cle', {});
+  };
+  champCle.addEventListener('change', garderCle);
+  champCle.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); garderCle(); } });
+  champModele?.addEventListener('change', garderModele);
+  champModele?.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); champModele.blur(); } });
+  oublier?.addEventListener('click', () => {
+    try { localStorage.removeItem(CLES.cleIA); } catch (_) { /* rien */ }
+    peindreCle();
+    ajouter({ de: 'note', texte: 'Clé oubliée.' });
+    emettre('flora:cle', {});
+  });
+  peindreCle();
 }
 
 // ── La poignée : tirer pour agrandir ou réduire ──────────────────────────────
@@ -232,6 +446,29 @@ function brancherPoignee() {
   poignee.addEventListener('pointercancel', fin);
 }
 
+// ── La tête dans l'espace ────────────────────────────────────────────────────
+// Accrochée, elle est dessinée où l'espace le dit, sans changer sa place
+// retenue ; décrochée, elle y revient. Le doigt l'emporte toujours.
+function suivre({ px, py, visible = true } = {}) {
+  if (depart?.glisse || !Number.isFinite(px) || !Number.isFinite(py)) return;
+  accrochee = true;
+  pastille.classList.add('accrochee');
+  pastille.style.left = (px - TAILLE / 2) + 'px';
+  pastille.style.top = (py - TAILLE / 2) + 'px';
+  pastille.style.visibility = visible ? '' : 'hidden';
+  if (!visible) cacherReplie();
+  if (ouverte()) placerBulle();
+  if (replie.classList.contains('visible')) placerReplie();
+}
+function decrocher() {
+  accrochee = false;
+  pastille.classList.remove('accrochee');
+  pastille.style.visibility = '';
+  const pos = lire(CLE_POS, null);
+  if (pos && Number.isFinite(pos.x)) placer(pos.x, pos.y);
+  else { const r = pastille.getBoundingClientRect(); placer(r.left, r.top); }
+}
+
 export function initFlora({ appuiLong = () => {}, pied = '', seule: s = false } = {}) {
   seule = s;
   pastille = document.getElementById('flora');
@@ -247,20 +484,46 @@ export function initFlora({ appuiLong = () => {}, pied = '', seule: s = false } 
   peindreTout();
   changerMode(lire(CLE_MODE, 'dire') === 'poser' ? 'poser' : 'dire');
 
-  addEventListener('storage', e => { if (e.key === CLE_FIL) relireFil(); });
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) relireFil(); });
+  addEventListener('storage', e => {
+    if (e.key === CLE_FIL) relireFil();
+    if (e.key === CLE_NONLUS) peindreNonlus();
+  });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { relireFil(); peindreNonlus(); } });
+
+  // essais : ?flora-bulle-essai=1 charge une fausse Flora qui répond
+  if (new URLSearchParams(location.search).has('flora-bulle-essai'))
+    import('./flora-bulle-essai.js').then(m => m.lancer());
 
   if (seule) {
     initSaisie(); bulle.classList.add('seule', 'visible');
+    // ouverte, la bulle seule a tout lu
+    compterNonlus(0);
     recevoirEcran();
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) recevoirEcran(); });
+    lirePressePapiers();
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) return;
+      compterNonlus(0); recevoirEcran(); lirePressePapiers();
+    });
+    // l'APK le signale quand la bulle prend le focus (le presse-papiers devient lisible)
+    addEventListener('flora-focus', lirePressePapiers);
     descendre(); return;
   }
+
+  // la tête : son anneau d'état (flora.css), le chiffre des non-lus, et le petit message replié
+  pastille.dataset.etat = 'repos';
+  pastilleNonlus = document.createElement('span');
+  pastilleNonlus.className = 'flora-nonlus';
+  pastille.append(pastilleNonlus);
+  peindreNonlus();
+  replie = document.createElement('div');
+  replie.className = 'flora-replie';
+  replie.setAttribute('role', 'button');
+  replie.addEventListener('click', () => ouvrir(true));
+  document.body.append(replie);
 
   const pos = lire(CLE_POS, null);
   placer(...(pos && Number.isFinite(pos.x) ? [pos.x, pos.y] : [innerWidth - TAILLE - 14, innerHeight - TAILLE - 28]));
 
-  let depart = null;
   pastille.addEventListener('pointerdown', e => {
     e.preventDefault(); e.stopPropagation();
     const r = pastille.getBoundingClientRect();
@@ -278,6 +541,7 @@ export function initFlora({ appuiLong = () => {}, pied = '', seule: s = false } 
     const dx = e.clientX - depart.px, dy = e.clientY - depart.py;
     if (!depart.glisse && Math.hypot(dx, dy) < SEUIL_GLISSE) return;
     clearTimeout(depart.minuteur);
+    if (!depart.glisse) { cacherReplie(); emettre('flora:levee', {}); }
     depart.glisse = true;
     pastille.classList.add('portee');
     placer(depart.x + dx, depart.y + dy);
@@ -289,15 +553,21 @@ export function initFlora({ appuiLong = () => {}, pied = '', seule: s = false } 
     depart = null;
     pastille.classList.remove('portee');
     try { pastille.releasePointerCapture(e.pointerId); } catch (_) { /* rien */ }
-    if (glisse) { const r = pastille.getBoundingClientRect(); ecrire(CLE_POS, { x: r.left, y: r.top }); }
-    else if (!long && e.type === 'pointerup') ouvrir();
+    if (glisse) {
+      const r = pastille.getBoundingClientRect();
+      ecrire(CLE_POS, { x: r.left, y: r.top });
+      emettre('flora:lachee', { px: r.left + r.width / 2, py: r.top + r.height / 2 });
+    } else if (!long && e.type === 'pointerup') ouvrir();
   };
   pastille.addEventListener('pointerup', fin);
   pastille.addEventListener('pointercancel', fin);
-  // aucun geste de la pastille ou de la bulle ne passe à la carte
-  for (const el of [pastille, bulle])
+  // aucun geste de la pastille, de la bulle ou du petit message ne passe à la carte
+  for (const el of [pastille, bulle, replie])
     for (const ev of ['pointerdown', 'touchstart', 'touchmove', 'wheel', 'click'])
       el.addEventListener(ev, e => e.stopPropagation(), { passive: ev.startsWith('touch') || ev === 'wheel' });
+
+  ecouter('flora:suivre', suivre);
+  ecouter('flora:decrocher', decrocher);
 
   // ce qu'on touche dans la bulle : compté ; une commande referme la bulle
   bulle.addEventListener('click', e => {
@@ -311,15 +581,15 @@ export function initFlora({ appuiLong = () => {}, pied = '', seule: s = false } 
   });
 
   initSaisie();
+  brancherCle();
 
   brancherPoignee();
   bulle.querySelector('.flora-bulle-commandes').addEventListener('toggle', () => { if (ouverte()) { placerBulle(); descendre(); } });
 
   // toucher la carte referme la bulle
   document.getElementById('scene').addEventListener('pointerdown', () => { if (ouverte()) ouvrir(false); });
-  addEventListener('resize', () => { const r = pastille.getBoundingClientRect(); placer(r.left, r.top); });
-
-  // essais : ?flora-bulle-essai=1 charge une fausse Flora qui répond
-  if (new URLSearchParams(location.search).has('flora-bulle-essai'))
-    import('./flora-bulle-essai.js').then(m => m.lancer());
+  addEventListener('resize', () => {
+    if (accrochee) return;
+    const r = pastille.getBoundingClientRect(); placer(r.left, r.top);
+  });
 }

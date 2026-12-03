@@ -28,6 +28,11 @@ export const ecouter = (type, f) => {
 //   'flora:lachee'     { px, py }                        la pastille est lâchée sur la carte
 //                                                      (pixels CSS de son centre)
 //   'flora:levee'      {}                                la pastille est reprise du doigt
+//   'flora:cle'        {}                                la clé ou le modèle viennent de changer
+//                                                      (relire CLES.cleIA et CLES.modele)
+// (ajout du 2 déc.) « Corriger » une proposition : la bulle émet 'flora:reponse'
+//   { id, choix: 'refuse', correction: texte } et non 'flora:dire' ; au harnais
+//   d'en tenir compte et, s'il le veut, de proposer à nouveau.
 // émis par l'espace :
 //   'flora:posee'      { cible }                         ce sur quoi la pastille est posée :
 //                        { type: 'spica', id } ou { type: 'lieu', t, x }  (t en ms, x de la carte)
@@ -68,6 +73,8 @@ export const enregistrerScene = api => { scene = api; emettre('flora:scene', {})
 export const laScene = () => scene;
 
 // ── Réglages gardés dans le téléphone ───────────────────────────────────────
+// localStorage ; cleIA et modele sont des chaînes brutes (pas du JSON) ;
+// modele absent : MODELE_PAR_DEFAUT.
 export const CLES = {
   cleIA: 'florilege-flora-cle-openrouter',   // la clé, saisie par la personne dans la bulle
   modele: 'florilege-flora-modele',          // nom OpenRouter du modèle
