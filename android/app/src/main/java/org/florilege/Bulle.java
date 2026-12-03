@@ -29,6 +29,12 @@ final class Bulle {
     static final String RACCOURCI = "flora";
     static final int NUMERO = 7;
 
+    // dans Florilège, la pastille de la page suffit : la bulle du système se retire
+    static void retirer(Context c) {
+        NotificationManager nm = c.getSystemService(NotificationManager.class);
+        if (nm != null) nm.cancel(NUMERO);
+    }
+
     static boolean poser(Context c) { return poser(c, "Je suis là.", false); }
 
     // message : ce que dit la tête ; ouvrir : déplier la bulle (quand Flora a quelque chose à montrer)

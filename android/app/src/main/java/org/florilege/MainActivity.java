@@ -101,7 +101,7 @@ public class MainActivity extends Activity {
         if (android.os.Build.VERSION.SDK_INT >= 33
                 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED)
             requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, DEMANDE_NOTIFS);
-        else Bulle.poser(this);
+        // (la bulle se pose en sortant de l'application, onStop)
         // le dossier de sauvegarde, s'il est choisi : ce qui manque d'un côté ou de l'autre
         if (Dossier.arbre(this) != null) synchroniser(false);
     }
@@ -166,6 +166,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        Bulle.retirer(this);   // dans l'application, une seule Flora : la pastille de la carte
         capteur.mettreEnPause(false);
     }
 

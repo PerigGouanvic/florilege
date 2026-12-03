@@ -22,7 +22,47 @@ public class AssistantSession extends VoiceInteractionSessionService {
     public VoiceInteractionSession onNewSession(Bundle args) { return new Session(this); }
 
     static final class Session extends VoiceInteractionSession {
+        android.webkit.WebView vue;
         Session(Context c) { super(c); }
+
+        // La fenêtre de l'assistant : la conversation de Flora (bulle.html), par-dessus
+        // ce qu'on regardait, la page déjà lue. Retour (ou ↗) la referme.
+        @Override
+        public android.view.View onCreateContentView() {
+            vue = new android.webkit.WebView(getContext());
+            android.webkit.WebSettings r = vue.getSettings();
+            r.setJavaScriptEnabled(true);
+            r.setDomStorageEnabled(true);
+            vue.setBackgroundColor(0xFF181B23);
+            vue.addJavascriptInterface(new Pont(), "FloraBulle");
+            vue.setWebViewClient(new android.webkit.WebViewClient() {
+                @Override
+                public boolean shouldOverrideUrlLoading(android.webkit.WebView v, android.webkit.WebResourceRequest q) {
+                    if ("periggouanvic.github.io".equals(q.getUrl().getHost())) return false;
+                    try { getContext().startActivity(new Intent(Intent.ACTION_VIEW, q.getUrl()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
+                    catch (Exception e) { /* rien pour l'ouvrir */ }
+                    hide();
+                    return true;
+                }
+            });
+            vue.loadUrl(BulleActivity.PAGE + "?r=" + Long.toString(System.currentTimeMillis(), 36));
+            return vue;
+        }
+
+        final class Pont {
+            @android.webkit.JavascriptInterface
+            public String prendreEcran() {
+                android.content.SharedPreferences p = getContext().getSharedPreferences("florilege", Context.MODE_PRIVATE);
+                String s = p.getString("ecran", null);
+                if (s != null) p.edit().remove("ecran").apply();
+                return s;
+            }
+            @android.webkit.JavascriptInterface
+            public void ouvrirFlorilege() {
+                getContext().startActivity(new Intent(getContext(), MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                hide();
+            }
+        }
 
         @SuppressWarnings("deprecation")
         @Override
@@ -58,11 +98,9 @@ public class AssistantSession extends VoiceInteractionSessionService {
                 o.put("t", System.currentTimeMillis());
                 SharedPreferences p = getContext().getSharedPreferences("florilege", Context.MODE_PRIVATE);
                 p.edit().putString("ecran", o.toString()).apply();
-                // la bulle si le téléphone la permet ; sinon la conversation en plein écran
-                if (!Bulle.poser(getContext(), "J'ai vu ce que tu regardais.", true) && Build.VERSION.SDK_INT >= 29)
-                    startAssistantActivity(new Intent(getContext(), BulleActivity.class));
+                // la fenêtre de Flora est peut-être déjà chargée : qu'elle prenne l'écran maintenant
+                if (vue != null) vue.post(() -> vue.evaluateJavascript("document.dispatchEvent(new Event('visibilitychange'))", null));
             } catch (Exception e) { /* rien de lisible */ }
-            hide();
         }
 
         static final String Intent_EXTRA_ASSIST_PACKAGE = "android.intent.extra.ASSIST_PACKAGE";

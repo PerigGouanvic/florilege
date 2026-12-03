@@ -84,6 +84,11 @@ public class BulleActivity extends Activity {
     // ce que l'assistant a vu à l'écran (AssistantSession), pris une seule fois
     final class Pont {
         @JavascriptInterface
+        public void ouvrirFlorilege() {
+            startActivity(new Intent(BulleActivity.this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        }
+
+        @JavascriptInterface
         public String prendreEcran() {
             SharedPreferences p = getSharedPreferences("florilege", MODE_PRIVATE);
             String s = p.getString("ecran", null);
