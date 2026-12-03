@@ -14,7 +14,7 @@ export const ADRESSE_OPENROUTER = 'https://openrouter.ai/api/v1/chat/completions
 export class ErreurPrise extends Error {}
 
 function messageErreur(statut, d) {
-  if (statut === 401) return 'OpenRouter n\'accepte pas cette clé. Recopie-la ici, elle commence par sk-or-.';
+  if (statut === 401) return 'OpenRouter n\'accepte pas cette clé. Recolle-la dans ⋯ › Outils (elle commence par sk-or-v1-).';
   if (statut === 402) return 'Le crédit OpenRouter de cette clé est épuisé.';
   if (statut === 404) return 'Aucun fournisseur de ce modèle ne garantit de ne rien garder. Écris « modèle : » suivi d\'un autre nom de modèle OpenRouter.';
   if (statut === 429) return 'Trop de demandes pour l\'instant : réessaie dans un moment.';
