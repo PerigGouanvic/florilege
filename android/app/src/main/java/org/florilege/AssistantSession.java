@@ -33,14 +33,23 @@ public class AssistantSession extends VoiceInteractionSessionService {
                 if (adresse != null) o.put("url", adresse.toString());
                 if (donnees != null) {
                     String app = donnees.getString(Intent_EXTRA_ASSIST_PACKAGE);
-                    if (app != null) o.put("app", app);
+                    if (app != null) {
+                        // le nom de l'application (« Brave »), plutôt que son identifiant
+                        try {
+                            android.content.pm.PackageManager pm = getContext().getPackageManager();
+                            o.put("app", pm.getApplicationLabel(pm.getApplicationInfo(app, 0)).toString());
+                        } catch (Exception e) { o.put("app", app); }
+                    }
                 }
                 if (structure != null) {
                     StringBuilder texte = new StringBuilder();
                     String titre = null;
                     for (int k = 0; k < structure.getWindowNodeCount(); k++) {
                         AssistStructure.WindowNode f = structure.getWindowNodeAt(k);
-                        if (titre == null && f.getTitle() != null && f.getTitle().length() > 0) titre = f.getTitle().toString();
+                        // un vrai titre, pas un nom technique de fenêtre (« com.brave.browser/…Main »)
+                        CharSequence ft = f.getTitle();
+                        if (titre == null && ft != null && ft.length() > 0 && !ft.toString().matches("[\\w.$]+/[\\w.$]+"))
+                            titre = ft.toString();
                         lire(f.getRootViewNode(), texte);
                     }
                     if (titre != null) o.put("titre", titre);

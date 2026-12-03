@@ -201,9 +201,9 @@ function recevoirEcran() {
   let o = null;
   try { o = JSON.parse(window.FloraBulle?.prendreEcran?.() || 'null'); } catch (_) { return; }
   if (!o) return;
-  const quoi = o.titre || o.app || 'une page';
-  ajouter({ de: 'flora', texte: o.url ? `Tu regardais « ${quoi} ».\n${o.url}\nJe te l'ai préparée : touche Poser pour la planter.`
-                                      : `Tu regardais « ${quoi} », mais l'application ne m'a pas donné d'adresse.` });
+  const quoi = o.titre ? `« ${o.titre} »` + (o.app ? ` dans ${o.app}` : '') : (o.app || 'une page');
+  ajouter({ de: 'flora', texte: o.url ? `Tu regardais ${quoi}.\n${o.url}\nJe te l'ai préparée : touche Poser pour la planter.`
+                                      : `Tu regardais ${quoi}, mais l'application ne m'a pas donné d'adresse.` });
   if (o.url) {
     changerMode('poser');
     champ.value = (o.titre ? o.titre + '\n' : '') + o.url;

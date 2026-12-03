@@ -100,7 +100,7 @@ async def essai(port):
         await pg.wait_for_timeout(500)
         assert await pg.evaluate("__essai.n()") == n0 + 1
         # ce que l'assistant du téléphone a vu (pont simulé) : Flora le dit et prépare l'adresse
-        await seule.add_init_script("""window.FloraBulle = { prendreEcran: (() => { let s = JSON.stringify({ titre: 'Une page inventée', url: 'https://exemple.org/article', app: 'com.android.chrome' }); return () => { const r = s; s = null; return r; }; })() };""")
+        await seule.add_init_script("""window.FloraBulle = { prendreEcran: (() => { let s = JSON.stringify({ titre: 'Une page inventée', app: 'Navigateur', url: 'https://exemple.org/article'}); return () => { const r = s; s = null; return r; }; })() };""")
         await seule.reload()
         await seule.wait_for_timeout(800)
         dernier = await seule.eval_on_selector_all(".flora-bulle-fil li.flora", "l => l.at(-1).textContent")

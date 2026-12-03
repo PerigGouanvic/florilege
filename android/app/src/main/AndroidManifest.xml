@@ -5,6 +5,14 @@
     <!-- la bulle de Flora passe par une notification (Android 13 et plus la demande) -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!-- voir le nom des applications qu'on lance (pour dire « Tu regardais Brave ») -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
+
     <application
         android:label="Florilège"
         android:icon="@mipmap/ic_flora"
