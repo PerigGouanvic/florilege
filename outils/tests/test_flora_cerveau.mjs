@@ -33,7 +33,7 @@ function fausseIA(reponses) {
 }
 function journal() {
   const ev = [];
-  const arrets = ['flora:etat', 'flora:message', 'flora:proposition', 'flora:executer'].map(t => ecouter(t, d => ev.push({ t, ...d })));
+  const arrets = ['flora:etat', 'flora:message', 'flora:proposition', 'flora:executer', 'flora:extraits-partis'].map(t => ecouter(t, d => ev.push({ t, ...d })));
   return { ev, de: t => ev.filter(e => e.t === t), arreter: () => arrets.forEach(f => f()) };
 }
 const pause = (ms = 0) => new Promise(r => setTimeout(r, ms));
@@ -281,6 +281,26 @@ enregistrerScene(scene);
   assert.equal(m.tours.length, 24);
   assert.match(m.resume, /Personne : Message 0/);
   c.arreter();
+}
+
+// ── les extraits : partent une fois avec la question suivante, puis restent dans la mémoire ──
+{
+  const st = stockage(); st.setItem(CLES.cleIA, 'sk-or-v1-essai');
+  st.setItem(CLES.extraits, JSON.stringify([{ id: 'x1', texte: 'Un passage inventé sur les haies.', quand: Date.now() }]));
+  const { f, appels } = fausseIA(['Le dernier mot est « haies ».', 'Oui.']);
+  const j = journal();
+  const c = demarrerCerveau({ stockage: st, fetch: f });
+  emettre('flora:dire', { texte: 'Quel est le dernier mot de l\'extrait ?' });
+  await c.attendre();
+  assert.match(appels[0].corps.messages.at(-1).content, /passage inventé sur les haies/);
+  assert.deepEqual(JSON.parse(st.getItem(CLES.extraits)), [], 'parti : retiré de la liste');
+  assert.deepEqual(j.de('flora:extraits-partis')[0].ids, ['x1']);
+  emettre('flora:dire', { texte: 'Et ensuite ?' });
+  await c.attendre();
+  const dernier = appels[1].corps.messages.at(-1).content;
+  assert.doesNotMatch(dernier, /haies/, 'pas rejoint au tour suivant');
+  assert.ok(appels[1].corps.messages.some(m => m.role === 'user' && /haies/.test(m.content)), 'mais gardé dans la mémoire');
+  c.arreter(); j.arreter();
 }
 
 console.log('flora-cerveau : tout passe');

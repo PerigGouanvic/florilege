@@ -238,3 +238,4 @@ html.seule, html.seule body { margin: 0; height: 100%; background: #181b23; colo
 /* une adresse reçue : Flora la montre, on la plante ou on la laisse */
 .flora-adresse-tete { font: 600 11px system-ui, sans-serif; letter-spacing: 0.04em; color: rgba(255,214,120,0.7); margin-bottom: 2px; }
 .flora-bulle-fil li.adresse .suite { margin-top: 4px; font-size: 12.5px; color: rgba(232,230,223,0.5); }
+.flora-bulle-fil li.extrait.parti { opacity: 0.55; }

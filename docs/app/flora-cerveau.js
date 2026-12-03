@@ -17,7 +17,7 @@
 // bulle seule), Flora converse sans agir sur l'espace.
 
 import { emettre, ecouter, laScene, ACTIONS, CLES, MODELE_PAR_DEFAUT } from './flora-contrat.js';
-import { priseOpenRouter } from './flora-cerveau-prise.js?v=20261203-0145';
+import { priseOpenRouter } from './flora-cerveau-prise.js?v=20261203-0155';
 import { lireReponse, ligneAction } from './flora-cerveau-actions.js';
 
 const TOURS_MAX = 24;             // messages gardés tels quels ; avant, un résumé
@@ -165,12 +165,15 @@ export function demarrerCerveau({
     // les extraits que la personne a donnés à Flora, jusqu'à ce qu'elle les retire
     let extraits = [];
     try { extraits = JSON.parse(stockage?.getItem(CLES.extraits) || '[]'); } catch (_) { /* rien */ }
-    if (Array.isArray(extraits) && extraits.length)
-      joint.push('Extraits que la personne a sélectionnés et t\'a donnés (« → Flora »), du plus ancien au plus récent ; '
-        + 'quand elle parle de « l\'extrait » ou de « ce que j\'ai sélectionné », c\'est d\'eux, surtout du dernier :\n'
-        + extraits.slice(-20).map((e, k) => `[${k + 1}] ${String(e.texte).slice(0, 4000)}`).join('\n\n'));
+    // Un extrait se comporte comme un texte collé dans ce message : il part avec lui, une fois,
+    // puis vit dans la mémoire de la conversation comme le reste de ce que la personne a dit.
+    if (!Array.isArray(extraits)) extraits = [];
+    extraits = extraits.slice(-20);
+    const blocExtraits = extraits.length ? 'Passages que la personne a sélectionnés pour toi (« → Flora »), à lire avec son message :\n'
+      + extraits.map((e, k) => `[${k + 1}] ${String(e.texte).slice(0, 4000)}`).join('\n\n') : '';
+    if (blocExtraits) joint.push(blocExtraits);
     // ce qui accompagne la demande, dit en petit dans le fil : on sait ce que Flora a sous les yeux
-    const nEx = Array.isArray(extraits) ? Math.min(extraits.length, 20) : 0;
+    const nEx = extraits.length;
     const vus = [vu, nEx ? nEx + (nEx > 1 ? ' extraits' : ' extrait') : ''].filter(Boolean);
     if (vus.length) emettre('flora:message', { id: nouvelId('fj'), de: 'note', systeme: true, texte: 'Joint : ' + vus.join(' · '), quand: maintenant() });
     messages.push({ role: 'user', content: '[Ce que Florilège te joint, la personne ne l\'a pas écrit]\n'
@@ -179,6 +182,12 @@ export function demarrerCerveau({
     let rep;
     try { rep = await p.envoyer(messages); }
     catch (e) { changer('erreur'); dire(e?.message || 'Je n\'arrive pas à joindre l\'IA.'); return; }
+    // les extraits sont partis : on les retire de la liste et on garde leur texte avec la demande
+    if (extraits.length) {
+      try { stockage?.setItem(CLES.extraits, JSON.stringify([])); } catch (_) { /* rien */ }
+      emettre('flora:extraits-partis', { ids: extraits.map(e => e.id) });
+      if (memo === demande) memo = demande + '\n\n' + blocExtraits;
+    }
 
     let lu = lireReponse(rep, scene, defauts);
     if (!scene && (lu.action || lu.erreur)) lu = { texte: lu.texte };   // pas d'espace : pas d'action

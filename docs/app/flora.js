@@ -31,8 +31,8 @@
 // les commandes selon l'usage (plan après les épreuves, lot 2).
 
 import { emettre, ecouter, CLES, MODELE_PAR_DEFAUT } from './flora-contrat.js';
-import { initMenu } from './flora-menu.js?v=20261203-0145';
-import { rendre } from './texte-riche.js?v=20261203-0145';
+import { initMenu } from './flora-menu.js?v=20261203-0155';
+import { rendre } from './texte-riche.js?v=20261203-0155';
 
 const CLE_POS = 'florilege-flora-pos';
 const CLE_TOUCHES = 'florilege-flora-touches';
@@ -233,16 +233,18 @@ function peindreAvecBlocs(li, texte) {
   });
 }
 
-// Les extraits : un passage sélectionné, donné à Flora (« → Flora »), gardé dans
-// son contexte jusqu'à ce qu'on le retire (✕).
+// Les extraits : un passage sélectionné, donné à Flora (« → Flora »). Il part avec
+// la question suivante, comme un texte collé ; avant, ✕ le retire.
 const lireExtraits = () => { const l = lire(CLES.extraits, []); return Array.isArray(l) ? l : []; };
 function peindreExtrait(li, m) {
   const t = document.createElement('div'); t.className = 'flora-extrait-texte'; t.textContent = m.texte;
   const x = document.createElement('button'); x.type = 'button'; x.className = 'flora-extrait-retirer'; x.textContent = '✕';
   x.setAttribute('aria-label', 'Retirer l\'extrait');
-  const retire = !lireExtraits().some(e => e.id === m.id);
+  // parti avec une question (Flora l'a lu) : plus pâle ; retiré avant d'être envoyé : barré
+  const retire = !m.parti && !lireExtraits().some(e => e.id === m.id);
   li.classList.toggle('retire', retire);
-  x.hidden = retire;
+  li.classList.toggle('parti', !!m.parti);
+  x.hidden = retire || !!m.parti;
   x.addEventListener('click', e => {
     e.stopPropagation();
     ecrire(CLES.extraits, lireExtraits().filter(e2 => e2.id !== m.id));
@@ -465,6 +467,16 @@ function initSaisie() {
     if (!p || !p.id || messages.some(x => x.de === 'proposition' && x.id === p.id)) return;
     ajouter({ id: p.id, de: 'proposition', texte: p.resume || p.action || 'Une proposition', etat: 'attente' });
     nouveauDeFlora(p.resume || 'Une proposition');
+  });
+  ecouter('flora:extraits-partis', ({ ids = [] } = {}) => {
+    let change = false;
+    for (const m of messages) if (m.de === 'extrait' && ids.includes(m.id) && !m.parti) { m.parti = true; change = true; }
+    if (!change) return;
+    ecrire(CLE_FIL, messages);
+    for (const li of fil.querySelectorAll('li.extrait')) {
+      const m = messages.find(x => x.id === li.dataset.id);
+      if (m?.parti) { li.replaceChildren(); peindreExtrait(li, m); }
+    }
   });
   ecouter('flora:fait', ({ id, ok, message }) => {
     changerProposition(id, { etat: ok ? 'faite' : 'ratee', suite: message || '' });
