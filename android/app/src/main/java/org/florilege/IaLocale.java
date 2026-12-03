@@ -147,8 +147,14 @@ final class IaLocale {
         enChargement = true;
         long debut = System.currentTimeMillis();
         String cache = c.getCacheDir().getPath();
-        Exception derniere = null;
-        for (String nom : new String[]{"GPU", "CPU"}) {
+        Throwable derniere = null;
+        // un plantage du pilote graphique tue l'application sans exception : on note l'essai du GPU
+        // avant, on l'efface après ; s'il reste noté au lancement suivant, on passe au CPU
+        android.content.SharedPreferences p = c.getSharedPreferences("florilege", Context.MODE_PRIVATE);
+        boolean gpuPlante = p.getBoolean("ia-gpu-essai", false) || p.getBoolean("ia-gpu-refuse", false);
+        if (p.getBoolean("ia-gpu-essai", false)) p.edit().putBoolean("ia-gpu-refuse", true).remove("ia-gpu-essai").apply();
+        for (String nom : gpuPlante ? new String[]{"CPU"} : new String[]{"GPU", "CPU"}) {
+            if (nom.equals("GPU")) p.edit().putBoolean("ia-gpu-essai", true).commit();
             try {
                 Object b = k("Backend$" + nom).getConstructor().newInstance();
                 Object config = k("EngineConfig").getConstructor(String.class, k("Backend"), k("Backend"), k("Backend"),
@@ -159,9 +165,11 @@ final class IaLocale {
                 backendNom = nom;
                 charge = true;
                 erreur = "";
+                if (nom.equals("GPU")) p.edit().remove("ia-gpu-essai").commit();
                 break;
-            } catch (Exception ex) {
-                derniere = ex instanceof java.lang.reflect.InvocationTargetException && ex.getCause() instanceof Exception ? (Exception) ex.getCause() : ex;
+            } catch (Throwable ex) {
+                if (nom.equals("GPU")) p.edit().remove("ia-gpu-essai").commit();
+                derniere = ex instanceof java.lang.reflect.InvocationTargetException && ex.getCause() != null ? ex.getCause() : ex;
             }
         }
         enChargement = false;
@@ -282,7 +290,10 @@ final class IaLocale {
                 });
                 conv.getClass().getMethod("sendMessageAsync", String.class, kRappel).invoke(conv, derniere, rappel);
                 // le fil de l'IA attend la fin : une seule demande à la fois
-                synchronized (fin) { while (!fini[0]) fin.wait(); }
+                // (dix minutes au plus : une annulation sans réponse ne bloque pas les suivantes)
+                long limite = System.currentTimeMillis() + 10 * 60000;
+                synchronized (fin) { while (!fini[0] && System.currentTimeMillis() < limite) fin.wait(1000); }
+                if (!fini[0]) r.rendre(id, "erreur", "trop long, abandonné");
             } catch (Throwable e) {
                 Throwable c0 = e instanceof java.lang.reflect.InvocationTargetException && e.getCause() != null ? e.getCause() : e;
                 r.rendre(id, "erreur", c0.getMessage() == null ? c0.toString() : c0.getMessage());
