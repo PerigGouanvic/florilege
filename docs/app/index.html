@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Florilège</title>
-<link rel="stylesheet" href="flora.css?v=20261202-2250">
+<link rel="stylesheet" href="flora.css?v=20261202-2310">
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: #0d0f14; color: #e8e6df;
     font-family: system-ui, sans-serif; -webkit-user-select: none; user-select: none; }
@@ -140,8 +140,8 @@
   </section>
   <section>
     <h3>Ouvrir</h3>
-    <a id="export" class="bouton" href="export.html">Mon export TikTok</a>
-    <button id="photos">Mes photos</button>
+    <a id="export" class="bouton" href="export.html">Export TikTok</a>
+    <button id="photos">Photos</button>
     <a id="versos-tiktok" class="bouton" href="export.html?quoi=versos">Versos TikTok</a>
     <select id="jeu" aria-label="Démonstrations">
       <option value="" disabled>Démonstrations</option>
@@ -168,7 +168,7 @@
     <button id="recharger">Recharger</button>
     <button id="sauvegarde">Sauvegarde</button>
     <button id="parcours">Parcours</button>
-    <button id="hasard">Z au hasard</button>
+    <button id="hasard">Hasard</button>
     <button id="detail">Mesures</button>
     <!-- la clé de Flora (OpenRouter) et son modèle : gardés dans le téléphone, la clé jamais réaffichée -->
     <div class="flora-cle">
@@ -201,6 +201,6 @@
     d.textContent = 'Erreur : ' + (e.reason && e.reason.message || e.reason);
   });
 </script>
-<script type="module" src="florilege.js?v=20261202-2250"></script>
+<script type="module" src="florilege.js?v=20261202-2310"></script>
 </body>
 </html>

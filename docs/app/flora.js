@@ -31,6 +31,7 @@
 // les commandes selon l'usage (plan après les épreuves, lot 2).
 
 import { emettre, ecouter, CLES, MODELE_PAR_DEFAUT } from './flora-contrat.js';
+import { initMenu } from './flora-menu.js?v=20261202-2310';
 
 const CLE_POS = 'florilege-flora-pos';
 const CLE_TOUCHES = 'florilege-flora-touches';
@@ -68,7 +69,8 @@ function placer(x, y) {
 }
 
 const ouverte = () => bulle.classList.contains('visible');
-const commandesOuvertes = () => !!bulle.querySelector('.flora-bulle-commandes')?.open;
+// seulement « tout » demande de la place ; la rangée des plus utilisées tient dans la bulle
+const commandesOuvertes = () => { const d = bulle.querySelector('.flora-bulle-commandes'); return !!d?.open && !d.classList.contains('frequents'); };
 
 // La bulle s'ouvre vers le centre, au-dessus ou en dessous de la tête,
 // à la hauteur retenue, bornée par la place disponible.
@@ -738,6 +740,7 @@ export function initFlora({ appuiLong = () => {}, pied = '', seule: s = false } 
   brancherCle();
 
   brancherPoignee();
+  initMenu(bulle.querySelector('.flora-bulle-commandes'), touches);
   bulle.querySelector('.flora-bulle-commandes').addEventListener('toggle', () => { if (ouverte()) { placerBulle(); descendre(); } });
 
   // toucher la carte referme la bulle
