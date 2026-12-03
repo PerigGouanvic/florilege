@@ -1,0 +1,284 @@
+// node outils/tests/test_flora_cerveau.mjs
+// Le cerveau de Flora avec une fausse IA (fetch simulé) et une fausse scène :
+// aucune vraie clé, aucune requête réseau. Réponses bonnes, mal formées, action
+// inconnue, identifiant inexistant, erreur du réseau : le harnais doit tenir.
+import assert from 'node:assert/strict';
+import { emettre, ecouter, enregistrerScene, CLES, MODELE_PAR_DEFAUT } from '../../docs/app/flora-contrat.js';
+import { extraire, lireJson, enTemps, verifier } from '../../docs/app/flora-cerveau-actions.js';
+import { priseOpenRouter, ADRESSE_OPENROUTER } from '../../docs/app/flora-cerveau-prise.js';
+import { demarrerCerveau } from '../../docs/app/flora-cerveau.js';
+
+// ── un faux téléphone, une fausse scène, une fausse IA ──
+const stockage = () => { const m = new Map(); return { getItem: k => m.has(k) ? m.get(k) : null, setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k), m }; };
+const SPICAE = {
+  s1: { id: 's1', type: 'photo', t: Date.UTC(2023, 4, 2), titre: 'Pique-nique au parc', verso: 'Un après-midi de soleil, des fraises.' },
+  s2: { id: 's2', type: 'ecrit', t: Date.UTC(2024, 0, 9), titre: 'Idée de jardin', verso: 'Planter des courges.', texte: 'Planter des courges le long du mur.' },
+};
+const scene = {
+  regard: () => ({ debut: Date.UTC(2023, 0, 1), fin: Date.UTC(2024, 11, 31), visibles: Object.values(SPICAE), posee: null }),
+  spica: id => SPICAE[id] || null,
+  chercher: () => [],
+  executer: async () => ({ ok: true }),
+};
+function fausseIA(reponses) {
+  const appels = [];
+  const f = async (url, init) => {
+    appels.push({ url, corps: JSON.parse(init.body), entetes: init.headers });
+    const r = reponses.shift();
+    if (r instanceof Error) throw r;
+    if (typeof r === 'object') return { ok: false, status: r.statut, json: async () => ({ error: { message: 'non' } }) };
+    return { ok: true, status: 200, json: async () => ({ choices: [{ message: { content: r } }] }) };
+  };
+  return { f, appels };
+}
+function journal() {
+  const ev = [];
+  const arrets = ['flora:etat', 'flora:message', 'flora:proposition', 'flora:executer'].map(t => ecouter(t, d => ev.push({ t, ...d })));
+  return { ev, de: t => ev.filter(e => e.t === t), arreter: () => arrets.forEach(f => f()) };
+}
+const pause = (ms = 0) => new Promise(r => setTimeout(r, ms));
+
+// ── la lecture des actions, seule ──
+{
+  const { texte, brut } = extraire('Je te propose ceci.\n```\nACTION poserFleur {"texte": "a"}\n```');
+  assert.equal(texte, 'Je te propose ceci.');
+  assert.deepEqual(brut, { nom: 'poserFleur', args: '{"texte": "a"}' });
+  assert.equal(extraire('Rien à faire.').brut, null);
+  // json sur plusieurs lignes
+  assert.deepEqual(lireJson(extraire('ACTION voler {\n "id": "s1"\n}').brut.args), { id: 's1' });
+  // réparations évidentes
+  assert.deepEqual(lireJson("{'id': 's1',}"), { id: 's1' });
+  assert.deepEqual(lireJson('{id: "s1"}'), { id: 's1' });
+  assert.deepEqual(lireJson('{“texte”: “x”}'), { texte: 'x' });
+  assert.equal(lireJson('pas du json'), null);
+  assert.equal(new Date(enTemps('1987')).getFullYear(), 1987);
+  assert.equal(new Date(enTemps(1987)).getFullYear(), 1987);
+  assert.equal(new Date(enTemps('1987-06')).getMonth(), 5);
+  assert.equal(enTemps(1700000000), 1700000000000);
+  assert.equal(enTemps('bientôt'), null);
+  // vérification
+  assert.equal(verifier('VOLER', { id: 's1' }, scene).action, 'voler');
+  assert.match(verifier('voler', { id: 'zz' }, scene).erreur, /n'existe pas/);
+  assert.match(verifier('danser', {}, scene).erreur, /inconnue/);
+  assert.deepEqual(verifier('montrer', { ids: ['s1', 'zz'] }, scene).args, { ids: ['s1'] });
+  assert.deepEqual(verifier('rassembler', { id: 's2' }, scene).args, { ids: ['s2'] });
+  const c = verifier('cadrer', { debut: '2024', fin: '2023' }, scene);
+  assert.ok(c.args.debut < c.args.fin);
+  const f = verifier('poserFleur', { texte: 'x', pres: 'zz' }, scene, { pres: 's1' });
+  assert.equal(f.args.pres, 's1');
+  assert.match(verifier('poserFleur', {}, scene).erreur, /texte/);
+  assert.equal(verifier('chercher', { mots: ['a', 'b'] }, scene).args.mots, 'a b');
+}
+
+// ── la prise : OpenRouter, fournisseurs qui ne gardent rien ──
+{
+  const { f, appels } = fausseIA(['Bonjour.', { statut: 401 }, new Error('réseau')]);
+  const p = priseOpenRouter({ cle: 'sk-or-v1-essai', modele: 'un/modele', fetch: f });
+  assert.equal(await p.envoyer([{ role: 'user', content: 'x' }]), 'Bonjour.');
+  assert.equal(appels[0].url, ADRESSE_OPENROUTER);
+  assert.deepEqual(appels[0].corps.provider, { data_collection: 'deny', zdr: true });
+  assert.equal(appels[0].corps.model, 'un/modele');
+  assert.equal(appels[0].entetes.Authorization, 'Bearer sk-or-v1-essai');
+  await assert.rejects(p.envoyer([]), /clé/);
+  await assert.rejects(p.envoyer([]), /réseau/);
+}
+
+// ── sans clé : rien ──
+{
+  const st = stockage();
+  const { f, appels } = fausseIA([]);
+  const j = journal();
+  const c = demarrerCerveau({ stockage: st, fetch: f });
+  emettre('flora:dire', { texte: 'Bonjour' });
+  await c.attendre(); await pause();
+  assert.equal(appels.length, 0);
+  assert.equal(j.ev.length, 0, 'sans clé, aucun événement : la bulle garde sa note');
+  // la clé dite à Flora est gardée, et ne part pas à l'IA
+  emettre('flora:dire', { texte: 'sk-or-v1-0123456789abcdef' });
+  assert.equal(st.getItem(CLES.cleIA), 'sk-or-v1-0123456789abcdef');
+  assert.match(j.de('flora:message')[0].texte, /Clé gardée/);
+  assert.equal(c.memoire().tours.length, 0);
+  emettre('flora:dire', { texte: 'modèle : autre/modele-7b' });
+  assert.equal(st.getItem(CLES.modele), 'autre/modele-7b');
+  c.arreter(); j.arreter();
+}
+
+// ── la bulle seule (sans scène) : conversation, aucune action ──
+{
+  const st = stockage(); st.setItem(CLES.cleIA, '"sk-or-v1-essai"');   // gardée en JSON : lue quand même
+  const { f, appels } = fausseIA(['Bonjour, je t\'écoute.\nACTION voler {"id": "s1"}']);
+  const j = journal();
+  const c = demarrerCerveau({ stockage: st, fetch: f });
+  emettre('flora:dire', { texte: 'Salut' });
+  await c.attendre();
+  assert.equal(appels.length, 1);
+  assert.equal(appels[0].corps.model, MODELE_PAR_DEFAUT);
+  assert.equal(appels[0].entetes.Authorization, 'Bearer sk-or-v1-essai');
+  assert.match(appels[0].corps.messages[0].content, /n'écris aucune ligne ACTION/);
+  assert.deepEqual(j.de('flora:message').map(m => m.texte), ['Bonjour, je t\'écoute.']);
+  assert.equal(j.de('flora:proposition').length, 0);
+  assert.deepEqual(j.de('flora:etat').map(e => e.etat), ['repos', 'ecoute', 'reflechit', 'repos']);
+  c.arreter(); j.arreter();
+}
+
+enregistrerScene(scene);
+
+// ── une bonne réponse : proposition, accord, exécution, fait ──
+{
+  const st = stockage(); st.setItem(CLES.cleIA, 'sk-or-v1-essai');
+  const { f, appels } = fausseIA(['Je peux garder ça.\nACTION poserFleur {"texte": "Courges le long du mur."}', 'D\'accord.']);
+  const j = journal();
+  const c = demarrerCerveau({ stockage: st, fetch: f });
+  emettre('flora:dire', { texte: 'Je veux des courges' });
+  await c.attendre();
+  // le contexte : ce que la personne regarde, borné
+  const ctx = appels[0].corps.messages.find(m => m.content.startsWith('Contexte'));
+  assert.match(ctx.content, /s1 \| photo/); assert.match(ctx.content, /Maintenant/);
+  assert.match(appels[0].corps.messages[0].content, /ACTION nom/);
+  const [p] = j.de('flora:proposition');
+  assert.equal(p.action, 'poserFleur'); assert.match(p.resume, /Poser une fleur/);
+  assert.equal(c.etat(), 'propose');
+  assert.equal(j.de('flora:executer').length, 0, 'rien ne s\'exécute avant l\'accord');
+  // la personne accepte en corrigeant
+  emettre('flora:reponse', { id: p.id, choix: 'accepte', correction: 'Des courges, le long du mur sud.' });
+  const [x] = j.de('flora:executer');
+  assert.equal(x.id, p.id); assert.equal(x.args.texte, 'Des courges, le long du mur sud.');
+  assert.equal(c.etat(), 'agit');
+  emettre('flora:fait', { id: p.id, ok: true });
+  assert.equal(c.etat(), 'repos');
+  // au tour suivant, l'IA sait que c'est fait
+  emettre('flora:dire', { texte: 'Merci' });
+  await c.attendre();
+  assert.ok(appels[1].corps.messages.some(m => /\(Florilège\) Fait : Poser une fleur/.test(m.content)));
+  // la mémoire est dans le téléphone
+  assert.ok(JSON.parse(st.getItem(CLES.conversation)).tours.length >= 4);
+  c.arreter(); j.arreter();
+}
+
+// ── refus ──
+{
+  const st = stockage(); st.setItem(CLES.cleIA, 'sk-or-v1-essai');
+  const { f } = fausseIA(['ACTION voler {"id": "s1"}']);
+  const j = journal();
+  const c = demarrerCerveau({ stockage: st, fetch: f });
+  emettre('flora:dire', { texte: 'Le parc ?' });
+  await c.attendre();
+  const [p] = j.de('flora:proposition');
+  assert.equal(j.de('flora:message').length, 0, 'pas de message vide');
+  emettre('flora:reponse', { id: p.id, choix: 'refuse' });
+  assert.equal(j.de('flora:executer').length, 0);
+  assert.match(c.memoire().tours.at(-1).content, /refusé/);
+  assert.equal(c.etat(), 'repos');
+  c.arreter(); j.arreter();
+}
+
+// ── action inconnue, puis bonne : redemandée une fois, en disant l'erreur ──
+{
+  const st = stockage(); st.setItem(CLES.cleIA, 'sk-or-v1-essai');
+  const { f, appels } = fausseIA(['Voilà.\nACTION danser {}', 'Voilà.\nACTION Voler {id: "s2"}']);
+  const j = journal();
+  const c = demarrerCerveau({ stockage: st, fetch: f });
+  emettre('flora:dire', { texte: 'Montre le jardin' });
+  await c.attendre();
+  assert.equal(appels.length, 2);
+  assert.match(appels[1].corps.messages.at(-1).content, /inconnue « danser »/);
+  const [p] = j.de('flora:proposition');
+  assert.deepEqual([p.action, p.args.id], ['voler', 's2']);
+  c.arreter(); j.arreter();
+}
+
+// ── identifiant inexistant deux fois : l'action est abandonnée, le texte reste ──
+{
+  const st = stockage(); st.setItem(CLES.cleIA, 'sk-or-v1-essai');
+  const { f, appels } = fausseIA(['Allons-y.\nACTION voler {"id": "s9"}', 'Allons-y.\nACTION voler {"id": "s8"}']);
+  const j = journal();
+  const c = demarrerCerveau({ stockage: st, fetch: f });
+  emettre('flora:dire', { texte: 'Vole' });
+  await c.attendre();
+  assert.equal(appels.length, 2);
+  assert.equal(j.de('flora:proposition').length, 0);
+  assert.deepEqual(j.de('flora:message').map(m => m.texte), ['Allons-y.']);
+  assert.equal(c.etat(), 'repos');
+  c.arreter(); j.arreter();
+}
+
+// ── json illisible, puis erreur du réseau à la relance : texte gardé ──
+{
+  const st = stockage(); st.setItem(CLES.cleIA, 'sk-or-v1-essai');
+  const { f } = fausseIA(['Hmm.\nACTION poserFleur texte=oui', new Error('coupé')]);
+  const j = journal();
+  const c = demarrerCerveau({ stockage: st, fetch: f });
+  emettre('flora:dire', { texte: 'Pose' });
+  await c.attendre();
+  assert.deepEqual(j.de('flora:message').map(m => m.texte), ['Hmm.']);
+  assert.equal(j.de('flora:proposition').length, 0);
+  c.arreter(); j.arreter();
+}
+
+// ── erreur de l'IA : état erreur, message clair ──
+{
+  const st = stockage(); st.setItem(CLES.cleIA, 'sk-or-v1-essai');
+  const { f } = fausseIA([{ statut: 404 }]);
+  const j = journal();
+  const c = demarrerCerveau({ stockage: st, fetch: f });
+  emettre('flora:dire', { texte: 'Allô' });
+  await c.attendre();
+  assert.equal(c.etat(), 'erreur');
+  assert.match(j.de('flora:message')[0].texte, /ne garantit de ne rien garder/);
+  c.arreter(); j.arreter();
+}
+
+// ── le butinage : posée sur une spica, puis sur un lieu ; souvenir raconté ──
+{
+  const st = stockage(); st.setItem(CLES.cleIA, 'sk-or-v1-essai');
+  const { f, appels } = fausseIA([
+    'J\'en retiens les courges.\nACTION poserFleur {"texte": "Des courges le long du mur."}',
+    'Je me souviens de ce lac.\nACTION poserFleur {"texte": "Je me souviens du lac, l\'été de mes dix ans.", "t": "1982"}',
+  ]);
+  const j = journal();
+  const c = demarrerCerveau({ stockage: st, fetch: f });
+  emettre('flora:posee', { cible: { type: 'spica', id: 's2' } });
+  await c.attendre();
+  assert.match(appels[0].corps.messages.at(-1).content, /Planter des courges le long du mur/);
+  let [p] = j.de('flora:proposition');
+  assert.equal(p.args.pres, 's2', 'la fleur se pose juste au-dessus de la spica');
+  emettre('flora:posee', { cible: { type: 'lieu', t: Date.UTC(2020, 5, 1), x: 0 } });
+  assert.match(j.de('flora:message').at(-1).texte, /Qu'est-ce qu'on y fait naître/);
+  emettre('flora:levee', {});
+  emettre('flora:dire', { texte: 'Je me rappelle le lac quand j\'avais dix ans, en 1982' });
+  await c.attendre();
+  p = j.de('flora:proposition')[1];
+  assert.equal(new Date(p.args.t).getFullYear(), 1982);
+  assert.equal(p.args.pres, undefined);
+  c.arreter(); j.arreter();
+}
+
+// ── action sans réponse de l'espace : abandonnée après le délai ──
+{
+  const st = stockage(); st.setItem(CLES.cleIA, 'sk-or-v1-essai');
+  const { f } = fausseIA(['ACTION disperser {}']);
+  const c = demarrerCerveau({ stockage: st, fetch: f, delaiFait: 20 });
+  const j = journal();
+  emettre('flora:dire', { texte: 'Range' });
+  await c.attendre();
+  emettre('flora:reponse', { id: j.de('flora:proposition')[0].id, choix: 'accepte' });
+  assert.equal(c.etat(), 'agit');
+  await pause(40);
+  assert.equal(c.etat(), 'repos');
+  c.arreter(); j.arreter();
+}
+
+// ── la mémoire bornée : le début résumé ──
+{
+  const st = stockage(); st.setItem(CLES.cleIA, 'sk-or-v1-essai');
+  const { f } = fausseIA(Array.from({ length: 20 }, (_, i) => `Réponse ${i}`));
+  const c = demarrerCerveau({ stockage: st, fetch: f });
+  for (let i = 0; i < 20; i++) emettre('flora:dire', { texte: `Message ${i}` });
+  await c.attendre();
+  const m = c.memoire();
+  assert.equal(m.tours.length, 24);
+  assert.match(m.resume, /Personne : Message 0/);
+  c.arreter();
+}
+
+console.log('flora-cerveau : tout passe');
