@@ -26,6 +26,7 @@ import './flora-cerveau.js?v=20261203-0400';   // le cerveau de Flora (sans clé
 import * as sauvegarde from './sauvegarde.js?v=20261203-0400';
 import { rendre, brut, reglerImages } from './texte-riche.js?v=20261203-0400';
 import * as images from './images.js?v=20261203-0400';
+import * as conversations from './conversations.js?v=20261203-0500';
 reglerImages(images.adresseLisible);   // dans l'application, les images des fleurs sont gardées
 import { plier as plierPoint, deplier, ajouter, ecart, angleDeLEcart, part, ouverture, ANGLE_MAX } from './plis.js?v=6';
 
@@ -266,6 +267,51 @@ function repeindreSpica(sp) {
   for (const nt of nettes) if (nt.i === s.i) { nt.i = -1; nt.maille.visible = false; }
 }
 
+// Une conversation importée (une IA, une recherche) : une carte de papier
+// vert d'eau, la source en petit, le titre, la question dessous.
+function infosConv(s) {
+  return { h: hacher(s.lien), h2: hacher(s.lien + '#'), theme: { nom: 'conversation' }, legende: s.titre, moyenne: [0.86, 0.91, 0.9] };
+}
+function dessinerConv(ctx, w, h, s, { date = '', papier = false } = {}) {
+  ctx.fillStyle = '#dfe9e6'; ctx.fillRect(0, 0, w, h);
+  ctx.fillStyle = '#5f8f86'; ctx.fillRect(0, 0, w, Math.max(1, h * 0.018));   // le liseré de la source
+  const marge = w * 0.08;
+  if (w < 60) {   // de loin : un titre épais, quelques traits
+    ctx.fillStyle = 'rgba(30,52,48,0.7)';
+    ctx.fillRect(marge, h * 0.1, (w - 2 * marge) * 0.8, Math.max(1, h * 0.04));
+    ctx.fillStyle = 'rgba(30,52,48,0.35)';
+    for (let k = 0; k < 4; k++) ctx.fillRect(marge, h * (0.24 + k * 0.09), (w - 2 * marge) * (k === 3 ? 0.5 : 1), Math.max(1, h * 0.022));
+    return;
+  }
+  ctx.textBaseline = 'top';
+  ctx.fillStyle = 'rgba(47,95,86,0.85)';
+  ctx.font = `600 ${Math.round(w * 0.045)}px system-ui, sans-serif`;
+  ctx.textAlign = 'right';   // à droite : le coin gauche de la page porte le bouton ↩
+  ctx.fillText((s.n > 2 ? `${Math.round(s.n / 2)} échanges · ` : '') + conversations.nomSource(s.source) + ' ◈', w - marge, marge * 0.7);
+  ctx.textAlign = 'start';
+  if (date) { ctx.fillStyle = 'rgba(30,52,48,0.55)'; ctx.font = `400 ${Math.round(w * (papier ? 0.035 : 0.045))}px system-ui, sans-serif`; ctx.fillText(date, marge, h * (papier ? 0.945 : 0.93)); }
+  if (papier) { ctx.textBaseline = 'alphabetic'; return; }   // la page vivante écrit le texte elle-même
+  const bas = h * (date ? 0.9 : 0.95);
+  let y = marge * 0.7 + w * 0.09;
+  const ecrire = (texte, police, fs, couleur, maxLignes) => {
+    ctx.font = `${police} ${fs}px ${police.startsWith('600') ? 'Georgia, serif' : 'system-ui, sans-serif'}`;
+    ctx.fillStyle = couleur;
+    let l = '', n = 0;
+    const mots = texte.split(/\s+/);
+    for (let k = 0; k < mots.length; k++) {
+      const essai = l ? l + ' ' + mots[k] : mots[k];
+      if (ctx.measureText(essai).width > w - 2 * marge && l) {
+        if (n + 1 >= maxLignes || y + fs * 2.3 > bas) { ctx.fillText(l + ' …', marge, y); y += fs * 1.3; return; }
+        ctx.fillText(l, marge, y); y += fs * 1.3; n++; l = mots[k];
+      } else l = essai;
+    }
+    if (l && y + fs < bas) { ctx.fillText(l, marge, y); y += fs * 1.3; }
+  };
+  ecrire(s.titre, '600', w * 0.075, '#1e3430', 6);
+  if (s.question) { y += w * 0.03; ecrire(s.question, '400', w * 0.055, 'rgba(30,52,48,0.75)', 12); }
+  ctx.textBaseline = 'alphabetic';
+}
+
 function infosPhoto(s) {
   return { h: hacher(s.lien), h2: hacher(s.lien + '#'), theme: { nom: 'photo' }, legende: s.nom, moyenne: [0.3, 0.31, 0.34] };
 }
@@ -313,9 +359,9 @@ function installer(spicae) {
   if (saisie >= 0) relacher();
   hasard = false; { const b = document.getElementById('hasard'); b.classList.remove('actif'); b.textContent = 'Z au hasard'; }
   modeTemps = 'droit'; plisse = false; boutons.plisser.classList.remove('actif'); boutons.plisser.textContent = 'Temps droit';
-  posees = spicae.filter(s => !s.ecrit && !s.videoPartagee && !s.imageRecue);
-  spicae = posees.concat(lireEcrits());
-  S = spicae.map(s => ({ ...s, inf: s.ecrit ? infosEcrit(s) : s.photo ? infosPhoto(s) : s.tiktok ? infosTikTok(s) : infos(s.lien) }));
+  posees = spicae.filter(s => !s.ecrit && !s.videoPartagee && !s.imageRecue && !s.conv);
+  spicae = posees.concat(lireEcrits(), conversations.spicae());
+  S = spicae.map(s => ({ ...s, inf: s.conv ? infosConv(s) : s.ecrit ? infosEcrit(s) : s.photo ? infosPhoto(s) : s.tiktok ? infosTikTok(s) : infos(s.lien) }));
   N = S.length;
   S.forEach((s, i) => { s.i = i; });
   const gardes = lireProfondeurs();
@@ -405,6 +451,8 @@ function poser() {
     ? MILIEU + Math.round((i - (THEMES.length - 1) / 2) * 5)
     : lo + Math.round(i / Math.max(1, THEMES.length - 1) * (K - 1)));
   const indiceTheme = new Map(THEMES.map((th, i) => [th.nom, i]));
+  // les conversations importées : leur propre couloir, à gauche des thèmes
+  const centreConv = K >= COULOIRS ? MILIEU - Math.round((THEMES.length + 1) / 2 * 5) - 6 : lo;
   const parTemps = S.map((_, i) => i).sort((a, b) => S[a].t - S[b].t);
   const bas = new Float64Array(COULOIRS).fill(Infinity);   // bas de la dernière spica posée dans chaque couloir
   let xMin = Infinity, xMax = -Infinity;
@@ -413,7 +461,7 @@ function poser() {
     const s = S[i];
     s.y = yDe(s.t);
     const th = indiceTheme.get(s.inf.theme.nom);              // les photos n'ont pas de thème : au milieu
-    const centre = th === undefined ? MILIEU : centres[th];
+    const centre = s.conv ? centreConv : th === undefined ? MILIEU : centres[th];
     let choisi = -1, meilleur = -Infinity, pris = 0;
     for (let c = lo; c <= hi; c++) if (s.y + ESPACE / 2 > bas[c]) pris++;
     occupation[i] = pris;
@@ -606,6 +654,7 @@ function peindreTuile(pl, i, maintenant) {
   if (pl.libres.length === 0) return false;
   const c = pl.libres.pop();
   if (s.photo || s.capturee) peindrePhoto(pl.ctx, pl.tl, pl.th, s, v);
+  else if (s.conv) dessinerConv(pl.ctx, pl.tl, pl.th, s);
   else if (s.ecrit) dessinerEcrit(pl.ctx, pl.tl, pl.th, s);
   else if (enAttente(s)) dessinerAttente(pl.ctx, pl.tl, pl.th, s, { texte: false });
   else dessiner(pl.ctx, 0, 0, pl.tl, pl.th, s.inf, { texte: false, fundus: s.fundus });
@@ -921,7 +970,8 @@ function peindreNette(n, i, largeur, garderAlpha = false) {
     };
     if (!photos.moyenneSiPrete(s)) photos.demanderMoyenne(s).then(repeindre);
     if (largeur >= 512 && !photos.grandeSiPrete(s, w)) photos.demanderGrande(s, w, h).then(repeindre);
-  } else if (s.ecrit) dessinerEcrit(ctx, w, h, s, { date: dateFr.format(s.t) });
+  } else if (s.conv) dessinerConv(ctx, w, h, s, { date: dateFr.format(s.t) });
+  else if (s.ecrit) dessinerEcrit(ctx, w, h, s, { date: dateFr.format(s.t) });
   else if (enAttente(s)) dessinerAttente(ctx, w, h, s, { date: dateFr.format(s.t) });
   else dessiner(ctx, 0, 0, w, h, s.inf, { fundus: s.fundus, date: dateFr.format(s.t) });
   n.tex.needsUpdate = true;
@@ -949,13 +999,19 @@ function remplirPage(i) {
   elPage.querySelector('.date').textContent = dateFr.format(s.t);
   elPage.classList.toggle('photo', !!s.photo);
   elPage.classList.toggle('fundus', !!s.fundus);
-  elPage.classList.toggle('ecrit', !!s.ecrit);
-  if (s.photo || (s.ecrit && !s.adresse)) elPage.querySelector('.lien').remove();
+  elPage.classList.toggle('ecrit', !!s.ecrit || !!s.conv);   // une conversation se lit comme un texte
+  elPage.classList.toggle('conv', !!s.conv);
+  if (s.conv) {   // le titre, la question ; l'original s'ouvre par son adresse
+    rendre(elPage.querySelector('.legende'), `**${s.titre.replace(/[*_\[\]]/g, '\\$&')}**` + (s.question ? '\n\n' + s.question.replace(/[*_\[\]]/g, '\\$&') : ''));
+    const a = elPage.querySelector('.lien');
+    if (s.adresse) { a.href = s.adresse; a.textContent = 'ouvrir la conversation'; } else a.remove();
+  }
+  else if (s.photo || (s.ecrit && !s.adresse)) elPage.querySelector('.lien').remove();
   else if (s.ecrit) { const a = elPage.querySelector('.lien'); a.href = s.adresse; a.textContent = 'ouvrir le lien'; }
   if (s.ecrit) {   // un texte : vivant, lisible de près, sélectionnable, qu'on fait défiler
     rendre(elPage.querySelector('.legende'), s.texte);   // Markdown : gras, listes, liens, images
   }
-  else { const a = elPage.querySelector('.lien'); if (a) a.href = s.lien; }   // une photo n'a pas de lien
+  else if (!s.conv) { const a = elPage.querySelector('.lien'); if (a) a.href = s.lien; }   // une photo n'a pas de lien
   // le verso : un bouton dans le coin fait passer la vue de l'autre côté
   elPage.classList.toggle('retourne', deDos());
   const b = document.createElement('button');
@@ -1029,6 +1085,12 @@ function faitsDe(s) {
     f.push(['Gestes', s.gestes.map(g => GESTES[g].signe + ' ' + GESTES[g].nom).join(', ')]);
     if (s.reelle) f.push(['Image', s.capturee ? 'photographiée par l\'application' : 'en route']);
     f.push(['Lien', s.lien]);
+  } else if (s.conv) {
+    f.push([conversations.nomSource(s.source), quand]);
+    if (s.maj && s.maj - s.t > 60e3) f.push(['Mise à jour', dateFr.format(s.maj)]);
+    if (s.n) f.push(['Messages', String(s.n)]);
+    if (s.modele) f.push(['Modèle', s.modele]);
+    if (s.adresse) f.push(['Lien', s.adresse]);
   } else f.push(['Élément', quand]);
   if (s.fundus) f.push(['Arrivé', `après coup (fundus), le ${dateCourte.format(s.tPlantation || Date.now())}`]);
   if (s.prof) f.push(['Profondeur', s.prof.toFixed(1).replace('.', ',')]);
@@ -1045,6 +1107,7 @@ function construireVerso(s) {
     else dd.textContent = val;
     dl.append(dt, dd);
   }
+  if (s.conv && s.verso) { const r = document.createElement('p'); r.className = 'resume'; r.textContent = s.verso; v.append(r); }
   const mv = machineDe(s);
   if (mv) {
     if (mv.resume) { const r = document.createElement('p'); r.className = 'resume'; r.textContent = mv.resume; v.append(r); }
@@ -1088,7 +1151,7 @@ function changerCote(force = false) {
 // la nature et la date, puis ce qu'on en retient (s'il y a quelque chose),
 // sinon quelques faits. De loin, une carte qui porte un texte se reconnaît.
 function signeDe(s) {
-  return s.ecrit ? (s.partage ? '↪' : '✎') : s.photo ? '◻' : s.tiktok ? s.gestes.map(g => GESTES[g].signe).join('') : '•';
+  return s.conv ? '◈' : s.ecrit ? (s.partage ? '↪' : '✎') : s.photo ? '◻' : s.tiktok ? s.gestes.map(g => GESTES[g].signe).join('') : '•';
 }
 function dessinerVerso(ctx, w, h, s, { grand = false } = {}) {
   const note = versoDe(s.lien);
@@ -1097,7 +1160,7 @@ function dessinerVerso(ctx, w, h, s, { grand = false } = {}) {
 }
 function dessinerDos(ctx, w, h, s, note, grand) {
   const mv = machineDe(s);
-  const resume = !note && mv && (mv.resume || mv.description);
+  const resume = !note && (s.conv ? s.verso : mv && (mv.resume || mv.description));
   ctx.fillStyle = note ? '#262a36' : '#1c1f28'; ctx.fillRect(0, 0, w, h);
   ctx.strokeStyle = 'rgba(255,214,120,0.35)'; ctx.lineWidth = Math.max(1, w * 0.012);
   ctx.strokeRect(ctx.lineWidth / 2, ctx.lineWidth / 2, w - ctx.lineWidth, h - ctx.lineWidth);
@@ -1113,7 +1176,7 @@ function dessinerDos(ctx, w, h, s, note, grand) {
   ctx.font = `600 ${Math.round(w * 0.07)}px system-ui, sans-serif`;
   ctx.fillText(`${signeDe(s)}  ${(grand ? dateFr : dateCourte).format(s.t)}`, m, m);
   let y = m + w * 0.12;
-  const lignes = note ? [note] : resume ? [(mv.auteur ? '@' + mv.auteur + ' · ' : '') + resume]
+  const lignes = note ? [note] : resume ? [s.conv ? s.titre + ' · ' + resume : (mv.auteur ? '@' + mv.auteur + ' · ' : '') + resume]
     : faitsDe(s).slice(1).filter(([k]) => k !== 'Lien' && k !== 'Fichier').map(([k, v]) => `${k} : ${v}`);
   ctx.fillStyle = note ? '#efe9da' : resume ? 'rgba(220,228,240,0.88)' : 'rgba(232,230,223,0.7)';
   const fs = w * (note ? 0.075 : resume ? 0.062 : 0.055);
@@ -1146,10 +1209,10 @@ function placerPage(r) {   // r : rectangle à l'écran, en pixels CSS
   elPage.style.width = r.w + 'px'; elPage.style.height = r.h + 'px';
   elPage.style.transform = `translate(${r.x}px, ${r.y}px)`;
   const fs = r.w * 0.075;
-  elPage.querySelector('.legende').style.fontSize = (S[pageI].photo ? fs * 0.6 : S[pageI].ecrit ? fs * 0.62 : fs) + 'px';
+  elPage.querySelector('.legende').style.fontSize = (S[pageI].photo ? fs * 0.6 : S[pageI].ecrit || S[pageI].conv ? fs * 0.62 : fs) + 'px';
   elPage.querySelector('.date').style.fontSize = fs * 0.8 + 'px';
   const lien = elPage.querySelector('.lien');
-  if (lien) lien.style.fontSize = fs * (S[pageI].ecrit ? 0.42 : 0.7) + 'px';
+  if (lien) lien.style.fontSize = fs * (S[pageI].ecrit || S[pageI].conv ? 0.42 : 0.7) + 'px';
   // repeindre l'image quand sa taille a nettement changé
   const l = Math.min(1400, Math.round(r.w * DPR / 64) * 64 || 64);
   if (String(l) !== pageTaille) {
@@ -1163,7 +1226,8 @@ function placerPage(r) {   // r : rectangle à l'écran, en pixels CSS
       if (!g) photos.demanderGrande(s, w, h).then(img => {
         if (img && pageI === i && c.width === w) peindrePhoto(ctx, w, h, s, { img, orientation: img.tourner || 1 });
       });
-    } else if (s.ecrit) dessinerEcrit(c.getContext('2d'), c.width, c.height, s, { date: dateFr.format(s.t), papier: true });
+    } else if (s.conv) dessinerConv(c.getContext('2d'), c.width, c.height, s, { date: dateFr.format(s.t), papier: true });
+    else if (s.ecrit) dessinerEcrit(c.getContext('2d'), c.width, c.height, s, { date: dateFr.format(s.t), papier: true });
     else if (enAttente(s)) dessinerAttente(c.getContext('2d'), c.width, c.height, s);
     else dessiner(c.getContext('2d'), 0, 0, c.width, c.height, s.inf, { texte: false, bandeau: true, fundus: s.fundus });
     pageTaille = String(l);
@@ -2542,12 +2606,15 @@ function champsDe(s) {
   return [
     [versoDe(s.lien), 5, 'ton verso'],
     [s.ecrit || s.videoPartagee ? s.texte : '', 5, s.partage ? 'partagé' : 'écrit'],
+    [s.conv ? s.titre : '', 5, 'titre'],
+    [s.conv ? s.question : '', 4, 'question'],
+    [s.conv ? s.verso : '', 2, 'réponse'],
     [mv && mv.resume, 4, 'résumé'],
     [mv && mv.description, 3, 'description'],
     [mv && mv.auteur ? '@' + mv.auteur : s.auteur ? '@' + s.auteur : '', 3, 'auteur'],
     [s.photo ? (s.chemin || s.nom) : '', 2, 'fichier'],
     [mv && mv.texte, 1, 'transcription'],
-    [!s.photo && !s.ecrit && !s.reelle ? s.inf.legende : '', 1, 'légende'],
+    [!s.photo && !s.ecrit && !s.reelle && !s.conv ? s.inf.legende : '', 1, 'légende'],
   ].filter(c => c[0]);
 }
 let indexRecherche = null, indexPour = null;
@@ -2647,6 +2714,7 @@ sauvegarde.initSauvegarde();
 window.__essai = {
   occ: () => { const o = Array.from(occupation).sort((a, b) => a - b); return [0.5, 0.9, 0.95, 0.97, 0.99, 1].map(q => o[Math.min(o.length - 1, Math.floor(o.length * q))]); },
   partagees: () => S.filter(s => s.videoPartagee).map(s => ({ idv: s.idv, tiktok: !!s.tiktok, ecrit: !!s.ecrit, t: s.t })),
+  conversations: () => S.filter(s => s.conv).map(s => ({ i: s.i, uuid: s.uuid, t: s.t, x: s.x, y: s.y })),
   images: () => S.filter(s => s.imageRecue).map(s => ({ lien: s.lien, t: s.t, photo: !!s.photo, i: s.i })),
   imageFleurPeinte: texte => { const s = S.find(x => x.ecrit && x.texte === texte); return !!(s && images.imageFleur(images.premiereImage(s.texte))); },
   allerA: i => volerVers(cadrerSpica(i), 600), chercher: q => chercherMots(q).map(r => r.i), reglerProfondeur, profondeursAuHasard, garderProfondeurs, n: () => N,
@@ -2684,17 +2752,22 @@ addEventListener('resize', () => {
 placerCamera();
 for (const pl of planches) renderer.initTexture(pl.tex);
 requestAnimationFrame(boucle);
-const depart = params.get('export') === '1' || params.get('versos') === '1' || (captures.dansLAppli && params.get('jeu') === null)
+// les conversations rangées dans le téléphone : lues avant de poser la vie
+const convPret = conversations.charger().then(n => {
+  if (params.get('conversations') === '1') montrerMessage(n ? `${f0(n)} conversations rangées dans le téléphone` : 'Aucune conversation dans ce fichier', 3500);
+}).catch(() => { /* rien de rangé */ });
+const reouvrir = params.get('versos') === '1' || params.get('conversations') === '1';
+const depart = convPret.then(() => params.get('export') === '1' || reouvrir || (captures.dansLAppli && params.get('jeu') === null)
   ? reprendreExport().then(async f => {
       if (!f) {
-        if (params.get('versos') === '1') return charger();
+        if (reouvrir) return charger();
         if (params.get('export') === '1') throw new Error("aucun export gardé dans le téléphone (repasse par « Mon export TikTok »)");
         return charger();   // l'application, ouverte la première fois : le jeu fictif
       }
       await lireExport(f);
       return null;
     })
-  : charger();
+  : charger());
 depart.then(spicae => {
   if (!spicae) return;
   if (mesures.photos || mesures.tiktok) return;   // un choix de l'usager est arrivé pendant le chargement

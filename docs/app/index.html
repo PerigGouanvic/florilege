@@ -5,7 +5,7 @@
 <meta name="color-scheme" content="dark">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Florilège</title>
-<link rel="stylesheet" href="flora.css?v=20261203-0400">
+<link rel="stylesheet" href="flora.css?v=20261203-0250">
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: #0d0f14; color: #e8e6df;
     font-family: system-ui, sans-serif; -webkit-user-select: none; user-select: none; }
@@ -95,6 +95,9 @@
     color: #2b2a26; white-space: pre-wrap; overflow-wrap: anywhere; touch-action: pan-y; }
   #page.ecrit .legende a { color: #2a5d8f; }
   #page.ecrit .date { display: none; }
+  #page.conv { background: #dfe9e6; }
+  #page.conv .legende { top: 11%; color: #1e3430; }
+  #page.ecrit.conv .lien { background: rgba(47,95,86,0.85); }
   #page.ecrit .lien { top: auto; bottom: 2.5%; right: 5%; background: rgba(42,93,143,0.85); }
   #erreur { position: fixed; inset: 20% 8% auto; background: #4a1f1f; padding: 14px; border-radius: 10px; display: none; }
 </style>
@@ -144,6 +147,7 @@
     <a id="export" class="bouton" href="export.html">Export TikTok</a>
     <button id="photos">Photos</button>
     <a id="versos-tiktok" class="bouton" href="export.html?quoi=versos">Versos TikTok</a>
+    <a id="conversations" class="bouton" href="export.html?quoi=conversations">Perplexity</a>
     <select id="jeu" aria-label="Démonstrations">
       <option value="" disabled>Démonstrations</option>
       <option value="riche">Une vie riche</option>
@@ -213,6 +217,6 @@
     d.textContent = 'Erreur : ' + (e.reason && e.reason.message || e.reason);
   });
 </script>
-<script type="module" src="florilege.js?v=20261203-0400"></script>
+<script type="module" src="florilege.js?v=20261203-0250"></script>
 </body>
 </html>

@@ -30,9 +30,18 @@
 <p><a href="index.html">Revenir à Florilège sans rien importer</a></p>
 <script type="module">
   import { garderExport, garder } from './garde-export.js?v=11';
+  import { ranger } from './conversations.js?v=20261203-0500';
   const f = document.getElementById('f'), etat = document.getElementById('etat');
   // ?quoi=versos : le fichier des versos des vidéos (résumés, transcriptions)
-  const versos = new URLSearchParams(location.search).get('quoi') === 'versos';
+  const quoi = new URLSearchParams(location.search).get('quoi');
+  const versos = quoi === 'versos';
+  // ?quoi=conversations : des conversations exportées, rendues légères par
+  // outils/conversations-md.py (florilege-perplexity.json, par exemple)
+  const convs = quoi === 'conversations';
+  if (convs) {
+    document.title = 'Conversations';
+    document.getElementById('consigne').textContent = "Choisis le fichier de tes conversations (florilege-perplexity.json, dans ton Drive). Il reste dans le téléphone : rien n'est envoyé nulle part. Le choisir une seconde fois, ou un fichier plus récent, ne crée pas de doublon.";
+  }
   if (versos) {
     document.title = 'Versos des vidéos';
     document.getElementById('consigne').textContent = "Choisis le fichier des versos de tes vidéos (florilege-versos-tiktok.json, dans ton Drive). Il reste dans le téléphone : rien n'est envoyé nulle part.";
@@ -46,7 +55,11 @@
     recu.classList.add('visible');
     navigator.vibrate?.(40);
     try {
-      if (versos) {
+      if (convs) {
+        const r = await ranger(await x.text(), x.name);
+        recu.querySelector('.suite').textContent = `${r.total} conversations (${r.ajoutees} nouvelles, ${r.remplacees} mises à jour). Ouverture de la carte…`;
+        location.href = 'index.html?conversations=1';
+      } else if (versos) {
         const donnees = JSON.parse(await x.text());
         if (!donnees || typeof donnees !== 'object') throw new Error('ce fichier ne contient pas de versos');
         await garder('versos-tiktok', { donnees, nom: x.name, quand: Date.now() });
