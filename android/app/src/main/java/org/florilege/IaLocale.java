@@ -7,15 +7,8 @@ import android.net.Uri;
 import android.os.StatFs;
 
 import com.google.ai.edge.litertlm.Backend;
-import com.google.ai.edge.litertlm.Content;
-import com.google.ai.edge.litertlm.Contents;
-import com.google.ai.edge.litertlm.Conversation;
-import com.google.ai.edge.litertlm.ConversationConfig;
 import com.google.ai.edge.litertlm.Engine;
 import com.google.ai.edge.litertlm.EngineConfig;
-import com.google.ai.edge.litertlm.Message;
-import com.google.ai.edge.litertlm.MessageCallback;
-import com.google.ai.edge.litertlm.SamplerConfig;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -53,7 +46,7 @@ final class IaLocale {
     private static String erreur = "";
     private static long msChargement = 0;
     private static volatile boolean charge = false, enChargement = false;
-    private static Conversation enCours;
+    private static Object enCours;   // la conversation en cours (LiteRT-LM, par réflexion)
     private static String idEnCours;
     private static final ExecutorService fil = Executors.newSingleThreadExecutor();
 
@@ -143,7 +136,7 @@ final class IaLocale {
     }
 
     private static void fermer() {
-        try { if (enCours != null) enCours.close(); } catch (Exception e) { /* rien */ }
+        try { if (enCours != null) appeler(enCours, "close"); } catch (Exception e) { /* rien */ }
         enCours = null;
         try { if (moteur != null) moteur.close(); } catch (Exception e) { /* rien */ }
         moteur = null; charge = false;
@@ -174,10 +167,39 @@ final class IaLocale {
         if (!charge) { erreur = derniere == null ? "chargement impossible" : derniere.toString(); throw new Exception(erreur); }
     }
 
-    static String texte(Message m) {
+    // ─── LiteRT-LM par réflexion ─────────────────────────────────────────
+    // javac ne lit pas certaines classes Kotlin de la bibliothèque (compagnons,
+    // classes imbriquées) : la conversation se manie par réflexion. Engine,
+    // EngineConfig et Backend, eux, se lisent directement.
+    static Class<?> k(String nom) throws ClassNotFoundException { return Class.forName("com.google.ai.edge.litertlm." + nom); }
+    static Object compagnon(String nom) throws Exception { return k(nom).getField("Companion").get(null); }
+    static Object appeler(Object o, String m, Object... args) throws Exception {
+        for (java.lang.reflect.Method x : o.getClass().getMethods())
+            if (x.getName().equals(m) && x.getParameterCount() == args.length) {
+                boolean ok = true;
+                Class<?>[] t = x.getParameterTypes();
+                for (int i = 0; i < t.length; i++) if (args[i] != null && !enveloppe(t[i]).isInstance(args[i])) { ok = false; break; }
+                if (ok) return x.invoke(o, args);
+            }
+        throw new NoSuchMethodException(m);
+    }
+    static Class<?> enveloppe(Class<?> t) {
+        if (!t.isPrimitive()) return t;
+        if (t == int.class) return Integer.class; if (t == double.class) return Double.class;
+        if (t == boolean.class) return Boolean.class; if (t == long.class) return Long.class;
+        if (t == float.class) return Float.class; return Object.class;
+    }
+    static Object message(String role, String texte) throws Exception { return appeler(compagnon("Message"), role, texte); }
+
+    static String texte(Object m) {
         StringBuilder s = new StringBuilder();
-        if (m == null || m.getContents() == null) return "";
-        for (Content x : m.getContents().getContents()) if (x instanceof Content.Text) s.append(((Content.Text) x).getText());
+        try {
+            Object contents = appeler(m, "getContents");
+            Object liste = appeler(contents, "getContents");
+            for (Object x : (java.util.List<?>) liste) {
+                try { s.append((String) appeler(x, "getText")); } catch (NoSuchMethodException e) { /* une image, un son */ }
+            }
+        } catch (Exception e) { /* rien de lisible */ }
         return s.toString();
     }
 
@@ -195,64 +217,81 @@ final class IaLocale {
                 JSONObject o = new JSONObject(json);
                 JSONArray ms = o.getJSONArray("messages");
                 StringBuilder systeme = new StringBuilder();
-                List<Message> avant = new ArrayList<>();
+                List<Object> avant = new ArrayList<>();
                 String derniere = "";
                 for (int k = 0; k < ms.length(); k++) {
                     JSONObject m = ms.getJSONObject(k);
                     String role = m.optString("role"), contenu = m.optString("content");
                     if ("system".equals(role)) { if (systeme.length() > 0) systeme.append("\n\n"); systeme.append(contenu); continue; }
                     if (k == ms.length() - 1 && "user".equals(role)) { derniere = contenu; continue; }
-                    avant.add("assistant".equals(role) ? Message.Companion.model(contenu) : Message.Companion.user(contenu));
+                    avant.add(message("assistant".equals(role) ? "model" : "user", contenu));
                 }
                 double temp = o.optDouble("temperature", 0.4);
-                ConversationConfig cc = new ConversationConfig(
-                        systeme.length() > 0 ? Contents.Companion.of(systeme.toString()) : null, avant, new ArrayList<>(), new SamplerConfig(40, 0.95, temp, 0));
+                Object consigne = systeme.length() > 0 ? appeler(compagnon("Contents"), "of", systeme.toString()) : null;
+                Object echant = k("SamplerConfig").getConstructor(int.class, double.class, double.class, int.class).newInstance(40, 0.95, temp, 0);
+                Object cc = k("ConversationConfig").getConstructor(k("Contents"), List.class, List.class, k("SamplerConfig"))
+                        .newInstance(consigne, avant, new ArrayList<>(), echant);
+                final Object conv = Engine.class.getMethod("createConversation", k("ConversationConfig")).invoke(moteur, cc);
                 synchronized (IaLocale.class) {
-                    if (enCours != null) try { enCours.close(); } catch (Exception e) { /* rien */ }
-                    enCours = moteur.createConversation(cc);
+                    if (enCours != null) try { appeler(enCours, "close"); } catch (Exception e) { /* rien */ }
+                    enCours = conv;
                     idEnCours = id;
                 }
                 final long[] premier = {0};
                 final int[] morceaux = {0};
-                final Conversation conv = enCours;
                 final Object fin = new Object();
                 final boolean[] fini = {false};
-                conv.sendMessageAsync(derniere, new MessageCallback() {
-                    @Override public void onMessage(Message m) {
-                        if (premier[0] == 0) premier[0] = System.currentTimeMillis() - debut;
-                        morceaux[0]++;
-                        r.rendre(id, "morceau", texte(m));
-                    }
-                    @Override public void onDone() {
-                        long ms = System.currentTimeMillis() - debut;
-                        String mesure = "";
-                        try {
-                            JSONObject b = new JSONObject();
-                            b.put("backend", backendNom); b.put("msPremier", premier[0]); b.put("msTotal", ms);
-                            b.put("morceaux", morceaux[0]); b.put("msChargement", msChargement);
-                            try { b.put("jetons", conv.getTokenCount()); } catch (Exception e) { /* rien */ }
-                            try { b.put("bench", String.valueOf(conv.getBenchmarkInfo())); } catch (Exception e) { /* rien */ }
-                            mesure = b.toString();
-                        } catch (Exception e) { /* rien */ }
-                        r.rendre(id, "fin", mesure);
-                        synchronized (fin) { fini[0] = true; fin.notifyAll(); }
-                    }
-                    @Override public void onError(Throwable t) {
-                        r.rendre(id, "erreur", String.valueOf(t.getMessage()));
-                        synchronized (fin) { fini[0] = true; fin.notifyAll(); }
+                Class<?> kRappel = k("MessageCallback");
+                Object rappel = java.lang.reflect.Proxy.newProxyInstance(kRappel.getClassLoader(), new Class<?>[]{kRappel}, (proxy, methode, args) -> {
+                    switch (methode.getName()) {
+                        case "onMessage":
+                            if (premier[0] == 0) premier[0] = System.currentTimeMillis() - debut;
+                            morceaux[0]++;
+                            r.rendre(id, "morceau", texte(args[0]));
+                            return null;
+                        case "onDone": {
+                            long ms = System.currentTimeMillis() - debut;
+                            String mesure = "";
+                            try {
+                                JSONObject b = new JSONObject();
+                                b.put("backend", backendNom); b.put("msPremier", premier[0]); b.put("msTotal", ms);
+                                b.put("morceaux", morceaux[0]); b.put("msChargement", msChargement);
+                                try { b.put("jetons", appeler(conv, "getTokenCount")); } catch (Exception e) { /* rien */ }
+                                try {
+                                    Object bi = appeler(conv, "getBenchmarkInfo");
+                                    b.put("jetonsSeconde", appeler(bi, "getLastDecodeTokensPerSecond"));
+                                    b.put("lectureSeconde", appeler(bi, "getLastPrefillTokensPerSecond"));
+                                    b.put("premierJeton", appeler(bi, "getTimeToFirstTokenInSecond"));
+                                } catch (Exception e) { /* rien */ }
+                                mesure = b.toString();
+                            } catch (Exception e) { /* rien */ }
+                            r.rendre(id, "fin", mesure);
+                            synchronized (fin) { fini[0] = true; fin.notifyAll(); }
+                            return null;
+                        }
+                        case "onError":
+                            r.rendre(id, "erreur", String.valueOf(((Throwable) args[0]).getMessage()));
+                            synchronized (fin) { fini[0] = true; fin.notifyAll(); }
+                            return null;
+                        case "hashCode": return System.identityHashCode(proxy);
+                        case "equals": return proxy == args[0];
+                        case "toString": return "rappel Florilège";
+                        default: return null;
                     }
                 });
+                conv.getClass().getMethod("sendMessageAsync", String.class, kRappel).invoke(conv, derniere, rappel);
                 // le fil de l'IA attend la fin : une seule demande à la fois
                 synchronized (fin) { while (!fini[0]) fin.wait(); }
             } catch (Throwable e) {
-                r.rendre(id, "erreur", e.getMessage() == null ? e.toString() : e.getMessage());
+                Throwable c0 = e instanceof java.lang.reflect.InvocationTargetException && e.getCause() != null ? e.getCause() : e;
+                r.rendre(id, "erreur", c0.getMessage() == null ? c0.toString() : c0.getMessage());
             }
         }
     }
 
     static void annuler(String id) {
         synchronized (IaLocale.class) {
-            if (enCours != null && id != null && id.equals(idEnCours)) try { enCours.cancelProcess(); } catch (Exception e) { /* rien */ }
+            if (enCours != null && id != null && id.equals(idEnCours)) try { appeler(enCours, "cancelProcess"); } catch (Exception e) { /* rien */ }
         }
     }
 
