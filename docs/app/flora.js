@@ -31,7 +31,8 @@
 // les commandes selon l'usage (plan après les épreuves, lot 2).
 
 import { emettre, ecouter, CLES, MODELE_PAR_DEFAUT } from './flora-contrat.js';
-import { initMenu } from './flora-menu.js?v=20261202-2345';
+import { initMenu } from './flora-menu.js?v=20261202-2350';
+import { rendre } from './texte-riche.js?v=20261202-2350';
 
 const CLE_POS = 'florilege-flora-pos';
 const CLE_TOUCHES = 'florilege-flora-touches';
@@ -220,7 +221,7 @@ function montrerBref(texte) {
 function peindreAvecBlocs(li, texte) {
   const morceaux = String(texte).split(/^```[^\n]*\n?/m);
   morceaux.forEach((m, k) => {
-    if (k % 2 === 0) { if (m.trim()) li.append(document.createTextNode(m.replace(/^\n+|\n+$/g, ''))); return; }
+    if (k % 2 === 0) { if (m.trim()) { const d = document.createElement('div'); rendre(d, m.replace(/^\n+|\n+$/g, '')); li.append(d); } return; }
     const bloc = document.createElement('div');
     bloc.className = 'flora-bloc';
     const t = document.createElement('div'); t.className = 'flora-bloc-texte'; t.textContent = m.replace(/\n+$/, '');
@@ -286,16 +287,17 @@ function brancherSelection() {
 function brancherCopieLongue() {
   fil.addEventListener('click', e => {
     const li = e.target.closest('li.flora');
-    if (!li || e.target.closest('button') || !getSelection()?.isCollapsed) return;
+    if (!li || e.target.closest('button, a') || !getSelection()?.isCollapsed) return;
     let b = li.querySelector(':scope > .flora-message-copier');
     if (!b) {
       b = document.createElement('button'); b.type = 'button'; b.className = 'flora-message-copier'; b.textContent = '⧉';
       b.setAttribute('aria-label', 'Copier le message');
       b.addEventListener('click', ev => {
         ev.stopPropagation();
+        const m = messages.find(x => x.id === li.dataset.id);   // le texte tel qu'écrit, marques comprises
         const c = li.cloneNode(true);
         c.querySelectorAll('button').forEach(x => x.remove());
-        copier(c.textContent.trim());
+        copier((m?.texte ?? c.textContent).trim());
         li.classList.remove('outils');
       });
       li.append(b);
@@ -312,6 +314,7 @@ function peindre(m) {
   else if (m.de === 'page') peindrePage(li, m);
   else if (m.de === 'extrait') peindreExtrait(li, m);
   else if (m.de === 'flora') peindreAvecBlocs(li, m.texte);
+  else if (m.de === 'personne' || m.de === 'fleur') rendre(li, m.texte);
   else li.textContent = m.texte;
   if (m.quand) li.title = heure.format(m.quand);
   fil.querySelector('li.vide')?.remove();

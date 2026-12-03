@@ -45,7 +45,7 @@ async def essai(port):
         await pg.fill("#texte", "Bonjour Flora")
         await pg.click("#poser")
         await pg.wait_for_timeout(1300)
-        fil = await pg.eval_on_selector_all(".flora-bulle-fil li", "l => l.map(x => x.className + ':' + x.textContent)")
+        fil = await pg.eval_on_selector_all(".flora-bulle-fil > li", "l => l.map(x => x.classList[0] + ':' + x.textContent)")
         assert any(f.startswith("personne:Bonjour Flora") for f in fil), fil
         assert any(f.startswith("flora:") for f in fil), fil
         await pg.screenshot(path=str(SORTIE / "2-conversation.png"))
@@ -56,7 +56,7 @@ async def essai(port):
         await pg.screenshot(path=str(SORTIE / "3-poser.png"))
         await pg.click("#poser")
         await pg.wait_for_timeout(600)
-        fil = await pg.eval_on_selector_all(".flora-bulle-fil li", "l => l.map(x => x.className)")
+        fil = await pg.eval_on_selector_all(".flora-bulle-fil > li", "l => l.map(x => x.classList[0])")
         assert "fleur" in fil, fil
         assert await pg.evaluate("__essai.n()") > 0
 
@@ -221,7 +221,7 @@ async def essai(port):
         seule.on("pageerror", lambda e: erreurs.append(str(e)))
         await seule.goto(f"http://127.0.0.1:{port}/app/bulle.html")
         await seule.wait_for_timeout(800)
-        fil = await seule.eval_on_selector_all(".flora-bulle-fil li", "l => l.map(x => x.className)")
+        fil = await seule.eval_on_selector_all(".flora-bulle-fil > li", "l => l.map(x => x.classList[0])")
         assert "fleur" in fil and "personne" in fil, fil
         if not await seule.eval_on_selector("#bulle", "b => b.classList.contains('poser')"):
             await seule.click("#flora-bulle-mode")

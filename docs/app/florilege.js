@@ -21,9 +21,10 @@ import * as captures from './captures.js?v=14';
 import { reprendreExport, reprendre } from './garde-export.js?v=11';
 import { infos, dessiner, THEMES, hacher } from './vignettes.js?v=11';
 import * as photos from './photos.js?v=12';
-import * as flora from './flora.js?v=20261202-2345';
-import './flora-cerveau.js?v=20261202-2345';   // le cerveau de Flora (sans clé, il se tait)
-import * as sauvegarde from './sauvegarde.js?v=20261202-2345';
+import * as flora from './flora.js?v=20261202-2350';
+import './flora-cerveau.js?v=20261202-2350';   // le cerveau de Flora (sans clé, il se tait)
+import * as sauvegarde from './sauvegarde.js?v=20261202-2350';
+import { rendre, brut } from './texte-riche.js?v=20261202-2350';
 import { plier as plierPoint, deplier, ajouter, ecart, angleDeLEcart, part, ouverture, ANGLE_MAX } from './plis.js?v=6';
 
 // ─── Réglages ────────────────────────────────────────────────────────────
@@ -217,7 +218,7 @@ function dessinerEcrit(ctx, w, h, s, { date = '', papier = false } = {}) {
     return;
   }
   let fs = w * 0.085;
-  const mots = s.texte.split(/\s+/);
+  const mots = brut(s.texte).split(/\s+/);   // de loin, le texte sans ses marques
   let lignes;
   for (;;) {   // la plus grande taille où le texte tient
     ctx.font = `400 ${fs}px Georgia, serif`;
@@ -925,13 +926,7 @@ function remplirPage(i) {
   if (s.photo || (s.ecrit && !s.adresse)) elPage.querySelector('.lien').remove();
   else if (s.ecrit) { const a = elPage.querySelector('.lien'); a.href = s.adresse; a.textContent = 'ouvrir le lien'; }
   if (s.ecrit) {   // un texte : vivant, lisible de près, sélectionnable, qu'on fait défiler
-    const leg = elPage.querySelector('.legende');
-    leg.innerHTML = '';
-    const morceaux = s.texte.split(/(https?:\/\/[^\s<>"]+)/);
-    morceaux.forEach((m, k) => {
-      if (k % 2) { const a = document.createElement('a'); a.href = m; a.target = '_blank'; a.rel = 'noopener'; a.textContent = m; leg.appendChild(a); }
-      else leg.appendChild(document.createTextNode(m));
-    });
+    rendre(elPage.querySelector('.legende'), s.texte);   // Markdown : gras, listes, liens, images
   }
   else elPage.querySelector('.lien').href = s.lien;
   // le verso : un bouton dans le coin fait passer la vue de l'autre côté
