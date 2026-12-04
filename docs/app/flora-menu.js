@@ -9,8 +9,8 @@
 // par leur id) : on les déplace, on ne les copie pas.
 
 const CLE = 'florilege-flora-recentes';
-const COMBIEN = 5;
-const PAR_DEFAUT = ['vue-normale', 'tout', 'recharger', 'debout', 'cote'];
+const COMBIEN = 4;   // une seule ligne (Perig, 4 déc.)
+const PAR_DEFAUT = ['vue-normale', 'tout', 'recharger', 'cote'];
 
 const lire = (cle, d) => { try { return JSON.parse(localStorage.getItem(cle)) ?? d; } catch (_) { return d; } };
 

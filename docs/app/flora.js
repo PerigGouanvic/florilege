@@ -31,7 +31,7 @@
 // les commandes selon l'usage (plan après les épreuves, lot 2).
 
 import { emettre, ecouter, CLES, MODELE_PAR_DEFAUT } from './flora-contrat.js';
-import { initMenu } from './flora-menu.js?v=20261204-0054';
+import { initMenu } from './flora-menu.js?v=20261204-0106';
 import * as iaLocale from './flora-ia-locale.js?v=20261203-0400';
 import { rendre, reglerImages } from './texte-riche.js?v=20261203-0400';
 import * as images from './images.js?v=20261203-0400';
