@@ -43,7 +43,8 @@ SUJETS = [
     ]),
     ("cheville", 200, "Ma cheville tourne souvent", [
         ("personne", "Ma cheville tourne souvent quand je marche vite."),
-        ("ia", "Une dorsiflexion pauvre fait rouler le pied vers l'extérieur."),
+        ("ia", "Une dorsiflexion pauvre fait rouler le pied vers l'extérieur.[1] Voir aussi [la marche rapide](https://exemple.org/marche).",
+         [[1, "Dorsiflexion et entorses", "https://exemple.org/dorsiflexion", "La raideur de la cheville augmente le risque d'entorse."]]),
         ("personne", "Comment l'améliorer ?"),
         ("ia", "Mobiliser la cheville, genou vers l'avant, chaque jour. Le pied se pose mieux, la posture "
                "se redresse, la course devient plus légère pour les mollets."),
@@ -74,7 +75,7 @@ def fichiers(dossier):
                       "verso": tours[1][1][:200], "n": len(tours)})
         corps.append({"uuid": uuid, "tours": [list(t) for t in tours]})
     leger = Path(dossier) / "conversations.json"
-    leger.write_text(json.dumps({"format": "florilege-conversations-1", "n": len(convs), "source": "sourcefictive", "conversations": convs}))
+    leger.write_text(json.dumps({"format": "florilege-conversations-1", "n": len(convs), "source": "perplexity", "conversations": convs}))
     gz = Path(dossier) / "conversations-corps.jsonl.gz"
     lignes = [json.dumps({"format": "florilege-corps-1", "n": len(corps)})] + [json.dumps(c, ensure_ascii=False) for c in corps]
     gz.write_bytes(gzip.compress(("\n".join(lignes) + "\n").encode()))
@@ -134,6 +135,52 @@ async def essai(port, captures):
         assert abs(revenu) < 2, f"revenue au bord : {revenu}"
         vue_apres = await pg.evaluate("__essai.vue()")
         assert (vue_apres["x"], vue_apres["y"]) == (vue_avant["x"], vue_avant["y"]), "la carte n'a pas bougé sous la fenêtre"
+
+        async def toucher(px, py, ms=60):
+            await cdp.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": px, "y": py, "id": 2}]})
+            await pg.wait_for_timeout(ms)
+            await cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+
+        # l'apparence : Perplexity, en clair, la question en bulle
+        fond = await pg.evaluate("getComputedStyle(document.querySelector('.fenetre .ecran')).backgroundColor")
+        assert fond == "rgb(252, 252, 249)", fond
+        assert await pg.evaluate("document.querySelector('.fenetre .tete b').textContent") == "Perplexity"
+
+        # un renvoi [1] : la porte vers l'extérieur ; sa fiche se pose à côté, on s'y déplace
+        q = await pg.evaluate("(() => { const r = document.querySelector('.fenetre .renvoi').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()")
+        await toucher(*q)
+        await pg.wait_for_timeout(1200)
+        fi = await pg.evaluate("__essai.fiche()")
+        assert fi and fi["titre"] == "Dorsiflexion et entorses" and fi["url"].endswith("/dorsiflexion"), fi
+        assert 0 < fi["rect"]["x"] + fi["rect"]["width"] / 2 < 412, fi["rect"]   # la fiche est à l'écran
+        await pg.screenshot(path=f"{captures}/fenetres-1b-fiche.png")
+        # toucher ailleurs : elle se rendort
+        await toucher(406, 850)
+        await pg.wait_for_timeout(300)
+        assert await pg.evaluate("__essai.fiche()") is None
+        # un lien du texte : aussi une porte
+        await pg.evaluate("i => __essai.allerA(i)", i)
+        await pg.wait_for_timeout(1500)
+        q = await pg.evaluate("(() => { const r = document.querySelector('.fenetre .tour a').getClientRects()[0]; return [r.x + r.width / 2, r.y + r.height / 2]; })()")
+        await toucher(*q)
+        await pg.wait_for_timeout(300)
+        fi = await pg.evaluate("__essai.fiche()")
+        assert fi and fi["url"] == "https://exemple.org/marche" and fi["titre"] == "la marche rapide", fi
+        await toucher(406, 850)
+
+        # l'appui long : la lecture (la fenêtre prend les doigts, le texte se sélectionne)
+        await pg.evaluate("i => __essai.allerA(i)", i)
+        await pg.wait_for_timeout(1500)
+        r = (await pg.evaluate("i => __essai.fenetres().find(f => f.i === i)", i))["rect"]
+        await toucher(r["x"] + r["width"] / 2, r["y"] + r["height"] * 0.5, 700)
+        await pg.wait_for_timeout(100)
+        assert await pg.evaluate("document.querySelectorAll('.fenetre.lecture').length") == 1
+        assert await pg.evaluate("getComputedStyle(document.querySelector('.fenetre.lecture .vue')).userSelect") == "text"
+        await toucher(406, 850)
+        await pg.wait_for_timeout(100)
+        assert await pg.evaluate("document.querySelectorAll('.fenetre.lecture').length") == 0
+        await pg.evaluate("i => __essai.allerA(i)", i)
+        await pg.wait_for_timeout(1500)
 
         # l'appel : on touche le dernier passage (mollets, posture, course)
         avant = {u: await pg.evaluate("i => __essai.spica(i)", c["i"]) for u, c in convs.items()}

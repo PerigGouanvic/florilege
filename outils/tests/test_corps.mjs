@@ -88,6 +88,11 @@ assert.ok(c.tours[1][1].startsWith('**Oui**, en surface.[1]'), 'Markdown verbati
 assert.ok(c.tours[1][1].includes('## Ce qui continue'), 'un intertitre de la réponse reste dans la réponse');
 assert.ok(!c.tours[1][1].includes('Sources') && !c.tours[1][1].includes('exemple.org'), 'sans la rubrique Sources');
 assert.ok(!c.tours[1][1].endsWith('---'), 'sans le filet final');
+// les références mises à part : [n, titre, adresse, extrait]
+assert.ok(Array.isArray(c.tours[1][2]) && c.tours[1][2].length >= 1, 'les références du tour');
+assert.equal(c.tours[1][2][0][0], 1);
+assert.match(c.tours[1][2][0][2], /^https:\/\/exemple\.org/);
+assert.equal(c.tours[0].length, 2, 'un tour sans Sources : pas de références');
 assert.equal(c.tours[5][1], 'Avec plaisir.');
 // le fichier léger, lui, ne change pas de forme
 assert.equal(JSON.parse(readFileSync(leger, 'utf8')).conversations[0].uuid, 'cccc-3');

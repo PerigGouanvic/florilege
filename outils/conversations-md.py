@@ -23,12 +23,16 @@ fichiers portent le même, on garde le plus récemment mis à jour.
 
 Le corps (option --corps) : à côté du fichier léger, un second fichier,
 compressé (gzip), garde chaque conversation entière, tour par tour, verbatim
-(Markdown, sans la rubrique Sources en fin de réponse). C'est l'archive, le
+(Markdown ; la rubrique Sources en fin de réponse est mise à part, en
+références). C'est l'archive, le
 corps de la session : Florilège le range dans le téléphone, une entrée par
 conversation, et ne lit un corps que quand sa fenêtre s'approche. Format : des
 lignes JSON ; la première est l'en-tête ({"format": "florilege-corps-1", "n"}),
 puis une ligne par conversation : {"uuid", "tours": [[rôle, texte], …]}, rôle
-« personne » ou « ia ». Le numéro d'un tour est sa place dans la liste (les
+« personne » ou « ia ». Un tour qui avait une rubrique Sources porte un
+troisième élément, ses références : [[n, titre, adresse, extrait], …] (n est
+le numéro des renvois [n] du texte ; extrait coupé à 160 caractères). Les
+références sont des portes vers l'extérieur, pas du texte à vectoriser. Le numéro d'un tour est sa place dans la liste (les
 tours vides y restent, comme chaînes vides) : c'est le même que celui des
 passages vectorisés.
 
@@ -137,6 +141,25 @@ def sans_sources(md):
     return re.split(r'^#{2,4} +(Sources|Citations|Références|References)\b', md, flags=re.M | re.I)[0].strip()
 
 
+RE_SOURCE = re.compile(r'^\s*(\d+)\.\s+\[(.*)\]\((https?://[^)\s]+)\)[ \t]*$', re.M)
+
+
+def references(md):
+    """La rubrique Sources d'un tour : [[n, titre, adresse, extrait]], ou []."""
+    m = re.search(r'^#{2,4} +(Sources|Citations|Références|References)\b.*$', md, flags=re.M | re.I)
+    if not m:
+        return []
+    bloc = md[m.end():]
+    refs, trouvees = [], list(RE_SOURCE.finditer(bloc))
+    for k, r in enumerate(trouvees):
+        fin = trouvees[k + 1].start() if k + 1 < len(trouvees) else len(bloc)
+        suite = bloc[r.end():fin]
+        extrait = ' '.join(l.strip()[1:].strip() for l in suite.split('\n') if l.strip().startswith('>'))
+        extrait = re.sub(r'\s+', ' ', extrait).strip()
+        refs.append([int(r.group(1)), r.group(2).strip(), r.group(3), couper(extrait, 160)])
+    return refs
+
+
 def lire_corps(texte):
     """Le corps d'une conversation : {'uuid', 'tours': [[rôle, Markdown]]}, ou None."""
     e, corps = lire_entete(texte)
@@ -147,9 +170,13 @@ def lire_corps(texte):
         return None
     ts = []
     for titre, md in tours(corps):
+        refs = references(md)
         md = sans_sources(md)
         md = re.sub(r'\n---[ \t]*$', '', md).strip()   # le filet qui sépare du tour suivant
-        ts.append(['personne' if TOUR_HUMAIN.search(titre) else 'ia', md])
+        t = ['personne' if TOUR_HUMAIN.search(titre) else 'ia', md]
+        if refs:
+            t.append(refs)
+        ts.append(t)
     return {'uuid': str(uid), 'tours': ts}
 
 
@@ -303,7 +330,8 @@ def main(argv):
     if a.corps:
         t = ecrire_corps(a.corps, convs, corps)
         n = sum(len(k['tours']) for k in corps.values() if k)
-        print(f"corps : {n} tours, {t / 1e6:.1f} Mo compressés")
+        nr = sum(len(x[2]) for k in corps.values() if k for x in k['tours'] if len(x) > 2)
+        print(f"corps : {n} tours, {nr} références, {t / 1e6:.1f} Mo compressés")
     return 0
 
 

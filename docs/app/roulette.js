@@ -2,47 +2,90 @@
 // sa carte et qui la suit dans l'espace (comme la page vivante, placerPage).
 //
 // À quoi ça sert : une conversation garde la ressemblance avec ce qu'elle est
-// (un en-tête, les tours de la personne et de l'IA), mais elle vit : son
-// défilement tourne avec un ressort amorti, un rebond élastique, dans les deux
-// sens, jusqu'au passage qui répond, surligné (inspiration de Perig, 3 déc. :
-// « La fenêtre d'agent comme organisme » ; esquisse essais/fenetres-roulette).
+// hors de Florilège, mais elle vit : son défilement tourne avec un ressort
+// amorti, un rebond élastique, dans les deux sens, jusqu'au passage qui
+// répond, surligné (inspiration de Perig, 3 déc. : « La fenêtre d'agent comme
+// organisme » ; esquisse essais/fenetres-roulette).
+//
+// L'apparence (décidée avec Perig le 4 déc., esquisse essais/fenetres-
+// ressemblance dans florilege-lab) : une reproduction évocatrice, harmonisée
+// entre les fournisseurs. Même ossature pour tous (en-tête, question en bulle
+// à droite, réponse en prose), au format et à la densité d'un écran de
+// téléphone ; la signature du fournisseur est dans les couleurs de fond (page,
+// bulles) et sa police ; son thème est celui où la personne l'utilise. Ce que
+// Florilège ajoute (↩, ↗, surlignages) reste hors de la reproduction, au-dessus.
+//
+// Les renvois [n] du texte et les liens sont des portes vers l'extérieur
+// (références, spicae dormantes) : la fenêtre les rend touchables ; ce qui se
+// passe au toucher est l'affaire de florilege.js (la fiche).
 //
 // La fenêtre est bâtie à une taille fixe (LARGEUR × HAUTEUR, pixels CSS) puis
 // mise à l'échelle de sa carte : le texte garde sa mise en page à toutes les
-// distances. Elle ne prend pas les doigts elle-même : la carte lui passe les
-// gestes (glisser, toucher), pour que pincer et naviguer restent possibles.
+// distances. D'ordinaire elle ne prend pas les doigts : la carte lui passe les
+// gestes, pour que pincer et naviguer restent possibles. En lecture (appui
+// long), elle les prend : le texte se sélectionne comme ailleurs.
 
 import { rendre } from './texte-riche.js?v=20261203-0400';
 
 export const LARGEUR = 360, HAUTEUR = 640;
-const TETE = 64;                              // hauteur de l'en-tête
+const TETE = 50;                              // hauteur de l'en-tête
 const MAX_RICHE = 150000;                     // au-delà, le texte n'est plus mis en forme (très longues conversations)
+
+// Les fournisseurs : fonds (page b, bulle u), encre t, pâle m, accent a, filet l,
+// police, et le thème où la personne les utilise (Perplexity : clair, Perig,
+// 4 déc. ; les autres à demander, clair en attendant).
+const SANS = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+export const FOURNISSEURS = {
+  perplexity: { nom: 'Perplexity', signe: '✳', clair: { b: '#fcfcf9', u: '#f1f1ec', t: '#13343b', m: '#64645f', a: '#20808d', l: '#e5e5df' }, sombre: { b: '#191a1a', u: '#232525', t: '#e8e8e6', m: '#8d9191', a: '#20b8cd', l: '#2d2f2f' }, police: SANS, theme: 'clair' },
+  chatgpt: { nom: 'ChatGPT', signe: '◎', clair: { b: '#ffffff', u: '#f4f4f4', t: '#0d0d0d', m: '#6b6b6b', a: '#0d0d0d', l: '#e5e5e5' }, sombre: { b: '#212121', u: '#303030', t: '#ececec', m: '#b4b4b4', a: '#ececec', l: '#3a3a3a' }, police: SANS, theme: 'clair' },
+  deepseek: { nom: 'DeepSeek', signe: '◗', clair: { b: '#ffffff', u: '#eff6ff', t: '#262626', m: '#8b8b8b', a: '#4d6bfe', l: '#e8eaf0' }, sombre: { b: '#1f2023', u: '#2e3445', t: '#f3f4f8', m: '#9ca3af', a: '#6b85ff', l: '#34363c' }, police: SANS, theme: 'clair' },
+  gemini: { nom: 'Gemini', signe: '✦', clair: { b: '#ffffff', u: '#e9eef6', t: '#1f1f1f', m: '#5f6368', a: '#4285f4', l: '#e1e3e1' }, sombre: { b: '#131314', u: '#333537', t: '#e3e3e3', m: '#9aa0a6', a: '#8ab4f8', l: '#2a2b2c' }, police: SANS, theme: 'clair' },
+  claude: { nom: 'Claude', signe: '✺', clair: { b: '#faf9f5', u: '#f0eee6', t: '#141413', m: '#73726c', a: '#d97757', l: '#e3e0d4' }, sombre: { b: '#262624', u: '#141413', t: '#f5f4ee', m: '#a6a39a', a: '#d97757', l: '#3a3935' }, police: 'Georgia, "Source Serif 4", serif', theme: 'clair' },
+  lechat: { nom: 'Le Chat', signe: '▚', clair: { b: '#ffffff', u: '#f4f4f5', t: '#1a1a1a', m: '#6e6e6e', a: '#fa500f', l: '#e7e7e9' }, sombre: { b: '#18181b', u: '#27272a', t: '#ededed', m: '#a1a1aa', a: '#ff7000', l: '#2f2f33' }, police: SANS, theme: 'clair' },
+};
+const AUTRE = { nom: 'Conversation', signe: '◌', clair: { b: '#fbfbf9', u: '#efefeb', t: '#1d2326', m: '#6a6f72', a: '#5a7f8c', l: '#e4e4df' }, police: SANS, theme: 'clair' };
+export function fournisseur(source) {
+  const k = String(source || '').toLowerCase().replace(/[^a-z]/g, '');
+  return FOURNISSEURS[k] || FOURNISSEURS[Object.keys(FOURNISSEURS).find(n => k.includes(n))] || AUTRE;
+}
 
 const STYLE = `
 .fenetre { position: fixed; z-index: 1; left: 0; top: 0; width: ${LARGEUR}px; height: ${HAUTEUR}px; transform-origin: 0 0;
-  background: #dfe9e6; color: #1e3430; border-radius: 14px; overflow: hidden; pointer-events: none;
-  box-shadow: 0 0 22px 4px rgba(255,214,120,0.30); opacity: 0; transition: opacity 0.25s; font: 15px/1.45 Georgia, serif; }
+  pointer-events: none; opacity: 0; transition: opacity 0.25s; }
 .fenetre.visible { opacity: 1; }
-.fenetre .tete { position: absolute; left: 0; right: 0; top: 0; height: ${TETE}px; padding: 9px 14px 0; box-sizing: border-box;
-  border-bottom: 1px solid rgba(30,52,48,0.14); font-family: system-ui, sans-serif; }
-.fenetre .tete .boutons { position: absolute; right: 8px; top: 8px; display: flex; gap: 6px; }
-.fenetre .tete .boutons span { width: 30px; height: 30px; border-radius: 50%; background: rgba(30,52,48,0.1); display: flex; align-items: center; justify-content: center; font-size: 16px; color: #2f5f56; }
-.fenetre .tete b { display: block; margin-right: 76px; font-size: 14px; line-height: 1.25; max-height: 2.5em; overflow: hidden; }
-.fenetre .tete > span { display: block; font-size: 11px; color: rgba(30,52,48,0.6); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fenetre .ecran { position: absolute; inset: 0; border-radius: 16px; overflow: hidden; background: var(--b); color: var(--t);
+  font: 16px/1.6 var(--police); box-shadow: 0 0 22px 4px rgba(255,214,120,0.30); }
+.fenetre.lecture { pointer-events: auto; touch-action: none; }
+.fenetre.lecture .ecran { box-shadow: 0 0 0 2px rgba(255,214,120,0.85), 0 0 26px 6px rgba(255,214,120,0.35); }
+.fenetre.lecture .vue { -webkit-user-select: text; user-select: text; }
+.fenetre .boutons { position: absolute; right: 4px; top: -6px; transform: translateY(-100%); display: flex; gap: 8px; }
+.fenetre .boutons span { width: 34px; height: 34px; border-radius: 50%; background: rgba(13,15,20,0.62); border: 1px solid rgba(255,214,120,0.55);
+  display: flex; align-items: center; justify-content: center; font: 17px system-ui, sans-serif; color: #ffd678; }
+.fenetre .tete { position: absolute; left: 0; right: 0; top: 0; height: ${TETE}px; padding: 0 14px; box-sizing: border-box;
+  display: flex; align-items: center; gap: 9px; border-bottom: 1px solid var(--l); font: 600 14px/1.25 ${SANS}; }
+.fenetre .tete .signe { width: 22px; height: 22px; border-radius: 50%; background: var(--a); color: var(--b); flex: none;
+  display: flex; align-items: center; justify-content: center; font-size: 12px; }
+.fenetre .tete .titre { flex: 1; min-width: 0; font-weight: 500; color: var(--m); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fenetre .tete .titre b { color: var(--t); font-weight: 600; }
 .fenetre .vue { position: absolute; left: 0; right: 0; top: ${TETE}px; bottom: 0; overflow: hidden; }
-.fenetre .rou { position: absolute; left: 0; right: 0; top: 0; padding: 10px 12px 40px; }
-.fenetre .tour { padding: 7px 10px; margin: 0 0 9px; border-radius: 12px; transition: background 0.4s, box-shadow 0.4s; }
-.fenetre .tour.personne { background: rgba(30,52,48,0.09); margin-left: 34px; font-family: system-ui, sans-serif; font-size: 14px; }
-.fenetre .tour.ia { margin-right: 6px; }
-.fenetre .tour.vise { background: rgba(255,214,120,0.55); box-shadow: 0 0 0 2px rgba(214,160,40,0.55); }
-.fenetre .tour.appel { background: rgba(255,214,120,0.38); box-shadow: inset 3px 0 0 #c9962c; }
-.fenetre .tour p { margin: 0 0 0.5em; } .fenetre .tour p:last-child { margin-bottom: 0; }
-.fenetre .tour h3, .fenetre .tour h4, .fenetre .tour h5 { font: 600 14px/1.3 system-ui, sans-serif; margin: 0.7em 0 0.3em; }
-.fenetre .tour ul, .fenetre .tour ol { margin: 0 0 0.5em; padding-left: 1.3em; }
-.fenetre .tour a { color: #2a5d8f; } .fenetre .tour img { max-width: 100%; }
-.fenetre .tour pre, .fenetre .tour code { white-space: pre-wrap; font-size: 12px; }
+.fenetre .rou { position: absolute; left: 0; right: 0; top: 0; padding: 8px 16px 48px; }
+.fenetre .tour { margin: 0 0 10px; border-radius: 8px; transition: background 0.4s, box-shadow 0.4s; }
+.fenetre .tour.personne { background: var(--u); margin: 16px 0 14px auto; padding: 9px 14px; border-radius: 20px; width: fit-content; max-width: 84%; box-sizing: border-box; }
+.fenetre .tour.ia { padding: 2px 0; }
+.fenetre .tour.vise { background: rgba(255,214,120,0.55); box-shadow: 0 0 0 4px rgba(255,214,120,0.55); }
+.fenetre .tour.appel { background: rgba(255,214,120,0.36); box-shadow: -6px 0 0 0 #c9962c; }
+.fenetre .tour p { margin: 0 0 0.75em; } .fenetre .tour p:last-child, .fenetre .tour ul:last-child, .fenetre .tour ol:last-child { margin-bottom: 0; }
+.fenetre .tour h3, .fenetre .tour h4, .fenetre .tour h5 { font-size: 17px; font-weight: 600; line-height: 1.35; margin: 1em 0 0.35em; }
+.fenetre .tour ul, .fenetre .tour ol { margin: 0 0 0.75em; padding-left: 1.25em; } .fenetre .tour li { margin: 0 0 0.3em; }
+.fenetre .tour blockquote { margin: 0 0 0.75em; padding-left: 10px; border-left: 3px solid var(--l); color: var(--m); }
+.fenetre .tour a { color: var(--a); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--a) 40%, transparent); text-underline-offset: 2px; }
+.fenetre .tour img { max-width: 100%; }
+.fenetre .tour pre, .fenetre .tour code { white-space: pre-wrap; font-size: 13px; }
 .fenetre .tour.brut { white-space: pre-wrap; }
-.fenetre .note { font: 12px/1.4 system-ui, sans-serif; color: rgba(30,52,48,0.6); padding: 4px 10px; }
+.fenetre .renvoi { display: inline-block; min-width: 16px; padding: 0 5px; margin: 0 1px; border-radius: 8px; background: var(--u);
+  color: var(--m); font: 500 11px/17px ${SANS}; text-align: center; vertical-align: 2px; }
+.fenetre .renvoi.touche { background: #ffd678; color: #3a2e0c; }
+.fenetre .note { font: 13px/1.4 ${SANS}; color: var(--m); padding: 4px 0; }
 `;
 let styleMis = false;
 function mettreStyle() {
@@ -50,23 +93,54 @@ function mettreStyle() {
   const s = document.createElement('style'); s.textContent = STYLE; document.head.append(s); styleMis = true;
 }
 
+// Les renvois [1], [2][3] ou [1, 2] du texte rendu → des pastilles touchables.
+const RE_RENVOI = /\[(\d{1,3}(?:\s*,\s*\d{1,3})*)\]/g, A_RENVOI = /\[\d{1,3}(?:\s*,\s*\d{1,3})*\]/;
+function marquerRenvois(racine) {
+  const marche = document.createTreeWalker(racine, NodeFilter.SHOW_TEXT);
+  const noeuds = [];
+  for (let n; (n = marche.nextNode());) if (A_RENVOI.test(n.data) && !n.parentElement.closest('code, pre')) noeuds.push(n);
+  for (const n of noeuds) {
+    const frag = document.createDocumentFragment();
+    let fin = 0;
+    for (const m of n.data.matchAll(RE_RENVOI)) {
+      if (m.index > fin) frag.append(n.data.slice(fin, m.index));
+      for (const num of m[1].split(',')) {
+        const s = document.createElement('span');
+        s.className = 'renvoi'; s.dataset.n = num.trim(); s.textContent = num.trim();
+        frag.append(s);
+      }
+      fin = m.index + m[0].length;
+    }
+    if (fin < n.data.length) frag.append(n.data.slice(fin));
+    n.replaceWith(frag);
+  }
+}
+
 // Le ressort de la roulette (par seconde) : peu amorti pour viser (rebond
 // élastique), plus ferme aux bords.
 const K_VISE = 34, C_VISE = 5.2, K_BORD = 90, C_BORD = 14, FROTTEMENT = 2.4;
 
-export function creerFenetre({ titre = '', sousTitre = '', adresse = '' } = {}) {
+// `toucher(px, py)` : ce que fait un toucher bref quand la fenêtre est en
+// lecture et prend donc les doigts elle-même (florilege.js, toucherFenetre).
+export function creerFenetre({ titre = '', sousTitre = '', adresse = '', source = '', toucher = () => {} } = {}) {
   mettreStyle();
+  const four = fournisseur(source), pal = four[four.theme] || four.clair;
   const el = document.createElement('div');
   el.className = 'fenetre';
-  el.innerHTML = '<div class="tete"><div class="boutons"><span data-b="retourner" title="Retourner">↩</span><span data-b="ouvrir" title="Ouvrir l\'original">↗</span></div><b></b><span></span></div><div class="vue"><div class="rou"></div></div>';
-  el.querySelector('.tete b').textContent = titre;
-  el.querySelector('.tete > span').textContent = sousTitre;
+  el.innerHTML = '<div class="boutons"><span data-b="retourner" title="Retourner">↩</span><span data-b="ouvrir" title="Ouvrir l\'original">↗</span></div>'
+    + '<div class="ecran"><div class="tete"><span class="signe"></span><span class="titre"><b></b> · <span></span></span></div><div class="vue"><div class="rou"></div></div></div>';
+  for (const [k, v] of Object.entries(pal)) el.style.setProperty('--' + k, v);
+  el.style.setProperty('--police', four.police);
+  el.querySelector('.signe').textContent = four.signe;
+  el.querySelector('.titre b').textContent = four.nom;
+  el.querySelector('.titre span').textContent = titre;
+  el.title = sousTitre;
   if (!adresse) el.querySelector('[data-b="ouvrir"]').remove();
-  const rou = el.querySelector('.rou');
+  const rou = el.querySelector('.rou'), vueEl = el.querySelector('.vue');
   document.body.append(el);
 
   let tours = null, elTours = [];
-  let s = 0, v = 0, cible = null, main = null, vise = -1, echelle = 1, depuis = 0, visible = false;
+  let s = 0, v = 0, cible = null, main = null, vise = -1, echelle = 1, depuis = 0, visible = false, lecture = false;
   const bas = () => Math.min(0, (HAUTEUR - TETE) - rou.offsetHeight);   // le plus bas où l'on peut descendre
 
   function remplir(t, note = '') {
@@ -78,7 +152,7 @@ export function creerFenetre({ titre = '', sousTitre = '', adresse = '' } = {}) 
       d.className = 'tour ' + (role === 'personne' ? 'personne' : 'ia');
       d.dataset.k = k;
       if (!md) d.style.display = 'none';
-      else if (riche < MAX_RICHE) { rendre(d, md); riche += md.length; }
+      else if (riche < MAX_RICHE) { rendre(d, md); riche += md.length; marquerRenvois(d); }
       else { d.classList.add('brut'); d.textContent = md; }
       rou.append(d); elTours.push(d);
     });
@@ -128,15 +202,71 @@ export function creerFenetre({ titre = '', sousTitre = '', adresse = '' } = {}) 
     rou.style.transform = `translateY(${s.toFixed(1)}px)`;
   }
   function finGlisse() { if (main && performance.now() - main.t > 90) v = 0; main = null; }
+
+  // En lecture, la fenêtre prend les doigts : un doigt la fait défiler, un
+  // toucher bref passe à florilege.js, l'appui long sélectionne le texte (le
+  // navigateur s'en charge, avec son menu : copier, partager, → Flora).
+  const selectionEnCours = () => { const sel = getSelection(); return sel && !sel.isCollapsed && el.contains(sel.anchorNode); };
+  let doigt = null;
+  el.addEventListener('pointerdown', e => {
+    if (!lecture) return;
+    e.stopPropagation();
+    doigt = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), bouge: 0 };
+    if (!selectionEnCours()) debutGlisse(e.clientY);
+  });
+  el.addEventListener('pointermove', e => {
+    if (!lecture || !doigt || e.pointerId !== doigt.id) return;
+    doigt.bouge = Math.max(doigt.bouge, Math.hypot(e.clientX - doigt.x, e.clientY - doigt.y));
+    if (selectionEnCours()) { main = null; return; }
+    glisse(e.clientY);
+  });
+  const lever = e => {
+    if (!lecture || !doigt || e.pointerId !== doigt.id) return;
+    finGlisse();
+    const bref = doigt.bouge < 10 && performance.now() - doigt.t < 350;
+    doigt = null;
+    if (bref && !selectionEnCours()) toucher(e.clientX, e.clientY);
+  };
+  el.addEventListener('pointerup', lever);
+  el.addEventListener('pointercancel', e => { if (doigt && e.pointerId === doigt.id) { finGlisse(); doigt = null; } });
+
   // le tour sous le doigt, ou -1
   function tourSous(px, py) {
-    const r = el.querySelector('.vue').getBoundingClientRect();
+    const r = vueEl.getBoundingClientRect();
     if (px < r.left || px > r.right || py < r.top || py > r.bottom) return -1;
     for (const d of elTours) { const q = d.getBoundingClientRect(); if (q.height && py >= q.top && py <= q.bottom) return +d.dataset.k; }
     return -1;
   }
+  // la porte sous le doigt : un renvoi [n] ({k, n, el}) ou un lien ({k, url, texte, el}), ou null
+  function porteSous(px, py) {
+    const r = vueEl.getBoundingClientRect();
+    if (px < r.left || px > r.right || py < r.top || py > r.bottom) return null;
+    const marge = 6 * Math.max(1, 1 / echelle);
+    const pres = q => px >= q.left - marge && px <= q.right + marge && py >= q.top - marge && py <= q.bottom + marge;
+    for (const d of elTours) {
+      const q = d.getBoundingClientRect();
+      if (!q.height || py < q.top - marge || py > q.bottom + marge) continue;
+      for (const p of d.querySelectorAll('.renvoi, a[href]')) {
+        for (const q2 of p.getClientRects()) {
+          if (!pres(q2)) continue;
+          const k = +d.dataset.k;
+          return p.classList.contains('renvoi') ? { k, n: +p.dataset.n, el: p } : { k, url: p.href, texte: p.textContent, el: p };
+        }
+      }
+    }
+    return null;
+  }
+  // où est une porte dans la fenêtre, en pixels de la fenêtre (pour poser sa fiche à côté)
+  function hauteurDe(p) {
+    const q = p.el.getBoundingClientRect(), r = el.getBoundingClientRect();
+    return (q.top + q.height / 2 - r.top) / echelle;
+  }
+  function marquerPorte(p) {
+    for (const x of el.querySelectorAll('.renvoi.touche')) x.classList.remove('touche');
+    if (p && p.el && p.el.classList.contains('renvoi')) p.el.classList.add('touche');
+  }
 
-  // le bouton de l'en-tête sous le doigt (« retourner », « ouvrir »), ou ''
+  // le bouton au-dessus de la fenêtre sous le doigt (« retourner », « ouvrir »), ou ''
   function boutonSous(px, py) {
     for (const b of el.querySelectorAll('.boutons span')) {
       const q = b.getBoundingClientRect(), marge = 8;
@@ -146,10 +276,16 @@ export function creerFenetre({ titre = '', sousTitre = '', adresse = '' } = {}) 
   }
 
   return {
-    el, remplir, boutonSous, adresse, viser, marquerAppel, pas, debutGlisse, glisse, finGlisse, tourSous,
+    el, remplir, boutonSous, adresse, viser, marquerAppel, pas, debutGlisse, glisse, finGlisse, tourSous, porteSous, hauteurDe, marquerPorte,
     tours: () => tours,
     visee: () => vise,
     defilement: () => s,
+    echelle: () => echelle,
+    enLecture: () => lecture,
+    lire(oui) {
+      lecture = !!oui; el.classList.toggle('lecture', lecture);
+      if (!lecture) { doigt = null; const sel = getSelection(); if (sel && el.contains(sel.anchorNode)) sel.removeAllRanges(); }
+    },
     // poser sur le rectangle de la carte à l'écran ; montrer après un court instant
     placer(r, maintenant) {
       echelle = r.h / HAUTEUR;
@@ -157,7 +293,11 @@ export function creerFenetre({ titre = '', sousTitre = '', adresse = '' } = {}) 
       if (!depuis) depuis = maintenant;
       if (!visible && maintenant - depuis > 0.12) { el.classList.add('visible'); visible = true; }
     },
-    contient(px, py) { const r = el.getBoundingClientRect(); return px >= r.left && px <= r.right && py >= r.top && py <= r.bottom; },
+    // la fenêtre et ses boutons au-dessus
+    contient(px, py) {
+      const r = el.getBoundingClientRect(), dessus = 46 * echelle;
+      return px >= r.left && px <= r.right && py >= r.top - dessus && py <= r.bottom;
+    },
     detruire() { el.remove(); },
   };
 }

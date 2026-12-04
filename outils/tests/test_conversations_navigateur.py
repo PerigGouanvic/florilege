@@ -85,7 +85,7 @@ async def essai(port):
         # titre en tête, lien vers l'original, et ↩ pour passer au verso
         f = await pg.evaluate("i => __essai.fenetres().find(f => f.i === i)", i)
         assert f, await pg.evaluate("__essai.fenetres()")
-        assert "ronronnent" in (await pg.text_content(".fenetre .tete b") or "")
+        assert "ronronnent" in (await pg.text_content(".fenetre .tete .titre") or "")
         assert await pg.locator('.fenetre [data-b="ouvrir"]').count() == 1
         bt = await pg.locator('.fenetre [data-b="retourner"]').bounding_box()
         await pg.touchscreen.tap(bt["x"] + bt["width"] / 2, bt["y"] + bt["height"] / 2)

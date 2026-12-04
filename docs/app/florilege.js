@@ -30,7 +30,7 @@ import * as conversations from './conversations.js?v=20261203-0500';
 import * as corps from './corps.js?v=20261204-1';
 import { creerParente } from './parente.js?v=20261204-1';
 import { creerBallet, disposer } from './ballet.js?v=20261204-1';
-import { creerFenetre } from './roulette.js?v=20261204-1';
+import { creerFenetre, LARGEUR as L_FEN, HAUTEUR as H_FEN } from './roulette.js?v=20261204-2';
 reglerImages(images.adresseLisible);   // dans l'application, les images des fleurs sont gardées
 import { plier as plierPoint, deplier, ajouter, ecart, angleDeLEcart, part, ouverture, ANGLE_MAX } from './plis.js?v=6';
 
@@ -1566,11 +1566,19 @@ el.addEventListener('pointerdown', e => {
   if (vol && vol.fin) vol.fin();
   vol = null; vitesse.x = vitesse.y = 0;
   clearTimeout(appuiLong);
+  // un doigt posé hors d'une fenêtre en lecture (elle prend les siens) : on en sort
+  for (const f of fenetres.values()) if (f.enLecture()) f.lire(false);
   if (doigts.size === 1) {
     geste = { debut: performance.now(), x: e.clientX, y: e.clientY, bouge: 0, dernier: performance.now() };
     // un doigt posé sur une fenêtre à roulette : il la fait défiler
     const f = fenetreSous(e.clientX, e.clientY);
     if (f) { geste.fenetre = f; f.debutGlisse(e.clientY); }
+    // un appui long sur une fenêtre : la lecture (elle prend les doigts, le texte se sélectionne)
+    if (f) appuiLong = setTimeout(() => {
+      if (!geste || geste.bouge > 10 || doigts.size !== 1 || geste.fenetre !== f) return;
+      f.finGlisse(); f.lire(true); geste = null;
+      montrerMessage('Lecture : appui long sur le texte pour le sélectionner. Toucher hors de la fenêtre pour revenir.', 3500);
+    }, 450);
     if (saisie < 0 && N && !f) appuiLong = setTimeout(() => {
       if (!geste || geste.bouge > 10 || doigts.size !== 1) return;
       const i = sousLeDoigt(geste.x, geste.y);
@@ -2071,7 +2079,8 @@ const indiceConv = uuid => {
 
 function ouvrirFenetre(i) {
   const s = S[i];
-  const f = creerFenetre({ adresse: s.adresse, titre: s.titre, sousTitre: `${dateCourte.format(s.t)} · ${conversations.nomSource(s.source)}${s.n > 2 ? ` · ${Math.round(s.n / 2)} échanges` : ''}` });
+  const f = creerFenetre({ adresse: s.adresse, titre: s.titre, source: s.source, toucher: toucherFenetre,
+    sousTitre: `${dateCourte.format(s.t)} · ${conversations.nomSource(s.source)}${s.n > 2 ? ` · ${Math.round(s.n / 2)} échanges` : ''}` });
   f.i = i;
   // le corps n'est lu que maintenant, quand la fenêtre s'approche
   corps.lire(s.uuid).catch(() => null).then(tours => {
@@ -2096,7 +2105,7 @@ function servirFenetres(maintenant, dt) {
     voulues.length = Math.min(voulues.length, FENETRES_MAX);
   }
   const gardees = new Set(voulues.map(v => v[0]));
-  for (const [i, f] of fenetres) if (!gardees.has(i)) { f.detruire(); fenetres.delete(i); }
+  for (const [i, f] of fenetres) if (!gardees.has(i)) { if (fiche && fiche.f === f) fermerFiche(); f.detruire(); fenetres.delete(i); }
   for (const [i, r] of voulues) {
     let f = fenetres.get(i);
     if (!f) { f = ouvrirFenetre(i); fenetres.set(i, f); }
@@ -2105,6 +2114,7 @@ function servirFenetres(maintenant, dt) {
     const tour = appel && appel.reponses.get(S[i].uuid);
     if (tour !== undefined && tour >= 0 && f.tours() && f.visee() !== tour && ballet.progres(i, maintenant) > 0.75) f.viser(tour);
     f.pas(dt);
+    if (fiche && fiche.f === f) placerFiche(r);
   }
 }
 // ouvrir l'original comme le fait un lien de la page (l'application le confie à Android)
@@ -2121,17 +2131,98 @@ function fenetreSous(px, py) {
 // Un toucher bref : sur le passage d'une fenêtre, un appel ; ailleurs pendant
 // un appel, le retour. Rend vrai si le toucher est pris.
 function toucherFenetre(px, py) {
+  if (fiche) {
+    const q = fiche.el.getBoundingClientRect();
+    if (px >= q.left && px <= q.right && py >= q.top && py <= q.bottom) {
+      const o = fiche.el.querySelector('.ouvrir').getBoundingClientRect();
+      if (py >= o.top - 10 && fiche.ref.url) ouvrirLien(fiche.ref.url);
+      return true;
+    }
+  }
   const f = fenetreSous(px, py);
   if (f) {
     const b = f.boutonSous(px, py);
     if (b === 'retourner') { retourner(f.i); return true; }
     if (b === 'ouvrir') { ouvrirLien(f.adresse); return true; }
+    const porte = f.porteSous(px, py);
+    if (porte) { ouvrirFiche(f, porte); return true; }
+    if (fiche) { fermerFiche(); return true; }
     const k = f.tourSous(px, py);
     if (k >= 0) { lancerAppel(f.i, k); return true; }
     return false;   // l'en-tête : on s'en approche, comme d'une carte
   }
+  if (fiche) { fermerFiche(); return true; }
   if (appel) { finirAppel(); return true; }
   return false;
+}
+
+// ─── Les références : des spicae dormantes ───────────────────────────────
+// Chaque renvoi [n] et chaque lien d'une conversation est une spica qui dort
+// (décidé avec Perig le 4 déc. : une par citation, à son heure, près de sa
+// fenêtre ; une porte vers l'extérieur, pas du texte à vectoriser). Toucher la
+// porte la réveille : sa fiche se pose à côté de la fenêtre, à la hauteur du
+// renvoi, et l'on s'y déplace. Toucher ailleurs : elle se rendort, sans trace.
+// À venir : l'aperçu de la page (photographiée par l'appli), les satellites
+// pâles vus en approchant, les sœurs qui viennent, retenir.
+const FICHE_L = 300, FICHE_ECART = 26;   // en pixels de fenêtre
+let fiche = null;   // { f, ref, hauteur, el }
+const domaine = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
+function referenceDe(f, porte) {
+  if (porte.url) return { titre: porte.texte || domaine(porte.url), url: porte.url, extrait: '' };
+  const t = f.tours() && f.tours()[porte.k];
+  const r = t && Array.isArray(t[2]) && t[2].find(x => x[0] === porte.n);
+  if (r) return { n: r[0], titre: r[1], url: r[2], extrait: r[3] || '' };
+  return { n: porte.n, titre: `Référence ${porte.n}`, url: '', extrait: 'Le corps rangé dans le téléphone ne garde pas encore les références : rechoisir le nouveau fichier du corps (Flora › Ouvrir › Perplexity).' };
+}
+function ouvrirFiche(f, porte) {
+  fermerFiche();
+  const ref = referenceDe(f, porte);
+  const el = document.createElement('div');
+  el.className = 'fiche-ref';
+  el.innerHTML = '<div class="site"><span class="pastille"></span><span class="dom"></span><span class="num"></span></div><div class="titre"></div><div class="extrait"></div><div class="ouvrir">↗ Ouvrir la page</div>';
+  const dom = domaine(ref.url);
+  el.querySelector('.pastille').textContent = (dom[0] || '?').toUpperCase();
+  el.querySelector('.dom').textContent = dom || 'adresse inconnue';
+  el.querySelector('.num').textContent = ref.n ? String(ref.n) : '';
+  el.querySelector('.titre').textContent = ref.titre;
+  el.querySelector('.extrait').textContent = ref.extrait;
+  if (!ref.extrait) el.querySelector('.extrait').remove();
+  if (!ref.url) el.querySelector('.ouvrir').remove();
+  document.body.append(el);
+  fiche = { f, ref, hauteur: f.hauteurDe(porte), el };
+  f.marquerPorte(porte);
+  // s'y déplacer : la fiche au milieu de l'écran, la fenêtre à côté
+  const s = S[f.i], u = H * s.echelle / H_FEN;   // une unité de fenêtre, dans l'espace
+  const c = cadrerSpica(f.i, 0.8);
+  volerVers({ ...c, x: s.x + (L_FEN / 2 + FICHE_ECART + FICHE_L / 2) * u / ex, y: s.y - (fiche.hauteur - H_FEN / 2) * u }, 700);
+}
+function placerFiche(r) {
+  const e = r.h / H_FEN, h = fiche.el.offsetHeight;
+  const x = r.x + r.w + FICHE_ECART * e, y = r.y + (fiche.hauteur - h / 2) * e;
+  fiche.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) scale(${e.toFixed(4)})`;
+  fiche.el.classList.add('visible');
+}
+function fermerFiche() {
+  if (!fiche) return;
+  fiche.f.marquerPorte(null);
+  fiche.el.remove(); fiche = null;
+}
+{
+  const st = document.createElement('style');
+  st.textContent = `
+.fiche-ref { position: fixed; left: 0; top: 0; z-index: 2; width: ${FICHE_L}px; box-sizing: border-box; transform-origin: 0 0; pointer-events: none;
+  background: #ffffff; color: #1d2326; border-radius: 14px; padding: 14px 16px; font: 15px/1.45 system-ui, sans-serif; opacity: 0; transition: opacity 0.25s;
+  box-shadow: 0 0 0 1px rgba(255,214,120,0.7), 0 0 24px 5px rgba(255,214,120,0.3); }
+.fiche-ref.visible { opacity: 1; }
+.fiche-ref .site { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #6a6f72; margin-bottom: 8px; }
+.fiche-ref .pastille { width: 20px; height: 20px; border-radius: 50%; background: #e7e9ea; color: #3c4448; font: 600 11px/20px system-ui, sans-serif; text-align: center; flex: none; }
+.fiche-ref .dom { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fiche-ref .num { min-width: 18px; padding: 0 5px; border-radius: 8px; background: #ffd678; color: #3a2e0c; font: 600 11px/18px system-ui, sans-serif; text-align: center; }
+.fiche-ref .num:empty { display: none; }
+.fiche-ref .titre { font-weight: 600; font-size: 16px; line-height: 1.35; margin-bottom: 6px; overflow-wrap: anywhere; }
+.fiche-ref .extrait { color: #4a5256; font-size: 14px; margin-bottom: 4px; }
+.fiche-ref .ouvrir { margin-top: 10px; padding-top: 10px; border-top: 1px solid #ececea; color: #20808d; font-weight: 600; font-size: 14px; }`;
+  document.head.append(st);
 }
 
 async function lancerAppel(i0, k) {
@@ -2173,6 +2264,7 @@ function poserMobile(i, x, y, z, e) {
   aPos.needsUpdate = true; aEchelle.needsUpdate = true;
 }
 function oublierFenetres() {
+  fermerFiche();
   for (const f of fenetres.values()) f.detruire();
   fenetres.clear();
   appel = null;
@@ -2882,6 +2974,7 @@ window.__essai = {
   conversations: () => S.filter(s => s.conv).map(s => ({ i: s.i, uuid: s.uuid, t: s.t, x: s.x, y: s.y })),
   fenetres: () => [...fenetres.entries()].map(([i, f]) => ({ i, uuid: S[i].uuid, visee: f.visee(), defilement: f.defilement(), tours: f.tours() ? f.tours().length : -1, rect: f.el.getBoundingClientRect().toJSON() })),
   appeler: (i, k) => lancerAppel(i, k), finirAppel: () => finirAppel(),
+  fiche: () => fiche && { i: fiche.f.i, ...fiche.ref, rect: fiche.el.getBoundingClientRect().toJSON() },
   appel: () => appel && { i: appel.i, tour: appel.tour, reponses: [...appel.reponses] },
   ballet: () => ({ actif: ballet.actif(), mobiles: [...ballet.indices()] }),
   images: () => S.filter(s => s.imageRecue).map(s => ({ lien: s.lien, t: s.t, photo: !!s.photo, i: s.i })),
