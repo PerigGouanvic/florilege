@@ -21,8 +21,19 @@ suivant la réponse ; ils sont séparés par une ligne `---`.
 Sans doublon : l'identité est l'identifiant de la conversation. Si deux
 fichiers portent le même, on garde le plus récemment mis à jour.
 
+Le corps (option --corps) : à côté du fichier léger, un second fichier,
+compressé (gzip), garde chaque conversation entière, tour par tour, verbatim
+(Markdown, sans la rubrique Sources en fin de réponse). C'est l'archive, le
+corps de la session : Florilège le range dans le téléphone, une entrée par
+conversation, et ne lit un corps que quand sa fenêtre s'approche. Format : des
+lignes JSON ; la première est l'en-tête ({"format": "florilege-corps-1", "n"}),
+puis une ligne par conversation : {"uuid", "tours": [[rôle, texte], …]}, rôle
+« personne » ou « ia ». Le numéro d'un tour est sa place dans la liste (les
+tours vides y restent, comme chaînes vides) : c'est le même que celui des
+passages vectorisés.
+
 Usage :
-    python3 conversations-md.py DOSSIER SORTIE.json [--question 300] [--verso 500]
+    python3 conversations-md.py DOSSIER SORTIE.json [--question 300] [--verso 500] [--corps CORPS.jsonl.gz]
 """
 
 import json
@@ -37,6 +48,7 @@ except ImportError:   # pragma: no cover
     yaml = None
 
 FORMAT = 'florilege-conversations-1'
+FORMAT_CORPS = 'florilege-corps-1'
 
 
 def lire_entete(texte):
@@ -120,6 +132,27 @@ def nettoyer(md):
     return t
 
 
+def sans_sources(md):
+    """Le texte établi d'un tour : verbatim, sans la rubrique Sources finale."""
+    return re.split(r'^#{2,4} +(Sources|Citations|Références|References)\b', md, flags=re.M | re.I)[0].strip()
+
+
+def lire_corps(texte):
+    """Le corps d'une conversation : {'uuid', 'tours': [[rôle, Markdown]]}, ou None."""
+    e, corps = lire_entete(texte)
+    if not e:
+        return None
+    uid = e.get('chat_uuid') or e.get('uuid') or e.get('id')
+    if not uid:
+        return None
+    ts = []
+    for titre, md in tours(corps):
+        md = sans_sources(md)
+        md = re.sub(r'\n---[ \t]*$', '', md).strip()   # le filet qui sépare du tour suivant
+        ts.append(['personne' if TOUR_HUMAIN.search(titre) else 'ia', md])
+    return {'uuid': str(uid), 'tours': ts}
+
+
 def couper(t, n):
     if len(t) <= n:
         return t
@@ -180,15 +213,17 @@ def lire_conversation(texte, nom='', n_question=300, n_verso=500):
     return c
 
 
-def lire_dossier(dossier, n_question=300, n_verso=500):
-    """Rend (conversations triées par date, compte) ; sans doublon par identifiant."""
+def lire_dossier(dossier, n_question=300, n_verso=500, corps=None):
+    """Rend (conversations triées par date, compte) ; sans doublon par identifiant.
+    Si `corps` est un dict, il reçoit le corps de chaque conversation gardée."""
     par_id, compte = {}, {'lues': 0, 'ignorees': 0, 'doubles': 0}
     for nom in sorted(os.listdir(dossier)):
         if not nom.lower().endswith('.md'):
             continue
         try:
             with open(os.path.join(dossier, nom), encoding='utf-8') as f:
-                c = lire_conversation(f.read(), nom, n_question, n_verso)
+                texte = f.read()
+            c = lire_conversation(texte, nom, n_question, n_verso)
         except (OSError, UnicodeDecodeError):
             c = None
         if not c:
@@ -201,6 +236,8 @@ def lire_dossier(dossier, n_question=300, n_verso=500):
             if c.get('maj', c['t']) <= ancien.get('maj', ancien['t']):
                 continue
         par_id[c['uuid']] = c
+        if corps is not None:
+            corps[c['uuid']] = lire_corps(texte)
     return sorted(par_id.values(), key=lambda c: c['t']), compte
 
 
@@ -237,6 +274,18 @@ def ecrire(chemin, donnees):
     return os.path.getsize(chemin)
 
 
+def ecrire_corps(chemin, convs, corps):
+    """Le fichier des corps, compressé, dans l'ordre des conversations."""
+    import gzip
+    with gzip.open(chemin, 'wt', encoding='utf-8', compresslevel=9) as f:
+        f.write(json.dumps({'format': FORMAT_CORPS, 'n': len(convs)}, ensure_ascii=False) + '\n')
+        for c in convs:
+            k = corps.get(c['uuid'])
+            if k:
+                f.write(json.dumps(k, ensure_ascii=False, separators=(',', ':')) + '\n')
+    return os.path.getsize(chemin)
+
+
 def main(argv):
     import argparse
     p = argparse.ArgumentParser(description='Conversations Markdown → fichier léger pour Florilège')
@@ -244,11 +293,17 @@ def main(argv):
     p.add_argument('sortie')
     p.add_argument('--question', type=int, default=300, help='caractères gardés de la première question')
     p.add_argument('--verso', type=int, default=500, help='caractères gardés du début de la réponse')
+    p.add_argument('--corps', help='écrire aussi le corps entier des conversations (.jsonl.gz)')
     a = p.parse_args(argv)
-    convs, compte = lire_dossier(a.dossier, a.question, a.verso)
+    corps = {} if a.corps else None
+    convs, compte = lire_dossier(a.dossier, a.question, a.verso, corps)
     taille = ecrire(a.sortie, compacter(convs))
     print(f"{compte['lues']} lues, {compte['ignorees']} ignorées, {compte['doubles']} en double ; "
           f"{len(convs)} conversations, {taille / 1e6:.1f} Mo")
+    if a.corps:
+        t = ecrire_corps(a.corps, convs, corps)
+        n = sum(len(k['tours']) for k in corps.values() if k)
+        print(f"corps : {n} tours, {t / 1e6:.1f} Mo compressés")
     return 0
 
 
