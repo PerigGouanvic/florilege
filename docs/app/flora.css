@@ -34,6 +34,10 @@
   font: 18px/1 system-ui, sans-serif; color: rgba(232,230,223,0.28); cursor: pointer; }
 .flora-bulle-commandes summary::-webkit-details-marker { display: none; }
 .flora-bulle-commandes[open] summary { color: rgba(255,214,120,0.6); }
+/* ouvert, le bouton reste où il était (sous les commandes) : ⋯ puis tout d'un double toucher */
+.flora-bulle-commandes[open] { display: flex; flex-direction: column-reverse; }
+.flora-bulle-commandes[open]::details-content { width: 100%; min-width: 0; min-height: 0; flex: 0 1 auto; overflow-y: auto; }   /* le contenu défile, le bouton reste en vue */
+.flora-bulle-commandes[open] { overflow: hidden; }
 .flora-bulle-saisie { flex: none; display: flex; align-items: flex-end; gap: 2px; margin: 2px 0 0; }
 #bulle .flora-bulle-saisie button { flex: none; width: 36px; height: 44px; padding: 0; font-size: 16px; border: 0;
   background: none; opacity: 0.35; transition: opacity 0.2s, color 0.2s; }
@@ -157,6 +161,7 @@ html.seule, html.seule body { margin: 0; height: 100%; background: #181b23; colo
 #bulle:not(.seule) .flora-bulle-saisie textarea { background: rgba(24,27,35,0.82); }
 #bulle.poser:not(.seule) .flora-bulle-saisie textarea { background: rgba(243,236,220,0.95); }   /* ✎ : le papier reste papier sur la carte */
 #bulle:not(.seule) .flora-bulle-commandes[open] { background: rgba(24,27,35,0.88); border-radius: 12px; padding: 0 8px 6px; }
+#bulle:not(.seule) .flora-bulle-commandes[open] summary { margin-right: -8px; margin-bottom: -6px; }   /* compense le rembourrage : le bouton ne bouge pas */
 #bulle:not(.seule) .flora-bulle-commandes summary { color: rgba(232,230,223,0.55); text-shadow: 0 1px 4px #000; }
 #bulle:not(.seule) .flora-bulle-saisie button { opacity: 0.7; text-shadow: 0 1px 4px #000; }
 #bulle:not(.seule) .flora-bulle-poignee span { background: rgba(255,214,120,0.55); }
@@ -188,6 +193,7 @@ html.seule, html.seule body { margin: 0; height: 100%; background: #181b23; colo
 #bulle #export { --icone: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.6%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M12%204v11M7.5%2010.5%2012%2015l4.5-4.5M5%2019h14%22/%3E%3C/svg%3E"); }
 #bulle #photos { --icone: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.6%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Crect%20x%3D%223.5%22%20y%3D%225%22%20width%3D%2217%22%20height%3D%2214%22%20rx%3D%222%22/%3E%3Ccircle%20cx%3D%229%22%20cy%3D%2210%22%20r%3D%221.6%22/%3E%3Cpath%20d%3D%22M4%2017l5-5%204%204%203-3%204%204%22/%3E%3C/svg%3E"); }
 #bulle #versos-tiktok { --icone: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.6%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Crect%20x%3D%224%22%20y%3D%226.5%22%20width%3D%2211%22%20height%3D%2213.5%22%20rx%3D%221.5%22/%3E%3Cpath%20d%3D%22M8.5%204H19a1%201%200%200%201%201%201v11.5%22/%3E%3C/svg%3E"); }
+#bulle #vue-normale { --icone: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.6%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M4%2011.5%2012%205l8%206.5%22/%3E%3Cpath%20d%3D%22M6.5%2010v8.5h11V10%22/%3E%3C/svg%3E"); }
 #bulle #conversations { --icone: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.6%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M4%205.5h16v10H10l-4%203.5v-3.5H4z%22/%3E%3Cpath%20d%3D%22M8%209.5h8M8%2012.5h5%22/%3E%3C/svg%3E"); }
 #bulle #tout { --icone: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.6%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M4%209V4h5M20%209V4h-5M4%2015v5h5M20%2015v5h-5%22/%3E%3C/svg%3E"); }
 #bulle #plisser { --icone: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.6%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M3%2012h15M15%208l4%204-4%204%22/%3E%3C/svg%3E"); }
@@ -215,7 +221,7 @@ html.seule, html.seule body { margin: 0; height: 100%; background: #181b23; colo
 #bulle .flora-bulle-commandes.frequents > section, #bulle .flora-bulle-commandes.frequents > .pied { display: none; }
 #bulle .flora-bulle-commandes #jeu { font: 500 12px system-ui, sans-serif; padding: 4px 8px; margin: 4px; border-radius: 8px; height: auto; }
 #bulle .flora-bulle-commandes #cherche { font-size: 14px; padding: 8px 12px; }
-#bulle .flora-bulle-commandes summary { font: 600 12px/1 system-ui, sans-serif; letter-spacing: 0.04em; padding: 6px 6px; }
+#bulle .flora-bulle-commandes summary { font: 600 12px/1 system-ui, sans-serif; letter-spacing: 0.04em; padding: 6px 6px; min-width: 38px; text-align: center; box-sizing: border-box; }   /* largeur fixe : ⋯, tout et × au même endroit */
 
 /* Le texte riche (texte-riche.js) : fleurs, messages, page d'un écrit */
 .md { white-space: normal; }

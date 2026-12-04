@@ -21,7 +21,7 @@ import * as captures from './captures.js?v=14';
 import { reprendreExport, reprendre } from './garde-export.js?v=11';
 import { infos, dessiner, THEMES, hacher } from './vignettes.js?v=11';
 import * as photos from './photos.js?v=12';
-import * as flora from './flora.js?v=20261203-0400';
+import * as flora from './flora.js?v=20261204-0054';
 import './flora-cerveau.js?v=20261203-0400';   // le cerveau de Flora (sans clé, il se tait)
 import * as sauvegarde from './sauvegarde.js?v=20261203-0400';
 import { rendre, brut, reglerImages } from './texte-riche.js?v=20261203-0400';
@@ -2272,6 +2272,16 @@ boutons.incliner.classList.toggle('actif', (+prefVue.incl || 0) > 0.01);
   garderPrefVue();
 });
 boutons.parcours.addEventListener('click', parcours);
+// Vue normale : revenir à la vue habituelle d'un seul geste, d'où qu'on soit :
+// de face, à plat, panneaux couchés, temps droit, Z à zéro. Les plis faits à la
+// main et la largeur choisie restent (ce sont des choix, pas des égarements).
+document.getElementById('vue-normale').addEventListener('click', () => {
+  while (modeTemps !== 'droit') boutons.plisser.click();
+  if (debout) boutons.debout.click();
+  if (hasard) document.getElementById('hasard').click();
+  boutons.incliner.classList.remove('actif');
+  volerVers({ x: vue.x, y: vue.y, z: vue.z, dist: vue.dist, incl: 0, tour: 0 }, 1100).then(garderPrefVue);
+});
 boutons.cote.addEventListener('click', () => retourner(-1));
 document.getElementById('largeur').addEventListener('click', () => proposerLargeur(true));
 let hasard = false;

@@ -1,15 +1,16 @@
-// Le menu des commandes, en deux temps, au même endroit :
-//   ⋯     → les plus utilisées (d'après le compte des touches, gardé depuis le lot 2)
+// Le menu des commandes, en deux temps, au même endroit (le bouton ne bouge
+// pas : ⋯ puis tout, d'un double toucher) :
+//   ⋯     → les dernières utilisées
 //   tout  → toutes les commandes, rangées par groupes
 //   ×     → refermer
-// L'ordre des plus utilisées est recalculé au plus une fois par semaine, pour que
-// la main garde ses repères. Les commandes restent les mêmes éléments (florilege.js
-// les branche par leur id) : on les déplace, on ne les copie pas.
+// Les dernières utilisées sont mises à jour à chaque usage (Perig, 4 déc. :
+// quand on refait plusieurs fois la même chose, la commande doit être là tout
+// de suite). Les commandes restent les mêmes éléments (florilege.js les branche
+// par leur id) : on les déplace, on ne les copie pas.
 
-const CLE = 'florilege-flora-frequentes';
-const SEMAINE = 7 * 24 * 3600 * 1000;
+const CLE = 'florilege-flora-recentes';
 const COMBIEN = 5;
-const PAR_DEFAUT = ['tout', 'debout', 'cote', 'recharger', 'export'];
+const PAR_DEFAUT = ['vue-normale', 'tout', 'recharger', 'debout', 'cote'];
 
 const lire = (cle, d) => { try { return JSON.parse(localStorage.getItem(cle)) ?? d; } catch (_) { return d; } };
 
@@ -24,16 +25,21 @@ export function initMenu(details, touches) {
   rangee.className = 'flora-frequents';
   resume.after(rangee);
 
+  const connues = new Set(tuiles.map(t => t.id));
   function frequentes() {
-    const memo = lire(CLE, null);
-    if (memo && Date.now() - memo.quand < SEMAINE && Array.isArray(memo.ids)) return memo.ids;
-    const compte = touches() || {};
-    const ids = tuiles.map(t => t.id).filter(id => compte[id]).sort((a, b) => compte[b] - compte[a]);
-    for (const id of PAR_DEFAUT) if (ids.length < COMBIEN && !ids.includes(id)) ids.push(id);
-    const choix = ids.slice(0, COMBIEN);
-    try { localStorage.setItem(CLE, JSON.stringify({ ids: choix, quand: Date.now() })); } catch (_) { /* rien */ }
-    return choix;
+    const ids = (lire(CLE, []) || []).filter(id => connues.has(id));
+    for (const id of PAR_DEFAUT) if (ids.length < COMBIEN && !ids.includes(id) && connues.has(id)) ids.push(id);
+    return ids.slice(0, COMBIEN);
   }
+  // chaque usage remonte la commande en tête, aussitôt
+  function utilisee(id) {
+    if (!connues.has(id)) return;
+    const ids = [id, ...(lire(CLE, []) || []).filter(x => x !== id && connues.has(x))].slice(0, COMBIEN);
+    try { localStorage.setItem(CLE, JSON.stringify(ids)); } catch (_) { /* rien */ }
+  }
+  details.addEventListener('click', e => { if (!e.isTrusted) return;   // les clics faits par le code (Vue normale) ne comptent pas
+    const b = e.target.closest('button[id], a.bouton[id]'); if (b) utilisee(b.id); }, true);
+  details.addEventListener('change', e => { if (e.isTrusted && e.target.id) utilisee(e.target.id); }, true);
   function rendre() {
     for (const [t, { parent, suivant }] of place) if (t.parentNode !== parent) parent.insertBefore(t, suivant?.parentNode === parent ? suivant : null);
   }
