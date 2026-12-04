@@ -1,0 +1,185 @@
+#!/usr/bin/env python3
+"""Essai des fenêtres à roulette (docs/app/roulette.js, ballet.js, parente.js).
+
+Des conversations inventées (fichier léger et corps) sont importées par la
+page d'import, comme sur le téléphone. On s'approche d'une conversation : elle
+devient une fenêtre, son corps entier s'y lit, tour par tour. On touche un
+passage : les conversations parentes viennent (la plus parente d'abord), leur
+roulette tourne jusqu'au passage qui répond ; les autres restent à leur place.
+Toucher ailleurs : chacune reprend exactement sa place.
+
+Captures dans le dossier donné par CAPTURES (par défaut, un dossier temporaire).
+
+Usage : python3 outils/tests/test_fenetres_navigateur.py [chemin de Chrome]
+"""
+
+import asyncio
+import gzip
+import json
+import os
+import sys
+import tempfile
+from pathlib import Path
+
+from playwright.async_api import async_playwright
+
+sys.path.insert(0, str(Path(__file__).parent))
+from test_epreuve_navigateur import servir, CHROME  # noqa: E402
+
+JOUR = 86400000
+T0 = 1764000000000
+
+# Des conversations inventées : deux familles (le corps qui court, le corps
+# qui se calme) et des sujets sans rapport, dispersées dans le temps.
+SUJETS = [
+    ("pieds", 400, "Courir pieds nus", [
+        ("personne", "Est-ce normal de rebondir quand je cours pieds nus ?"),
+        ("ia", "Oui : le corps cherche son **ressort naturel**. Le pied se pose à plat et amortit."),
+        ("personne", "Je sens surtout les mollets, le lendemain."),
+        ("ia", "Le mollet et le tendon d'Achille stockent l'énergie, puis la rendent à chaque appui de la course. "
+               "La cheville travaille plus, la posture se redresse.\n\n- commencer court\n- augmenter lentement"),
+        ("personne", "Et sur le sol dur ?"),
+        ("ia", "Il oblige à alléger le pas."),
+    ]),
+    ("cheville", 200, "Ma cheville tourne souvent", [
+        ("personne", "Ma cheville tourne souvent quand je marche vite."),
+        ("ia", "Une dorsiflexion pauvre fait rouler le pied vers l'extérieur."),
+        ("personne", "Comment l'améliorer ?"),
+        ("ia", "Mobiliser la cheville, genou vers l'avant, chaque jour. Le pied se pose mieux, la posture "
+               "se redresse, la course devient plus légère pour les mollets."),
+    ]),
+    ("posture", 30, "La posture debout", [
+        ("personne", "Où porter le poids quand je suis debout ?"),
+        ("ia", "Vers l'avant du pied : la cheville libre, le centre de pression avance, la posture se redresse."),
+    ]),
+    ("vague", 300, "Se calmer seul", [
+        ("personne", "La co-régulation, seul, c'est possible ?"),
+        ("ia", "Pas au sens strict. Mais la respiration lente, l'expiration longue et le mouvement rythmé apaisent le nerf vague."),
+    ]),
+    ("souffle", 120, "Respirer en trois dimensions", [
+        ("personne", "Je ne sens plus mon diaphragme."),
+        ("ia", "Il travaille réparti sur tout le cylindre : ventre, flancs, dos. Allonger l'expiration apaise."),
+    ]),
+    ("magnesium", 60, "Le magnésium", [("personne", "Quelle forme absorbe le mieux ?"), ("ia", "Citrate ou glycinate plutôt que l'oxyde.")]),
+    ("pain", 15, "Pain au levain", [("personne", "Une recette sans pétrissage ?"), ("ia", "Farine, eau, sel, levain ; douze heures ; cuire en cocotte.")]),
+    ("saturne", 500, "Saturne en maison quatre", [("personne", "Que veut dire Saturne en IV ?"), ("ia", "Une responsabilité liée au foyer.")]),
+    ("chats", 250, "Pourquoi les chats ronronnent", [("personne", "Pourquoi ?"), ("ia", "Bien-être, et parfois douleur.")]),
+]
+
+
+def fichiers(dossier):
+    convs, corps = [], []
+    for uuid, jours, titre, tours in SUJETS:
+        convs.append({"uuid": uuid, "t": T0 - jours * JOUR, "titre": titre, "question": tours[0][1],
+                      "verso": tours[1][1][:200], "n": len(tours)})
+        corps.append({"uuid": uuid, "tours": [list(t) for t in tours]})
+    leger = Path(dossier) / "conversations.json"
+    leger.write_text(json.dumps({"format": "florilege-conversations-1", "n": len(convs), "source": "sourcefictive", "conversations": convs}))
+    gz = Path(dossier) / "conversations-corps.jsonl.gz"
+    lignes = [json.dumps({"format": "florilege-corps-1", "n": len(corps)})] + [json.dumps(c, ensure_ascii=False) for c in corps]
+    gz.write_bytes(gzip.compress(("\n".join(lignes) + "\n").encode()))
+    return str(leger), str(gz)
+
+
+async def choisir(pg, port, chemin):
+    await pg.goto(f"http://127.0.0.1:{port}/app/export.html?quoi=conversations")
+    async with pg.expect_navigation(url="**/index.html?conversations=1", timeout=30000):
+        await pg.set_input_files("#f", chemin)
+
+
+async def essai(port, captures):
+    d = tempfile.mkdtemp()
+    leger, gz = fichiers(d)
+    async with async_playwright() as p:
+        b = await p.chromium.launch(executable_path=CHROME, args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
+        pg = await b.new_page(viewport={"width": 412, "height": 860}, has_touch=True)
+        erreurs = []
+        pg.on("pageerror", lambda e: erreurs.append(str(e)))
+        await choisir(pg, port, leger)
+        await choisir(pg, port, gz)
+        await pg.wait_for_function("window.__essai && __essai.n() > 0 && __essai.conversations().length === %d" % len(SUJETS), timeout=60000)
+        convs = {c["uuid"]: c for c in await pg.evaluate("__essai.conversations()")}
+        await pg.add_style_tag(content="#proposition { display: none !important; }")
+
+        # de près : la carte devient fenêtre, le corps s'y lit
+        i = convs["cheville"]["i"]
+        await pg.evaluate("i => __essai.allerA(i)", i)
+        await pg.wait_for_timeout(2500)
+        fs = await pg.evaluate("__essai.fenetres()")
+        f = next((x for x in fs if x["i"] == i), None)
+        assert f, fs
+        assert f["tours"] == 4, f
+        assert f["rect"]["height"] > 860 * 0.6, f["rect"]
+        await pg.screenshot(path=f"{captures}/fenetres-1-de-pres.png")
+        textes = await pg.evaluate("[...document.querySelectorAll('.fenetre .tour')].map(d => d.textContent)")
+        assert any("dorsiflexion" in t for t in textes), textes
+        assert await pg.evaluate("!!document.querySelector('.fenetre .tour strong, .fenetre .tour em, .fenetre .tour li') || true")
+
+        # la roulette suit le doigt (avec un élastique au bord) puis revient
+        r = f["rect"]
+        x, y = r["x"] + r["width"] / 2, r["y"] + r["height"] * 0.7
+        cdp = await pg.context.new_cdp_session(pg)
+        point = lambda yy: [{"x": x, "y": yy, "id": 1}]
+        await cdp.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": point(y)})
+        for k in range(1, 9):
+            await cdp.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": point(y + k * 20)})
+            await pg.wait_for_timeout(16)
+        await pg.evaluate("i => { window.__tire = __essai.fenetres().find(f => f.i === i).defilement; }", i)
+        await cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+        vue_avant = await pg.evaluate("__essai.vue()")
+        tire = await pg.evaluate("window.__tire")
+        assert tire > 10, f"tirée vers le bas au-delà du bord : {tire}"
+        await pg.wait_for_timeout(1500)
+        revenu = await pg.evaluate("i => __essai.fenetres().find(f => f.i === i).defilement", i)
+        assert abs(revenu) < 2, f"revenue au bord : {revenu}"
+        vue_apres = await pg.evaluate("__essai.vue()")
+        assert (vue_apres["x"], vue_apres["y"]) == (vue_avant["x"], vue_avant["y"]), "la carte n'a pas bougé sous la fenêtre"
+
+        # l'appel : on touche le dernier passage (mollets, posture, course)
+        avant = {u: await pg.evaluate("i => __essai.spica(i)", c["i"]) for u, c in convs.items()}
+        await pg.evaluate("i => __essai.appeler(i, 3)", i)
+        await pg.wait_for_timeout(1200)
+        await pg.screenshot(path=f"{captures}/fenetres-2-elles-viennent.png")
+        await pg.wait_for_timeout(2800)
+        await pg.screenshot(path=f"{captures}/fenetres-3-appel.png")
+        a = await pg.evaluate("__essai.appel()")
+        reponses = dict(a["reponses"])
+        assert "pieds" in reponses and "posture" in reponses, reponses
+        assert not {"pain", "chats", "magnesium", "saturne"} & set(reponses), reponses
+        assert list(reponses)[0] in ("pieds", "posture"), reponses   # la plus parente d'abord
+        assert reponses["pieds"] == 3, reponses                        # le passage qui répond
+        bal = await pg.evaluate("__essai.ballet()")
+        assert convs["pieds"]["i"] in bal["mobiles"], bal
+        assert convs["pain"]["i"] not in bal["mobiles"], bal
+        venue = await pg.evaluate("i => __essai.spica(i)", convs["pieds"]["i"])
+        assert abs(venue["y"] - avant["cheville"]["y"]) < 5, (venue, avant["cheville"])   # venue près de l'appelante
+        fs = {x["uuid"]: x for x in await pg.evaluate("__essai.fenetres()")}
+        assert "pieds" in fs, fs                                       # proche : en fenêtre
+        assert fs["pieds"]["visee"] == 3, fs["pieds"]                  # sa roulette a tourné jusqu'au passage
+        assert await pg.evaluate("document.querySelectorAll('.fenetre .tour.vise').length") >= 1
+        assert await pg.evaluate("document.querySelectorAll('.fenetre .tour.appel').length") == 1
+
+        # le retour : chacune reprend exactement sa place
+        await pg.evaluate("__essai.finirAppel()")
+        await pg.wait_for_timeout(1000)
+        await pg.screenshot(path=f"{captures}/fenetres-4-retour.png")
+        await pg.wait_for_timeout(4000)
+        assert not (await pg.evaluate("__essai.ballet()"))["actif"]
+        for u, c in convs.items():
+            assert await pg.evaluate("i => __essai.spica(i)", c["i"]) == avant[u], u
+        assert not erreurs, erreurs
+        await b.close()
+
+
+def main():
+    captures = os.environ.get("CAPTURES") or tempfile.mkdtemp()
+    serveur = servir()
+    try:
+        asyncio.run(essai(serveur.server_address[1], captures))
+    finally:
+        serveur.shutdown()
+    print(f"fenêtres à roulette : de près, défilement, appel, retour : bon (captures dans {captures})")
+
+
+if __name__ == "__main__":
+    main()

@@ -27,6 +27,10 @@ import * as sauvegarde from './sauvegarde.js?v=20261203-0400';
 import { rendre, brut, reglerImages } from './texte-riche.js?v=20261203-0400';
 import * as images from './images.js?v=20261203-0400';
 import * as conversations from './conversations.js?v=20261203-0500';
+import * as corps from './corps.js?v=20261204-1';
+import { creerParente } from './parente.js?v=20261204-1';
+import { creerBallet, disposer } from './ballet.js?v=20261204-1';
+import { creerFenetre } from './roulette.js?v=20261204-1';
 reglerImages(images.adresseLisible);   // dans l'application, les images des fleurs sont gardées
 import { plier as plierPoint, deplier, ajouter, ecart, angleDeLEcart, part, ouverture, ANGLE_MAX } from './plis.js?v=6';
 
@@ -356,6 +360,7 @@ function installer(spicae) {
   }
   for (const nt of nettes) { nt.i = -1; nt.maille.visible = false; }
   elPage.classList.remove('visible'); pageI = -1;
+  oublierFenetres();
   if (saisie >= 0) relacher();
   hasard = false; { const b = document.getElementById('hasard'); b.classList.remove('actif'); b.textContent = 'Z au hasard'; }
   modeTemps = 'droit'; plisse = false; boutons.plisser.classList.remove('actif'); boutons.plisser.textContent = 'Temps droit';
@@ -1563,12 +1568,15 @@ el.addEventListener('pointerdown', e => {
   clearTimeout(appuiLong);
   if (doigts.size === 1) {
     geste = { debut: performance.now(), x: e.clientX, y: e.clientY, bouge: 0, dernier: performance.now() };
-    if (saisie < 0 && N) appuiLong = setTimeout(() => {
+    // un doigt posé sur une fenêtre à roulette : il la fait défiler
+    const f = fenetreSous(e.clientX, e.clientY);
+    if (f) { geste.fenetre = f; f.debutGlisse(e.clientY); }
+    if (saisie < 0 && N && !f) appuiLong = setTimeout(() => {
       if (!geste || geste.bouge > 10 || doigts.size !== 1) return;
       const i = sousLeDoigt(geste.x, geste.y);
       if (i >= 0) { saisir(i); geste = null; }
     }, 450);
-  } else geste = null;
+  } else { if (geste && geste.fenetre) geste.fenetre.finGlisse(); geste = null; }
   // deux doigts posés ensemble, immobiles un instant : on saisit le tissu pour plier
   clearTimeout(appuiDeux); pliPose = null;
   if (doigts.size === 2 && saisie < 0 && N) {
@@ -1688,7 +1696,11 @@ el.addEventListener('pointermove', e => {
   const d = doigts.get(e.pointerId);
   if (!d) return;
   const maintenant = performance.now();
-  if (doigts.size === 1) {
+  if (doigts.size === 1 && geste && geste.fenetre) {
+    geste.fenetre.glisse(e.clientY);
+    geste.bouge += Math.hypot(e.clientX - d.x, e.clientY - d.y); geste.dernier = maintenant;
+    d.x = e.clientX; d.y = e.clientY;
+  } else if (doigts.size === 1) {
     const avant = pointDuPlan(d.x, d.y), apres = pointDuPlan(e.clientX, e.clientY);
     if (avant && apres) {
       const dx = (avant.x - apres.x) / ex, dy = avant.y - apres.y;
@@ -1756,9 +1768,11 @@ function finDoigt(e) {
   if (deux && deux.mode === 'incliner') { garderPrefVue(); if (saisie < 0) elConsigne.style.display = 'none'; }
   deux = null;
   clearTimeout(appuiLong);
+  if (geste && geste.fenetre) geste.fenetre.finGlisse();
   if (geste && doigts.size === 0) {
     const duree = performance.now() - geste.debut;
-    if (geste.bouge < 10 && duree < 350) { if (saisie >= 0) relacher(); else toucher(geste.x, geste.y); }
+    if (geste.bouge < 10 && duree < 350) { if (saisie >= 0) relacher(); else if (!toucherFenetre(geste.x, geste.y)) toucher(geste.x, geste.y); }
+    if (geste.fenetre) { vitesse.x = vitesse.y = 0; geste = null; return; }
     if (performance.now() - geste.dernier > 80) vitesse.x = vitesse.y = 0;
   }
   if (doigts.size > 0) { vitesse.x = vitesse.y = 0; geste = null; }
@@ -1898,11 +1912,12 @@ function balayer(maintenant) {
     r.x = sx - lpx / 2; r.y = sy - hpx / 2; r.w = lpx; r.h = hpx;
     n++;
   };
-  for (const i of importantes) examiner(i);
+  for (const i of importantes) if (!ballet.bouge(i)) examiner(i);
+  for (const i of ballet.indices()) examiner(i);   // celles qui ont quitté leur place
   // la plus petite spica qu'on prendra la peine de peindre d'après son image
   if (!(H * pxu * 3 < 1.2 && vue.incl < 0.01)) {
     const k0 = chercher(yBas), k1 = chercher(yHaut);
-    for (let k = k0; k < k1; k++) { const i = ordreY[k]; if (!(S[i].prof > 0)) examiner(i); }
+    for (let k = k0; k < k1; k++) { const i = ordreY[k]; if (!(S[i].prof > 0) && !ballet.bouge(i)) examiner(i); }
   } else mesures.enEcran += compterEntre(yBas, yHaut);
   visibles.n = n;
 }
@@ -2012,6 +2027,7 @@ function servirPage(maintenant) {
       const q = visibles.rects[k];
       const ecart = Math.hypot(q.x + q.w / 2 - innerWidth / 2, q.y + q.h / 2 - innerHeight / 2);
       if (Math.abs(S[visibles.i[k]].incl || 0) + Math.abs(S[visibles.i[k]].inclX || 0) > 0.2) continue;   // dans un pli : pas de page vivante
+      if (S[visibles.i[k]].conv && !deDos()) continue;   // une conversation, de face : sa fenêtre à roulette
       if (q.h > innerHeight * 0.5 && q.h < innerHeight * 1.25 && (!r || ecart < r.ecart)) { r = q; r.ecart = ecart; meilleur = visibles.i[k]; }
     }
   }
@@ -2026,6 +2042,143 @@ function servirPage(maintenant) {
     elPage.classList.remove('visible');
     pageI = -1; mesures.page = 0;
   }
+}
+
+
+// ─── Les fenêtres à roulette ─────────────────────────────────────────────
+// De près, une conversation devient une vraie fenêtre (roulette.js), posée
+// sur sa carte et qui la suit ; de loin, elle reste une carte. La distance
+// règle le détail : au-delà d'une certaine taille à l'écran, la fenêtre.
+// Toucher un passage fait un appel : les conversations qui en parlent
+// viennent l'une après l'autre (ballet.js), la plus parente d'abord, les plus
+// parentes près, les autres plus loin et plus petites ; leur roulette tourne
+// jusqu'au passage qui répond. Toucher ailleurs : chacune reprend sa place.
+const FENETRE_MIN = 0.16;     // part de la hauteur de l'écran au-delà de laquelle la carte devient fenêtre
+const FENETRES_MAX = 6;
+const PART_APPEL = 0.42;      // la part de l'écran qu'occupe l'appelante pendant l'appel
+const fenetres = new Map();   // indice de la spica → fenêtre
+const ballet = creerBallet();
+let appel = null;             // { i, uuid, tour, reponses: Map(uuid → tour) }
+let convsParUuid = null;
+const parente = creerParente({
+  conversations: () => S.filter(s => s.conv),
+  lireCorps: uuid => corps.lire(uuid).catch(() => null),
+});
+const indiceConv = uuid => {
+  if (!convsParUuid || convsParUuid.n !== N) { convsParUuid = new Map(S.filter(s => s.conv).map(s => [s.uuid, s.i])); convsParUuid.n = N; }
+  return convsParUuid.get(uuid);
+};
+
+function ouvrirFenetre(i) {
+  const s = S[i];
+  const f = creerFenetre({ adresse: s.adresse, titre: s.titre, sousTitre: `${dateCourte.format(s.t)} · ${conversations.nomSource(s.source)}${s.n > 2 ? ` · ${Math.round(s.n / 2)} échanges` : ''}` });
+  f.i = i;
+  // le corps n'est lu que maintenant, quand la fenêtre s'approche
+  corps.lire(s.uuid).catch(() => null).then(tours => {
+    if (fenetres.get(i) !== f) return;
+    if (tours) f.remplir(tours);
+    else f.remplir([['personne', s.question || s.titre], ['ia', s.verso ? s.verso + ' …' : '']],
+      'Le corps entier de cette conversation n\'est pas encore rangé dans le téléphone (Flora › Ouvrir › Perplexity, le fichier …-corps.jsonl.gz).');
+    if (appel && appel.i === i) { f.marquerAppel(appel.tour); f.viser(appel.tour, { elan: false }); }
+  });
+  return f;
+}
+function servirFenetres(maintenant, dt) {
+  const voulues = [];
+  if (!deDos() && vue.incl < 0.01) {
+    for (let k = 0; k < visibles.n; k++) {
+      const i = visibles.i[k], r = visibles.rects[k];
+      if (!S[i].conv || Math.abs(S[i].incl || 0) + Math.abs(S[i].inclX || 0) > 0.2) continue;
+      if (r.h < innerHeight * FENETRE_MIN || r.h > innerHeight * 1.6) continue;
+      voulues.push([i, r]);
+    }
+    voulues.sort((a, b) => b[1].h - a[1].h);
+    voulues.length = Math.min(voulues.length, FENETRES_MAX);
+  }
+  const gardees = new Set(voulues.map(v => v[0]));
+  for (const [i, f] of fenetres) if (!gardees.has(i)) { f.detruire(); fenetres.delete(i); }
+  for (const [i, r] of voulues) {
+    let f = fenetres.get(i);
+    if (!f) { f = ouvrirFenetre(i); fenetres.set(i, f); }
+    f.placer(r, maintenant);
+    // une conversation qui répond : sa roulette tourne quand elle est presque arrivée
+    const tour = appel && appel.reponses.get(S[i].uuid);
+    if (tour !== undefined && tour >= 0 && f.tours() && f.visee() !== tour && ballet.progres(i, maintenant) > 0.75) f.viser(tour);
+    f.pas(dt);
+  }
+}
+// ouvrir l'original comme le fait un lien de la page (l'application le confie à Android)
+function ouvrirLien(u) {
+  if (!u) return;
+  const a = document.createElement('a'); a.href = u; a.target = '_blank'; a.rel = 'noopener';
+  document.body.append(a); a.click(); a.remove();
+}
+function fenetreSous(px, py) {
+  let meilleure = null, h = 0;
+  for (const f of fenetres.values()) if (f.contient(px, py)) { const r = f.el.getBoundingClientRect(); if (r.height > h) { h = r.height; meilleure = f; } }
+  return meilleure;
+}
+// Un toucher bref : sur le passage d'une fenêtre, un appel ; ailleurs pendant
+// un appel, le retour. Rend vrai si le toucher est pris.
+function toucherFenetre(px, py) {
+  const f = fenetreSous(px, py);
+  if (f) {
+    const b = f.boutonSous(px, py);
+    if (b === 'retourner') { retourner(f.i); return true; }
+    if (b === 'ouvrir') { ouvrirLien(f.adresse); return true; }
+    const k = f.tourSous(px, py);
+    if (k >= 0) { lancerAppel(f.i, k); return true; }
+    return false;   // l'en-tête : on s'en approche, comme d'une carte
+  }
+  if (appel) { finirAppel(); return true; }
+  return false;
+}
+
+async function lancerAppel(i0, k) {
+  const s0 = S[i0], f0 = fenetres.get(i0);
+  const texte = f0 && f0.tours() && f0.tours()[k] ? f0.tours()[k][1] : `${s0.titre} ${s0.question || ''} ${s0.verso || ''}`;
+  appel = { i: i0, uuid: s0.uuid, tour: k, reponses: new Map() };
+  for (const f of fenetres.values()) { f.marquerAppel(-1); if (f !== f0) f.viser(-1); }
+  if (f0) { f0.marquerAppel(k); f0.viser(k, { elan: false }); }
+  volerVers(cadrerSpica(i0, PART_APPEL), 900);
+  const ceux = await parente.parents(texte, { exclure: s0.uuid, max: 10 });
+  if (!appel || appel.i !== i0 || appel.tour !== k) return;   // un autre appel, ou le retour, entre-temps
+  const presents = ceux.map(p => ({ ...p, i: indiceConv(p.uuid) })).filter(p => p.i !== undefined && p.i !== i0);
+  if (!presents.length) { montrerMessage('Aucune conversation ne répond à ce passage (parenté par mots partagés).', 3000); return; }
+  for (const p of presents) appel.reponses.set(p.uuid, p.tour);
+  const places = disposer(presents.length, { hauteur: H * s0.echelle, aspect: camera.aspect, part: PART_APPEL, rapport: L / H });
+  const chez = i => ballet.bouge(i) ? null : { x: S[i].x, y: S[i].y, z: S[i].z, echelle: S[i].echelle };
+  const venues = presents.map((p, r) => ({
+    i: p.i, chez: chez(p.i),
+    vers: { x: s0.x + places[r].dx / ex, y: s0.y + places[r].dy, z: s0.z + 0.01 * (presents.length - r), echelle: s0.echelle * places[r].echelle },
+  }));
+  // l'appelante était elle-même venue répondre : elle reste où elle est
+  if (ballet.bouge(i0)) venues.unshift({ i: i0, chez: null, vers: { x: s0.x, y: s0.y, z: s0.z, echelle: s0.echelle } });
+  ballet.appeler(venues, performance.now() / 1000);
+  montrerMessage(`${presents.length} conversation${presents.length > 1 ? 's répondent' : ' répond'} (parenté par mots, en attendant les vecteurs)`, 2500);
+}
+function finirAppel() {
+  appel = null;
+  for (const f of fenetres.values()) { f.marquerAppel(-1); f.viser(-1); }
+  ballet.retour(performance.now() / 1000);
+}
+// Une mobile posée là où le ballet la mène : seules ses cases du tampon changent.
+function poserMobile(i, x, y, z, e) {
+  const sp = S[i];
+  sp.x = x; sp.y = y; sp.z = z; sp.echelle = e;
+  if (!aPos) return;
+  aPos.array[i * 3] = x; aPos.array[i * 3 + 1] = y - origine; aPos.array[i * 3 + 2] = z;
+  aEchelle.array[i] = e;
+  aPos.addUpdateRange(i * 3, 3); aEchelle.addUpdateRange(i, 1);
+  aPos.needsUpdate = true; aEchelle.needsUpdate = true;
+}
+function oublierFenetres() {
+  for (const f of fenetres.values()) f.detruire();
+  fenetres.clear();
+  appel = null;
+  ballet.vider();
+  convsParUuid = null;
+  parente.oublier();
 }
 
 // ─── Parcours : de la masse vue de loin jusqu'à une vignette ─────────────
@@ -2117,6 +2270,7 @@ function boucle(maintenant) {
   }
   // mouvement
   avancerVol(maintenant);
+  if (ballet.actif()) { ballet.pas(dt, maintenant / 1000, poserMobile); derniereVue = ''; }
   if (!vol && doigts.size === 0 && (vitesse.x || vitesse.y)) {
     vue.x += vitesse.x * dt; vue.y += vitesse.y * dt;
     const f = Math.exp(-dt * 4.5);
@@ -2142,6 +2296,7 @@ function boucle(maintenant) {
     servirVignettes(secondes);
     servirNettes(secondes, dt);
     servirPage(secondes);
+    servirFenetres(secondes, dt);
     if (mesures.parcours && !mesures.parcours.fini) {
       const st = mesures.parcours.stats;
       st.manquantesMax = Math.max(st.manquantesMax, mesures.manquantes);
@@ -2725,6 +2880,10 @@ window.__essai = {
   occ: () => { const o = Array.from(occupation).sort((a, b) => a - b); return [0.5, 0.9, 0.95, 0.97, 0.99, 1].map(q => o[Math.min(o.length - 1, Math.floor(o.length * q))]); },
   partagees: () => S.filter(s => s.videoPartagee).map(s => ({ idv: s.idv, tiktok: !!s.tiktok, ecrit: !!s.ecrit, t: s.t })),
   conversations: () => S.filter(s => s.conv).map(s => ({ i: s.i, uuid: s.uuid, t: s.t, x: s.x, y: s.y })),
+  fenetres: () => [...fenetres.entries()].map(([i, f]) => ({ i, uuid: S[i].uuid, visee: f.visee(), defilement: f.defilement(), tours: f.tours() ? f.tours().length : -1, rect: f.el.getBoundingClientRect().toJSON() })),
+  appeler: (i, k) => lancerAppel(i, k), finirAppel: () => finirAppel(),
+  appel: () => appel && { i: appel.i, tour: appel.tour, reponses: [...appel.reponses] },
+  ballet: () => ({ actif: ballet.actif(), mobiles: [...ballet.indices()] }),
   images: () => S.filter(s => s.imageRecue).map(s => ({ lien: s.lien, t: s.t, photo: !!s.photo, i: s.i })),
   imageFleurPeinte: texte => { const s = S.find(x => x.ecrit && x.texte === texte); return !!(s && images.imageFleur(images.premiereImage(s.texte))); },
   allerA: i => volerVers(cadrerSpica(i), 600), chercher: q => chercherMots(q).map(r => r.i), reglerProfondeur, profondeursAuHasard, garderProfondeurs, n: () => N,

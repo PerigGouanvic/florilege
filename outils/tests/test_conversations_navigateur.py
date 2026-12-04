@@ -56,7 +56,7 @@ async def essai(port):
         chemin = f.name
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path=CHROME, args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader"])
-        ctx = await b.new_context(viewport={"width": 412, "height": 860}, device_scale_factor=2)
+        ctx = await b.new_context(viewport={"width": 412, "height": 860}, device_scale_factor=2, has_touch=True)
         pg = await ctx.new_page()
         erreurs = []
         pg.on("pageerror", lambda e: erreurs.append(str(e)))
@@ -81,11 +81,18 @@ async def essai(port):
         await pg.evaluate(f"__essai.allerA({i})")
         await pg.wait_for_timeout(2500)
         await pg.screenshot(path="/tmp/florilege-conv-pres.png")
-        assert "ronronnent" in (await pg.text_content("#page .legende") or "")
-        lien = await pg.get_attribute("#page .lien", "href")
-        assert lien == "https://exemple.org/c/c2", lien
-        # de dos : le verso (le début de la réponse)
-        await pg.click("#page .retourner")
+        # de près, une conversation est une fenêtre à roulette (test_fenetres_navigateur.py) :
+        # titre en tête, lien vers l'original, et ↩ pour passer au verso
+        f = await pg.evaluate("i => __essai.fenetres().find(f => f.i === i)", i)
+        assert f, await pg.evaluate("__essai.fenetres()")
+        assert "ronronnent" in (await pg.text_content(".fenetre .tete b") or "")
+        assert await pg.locator('.fenetre [data-b="ouvrir"]').count() == 1
+        bt = await pg.locator('.fenetre [data-b="retourner"]').bounding_box()
+        await pg.touchscreen.tap(bt["x"] + bt["width"] / 2, bt["y"] + bt["height"] / 2)
+        await pg.wait_for_timeout(2500)
+        assert abs(abs((await pg.evaluate("__essai.vue()"))["tour"]) - 3.14159) < 0.01, "de dos"
+        assert await pg.evaluate("__essai.fenetres().length") == 0, "de dos, plus de fenêtre"
+        await pg.evaluate(f"__essai.allerA({i})")   # de près, de dos : la page vivante et son verso
         await pg.wait_for_timeout(2500)
         assert "douleur" in (await pg.text_content("#page .verso") or "")
         await pg.screenshot(path="/tmp/florilege-conv-dos.png")
