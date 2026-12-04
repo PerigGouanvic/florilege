@@ -115,7 +115,7 @@ const prefVue = (() => { try { return JSON.parse(localStorage.getItem(CLE_VUE)) 
 let debout = !!prefVue.debout;
 const versOeil = new THREE.Vector3();
 function garderPrefVue() {
-  try { localStorage.setItem(CLE_VUE, JSON.stringify({ incl: vue.incl, debout, largeurX })); } catch (_) {}
+  try { localStorage.setItem(CLE_VUE, JSON.stringify({ incl: vue.incl, debout, largeurX, zDefaut })); } catch (_) {}
 }
 let origine = 0;                                  // origine flottante en Y (précision des grands nombres)
 // Écartement de X : désactivé (30 nov.). Il élargissait X avec la distance pour
@@ -126,6 +126,13 @@ let ex = 1;
 // La largeur de tout l'espace en X, réglée par la personne (Flora → Voir) :
 // seuls les écarts entre colonnes grandissent, pas les images.
 let largeurX = Math.min(8, Math.max(1, +prefVue.largeurX || 1));
+// Le Z par défaut, réglé par la personne (Flora → Voir ; Perig, 4 déc.) : il
+// avance ou recule tout l'espace d'un coup, et c'est le Z de ce qui arrive
+// sans profondeur propre. La profondeur de chaque spica (sp.prof, celle qu'on
+// règle à la main) s'y ajoute : les écarts restent.
+const Z_DEFAUT_MIN = -4, Z_DEFAUT_MAX = 4;
+let zDefaut = Math.min(Z_DEFAUT_MAX, Math.max(Z_DEFAUT_MIN, +prefVue.zDefaut || 0));
+const profVue = sp => (sp.prof || 0) + zDefaut;   // la profondeur vue : la sienne plus le Z par défaut
 const distLargeur = () => (X_DROITE - X_GAUCHE + 8) / camera.aspect / (2 * TAN);
 
 // ─── Le temps ────────────────────────────────────────────────────────────
@@ -523,7 +530,7 @@ function plierTout() {
     plierPoint(plisY, s.xDroit, s.yDroit, o);
     plierPoint(plisX, s.yDroit, s.xDroit, ox);
     s.y = o.y; s.x = ox.y; s.dzPli = o.dz + ox.dz; s.incl = o.incl; s.inclX = ox.incl;
-    if (s.zBase !== undefined) s.z = s.zBase + (s.prof || 0) * AVANCE + s.dzPli;
+    if (s.zBase !== undefined) s.z = s.zBase + profVue(s) * AVANCE + s.dzPli;
   }
   ordreY.sort((a, b) => S[a].y - S[b].y);
   for (let k = 0; k < N; k++) ys[k] = S[ordreY[k]].y;
@@ -576,8 +583,8 @@ function proposerLargeur(toujours = false) {
 
 // taille et place en Z de chaque spica selon sa profondeur
 function appliquerProfondeur(sp) {
-  sp.echelle = echelleDe(sp.prof);
-  sp.z = sp.zBase + sp.prof * AVANCE + (sp.dzPli || 0);
+  sp.echelle = echelleDe(profVue(sp));
+  sp.z = sp.zBase + profVue(sp) * AVANCE + (sp.dzPli || 0);
 }
 function appliquerProfondeurs() {
   importantes = [];
@@ -1801,7 +1808,7 @@ function cadrerSpica(i, part = 0.8) {
 // Régler la profondeur d'une spica : elle avance ou recule sur place, à vue.
 function reglerProfondeur(i, prof, garder = true) {
   const sp = S[i];
-  sp.prof = Math.min(PROF_MAX, Math.max(PROF_MIN, prof));
+  sp.prof = Math.min(PROF_MAX - zDefaut, Math.max(PROF_MIN - zDefaut, prof));   // la profondeur vue reste dans ses bornes
   appliquerProfondeur(sp);
   const estImportante = importantes.includes(i);
   if (sp.prof > 0 && !estImportante) importantes.push(i);
@@ -2474,6 +2481,17 @@ const boutons = {
   });
   curseur.addEventListener('change', garderPrefVue);
 }
+{
+  const curseur = document.getElementById('zDefaut'), val = document.getElementById('zDefautVal');
+  const dire = () => { val.textContent = (zDefaut > 0 ? '+' : '') + zDefaut.toFixed(1).replace('.', ','); };
+  curseur.value = zDefaut; dire();
+  curseur.addEventListener('input', () => {
+    zDefaut = +curseur.value; dire();
+    appliquerProfondeurs(); remplirPositions(); derniereVue = '';
+    for (const nt of nettes) { nt.i = -1; nt.maille.visible = false; }
+  });
+  curseur.addEventListener('change', garderPrefVue);
+}
 boutons.deplier.addEventListener('click', () => {
   if (!plisMain.length) { montrerMessage('Aucun pli. Pour plier : deux doigts posés ensemble sur deux moments, attendre la vibration, puis les rapprocher.', 6000); return; }
   plisMain = []; garderPlis();
@@ -2980,7 +2998,7 @@ window.__essai = {
   images: () => S.filter(s => s.imageRecue).map(s => ({ lien: s.lien, t: s.t, photo: !!s.photo, i: s.i })),
   imageFleurPeinte: texte => { const s = S.find(x => x.ecrit && x.texte === texte); return !!(s && images.imageFleur(images.premiereImage(s.texte))); },
   allerA: i => volerVers(cadrerSpica(i), 600), chercher: q => chercherMots(q).map(r => r.i), reglerProfondeur, profondeursAuHasard, garderProfondeurs, n: () => N,
-  profondeur: i => S[i].prof, gardees: () => lireProfondeurs(),
+  profondeur: i => S[i].prof, gardees: () => lireProfondeurs(), zDefaut: () => zDefaut, echelle: i => S[i].echelle,
   plis: () => plisMain.map(p => ({ ...p })), plierEssai: (ta, tb, angle) => {   // un pli posé sans les doigts, pour les essais
     const xc = vue.x;
     remplacerPlis('y', ajouter(plisEnY(), { ya: yDe(ta), yb: yDe(tb), xc, w: vue.dist * TAN * camera.aspect, angle, p: { ta, tb, xc, w: vue.dist * TAN * camera.aspect, angle } }));

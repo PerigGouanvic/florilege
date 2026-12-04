@@ -214,6 +214,19 @@ async def essai(port, captures):
         assert not (await pg.evaluate("__essai.ballet()"))["actif"]
         for u, c in convs.items():
             assert await pg.evaluate("i => __essai.spica(i)", c["i"]) == avant[u], u
+        # le Z par défaut (Flora → Voir) : tout avance d'un coup, les écarts restent
+        j = convs["pain"]["i"]
+        e0 = await pg.evaluate("i => __essai.echelle(i)", j)
+        await pg.evaluate("i => __essai.reglerProfondeur(i, 1)", i)
+        ei0 = await pg.evaluate("i => __essai.echelle(i)", i)
+        await pg.evaluate("() => { const c = document.getElementById('zDefaut'); c.value = 2; c.dispatchEvent(new Event('input')); c.dispatchEvent(new Event('change')); }")
+        e1 = await pg.evaluate("i => __essai.echelle(i)", j)
+        ei1 = await pg.evaluate("i => __essai.echelle(i)", i)
+        assert abs(e1 / e0 - 2.4596) < 0.01, (e0, e1)          # e^(0,45 × 2)
+        assert abs(ei1 / ei0 - 2.4596) < 0.01, (ei0, ei1)      # la profondeur propre reste un écart
+        assert await pg.evaluate("__essai.profondeur(%d)" % j) == 0
+        assert await pg.evaluate("JSON.parse(localStorage.getItem('florilege-epreuve-vue-v1')).zDefaut") == 2
+        assert await pg.text_content("#zDefautVal") == "+2,0"
         assert not erreurs, erreurs
         await b.close()
 
