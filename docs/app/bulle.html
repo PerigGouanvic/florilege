@@ -5,14 +5,21 @@
 <meta name="color-scheme" content="dark">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
 <title>Flora</title>
-<link rel="stylesheet" href="flora.css?v=20261206-0130">
+<link rel="stylesheet" href="flora.css?v=20261206-0200">
 <!-- par-dessus l'écran (toucher la pastille) : le fil transparent, comme sur la carte -->
 <script>
   if (/[?&]pardessus=1/.test(location.search)) {
     document.documentElement.classList.add('pardessus');
     // la place laissée en haut à la pastille, qui reste visible au-dessus du fil (mesurée par l'application)
     window.florilegeHaut = h => { if (h > 0) document.documentElement.style.setProperty('--haut', h + 'px'); };
-    window.florilegeHaut(window.FloraBulle?.haut?.() || 0);
+    // la page peut naître avant la mesure : on la redemande quelques instants
+    let essais = 0;
+    const demander = () => {
+      const h = window.FloraBulle?.haut?.() || 0;
+      if (h > 0) window.florilegeHaut(h);
+      else if (++essais < 40) setTimeout(demander, 75);
+    };
+    demander();
   }
 </script>
 </head>

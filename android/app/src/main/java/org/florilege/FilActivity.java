@@ -50,6 +50,13 @@ public class FilActivity extends BulleActivity {
         if (vue != null) vue.post(this::mesurer);
     }
 
+    // la fenêtre est posée : la mesure est sûre (la page la redemande si elle est née avant)
+    @Override
+    public void onWindowFocusChanged(boolean focus) {
+        super.onWindowFocusChanged(focus);
+        if (focus) mesurer();
+    }
+
     @Override
     protected void onPause() {
         super.onPause();
