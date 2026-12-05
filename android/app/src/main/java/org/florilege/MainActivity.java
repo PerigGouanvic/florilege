@@ -109,6 +109,7 @@ public class MainActivity extends Activity {
     }
 
     static final int DEMANDE_NOTIFS = 2;
+    static volatile boolean devant;   // la carte est à l'écran (la pastille se cache)
 
     @Override
     public void onRequestPermissionsResult(int code, String[] permissions, int[] resultats) {
@@ -120,7 +121,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onStop() {
         super.onStop();
-        Bulle.poser(this);
+        if (!Pastille.active) Bulle.poser(this);   // la pastille, si elle est là, tient lieu de bulle
     }
 
     @Override
@@ -162,6 +163,8 @@ public class MainActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
+        devant = false;
+        Pastille.cacher(false);
         capteur.mettreEnPause(true);
     }
 
@@ -169,6 +172,13 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         Bulle.retirer(this);   // dans l'application, une seule Flora : la pastille de la carte
+        devant = true;
+        Pastille.cacher(true);
+        // retour des réglages : la permission « par-dessus les autres applis » vient d'être donnée
+        if (Pastille.attendue && android.provider.Settings.canDrawOverlays(this)) {
+            Pastille.lancer(this);
+            vue.evaluateJavascript("window.florilegePastille && window.florilegePastille('lancee')", null);
+        }
         capteur.mettreEnPause(false);
     }
 
@@ -303,6 +313,9 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String etat() { return capteur.etat(); }
         @JavascriptInterface public void cadence(int ms) { capteur.reglerCadence(ms); }
         @JavascriptInterface public String version() { return Version.DATE; }
+        // la pastille de Flora par-dessus l'écran (Pastille.java)
+        @JavascriptInterface public String pastille() { return Pastille.basculer(MainActivity.this); }
+        @JavascriptInterface public boolean pastilleActive() { return Pastille.active; }
         @JavascriptInterface public String partages() { return prendrePartages(); }
         @JavascriptInterface public boolean dossierChoisi() { return Dossier.arbre(MainActivity.this) != null; }
         @JavascriptInterface public void choisirDossier() { runOnUiThread(() -> Dossier.choisir(MainActivity.this)); }

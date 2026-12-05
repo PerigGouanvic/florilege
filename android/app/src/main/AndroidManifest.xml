@@ -4,6 +4,10 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- la bulle de Flora passe par une notification (Android 13 et plus la demande) -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- la pastille de Flora dessinée par-dessus l'écran (Pastille.java), au choix de la personne -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
 
     <!-- voir le nom des applications qu'on lance (pour dire « Tu regardais Brave ») -->
     <queries>
@@ -60,6 +64,16 @@
             android:documentLaunchMode="always"
             android:windowSoftInputMode="adjustResize"
             android:theme="@android:style/Theme.Material.NoActionBar" />
+
+        <!-- La pastille de Flora par-dessus l'écran : un service qui dure tant qu'elle est là -->
+        <service
+            android:name=".Pastille"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="La pastille de Flora, dessinée par-dessus les autres applications" />
+        </service>
 
         <!-- Florilège comme assistant du téléphone : au choix de la personne -->
         <service

@@ -24,6 +24,7 @@ import * as photos from './photos.js?v=12';
 import * as flora from './flora.js?v=20261205-2000';
 import './flora-cerveau.js?v=20261205-2000';   // le cerveau de Flora (sans clé, il se tait)
 import * as sauvegarde from './sauvegarde.js?v=20261203-0400';
+import { initPastille } from './pastille.js?v=20261205-2300';
 import { rendre, brut, reglerImages } from './texte-riche.js?v=20261203-0400';
 import * as images from './images.js?v=20261203-0400';
 import * as conversations from './conversations.js?v=20261203-0500';
@@ -2998,6 +2999,7 @@ const piedFlora = !captures.dansLAppli ? `page ${datePage || '?'}`
   : `page ${datePage || '?'} · appli ${dateVersion(captures.versionAppli()) || "d'avant le 1er déc. 13 h 30"}`;
 flora.initFlora({ appuiLong: () => montrerMesures(), pied: piedFlora });
 sauvegarde.initSauvegarde();
+initPastille();
 
 // pour les essais automatiques : aller à une spica, changer son importance
 window.__essai = {
