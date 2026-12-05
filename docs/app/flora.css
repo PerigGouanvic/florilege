@@ -248,6 +248,9 @@ html.seule, html.seule body { margin: 0; height: 100%; background: #181b23; colo
 .flora-bulle-fil li.extrait.parti { opacity: 0.55; }
 .flora-image-recue { display: block; width: 100%; max-width: 100%; object-fit: cover; max-height: 40vh; border-radius: 8px; margin: 3px 0; }
 /* Flora sur le téléphone (Outils) */
+#bulle .flora-vecteurs { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; }
+#bulle .flora-vecteurs-etat { flex-basis: 100%; font: 12.5px/1.4 system-ui, sans-serif; color: rgba(232,230,223,0.7); }
+#bulle .flora-vecteurs button[hidden] { display: none; }
 #bulle .flora-ia-locale { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; }
 #bulle .flora-ia-locale[hidden] { display: none; }
 #bulle .flora-ia-locale select { flex-basis: 100%; }

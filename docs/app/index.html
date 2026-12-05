@@ -5,7 +5,7 @@
 <meta name="color-scheme" content="dark">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Florilège</title>
-<link rel="stylesheet" href="flora.css?v=20261204-0054">
+<link rel="stylesheet" href="flora.css?v=20261205-1200">
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: #0d0f14; color: #e8e6df;
     font-family: system-ui, sans-serif; -webkit-user-select: none; user-select: none; }
@@ -187,6 +187,12 @@
         <option value="securite">Permettre Gemini (conservation de sécurité)</option>
       </select>
     </div>
+    <!-- les vecteurs des conversations (placement en X) : par OpenRouter, sans rétention, rangés dans le téléphone -->
+    <div class="flora-vecteurs">
+      <div class="flora-vecteurs-etat" aria-live="polite"></div>
+      <button type="button" id="flora-vecteurs-lancer">Vectoriser les conversations</button>
+      <button type="button" id="flora-vecteurs-effacer" class="flora-cle-oublier" hidden>Effacer les vecteurs</button>
+    </div>
     <!-- Flora sur le téléphone : un modèle qui tourne sans réseau (seulement dans l'application) -->
     <div class="flora-ia-locale" hidden>
       <select id="flora-cerveau" aria-label="Cerveau de Flora">
@@ -219,6 +225,6 @@
     d.textContent = 'Erreur : ' + (e.reason && e.reason.message || e.reason);
   });
 </script>
-<script type="module" src="florilege.js?v=20261204-1839"></script>
+<script type="module" src="florilege.js?v=20261205-1200"></script>
 </body>
 </html>

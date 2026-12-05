@@ -35,6 +35,8 @@ import { initMenu } from './flora-menu.js?v=20261204-0106';
 import * as iaLocale from './flora-ia-locale.js?v=20261203-0400';
 import { rendre, reglerImages } from './texte-riche.js?v=20261203-0400';
 import * as images from './images.js?v=20261203-0400';
+import * as conversations from './conversations.js?v=20261203-0500';
+import { creerVectorisation, magasinTelephone, dollars } from './vecteurs.js?v=20261205-1200';
 reglerImages(images.adresseLisible);
 
 const CLE_POS = 'florilege-flora-pos';
@@ -643,6 +645,58 @@ function brancherCle() {
   });
   peindreCle();
   brancherIaLocale();
+  brancherVecteurs();
+}
+
+// ── Les vecteurs des conversations (Outils) : pour le placement en X ──────────
+// Premier toucher : un paquet de 100, puis le prix estimé pour le reste ;
+// second toucher : tout le reste. Une coupure reprend où on en était.
+function brancherVecteurs() {
+  const boite = bulle.querySelector('.flora-vecteurs');
+  if (!boite) return;
+  const elEtat = boite.querySelector('.flora-vecteurs-etat');
+  const bLancer = document.getElementById('flora-vecteurs-lancer');
+  const bEff = document.getElementById('flora-vecteurs-effacer');
+  const v = creerVectorisation({ conversations: () => conversations.spicae(), cle: () => lireBrut(CLES.cleIA), magasin: magasinTelephone() });
+  let enCours = false;
+  const n = x => x.toLocaleString('fr-CA');
+  function dire(e) {
+    if (!e.total) { elEtat.textContent = 'Vecteurs : aucune conversation rangée (⋯ › tout › Ouvrir › Perplexity).'; bLancer.hidden = true; bEff.hidden = true; return; }
+    bLancer.hidden = enCours || !e.restantes;
+    bEff.hidden = enCours || !e.faits;
+    if (!e.faits) { elEtat.textContent = `Vecteurs : ${n(e.total)} conversations à vectoriser. Le premier toucher en fait 100 et dit le prix du reste.`; bLancer.textContent = 'Vectoriser les conversations'; return; }
+    elEtat.textContent = `Vecteurs : ${n(e.faits)} sur ${n(e.total)}, modèle ${e.modele} (${e.dim} dimensions), dépensé ${dollars(e.cout)}`
+      + (e.jetons ? `, ${n(e.jetons)} jetons` : '') + '.' + (e.restantes ? ` Reste ${n(e.restantes)}, environ ${dollars(e.estimeReste)}.` : ' Tout est fait.');
+    bLancer.textContent = `Continuer (environ ${dollars(e.estimeReste)})`;
+  }
+  async function peindre() {
+    try { await conversations.charger(); dire(await v.etat()); } catch (err) { elEtat.textContent = 'Vecteurs : ' + err.message; }
+  }
+  bLancer.addEventListener('click', async () => {
+    if (enCours) return;
+    enCours = true; bLancer.hidden = true; bEff.hidden = true;
+    let e0 = null;
+    try { e0 = await v.etat(); } catch (_) { /* rien */ }
+    const toutes = !!(e0 && e0.faits);
+    elEtat.textContent = toutes ? 'Vecteurs : en cours…' : 'Vecteurs : premier paquet, le temps de trouver un modèle sans rétention…';
+    try {
+      const e = await v.avancer({ toutes, rapporter: dire });
+      enCours = false; dire(e);
+      ajouter({ de: 'note', texte: e.restantes
+        ? `Vecteurs : ${n(e.faits)} conversations faites avec ${e.modele}, pour ${dollars(e.cout)}. Le reste coûterait environ ${dollars(e.estimeReste)} : ⋯ › Outils › Continuer.`
+        : `Vecteurs : les ${n(e.total)} conversations sont faites (${e.modele}, ${dollars(e.cout)}).` });
+    } catch (err) {
+      enCours = false;
+      ajouter({ de: 'note', texte: 'Vecteurs : ' + err.message });
+      await peindre();
+    }
+  });
+  bEff.addEventListener('click', async () => {
+    try { await v.effacer(); ajouter({ de: 'note', texte: 'Vecteurs effacés du téléphone.' }); } catch (err) { ajouter({ de: 'note', texte: 'Vecteurs : ' + err.message }); }
+    peindre();
+  });
+  bulle.querySelector('.flora-bulle-commandes')?.addEventListener('toggle', () => { if (!enCours) peindre(); });
+  peindre();
 }
 
 // ── Flora sur le téléphone (Outils) : choisir le cerveau, télécharger le modèle, l'essayer ──
@@ -863,7 +917,8 @@ export function initFlora({ appuiLong = () => {}, pied = '', seule: s = false } 
     const b = e.target.closest('button, a');
     if (!b || !b.id) return;
     const t = touches(); t[b.id] = (t[b.id] || 0) + 1; ecrire(CLE_TOUCHES, t);
-    if (b.closest('.flora-bulle-commandes')) setTimeout(() => ouvrir(false), 120);
+    // sauf les vecteurs, dont on suit l'avancée dans la bulle
+    if (b.closest('.flora-bulle-commandes') && !b.closest('.flora-vecteurs')) setTimeout(() => ouvrir(false), 120);
   }, true);
   bulle.querySelector('select')?.addEventListener('change', e => {
     const t = touches(); t[e.target.id] = (t[e.target.id] || 0) + 1; ecrire(CLE_TOUCHES, t);
