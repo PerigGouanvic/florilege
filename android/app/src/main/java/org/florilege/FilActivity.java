@@ -19,8 +19,19 @@ public class FilActivity extends BulleActivity {
     @Override int fond() { return 0x00000000; }
 
     @Override String adresse() {
-        int haut = getIntent().getIntExtra("haut", 72);
-        return PAGE + "?pardessus=1&haut=" + haut + "&r=" + Long.toString(System.currentTimeMillis(), 36);
+        return PAGE + "?pardessus=1&r=" + Long.toString(System.currentTimeMillis(), 36);
+    }
+
+    // La place à laisser en haut, sous la pastille : mesurée sur l'écran, car la
+    // fenêtre translucide peut commencer sous la barre d'état ou derrière elle.
+    volatile int haut;   // en px CSS
+    void mesurer() {
+        int bas = getIntent().getIntExtra("bas", 0);
+        if (bas <= 0 || vue == null) return;
+        int[] l = new int[2];
+        vue.getLocationOnScreen(l);
+        haut = Math.round((bas - l[1]) / getResources().getDisplayMetrics().density) + 12;
+        vue.evaluateJavascript("window.florilegeHaut && window.florilegeHaut(" + haut + ")", null);
     }
 
     @Override Object pont() { return new PontFil(); }
@@ -28,12 +39,15 @@ public class FilActivity extends BulleActivity {
     class PontFil extends Pont {
         @JavascriptInterface
         public void fermer() { runOnUiThread(FilActivity.this::finish); }
+        @JavascriptInterface
+        public int haut() { return haut; }
     }
 
     @Override
     protected void onResume() {
         super.onResume();
         actuelle = this;
+        if (vue != null) vue.post(this::mesurer);
     }
 
     @Override

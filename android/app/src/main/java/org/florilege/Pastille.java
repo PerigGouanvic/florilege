@@ -15,8 +15,10 @@ import android.graphics.BitmapFactory;
 import android.graphics.BitmapShader;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.CornerPathEffect;
 import android.graphics.Matrix;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.PixelFormat;
 import android.graphics.RectF;
 import android.graphics.Shader;
@@ -36,21 +38,22 @@ import android.view.animation.OvershootInterpolator;
 // La pastille de Flora dessinée par-dessus l'écran, à la façon de l'ancienne
 // pastille de Messenger (permission « Afficher par-dessus les autres applis »).
 // Contrairement à la bulle d'Android (Bulle.java), sa taille, sa forme et ses
-// mouvements sont libres.
+// mouvements sont libres. Flora est un interlocuteur d'un nouveau genre : elle
+// voit ce qu'on voit.
 //
-// Première épreuve (5 déc. 2026) : elle ne lit rien de l'écran.
-//   glisser          la déplacer ; lâchée, elle se range au bord le plus
-//                    proche (vers le × en bas : la retirer)
-//   appui long       devenir un cadre ; le cadre laisse passer le toucher
-//                    (opacité 0,8 au plus, règle d'Android 12) ; la poignée
-//                    en bas à droite le redimensionne
-//   toucher          ouvrir le fil : la pastille monte en haut à gauche, la
+//   toucher          ouvrir le fil : elle monte en haut à gauche, la
 //                    conversation transparente s'ouvre sous elle (FilActivity) ;
-//                    la toucher de nouveau referme (en cadre : redevenir pastille)
+//                    la toucher de nouveau referme
+//   glisser          l'emporter ; lâchée, elle se range au bord le plus proche.
+//                    Les zones de l'écran apparaissent pendant qu'on l'emporte :
+//                    en bas le × (la retirer), en haut la fleur (retrouver
+//                    l'espace, Florilège). Côtés : repos. Coins : réservés.
+//   appui long, puis l'emmener autour d'un passage : le lasso. Un trait doré
+//                    la suit ; lâchée, la boucle se ferme : c'est la sélection.
+//                    (Elle ne lit pas encore ce qu'elle entoure.)
 //
 // Au repos (5 déc., Perig : « le changement de taille servira à autre chose ») :
-// pincer et toucher deux fois ne changent plus la taille (changerTaille reste).
-//
+// pincer et toucher deux fois ne font rien (changerTaille reste).
 // Dans Florilège même, elle se cache : une seule Flora, celle de la carte.
 public final class Pastille extends Service {
     static final String CANAL = "pastille";
@@ -86,25 +89,22 @@ public final class Pastille extends Service {
     }
 
     // ─── La pastille ──────────────────────────────────────────────────────
+    static final int TAILLE = 60;   // en dp, proche de la pastille de Messenger
     WindowManager wm;
     float dp;
-    int largeurEcran, hauteurEcran;
+    int largeurEcran, hauteurEcran, barre;
+    float opacite = 0.8f;   // au plus, pour laisser passer le toucher (Android 12)
     SharedPreferences prefs;
 
     Rond rond;
     WindowManager.LayoutParams lpRond;
-    static final int TAILLE = 60;   // en dp, proche de la pastille de Messenger
     int taille;   // en px
 
-    Cadre cadre;
-    WindowManager.LayoutParams lpCadre;
-    Rond poignee;
-    WindowManager.LayoutParams lpPoignee;
-    boolean enCadre;
-    int cadreL, cadreH;
+    Zone croix, fleur;   // en bas, en haut
+    WindowManager.LayoutParams lpCroix, lpFleur;
 
-    Croix croix;
-    WindowManager.LayoutParams lpCroix;
+    Trait trait;   // le lasso
+    WindowManager.LayoutParams lpTrait;
 
     Bitmap visage;
     ValueAnimator anim;
@@ -121,13 +121,19 @@ public final class Pastille extends Service {
         dp = m.density;
         largeurEcran = m.widthPixels;
         hauteurEcran = m.heightPixels;
+        int id = getResources().getIdentifier("status_bar_height", "dimen", "android");
+        if (id > 0) barre = getResources().getDimensionPixelSize(id);
+        if (Build.VERSION.SDK_INT >= 31) {
+            InputManager im = getSystemService(InputManager.class);
+            if (im != null) opacite = Math.min(opacite, im.getMaximumObscuringOpacityForTouch());
+        }
         prefs = getSharedPreferences("pastille", MODE_PRIVATE);
         visage = BitmapFactory.decodeResource(getResources(), R.drawable.ic_flora_bulle);
 
         taille = px(TAILLE);
-        rond = new Rond(this, visage, true);
+        rond = new Rond(this, visage);
         lpRond = parametres(taille, taille, true);
-        lpRond.x = prefs.getInt("x", largeurEcran - taille - px(8));
+        lpRond.x = prefs.getInt("x", largeurEcran - taille - px(6));
         lpRond.y = prefs.getInt("y", hauteurEcran / 3);
         gestes();
         wm.addView(rond, lpRond);
@@ -147,7 +153,7 @@ public final class Pastille extends Service {
         if (ici == this) ici = null;
         if (anim != null) anim.cancel();
         if (filOuvert) { filOuvert = false; FilActivity.refermer(); }
-        retirerVue(croix); retirerVue(poignee); retirerVue(cadre); retirerVue(rond);
+        retirerVue(croix); retirerVue(fleur); retirerVue(trait); retirerVue(rond);
         Bulle.poser(this);   // la bulle revient
         super.onDestroy();
     }
@@ -183,6 +189,7 @@ public final class Pastille extends Service {
         WindowManager.LayoutParams lp = new WindowManager.LayoutParams(l, h,
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, drapeaux, PixelFormat.TRANSLUCENT);
         lp.gravity = Gravity.TOP | Gravity.LEFT;
+        if (!touchable) lp.alpha = opacite;
         return lp;
     }
 
@@ -197,33 +204,28 @@ public final class Pastille extends Service {
     void montrer(boolean oui) {
         int vis = oui ? View.VISIBLE : View.GONE;
         if (rond != null) rond.setVisibility(vis);
-        if (cadre != null) cadre.setVisibility(vis);
-        if (poignee != null) poignee.setVisibility(vis);
-    }
-
-    void retenir() {
-        if (filOuvert) return;   // la place en haut est provisoire
-        prefs.edit().putInt("x", lpRond.x).putInt("y", lpRond.y).apply();
+        if (trait != null) trait.setVisibility(vis);
     }
 
     // ─── Les gestes ───────────────────────────────────────────────────────
     float doigtX, doigtY;
     int departX, departY;
-    boolean glisse, pince;
+    boolean glisse, lasso;
 
     void gestes() {
         final int seuil = px(8);
         GestureDetector g = new GestureDetector(this, new GestureDetector.SimpleOnGestureListener() {
             // sans double toucher : le toucher répond tout de suite
             @Override public boolean onSingleTapUp(MotionEvent e) {
-                if (enCadre) sortirDuCadre(); else basculerFil();
+                effacerLasso();
+                basculerFil();
                 return true;
             }
             @Override public void onLongPress(MotionEvent e) {
-                if (glisse || pince) return;
+                if (glisse) return;
                 rond.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
-                if (filOuvert) fermerFil(false);   // le cadre s'ouvre de là où elle est
-                if (!enCadre) entrerDansLeCadre();
+                if (filOuvert) fermerFil(false);   // le lasso part de là où elle est
+                commencerLasso(e.getRawX(), e.getRawY());
             }
         });
         g.setOnDoubleTapListener(null);
@@ -233,33 +235,37 @@ public final class Pastille extends Service {
                 case MotionEvent.ACTION_DOWN:
                     doigtX = e.getRawX(); doigtY = e.getRawY();
                     departX = lpRond.x; departY = lpRond.y;
-                    glisse = false; pince = false;
+                    glisse = false; lasso = false;
+                    if (anim != null) anim.cancel();
                     break;
                 case MotionEvent.ACTION_MOVE:
-                    if (pince || e.getPointerCount() > 1) break;
+                    if (e.getPointerCount() > 1) break;
+                    if (lasso) { suivreLasso(e.getRawX(), e.getRawY()); break; }
                     float dx = e.getRawX() - doigtX, dy = e.getRawY() - doigtY;
                     if (!glisse && Math.hypot(dx, dy) > seuil) {
                         glisse = true;
+                        effacerLasso();
                         if (filOuvert) fermerFil(false);   // on l'emporte : le fil se referme
-                        if (!enCadre) montrerCroix(true);
+                        montrerZones(true);
                     }
                     if (glisse) {
                         lpRond.x = departX + Math.round(dx);
                         lpRond.y = departY + Math.round(dy);
                         maj(rond, lpRond);
-                        if (enCadre) suivreCadre();
-                        else if (croix != null) croix.allumer(surLaCroix());
+                        croix.allumer(sur(lpCroix));
+                        fleur.allumer(sur(lpFleur));
                     }
                     break;
                 case MotionEvent.ACTION_UP:
                 case MotionEvent.ACTION_CANCEL:
-                    if (glisse && !enCadre) {
-                        boolean retirer = surLaCroix();
-                        montrerCroix(false);
+                    if (lasso) { finirLasso(); lasso = false; break; }
+                    if (glisse) {
+                        boolean retirer = sur(lpCroix), espace = sur(lpFleur);
+                        montrerZones(false);
                         if (retirer) { stopSelf(); return true; }
+                        if (espace) ouvrirFlorilege();
                         rangerAuBord();
                     }
-                    if (glisse || pince) retenir();
                     glisse = false;
                     break;
             }
@@ -267,7 +273,12 @@ public final class Pastille extends Service {
         });
     }
 
-    // grandir ou rapetisser autour du centre
+    void ouvrirFlorilege() {
+        Intent i = new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try { startActivity(i); } catch (Exception e) { }
+    }
+
+    // grandir ou rapetisser autour du centre (au repos : plus aucun geste ne l'appelle)
     void changerTaille(int cible, boolean anime) {
         if (anim != null) anim.cancel();
         final int cx = lpRond.x + taille / 2, cy = lpRond.y + taille / 2;
@@ -276,9 +287,6 @@ public final class Pastille extends Service {
         anim.setDuration(380);
         anim.setInterpolator(new OvershootInterpolator(2.2f));
         anim.addUpdateListener(a -> poserTaille((int) a.getAnimatedValue(), cx, cy));
-        anim.addListener(new android.animation.AnimatorListenerAdapter() {
-            @Override public void onAnimationEnd(android.animation.Animator a) { retenir(); }
-        });
         anim.start();
     }
 
@@ -299,15 +307,11 @@ public final class Pastille extends Service {
     void ouvrirFil() {
         filOuvert = true;
         avantX = lpRond.x; avantY = lpRond.y;
-        int barre = 0;
-        int id = getResources().getIdentifier("status_bar_height", "dimen", "android");
-        if (id > 0) barre = getResources().getDimensionPixelSize(id);
         int x = px(10), y = barre + px(8);
         allerA(x, y);
-        // la page commence sous la pastille (en px CSS, depuis le haut de la fenêtre, sous la barre d'état)
-        int haut = Math.round((y + taille - barre) / dp) + 8;
+        // FilActivity mesure où commence sa fenêtre et laisse la place sous la pastille
         Intent i = new Intent(this, FilActivity.class)
-                .putExtra("haut", haut)
+                .putExtra("bas", y + taille)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         try { startActivity(i); } catch (Exception e) { filOuvert = false; allerA(avantX, avantY); }
     }
@@ -320,7 +324,7 @@ public final class Pastille extends Service {
         if (revenir) allerA(avantX, avantY);
     }
 
-    // appelé par FilActivity quand le fil s'est refermé (Retour, vide, ↗, autre appli)
+    // appelé par FilActivity quand le fil s'est refermé (Retour, vide, autre appli)
     static void filFerme() {
         Pastille p = ici;
         if (p != null && p.filOuvert) p.fermerFil(true);
@@ -345,205 +349,196 @@ public final class Pastille extends Service {
     void rangerAuBord() {
         int marge = px(6);
         int x = lpRond.x + taille / 2 < largeurEcran / 2 ? marge : largeurEcran - taille - marge;
-        int y = Math.max(px(40), Math.min(hauteurEcran - taille - px(120), lpRond.y));
+        int y = Math.max(barre + px(90), Math.min(hauteurEcran - taille - px(140), lpRond.y));
         allerA(x, y);
         prefs.edit().putInt("x", x).putInt("y", y).apply();
     }
 
-    // ─── Le × pour la retirer ─────────────────────────────────────────────
-    void montrerCroix(boolean oui) {
-        if (!oui) { retirerVue(croix); croix = null; return; }
+    // ─── Les zones de l'écran : en bas le ×, en haut la fleur ─────────────
+    void montrerZones(boolean oui) {
+        if (!oui) {
+            retirerVue(croix); retirerVue(fleur);
+            croix = fleur = null;
+            return;
+        }
         if (croix != null) return;
-        croix = new Croix(this);
         int t = px(64);
+        croix = new Zone(this, false);
         lpCroix = parametres(t, t, false);
         lpCroix.x = largeurEcran / 2 - t / 2;
         lpCroix.y = hauteurEcran - t - px(48);
-        wm.addView(croix, lpCroix);   // par-dessus la pastille, mais il laisse passer le toucher
+        wm.addView(croix, lpCroix);
+        fleur = new Zone(this, true);
+        lpFleur = parametres(t, t, false);
+        lpFleur.x = largeurEcran / 2 - t / 2;
+        lpFleur.y = barre + px(16);
+        wm.addView(fleur, lpFleur);
     }
 
-    boolean surLaCroix() {
-        if (lpCroix == null) return false;
+    boolean sur(WindowManager.LayoutParams z) {
+        if (z == null || croix == null) return false;
         float cx = lpRond.x + taille / 2f, cy = lpRond.y + taille / 2f;
-        float kx = lpCroix.x + lpCroix.width / 2f, ky = lpCroix.y + lpCroix.height / 2f;
+        float kx = z.x + z.width / 2f, ky = z.y + z.height / 2f;
         return Math.hypot(cx - kx, cy - ky) < px(70);
     }
 
-    // ─── Le cadre ─────────────────────────────────────────────────────────
-    // La pastille se pose à l'angle haut-gauche du cadre ; le cadre sort d'elle.
-    void entrerDansLeCadre() {
-        enCadre = true;
-        float opacite = 0.8f;
-        if (Build.VERSION.SDK_INT >= 31) {
-            InputManager im = getSystemService(InputManager.class);
-            if (im != null) opacite = Math.min(opacite, im.getMaximumObscuringOpacityForTouch());
-        }
-        cadreL = prefs.getInt("cadreL", Math.round(largeurEcran * 0.8f));
-        cadreH = prefs.getInt("cadreH", Math.round(hauteurEcran * 0.28f));
-        cadre = new Cadre(this);
-        lpCadre = parametres(taille, taille, false);
-        lpCadre.alpha = opacite;
-        lpCadre.x = lpRond.x + taille / 2;
-        lpCadre.y = lpRond.y + taille / 2;
-        wm.addView(cadre, lpCadre);
+    // ─── Le lasso ─────────────────────────────────────────────────────────
+    // Appui long, puis on emmène Flora autour d'un passage : un trait doré la
+    // suit sur tout l'écran (fenêtre qui laisse passer le toucher) ; lâchée, la
+    // boucle se ferme et reste un moment, puis Flora regagne son bord.
+    static final long DUREE_LASSO = 5000;
+    final Runnable effacer = this::effacerLasso;
 
-        int tp = px(40);
-        poignee = new Rond(this, null, false);
-        lpPoignee = parametres(tp, tp, true);
-        poignee.setOnTouchListener(new View.OnTouchListener() {
-            float x0, y0; int l0, h0;
-            @Override public boolean onTouch(View v, MotionEvent e) {
-                switch (e.getActionMasked()) {
-                    case MotionEvent.ACTION_DOWN: x0 = e.getRawX(); y0 = e.getRawY(); l0 = cadreL; h0 = cadreH; break;
-                    case MotionEvent.ACTION_MOVE:
-                        cadreL = Math.max(px(80), l0 + Math.round(e.getRawX() - x0));
-                        cadreH = Math.max(px(80), h0 + Math.round(e.getRawY() - y0));
-                        suivreCadre();
-                        break;
-                    case MotionEvent.ACTION_UP:
-                        prefs.edit().putInt("cadreL", cadreL).putInt("cadreH", cadreH).apply();
-                        break;
-                }
-                return true;
-            }
+    void commencerLasso(float x, float y) {
+        lasso = true;
+        effacerLasso();
+        trait = new Trait(this);
+        lpTrait = parametres(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT, false);
+        lpTrait.x = 0; lpTrait.y = 0;
+        wm.addView(trait, lpTrait);
+        // le trait passe au-dessus de la pastille ; il laisse passer le toucher, le geste continue
+        trait.post(() -> {
+            int[] l = new int[2];
+            trait.getLocationOnScreen(l);
+            trait.decalX = l[0]; trait.decalY = l[1];
         });
-        // la pastille repasse au-dessus du cadre
-        retirerVue(rond); wm.addView(rond, lpRond);
-
-        if (anim != null) anim.cancel();
-        final int l1 = cadreL, h1 = cadreH;
-        anim = ValueAnimator.ofFloat(0f, 1f);
-        anim.setDuration(450);
-        anim.setInterpolator(new OvershootInterpolator(1.4f));
-        anim.addUpdateListener(a -> {
-            float f = (float) a.getAnimatedValue();
-            cadreL = Math.max(1, Math.round(taille + (l1 - taille) * f));
-            cadreH = Math.max(1, Math.round(taille + (h1 - taille) * f));
-            suivreCadre();
-        });
-        anim.addListener(new android.animation.AnimatorListenerAdapter() {
-            @Override public void onAnimationEnd(android.animation.Animator a) {
-                cadreL = l1; cadreH = h1; suivreCadre();
-                if (enCadre && !poignee.isAttachedToWindow()) { wm.addView(poignee, lpPoignee); suivreCadre(); }
-            }
-        });
-        anim.start();
+        trait.debut(x, y);
+        centrerSur(x, y);
     }
 
-    void suivreCadre() {
-        if (lpCadre == null) return;
-        lpCadre.x = lpRond.x + taille / 2;
-        lpCadre.y = lpRond.y + taille / 2;
-        lpCadre.width = cadreL;
-        lpCadre.height = cadreH;
-        maj(cadre, lpCadre);
-        if (lpPoignee != null) {
-            lpPoignee.x = lpCadre.x + cadreL - lpPoignee.width / 2;
-            lpPoignee.y = lpCadre.y + cadreH - lpPoignee.height / 2;
-            maj(poignee, lpPoignee);
-        }
+    void suivreLasso(float x, float y) {
+        if (trait == null) return;
+        trait.ajouter(x, y);
+        centrerSur(x, y);
     }
 
-    void sortirDuCadre() {
-        enCadre = false;
-        retirerVue(poignee);
-        if (anim != null) anim.cancel();
-        final int l1 = cadreL, h1 = cadreH;
-        anim = ValueAnimator.ofFloat(1f, 0f);
-        anim.setDuration(300);
-        anim.addUpdateListener(a -> {
-            float f = (float) a.getAnimatedValue();
-            cadreL = Math.max(1, Math.round(taille + (l1 - taille) * f));
-            cadreH = Math.max(1, Math.round(taille + (h1 - taille) * f));
-            suivreCadre();
-        });
-        anim.addListener(new android.animation.AnimatorListenerAdapter() {
-            @Override public void onAnimationEnd(android.animation.Animator a) {
-                retirerVue(cadre); cadre = null; lpCadre = null;
-                poignee = null; lpPoignee = null;
-                cadreL = l1; cadreH = h1;
-            }
-        });
-        anim.start();
+    void finirLasso() {
+        if (trait == null) return;
+        trait.fermer();
+        // ce qu'elle a entouré, gardé pour l'étape suivante (la lecture)
+        RectF r = trait.bornes();
+        prefs.edit().putString("lasso", Math.round(r.left) + "," + Math.round(r.top) + ","
+                + Math.round(r.right) + "," + Math.round(r.bottom)).apply();
+        trait.removeCallbacks(effacer);
+        trait.postDelayed(effacer, DUREE_LASSO);
+        rangerAuBord();   // elle regagne d'elle-même son bord
+    }
+
+    void effacerLasso() {
+        if (trait == null) return;
+        trait.removeCallbacks(effacer);
+        retirerVue(trait);
+        trait = null;
+    }
+
+    void centrerSur(float x, float y) {
+        lpRond.x = Math.round(x - taille / 2f);
+        lpRond.y = Math.round(y - taille / 2f);
+        maj(rond, lpRond);
     }
 
     // ─── Les dessins ──────────────────────────────────────────────────────
-    // un disque : le visage de Flora (pastille), ou doré et vide (poignée)
+    // la pastille : le visage de Flora dans un disque cerclé d'or
     static final class Rond extends View {
         final Paint peinture = new Paint(Paint.ANTI_ALIAS_FLAG);
         final Paint anneau = new Paint(Paint.ANTI_ALIAS_FLAG);
         final Bitmap image;
         final Matrix matrice = new Matrix();
-        BitmapShader shader;
+        final BitmapShader shader;
 
-        Rond(Context c, Bitmap image, boolean ombre) {
+        Rond(Context c, Bitmap image) {
             super(c);
             this.image = image;
             anneau.setStyle(Paint.Style.STROKE);
             anneau.setColor(Color.argb(230, 232, 196, 104));
-            if (image != null) {
-                shader = new BitmapShader(image, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
-                peinture.setShader(shader);
-            } else {
-                peinture.setColor(Color.argb(230, 232, 196, 104));
-            }
+            shader = new BitmapShader(image, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+            peinture.setShader(shader);
         }
 
         @Override protected void onDraw(Canvas c) {
             float t = Math.min(getWidth(), getHeight());
             float r = t / 2f;
             float bord = Math.max(2f, t * 0.03f);
-            if (shader != null) {
-                float e = t / Math.min(image.getWidth(), image.getHeight());
-                matrice.setScale(e, e);
-                matrice.postTranslate((t - image.getWidth() * e) / 2f, (t - image.getHeight() * e) / 2f);
-                shader.setLocalMatrix(matrice);
-            }
+            float e = t / Math.min(image.getWidth(), image.getHeight());
+            matrice.setScale(e, e);
+            matrice.postTranslate((t - image.getWidth() * e) / 2f, (t - image.getHeight() * e) / 2f);
+            shader.setLocalMatrix(matrice);
             c.drawCircle(r, r, r - bord, peinture);
             anneau.setStrokeWidth(bord);
             c.drawCircle(r, r, r - bord / 2f, anneau);
         }
     }
 
-    // le cadre : un rectangle arrondi au trait doré, presque vide
-    static final class Cadre extends View {
-        final Paint trait = new Paint(Paint.ANTI_ALIAS_FLAG);
-        final Paint fond = new Paint(Paint.ANTI_ALIAS_FLAG);
-        final RectF r = new RectF();
-        Cadre(Context c) {
-            super(c);
-            float dp = c.getResources().getDisplayMetrics().density;
-            trait.setStyle(Paint.Style.STROKE);
-            trait.setStrokeWidth(3 * dp);
-            trait.setColor(Color.rgb(232, 196, 104));
-            fond.setColor(Color.argb(28, 232, 196, 104));
-        }
-        @Override protected void onDraw(Canvas c) {
-            float b = trait.getStrokeWidth();
-            float rayon = 18 * getResources().getDisplayMetrics().density;
-            r.set(b / 2, b / 2, getWidth() - b / 2, getHeight() - b / 2);
-            c.drawRoundRect(r, rayon, rayon, fond);
-            c.drawRoundRect(r, rayon, rayon, trait);
-        }
-    }
-
-    // le × en bas de l'écran, qui s'allume quand la pastille est dessus
-    static final class Croix extends View {
+    // une zone : le × (retirer) ou la fleur (retrouver l'espace) ; s'allume quand la pastille est dessus
+    static final class Zone extends View {
         final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        final boolean estFleur;
         boolean allume;
-        Croix(Context c) { super(c); }
+        Zone(Context c, boolean fleur) { super(c); estFleur = fleur; }
         void allumer(boolean oui) { if (oui != allume) { allume = oui; invalidate(); } }
         @Override protected void onDraw(Canvas c) {
             float t = getWidth(), r = t / 2f;
             p.setStyle(Paint.Style.FILL);
-            p.setColor(allume ? Color.argb(220, 200, 60, 60) : Color.argb(150, 30, 30, 40));
+            int fond = estFleur ? Color.argb(220, 120, 96, 40) : Color.argb(220, 200, 60, 60);
+            p.setColor(allume ? fond : Color.argb(150, 30, 30, 40));
             c.drawCircle(r, r, allume ? r : r * 0.85f, p);
-            p.setColor(Color.WHITE);
-            p.setStyle(Paint.Style.STROKE);
-            p.setStrokeWidth(t * 0.06f);
-            float k = t * 0.18f;
-            c.drawLine(r - k, r - k, r + k, r + k, p);
-            c.drawLine(r - k, r + k, r + k, r - k, p);
+            if (estFleur) {
+                // cinq pétales dorés autour d'un cœur : l'espace, Florilège
+                p.setColor(Color.rgb(232, 196, 104));
+                float d = t * 0.15f, rp = t * 0.11f;
+                for (int k = 0; k < 5; k++) {
+                    double a = -Math.PI / 2 + k * 2 * Math.PI / 5;
+                    c.drawCircle(r + (float) Math.cos(a) * d, r + (float) Math.sin(a) * d, rp, p);
+                }
+                p.setColor(Color.rgb(250, 236, 200));
+                c.drawCircle(r, r, t * 0.07f, p);
+            } else {
+                p.setColor(Color.WHITE);
+                p.setStyle(Paint.Style.STROKE);
+                p.setStrokeWidth(t * 0.06f);
+                float k = t * 0.18f;
+                c.drawLine(r - k, r - k, r + k, r + k, p);
+                c.drawLine(r - k, r + k, r + k, r - k, p);
+            }
+        }
+    }
+
+    // le lasso : un trait doré qui suit Flora, puis une boucle fermée, légèrement remplie
+    static final class Trait extends View {
+        final Paint ligne = new Paint(Paint.ANTI_ALIAS_FLAG);
+        final Paint fond = new Paint(Paint.ANTI_ALIAS_FLAG);
+        final Path chemin = new Path();
+        final RectF r = new RectF();
+        int decalX, decalY;   // où commence la fenêtre (pour passer des coordonnées de l'écran aux siennes)
+        boolean ferme;
+        float dernierX, dernierY;
+
+        Trait(Context c) {
+            super(c);
+            float dp = c.getResources().getDisplayMetrics().density;
+            ligne.setStyle(Paint.Style.STROKE);
+            ligne.setStrokeWidth(3 * dp);
+            ligne.setStrokeCap(Paint.Cap.ROUND);
+            ligne.setStrokeJoin(Paint.Join.ROUND);
+            ligne.setPathEffect(new CornerPathEffect(12 * dp));
+            ligne.setColor(Color.rgb(232, 196, 104));
+            ligne.setShadowLayer(6 * dp, 0, 0, Color.argb(160, 255, 200, 100));
+            fond.setStyle(Paint.Style.FILL);
+            fond.setColor(Color.argb(36, 232, 196, 104));
+        }
+        void debut(float x, float y) { chemin.reset(); chemin.moveTo(x, y); dernierX = x; dernierY = y; invalidate(); }
+        void ajouter(float x, float y) {
+            if (Math.hypot(x - dernierX, y - dernierY) < 4) return;
+            chemin.lineTo(x, y); dernierX = x; dernierY = y; invalidate();
+        }
+        void fermer() { chemin.close(); ferme = true; invalidate(); }
+        RectF bornes() { chemin.computeBounds(r, true); return r; }
+        @Override protected void onDraw(Canvas c) {
+            c.save();
+            c.translate(-decalX, -decalY);
+            if (ferme) c.drawPath(chemin, fond);
+            c.drawPath(chemin, ligne);
+            c.restore();
         }
     }
 }
