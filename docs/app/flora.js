@@ -546,6 +546,7 @@ function recevoirLasso(o) {
   }
   try { localStorage.setItem('florilege-flora-ecran', JSON.stringify({ url: o.url, titre: o.titre, app: o.app, texte: o.texte, quand: Date.now() })); } catch (_) { /* trop grand */ }
   emettre('flora:ecran', { url: o.url, titre: o.titre, app: o.app, texte: o.texte });
+  emettre('flora:lasso', { texte: o.texte, app: o.app });   // la résonance (resonance-vue.js), par-dessus l'écran
   if (o.url) {
     ajouter({ de: 'adresse', intro: 'La page' + ou, url: o.url, titre: o.titre, texte: o.url });
     vuDansPressePapiers(o.url);

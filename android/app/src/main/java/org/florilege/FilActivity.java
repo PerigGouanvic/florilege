@@ -22,16 +22,31 @@ public class FilActivity extends BulleActivity {
         return PAGE + "?pardessus=1&r=" + Long.toString(System.currentTimeMillis(), 36);
     }
 
-    // La place à laisser en haut, sous la pastille : mesurée sur l'écran, car la
-    // fenêtre translucide peut commencer sous la barre d'état ou derrière elle.
-    volatile int haut;   // en px CSS
-    void mesurer() {
+    // La fenêtre du fil commence elle-même sous la pastille (gravité en bas,
+    // hauteur jusqu'à elle) : la page n'a plus de marge à deviner. Toucher au-dessus
+    // (hors de la fenêtre) referme le fil, comme toucher le vide.
+    volatile int haut = 6;   // la petite marge laissée en haut de la page, en px CSS
+
+    @Override
+    protected void onCreate(android.os.Bundle etat) {
+        super.onCreate(etat);
         int bas = getIntent().getIntExtra("bas", 0);
-        if (bas <= 0 || vue == null) return;
-        int[] l = new int[2];
-        vue.getLocationOnScreen(l);
-        haut = Math.round((bas - l[1]) / getResources().getDisplayMetrics().density) + 12;
-        vue.evaluateJavascript("window.florilegeHaut && window.florilegeHaut(" + haut + ")", null);
+        if (bas <= 0) return;
+        float dp = getResources().getDisplayMetrics().density;
+        int bord;   // le bas de la place offerte aux applications (au-dessus de la barre de navigation)
+        if (android.os.Build.VERSION.SDK_INT >= 30) {
+            android.view.WindowMetrics wm = getWindowManager().getCurrentWindowMetrics();
+            android.graphics.Insets nav = wm.getWindowInsets().getInsets(android.view.WindowInsets.Type.navigationBars());
+            bord = wm.getBounds().height() - nav.bottom;
+        } else {
+            bord = getResources().getDisplayMetrics().heightPixels;
+        }
+        android.view.WindowManager.LayoutParams lp = getWindow().getAttributes();
+        lp.gravity = android.view.Gravity.BOTTOM;
+        lp.width = android.view.WindowManager.LayoutParams.MATCH_PARENT;
+        lp.height = Math.max(Math.round(200 * dp), bord - bas - Math.round(8 * dp));
+        getWindow().setAttributes(lp);
+        setFinishOnTouchOutside(true);
     }
 
     @Override Object pont() { return new PontFil(); }
@@ -47,14 +62,6 @@ public class FilActivity extends BulleActivity {
     protected void onResume() {
         super.onResume();
         actuelle = this;
-        if (vue != null) vue.post(this::mesurer);
-    }
-
-    // la fenêtre est posée : la mesure est sûre (la page la redemande si elle est née avant)
-    @Override
-    public void onWindowFocusChanged(boolean focus) {
-        super.onWindowFocusChanged(focus);
-        if (focus) mesurer();
     }
 
     @Override
