@@ -24,7 +24,7 @@ import java.util.List;
 // applications marquent sensibles lui restent cachées (Android 16).
 public class Liseuse extends AccessibilityService {
     static volatile Liseuse ici;
-    static final int MAX_NOEUDS = 4000;
+    static final int MAX_NOEUDS = 4000, MAX_NOEUDS_PAGE = 30000;
 
     @Override protected void onServiceConnected() { ici = this; }
     @Override public void onAccessibilityEvent(AccessibilityEvent e) { }
@@ -35,7 +35,8 @@ public class Liseuse extends AccessibilityService {
 
     // Le texte dans la boucle (coordonnées de l'écran), en JSON pour la page
     // ({ lasso, app, titre?, url?, texte }) ; null si le service n'est pas activé.
-    // vu : tout l'écran (« qu'est-ce que tu vois ? »), pas un lasso
+    // vu : toute la page (« qu'est-ce que tu vois ? »), même hors de l'écran quand
+    // l'application l'expose (Chrome, les pages web) ; pas de boucle
     static String lire(Context c, Path boucle, int largeur, int hauteur, boolean vu) {
         Liseuse l = ici;
         if (l == null) return null;
@@ -56,9 +57,9 @@ public class Liseuse extends AccessibilityService {
                 if (paquet == null || c.getPackageName().contentEquals(paquet)) continue;   // pas Florilège lui-même
                 Rect bw = new Rect();
                 w.getBoundsInScreen(bw);
-                if (!Rect.intersects(bw, bz)) continue;
+                if (!vu && !Rect.intersects(bw, bz)) continue;
                 int avant = morceaux.size();
-                parcourir(racine, zone, aireZone, morceaux, compte);
+                parcourir(racine, vu ? null : zone, aireZone, morceaux, compte, vu ? MAX_NOEUDS_PAGE : MAX_NOEUDS);
                 if (morceaux.size() > avant && app == null) {
                     app = nomApp(c, paquet.toString());
                     if (w.getTitle() != null) titre = w.getTitle().toString();
@@ -94,14 +95,15 @@ public class Liseuse extends AccessibilityService {
     }
 
     // en profondeur : le texte le plus fin l'emporte (pas de doublon parent / enfant)
-    static boolean parcourir(AccessibilityNodeInfo n, Region zone, long aireZone, List<Morceau> sortie, int[] compte) {
-        if (n == null || ++compte[0] > MAX_NOEUDS) return false;
+    // zone null : tout (la page entière), sans regarder où sont les nœuds
+    static boolean parcourir(AccessibilityNodeInfo n, Region zone, long aireZone, List<Morceau> sortie, int[] compte, int max) {
+        if (n == null || ++compte[0] > max) return false;
         Rect r = new Rect();
         n.getBoundsInScreen(r);
-        if (r.isEmpty() || !Rect.intersects(r, zone.getBounds())) return false;
+        if (zone != null && (r.isEmpty() || !Rect.intersects(r, zone.getBounds()))) return false;
         boolean enfants = false;
         for (int k = 0; k < n.getChildCount(); k++)
-            enfants |= parcourir(n.getChild(k), zone, aireZone, sortie, compte);
+            enfants |= parcourir(n.getChild(k), zone, aireZone, sortie, compte, max);
         if (enfants) return true;
         if (n.isPassword()) return false;
         CharSequence cs = n.getText();
@@ -109,6 +111,7 @@ public class Liseuse extends AccessibilityService {
         if (cs == null) return false;
         String texte = cs.toString().trim();
         if (texte.isEmpty()) return false;
+        if (zone == null) { sortie.add(new Morceau(r, texte)); return true; }
         // dans la boucle : la moitié du morceau, ou la moitié de la boucle (un paragraphe plus grand qu'elle)
         Region dedans = new Region(r);
         if (!dedans.op(zone, Region.Op.INTERSECT)) return false;

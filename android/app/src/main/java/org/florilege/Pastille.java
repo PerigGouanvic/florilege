@@ -48,7 +48,7 @@ import android.view.animation.OvershootInterpolator;
 //                    Les zones de l'écran apparaissent pendant qu'on l'emporte :
 //                    en bas le × (la retirer), en haut la fleur (retrouver
 //                    l'espace, Florilège). Côtés : repos. Coins : réservés.
-//   toucher deux fois  « qu'est-ce que tu vois ? » : elle lit tout l'écran,
+//   toucher deux fois  « qu'est-ce que tu vois ? » : elle lit toute la page,
 //                    le met dans son fil, le résume, cherche ce qui résonne
 //   appui long, puis l'emmener autour d'un passage : le lasso. Un trait doré
 //                    la suit ; lâchée, la boucle se ferme : c'est la sélection.
@@ -554,7 +554,8 @@ public final class Pastille extends Service {
         transmettre(Liseuse.lire(this, trait.chemin, largeurEcran, hauteurEcran, false), bord());
     }
 
-    // « Qu'est-ce que tu vois ? » (toucher deux fois) : elle lit tout l'écran
+    // « Qu'est-ce que tu vois ? » (toucher deux fois) : elle lit toute la page,
+    // même hors de l'écran (ce qui est visible, on l'entoure avec le lasso)
     void voir() {
         effacerLasso();
         rond.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY);

@@ -231,9 +231,16 @@ export function creerFenetre({ titre = '', sousTitre = '', adresse = '', source 
   // Le relief d'un tour (relief.js) : { passage, mots } ; gardé, reposé si la fenêtre se remplit à nouveau.
   const reliefs = new Map();
   function marquerRelief(k, r) {
-    if (!r) { reliefs.delete(k); return; }
+    if (!r) { effacerReliefs(); return; }
+    if (reliefs.size) effacerReliefs();   // un seul relief à la fois dans une fenêtre
     reliefs.set(k, r);
     if (elTours[k]) { poserRelief(k, r); if (vise === k) viser(k, { elan: false }); }
+  }
+  // tout effacer : les marques déballées, les tours rendus à leur teinte d'avant
+  function effacerReliefs() {
+    reliefs.clear();
+    for (const m of rou.querySelectorAll('mark.teinte, mark.or')) m.replaceWith(...m.childNodes);
+    for (const d of elTours) { d.classList.remove('relief'); d.normalize(); }
   }
   function poserRelief(k, r) {
     const d = elTours[k];
@@ -349,7 +356,7 @@ export function creerFenetre({ titre = '', sousTitre = '', adresse = '', source 
   }
 
   return {
-    el, remplir, boutonSous, adresse, viser, marquerAppel, marquerRelief, pas, debutGlisse, glisse, finGlisse, tourSous, porteSous, hauteurDe, marquerPorte,
+    el, remplir, boutonSous, adresse, viser, marquerAppel, marquerRelief, effacerReliefs, pas, debutGlisse, glisse, finGlisse, tourSous, porteSous, hauteurDe, marquerPorte,
     tours: () => tours,
     visee: () => vise,
     defilement: () => s,

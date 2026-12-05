@@ -57,14 +57,19 @@ export function chercheur({ magasin = magasinTelephone() } = {}) {
 // Pour les essais : le calcul seul, sans fil (passages : Map uuid → serrés).
 export const meilleurs = (q, passages, max = 3) => chercher(indexer(passages), q, { max });
 
-export async function resonances(texte, { cle, fetch: f = globalThis.fetch?.bind(globalThis), magasin = magasinTelephone(), max = 3 } = {}) {
+// Un texte → son vecteur (même modèle que les passages rangés, DIM dimensions, longueur 1).
+export async function vecteurDuTexte(texte, { cle, fetch: f = globalThis.fetch?.bind(globalThis), magasin = magasinTelephone() } = {}) {
   if (!cle) throw new ErreurVecteurs("Il me faut la clé OpenRouter pour chercher ce qui résonne : ⋯ › Outils.");
   const meta = await magasin.meta().catch(() => null);
   if (!meta || !meta.modele) throw new ErreurVecteurs("Tes conversations ne sont pas encore vectorisées : dans Florilège, ⋯ › Outils › Vectoriser les conversations.");
-  const ch = chercheur({ magasin });
-  ch.charger().catch(() => null);   // le chargement des passages part pendant que la question voyage
+  chercheur({ magasin }).charger().catch(() => null);   // le chargement des passages part pendant que la question voyage
   const { vecteurs } = await vectoriserPaquet({ cle, modele: meta.modele, textes: [String(texte).slice(0, 2400)], fetch: f });
-  const q = normaliserA(vecteurs[0], DIM);
+  return normaliserA(vecteurs[0], DIM);
+}
+
+export async function resonances(texte, { cle, fetch: f = globalThis.fetch?.bind(globalThis), magasin = magasinTelephone(), max = 3 } = {}) {
+  const q = await vecteurDuTexte(texte, { cle, fetch: f, magasin });
+  const ch = chercheur({ magasin });
   const r = await ch.chercher(q, { max });
   if (!r.length) throw new ErreurVecteurs("Je ne trouve aucun passage vectorisé dans le téléphone.");
   r.q = q;   // ce qu'on cherchait, pour le relief (relief.js)

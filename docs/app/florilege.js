@@ -21,7 +21,7 @@ import * as captures from './captures.js?v=14';
 import { reprendreExport, reprendre } from './garde-export.js?v=11';
 import { infos, dessiner, THEMES, hacher } from './vignettes.js?v=11';
 import * as photos from './photos.js?v=12';
-import * as flora from './flora.js?v=20261206-1100';
+import * as flora from './flora.js?v=20261206-1200';
 import './flora-cerveau.js?v=20261205-2000';   // le cerveau de Flora (sans clé, il se tait)
 import * as sauvegarde from './sauvegarde.js?v=20261203-0400';
 import { initPastille } from './pastille.js?v=20261206-0900';
@@ -34,9 +34,10 @@ import { ecouter as ecouterFlora, CLES as CLES_FLORA } from './flora-contrat.js'
 import { reliefs, texteDuPassage } from './relief.js?v=20261206-1000';
 import * as corps from './corps.js?v=20261205-2000';
 import { creerParente } from './parente.js?v=20261204-1';
-import { chercheur } from './resonance.js?v=20261206-1000';
+import { chercheur, vecteurDuTexte } from './resonance.js?v=20261206-1200';
+import { creerLasso } from './lasso-carte.js?v=20261206-1200';
 import { creerBallet, disposer } from './ballet.js?v=20261204-1';
-import { creerFenetre, LARGEUR as L_FEN, HAUTEUR as H_FEN } from './roulette.js?v=20261206-1000';
+import { creerFenetre, LARGEUR as L_FEN, HAUTEUR as H_FEN } from './roulette.js?v=20261206-1200';
 reglerImages(images.adresseLisible);   // dans l'application, les images des fleurs sont gardées
 import { plier as plierPoint, deplier, ajouter, ecart, angleDeLEcart, part, ouverture, ANGLE_MAX } from './plis.js?v=6';
 
@@ -2251,17 +2252,28 @@ function fermerFiche() {
   document.head.append(st);
 }
 
-async function lancerAppel(i0, k) {
+// choix : { texte } quand l'appel vient d'un lasso sur quelques mots du tour k
+// (l'appel ne cherche alors que ce qui répond à ces mots-là)
+async function lancerAppel(i0, k, choix = null) {
   const s0 = S[i0], f0 = fenetres.get(i0);
-  const texte = f0 && f0.tours() && f0.tours()[k] ? f0.tours()[k][1] : `${s0.titre} ${s0.question || ''} ${s0.verso || ''}`;
+  const texte = choix ? choix.texte : f0 && f0.tours() && f0.tours()[k] ? f0.tours()[k][1] : `${s0.titre} ${s0.question || ''} ${s0.verso || ''}`;
   appel = { i: i0, uuid: s0.uuid, tour: k, reponses: new Map(), reliefs: new Map() };
-  for (const f of fenetres.values()) { f.marquerAppel(-1); if (f !== f0) f.viser(-1); }
+  for (const f of fenetres.values()) { f.marquerAppel(-1); f.effacerReliefs(); if (f !== f0) f.viser(-1); }
+  if (choix) {   // les mots entourés, en or dans leur fenêtre (et gardés si elle se rouvre)
+    const r = { passage: choix.texte, mots: [choix.texte] };
+    appel.reliefs.set(s0.uuid, { tour: k, r });
+    if (f0) f0.marquerRelief(k, r);
+  }
   if (f0) { f0.marquerAppel(k); f0.viser(k, { elan: false }); }
   volerVers(cadrerSpica(i0, PART_APPEL), 900);
   // par le sens d'abord (les vecteurs des passages, si le téléphone les a), sinon par les mots partagés
-  let ceux = null, parSens = false;
+  let ceux = null, parSens = false, q = null;
   try {
-    const r = await chercheur().parents(s0.uuid, k, { max: 10 });
+    if (choix) q = await vecteurDuTexte(choix.texte, { cle: localStorage.getItem(CLES_FLORA.cleIA) });
+  } catch (e) { montrerMessage(e.message + ' Je cherche par les mots.', 3500); }
+  try {
+    const r = choix ? (q ? await chercheur().chercher(q, { max: 10, exclure: s0.uuid }) : null)
+      : await chercheur().parents(s0.uuid, k, { max: 10 });
     if (r && r.length) {
       // seules les vraies parentes : assez proches dans l'absolu, et pas trop loin de la meilleure
       const haut = r[0].score || 1, seuil = Math.max(0.2, haut * 0.6);
@@ -2276,7 +2288,7 @@ async function lancerAppel(i0, k) {
   // le relief : dans chaque passage qui répond, les mots qui résonnent avec le tour touché
   if (parSens) {
     const a = appel;
-    chercheur().vecteur(s0.uuid, k).then(q => q && calculerReliefs(a, q, presents)).catch(() => null);
+    (q ? Promise.resolve(q) : chercheur().vecteur(s0.uuid, k)).then(v => v && calculerReliefs(a, v, presents)).catch(() => null);
   }
   const places = disposer(presents.length, { hauteur: H * s0.echelle, aspect: camera.aspect, part: PART_APPEL, rapport: L / H });
   const chez = i => ballet.bouge(i) ? null : { x: S[i].x, y: S[i].y, z: S[i].z, echelle: S[i].echelle };
@@ -2315,7 +2327,7 @@ async function calculerReliefs(a, q, liste) {
 
 function finirAppel() {
   appel = null;
-  for (const f of fenetres.values()) { f.marquerAppel(-1); f.viser(-1); }
+  for (const f of fenetres.values()) { f.marquerAppel(-1); f.effacerReliefs(); f.viser(-1); }
   ballet.retour(performance.now() / 1000);
 }
 // Une mobile posée là où le ballet la mène : seules ses cases du tampon changent.
@@ -3040,7 +3052,13 @@ document.getElementById('recharger').addEventListener('click', () => {
 // (deux choses distinctes : la page se recharge, l'application se réinstalle)
 const piedFlora = !captures.dansLAppli ? `page ${datePage || '?'}`
   : `page ${datePage || '?'} · appli ${dateVersion(captures.versionAppli()) || "d'avant le 1er déc. 13 h 30"}`;
-flora.initFlora({ appuiLong: () => montrerMesures(), pied: piedFlora });
+// l'appui long sur Flora : le lasso (comme la pastille par-dessus l'écran) ; les Mesures sont dans Outils
+const lassoCarte = creerLasso({
+  fenetres: () => [...fenetres.values()],
+  choisi: ({ f, k, texte }) => { if (appel) finirAppel(); lancerAppel(f.i, k, { texte }); },
+  rien: () => montrerMessage('Entoure quelques mots dans une fenêtre de conversation : approche-toi d\'une conversation, puis promène Flora autour.', 3500),
+});
+flora.initFlora({ lasso: lassoCarte, pied: piedFlora });
 sauvegarde.initSauvegarde();
 initPastille();
 

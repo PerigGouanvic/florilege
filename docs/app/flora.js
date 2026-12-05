@@ -945,7 +945,9 @@ function decrocher() {
   else { const r = pastille.getBoundingClientRect(); placer(r.left, r.top); }
 }
 
-export function initFlora({ appuiLong = () => {}, pied = '', seule: s = false } = {}) {
+// lasso : { debut(x, y), suivre(x, y), fin() } ; donné, l'appui long sur Flora le trace
+// (on la promène autour de quelques mots) au lieu d'appeler appuiLong
+export function initFlora({ appuiLong = () => {}, lasso = null, pied = '', seule: s = false } = {}) {
   seule = s;
   pastille = document.getElementById('flora');
   bulle = document.getElementById('bulle');
@@ -1003,17 +1005,25 @@ export function initFlora({ appuiLong = () => {}, pied = '', seule: s = false } 
   pastille.addEventListener('pointerdown', e => {
     e.preventDefault(); e.stopPropagation();
     const r = pastille.getBoundingClientRect();
-    depart = { px: e.clientX, py: e.clientY, x: r.left, y: r.top, glisse: false, long: false };
+    depart = { px: e.clientX, py: e.clientY, cx: e.clientX, cy: e.clientY, x: r.left, y: r.top, glisse: false, long: false };
     depart.minuteur = setTimeout(() => {
       if (!depart || depart.glisse) return;
       depart.long = true;
       navigator.vibrate?.(30);
-      appuiLong();
+      if (lasso) { depart.lasso = true; cacherReplie(); lasso.debut(depart.cx, depart.cy); }
+      else appuiLong();
     }, APPUI_LONG);
     pastille.setPointerCapture(e.pointerId);
   });
   pastille.addEventListener('pointermove', e => {
-    if (!depart || depart.long) return;
+    if (!depart) return;
+    depart.cx = e.clientX; depart.cy = e.clientY;
+    if (depart.lasso) {   // le lasso : Flora suit le doigt, le trait la suit
+      placer(e.clientX - TAILLE / 2, e.clientY - TAILLE / 2);
+      lasso.suivre(e.clientX, e.clientY);
+      return;
+    }
+    if (depart.long) return;
     const dx = e.clientX - depart.px, dy = e.clientY - depart.py;
     if (!depart.glisse && Math.hypot(dx, dy) < SEUIL_GLISSE) return;
     clearTimeout(depart.minuteur);
@@ -1026,6 +1036,16 @@ export function initFlora({ appuiLong = () => {}, pied = '', seule: s = false } 
     if (!depart) return;
     clearTimeout(depart.minuteur);
     const { glisse, long } = depart;
+    if (depart.lasso) {   // la boucle se ferme ; Flora regagne sa place
+      const { x, y } = depart;
+      depart = null;
+      try { pastille.releasePointerCapture(e.pointerId); } catch (_) { /* rien */ }
+      pastille.style.transition = 'left 0.35s cubic-bezier(.3,1.4,.5,1), top 0.35s cubic-bezier(.3,1.4,.5,1)';
+      placer(x, y);
+      setTimeout(() => { pastille.style.transition = ''; }, 400);
+      lasso.fin();
+      return;
+    }
     depart = null;
     pastille.classList.remove('portee');
     try { pastille.releasePointerCapture(e.pointerId); } catch (_) { /* rien */ }
