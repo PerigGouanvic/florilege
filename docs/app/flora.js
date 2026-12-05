@@ -36,8 +36,10 @@ import * as iaLocale from './flora-ia-locale.js?v=20261203-0400';
 import { rendre, reglerImages } from './texte-riche.js?v=20261203-0400';
 import * as images from './images.js?v=20261203-0400';
 import * as conversations from './conversations.js?v=20261203-0500';
-import { creerVectorisation, magasinTelephone, dollars, lireGroupes, ecrireGroupes } from './vecteurs.js?v=20261205-1200';
+import { creerVectorisation, magasinTelephone, dollars, lireGroupes, ecrireGroupes } from './vecteurs.js?v=20261205-2000';
 import { debroussailler } from './groupes.js?v=20261205-1800';
+import { passages as decouper, GRAIN } from './passages.js?v=20261205-2000';
+import * as corps from './corps.js?v=20261205-2000';
 reglerImages(images.adresseLisible);
 
 const CLE_POS = 'florilege-flora-pos';
@@ -691,16 +693,22 @@ function brancherVecteurs() {
   const elEtat = boite.querySelector('.flora-vecteurs-etat');
   const bLancer = document.getElementById('flora-vecteurs-lancer');
   const bEff = document.getElementById('flora-vecteurs-effacer');
-  const v = creerVectorisation({ conversations: () => conversations.spicae(), cle: () => lireBrut(CLES.cleIA), magasin: magasinTelephone() });
+  const v = creerVectorisation({ conversations: () => conversations.spicae(), lireCorps: u => corps.lire(u), tailles: () => corps.tailles(),
+    decouper, grain: GRAIN, cle: () => lireBrut(CLES.cleIA), magasin: magasinTelephone() });
   let enCours = false;
   const n = x => x.toLocaleString('fr-CA');
   function dire(e) {
     if (!e.total) { elEtat.textContent = 'Vecteurs : aucune conversation rangée (⋯ › tout › Ouvrir › Perplexity).'; bLancer.hidden = true; bEff.hidden = true; return; }
     bLancer.hidden = enCours || !e.restantes;
     bEff.hidden = enCours || !e.faits;
-    if (!e.faits) { elEtat.textContent = `Vecteurs : ${n(e.total)} conversations à vectoriser. Le premier toucher en fait 100 et dit le prix du reste.`; bLancer.textContent = 'Vectoriser les conversations'; return; }
-    elEtat.textContent = `Vecteurs : ${n(e.faits)} sur ${n(e.total)}, modèle ${e.modele} (${e.dim} dimensions), dépensé ${dollars(e.cout)}`
-      + (e.jetons ? `, ${n(e.jetons)} jetons` : '') + '.' + (e.restantes ? ` Reste ${n(e.restantes)}, environ ${dollars(e.estimeReste)}.` : ' Tout est fait.');
+    if (!e.faits) {
+      elEtat.textContent = (e.ancien ? 'Vecteurs : faits sur le début des conversations seulement (manière d\'avant). À refaire sur les conversations entières. '
+        : `Vecteurs : ${n(e.total)} conversations à vectoriser, entières, passage par passage. `) + 'Le premier toucher fait un paquet et dit le prix du reste.';
+      bLancer.textContent = 'Vectoriser les conversations entières'; return;
+    }
+    elEtat.textContent = `Vecteurs : ${n(e.faits)} conversations sur ${n(e.total)} (${n(e.passages)} passages), modèle ${e.modele}, dépensé ${dollars(e.cout)}`
+      + (e.jetons ? `, ${n(e.jetons)} jetons` : '') + '.' + (e.sansCorps ? ` ${n(e.sansCorps)} sans corps (leur début seulement).` : '')
+      + (e.restantes ? ` Reste ${n(e.restantes)}, environ ${dollars(e.estimeReste)}.` : ' Tout est fait.');
     bLancer.textContent = `Continuer (environ ${dollars(e.estimeReste)})`;
   }
   // l'avancée se voit aussi sur la carte du fil qu'on a touchée
@@ -709,7 +717,7 @@ function brancherVecteurs() {
     const m = [...messages].reverse().find(x => x.de === 'vecteurs' && x.etat === 'lancee');
     const li = m && [...fil.children].find(x => x.dataset.id === m.id);
     const suite = li?.querySelector('.suite');
-    if (suite) suite.textContent = `En cours : ${n(e.faits)} sur ${n(e.total)}, ${dollars(e.cout)} dépensés.`;
+    if (suite) suite.textContent = `En cours : ${n(e.faits)} conversations sur ${n(e.total)} (${n(e.passages)} passages), ${dollars(e.cout)} dépensés. Garde Florilège ouvert ; si c'est coupé, ça reprend.`;
   }
   let propose = false;
   async function peindre() {
@@ -719,10 +727,12 @@ function brancherVecteurs() {
       dire(e);
       // tout est fait, et pas encore de groupes : l'entrevue d'accueil commence (une fois)
       if (!e.restantes && e.faits && !enCours && !(await lireGroupes())) debroussaillerEtOuvrir();
-      // commencé mais pas fini, et rien dans le fil pour continuer : on le propose (une fois par ouverture)
-      if (!propose && !enCours && e.faits && e.restantes && !messages.some(x => x.de === 'vecteurs' && x.etat === 'attente')) {
+      // commencé mais pas fini, ou fait à l'ancienne, et rien dans le fil pour continuer : on le propose (une fois par ouverture)
+      if (!propose && !enCours && (e.faits && e.restantes || e.ancien) && !messages.some(x => x.de === 'vecteurs' && x.etat === 'attente')) {
         propose = true;
-        ajouter({ de: 'vecteurs', etat: 'attente', texte: `Vecteurs : ${n(e.faits)} conversations sur ${n(e.total)} sont faites (${e.modele}). Le reste (${n(e.restantes)}) coûterait environ ${dollars(e.estimeReste)}. Je continue ?` });
+        ajouter({ de: 'vecteurs', etat: 'attente', texte: e.ancien
+          ? `Tes vecteurs ne couvrent que le début de chaque conversation : une conversation qui explore y est réduite à son point de départ. Je les refais sur les conversations entières, passage par passage ? Je te dirai le prix après un premier paquet.`
+          : `Vecteurs : ${n(e.faits)} conversations sur ${n(e.total)} sont faites (${e.modele}). Le reste (${n(e.restantes)}) coûterait environ ${dollars(e.estimeReste)}. Je continue ?` });
       }
     } catch (err) { elEtat.textContent = 'Vecteurs : ' + err.message; }
   }
@@ -733,11 +743,12 @@ function brancherVecteurs() {
     let e0 = null;
     try { e0 = await v.etat(); } catch (_) { /* rien */ }
     const toutes = !!(e0 && e0.faits);
-    elEtat.textContent = toutes ? 'Vecteurs : en cours…' : 'Vecteurs : premier paquet, le temps de trouver un modèle sans rétention…';
+    if (e0 && e0.ancien) { emettre('flora:groupes', { groupes: null }); emettre('flora:entrevue-fin', {}); }   // les groupes d'avant tombent avec leurs vecteurs
+    elEtat.textContent = toutes ? 'Vecteurs : en cours…' : 'Vecteurs : je mesure tes conversations, puis un premier paquet…';
     try {
       const e = await v.avancer({ toutes, rapporter: direAussiDansLeFil });
       enCours = false; dire(e);
-      if (e.restantes) ajouter({ de: 'vecteurs', etat: 'attente', texte: `Vecteurs : ${n(e.faits)} conversations sur ${n(e.total)} faites avec ${e.modele}, pour ${dollars(e.cout)}`
+      if (e.restantes) ajouter({ de: 'vecteurs', etat: 'attente', texte: `Vecteurs : ${n(e.faits)} conversations sur ${n(e.total)} faites (${n(e.passages)} passages) avec ${e.modele}, pour ${dollars(e.cout)}`
         + (e.jetons ? ` (${n(e.jetons)} jetons)` : '') + `. Le reste (${n(e.restantes)}) coûterait environ ${dollars(e.estimeReste)}. Je continue ?` });
       else { ajouter({ de: 'note', texte: `Vecteurs : les ${n(e.total)} conversations sont faites (${e.modele}, ${dollars(e.cout)}).` }); debroussaillerEtOuvrir(); }
     } catch (err) {

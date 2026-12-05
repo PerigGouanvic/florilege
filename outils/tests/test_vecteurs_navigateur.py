@@ -21,6 +21,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 from test_epreuve_navigateur import servir, CHROME  # noqa: E402
 
 SORTIE = Path("/tmp/vecteurs")
+CORPS = "\n".join([json.dumps({"format": "florilege-corps-1"})] + [json.dumps({"uuid": f"u{i:03d}", "tours": [["personne", f"Question {i} ?"], ["ia", f"Réponse inventée numéro {i}, assez longue pour faire un passage."]]}) for i in range(150)])
 FICHIER = json.dumps({"format": "florilege-conversations-1", "source": "sourcefictive", "conversations": [
     {"uuid": f"u{i:03d}", "t": 1700000000000 + i * 3600000, "titre": f"Sujet inventé {i}", "question": f"Question {i}", "verso": f"Réponse {i}", "n": 2}
     for i in range(150)]})
@@ -58,6 +59,8 @@ async def essai(port):
         await pg.wait_for_timeout(2500)
         r = await pg.evaluate("""async f => { const c = await import('./conversations.js?v=20261203-0500'); return c.ranger(f, 'essai.json'); }""", FICHIER)
         assert r["total"] == 150, r
+        nc = await pg.evaluate("""async t => { const c = await import('./corps.js?v=20261205-2000'); return c.ranger(new Blob([t])); }""", CORPS)
+        assert nc == 150, nc
         await pg.evaluate("localStorage.setItem('florilege-flora-cle-openrouter', 'sk-or-v1-essai')")
         await pg.reload()
         await pg.wait_for_timeout(2500)
@@ -68,12 +71,12 @@ async def essai(port):
         await pg.click(".flora-bulle-commandes summary")   # tout : les vecteurs sont dans Outils
         await pg.wait_for_timeout(600)
         etat = await pg.text_content(".flora-vecteurs-etat")
-        assert "150 conversations à vectoriser" in etat, etat
+        assert "150 conversations à vectoriser, entières" in etat, etat
         await pg.locator("#flora-vecteurs-lancer").scroll_into_view_if_needed()
         await pg.click("#flora-vecteurs-lancer")
-        await pg.wait_for_function("document.querySelector('.flora-vecteurs-etat').textContent.includes('100 sur 150')", timeout=10000)
+        await pg.wait_for_function("document.querySelector('.flora-vecteurs-etat').textContent.includes('100 conversations sur 150')", timeout=10000)
         etat = await pg.text_content(".flora-vecteurs-etat")
-        assert "openai/text-embedding-3-large" in etat and "1024 dimensions" in etat and "0,02 $" in etat and "Reste 50" in etat, etat
+        assert "openai/text-embedding-3-large" in etat and "(100 passages)" in etat and "0,02 $" in etat and "Reste 50" in etat, etat
         bouton = await pg.text_content("#flora-vecteurs-lancer")
         assert "Continuer (environ 0,01 $)" in bouton, bouton
         await pg.screenshot(path=str(SORTIE / "1-premier-paquet.png"))
@@ -97,8 +100,10 @@ async def essai(port):
         fil = await pg.text_content("#bulle")
         assert "les 150 conversations sont faites" in fil, fil[-400:]
         await pg.screenshot(path=str(SORTIE / "2-fini.png"))
-        n = await pg.evaluate("""async () => { const v = await import('./vecteurs.js?v=20261205-1200'); const t = await v.magasinTelephone().tous(); return [t.size, t.get('u042').length]; }""")
-        assert n == [150, 1024], n
+        n = await pg.evaluate("""async () => { const v = await import('./vecteurs.js?v=20261205-2000'); const t = await v.magasinTelephone().tous(); return [t.size, t.get('u042').length]; }""")
+        assert n == [150, 256], n
+        q = await pg.evaluate("""async () => { const v = await import('./vecteurs.js?v=20261205-2000'); const p = (await v.magasinTelephone().passages()).get('u042'); return [p.n, p.tours[0], p.q.length]; }""")
+        assert q == [1, 1, 256], q
         assert modeles.count("qwen/qwen3-embedding-8b") == 1 and modeles.count("openai/text-embedding-3-large") == 2, modeles
         await pg.click("#flora-vecteurs-effacer")
         await pg.wait_for_function("document.querySelector('.flora-vecteurs-etat').textContent.includes('à vectoriser')", timeout=5000)

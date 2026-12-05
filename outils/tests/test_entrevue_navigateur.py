@@ -81,6 +81,8 @@ async def essai(port):
         await pg.goto(f"http://127.0.0.1:{port}/app/?jeu=petit")
         await pg.wait_for_timeout(2000)
         await pg.evaluate("""async f => { const c = await import('./conversations.js?v=20261203-0500'); return c.ranger(f, 'essai.json'); }""", FICHIER)
+        corps = "\n".join([json.dumps({"format": "florilege-corps-1"})] + [json.dumps({"uuid": c["uuid"], "tours": [["personne", c["titre"]], ["ia", c["titre"] + " : une réponse inventée, assez longue pour faire un passage."]]}) for c in json.loads(FICHIER)["conversations"]])
+        await pg.evaluate("""async t => { const c = await import('./corps.js?v=20261205-2000'); return c.ranger(new Blob([t])); }""", corps)
         await pg.evaluate("localStorage.setItem('florilege-flora-cle-openrouter', 'sk-or-v1-essai')")
         await pg.goto(f"http://127.0.0.1:{port}/app/?jeu=petit&conversations=1")
         await pg.wait_for_timeout(3000)
@@ -115,7 +117,7 @@ async def essai(port):
         moy = {f: sum(v) / len(v) for f, v in x.items()}
         assert moy["musique"] < moy["jardin"] < moy["voyage"] < moy["lecture"], moy
         assert abs(moy["jardin"] - moy["cuisine"]) < 3, ("réunis : même place", moy)
-        g = await pg.evaluate("""async () => { const v = await import('./vecteurs.js?v=20261205-1200'); const g = await v.lireGroupes(); return [g.ordre, g.groupes.map(x => x.nom)]; }""")
+        g = await pg.evaluate("""async () => { const v = await import('./vecteurs.js?v=20261205-2000'); const g = await v.lireGroupes(); return [g.ordre, g.groupes.map(x => x.nom)]; }""")
         assert g[0] and len(g[0]) == 4 and isinstance(g[0][1], list), g
         await pg.click("#flora"); await pg.wait_for_timeout(400)
         await pg.screenshot(path=str(SORTIE / "3-places.png"))

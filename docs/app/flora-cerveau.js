@@ -20,7 +20,7 @@ import { emettre, ecouter, laScene, ACTIONS, CLES, MODELE_PAR_DEFAUT } from './f
 import { priseOpenRouter } from './flora-cerveau-prise.js?v=20261203-0400';
 import * as iaLocale from './flora-ia-locale.js?v=20261203-0400';
 import { lireReponse, ligneAction, extraire, lireJson } from './flora-cerveau-actions.js';
-import { lireGroupes as lireGroupesTel, ecrireGroupes as ecrireGroupesTel } from './vecteurs.js?v=20261205-1200';
+import { lireGroupes as lireGroupesTel, ecrireGroupes as ecrireGroupesTel } from './vecteurs.js?v=20261205-2000';
 import { verifierOrdre } from './groupes.js?v=20261205-1800';
 
 const TOURS_MAX = 24;             // messages gardés tels quels ; avant, un résumé
@@ -377,6 +377,7 @@ export function demarrerCerveau({
     }),
     ecouter('flora:levee', () => { posee = null; }),
     ecouter('flora:entrevue', e => { enFile(() => ouvrirEntrevue(e)); }),
+    ecouter('flora:entrevue-fin', () => { if (entrevue) { entrevue = { ...entrevue, actif: false }; garderEntrevue(); } }),
     ecouter('flora:ecran', e => {
       if (!e || !(e.texte || e.url)) return;
       ecran = { ...e, quand: maintenant() };

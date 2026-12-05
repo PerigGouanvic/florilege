@@ -113,3 +113,20 @@ export async function nombre() {
     r.onsuccess = () => { db.close(); ok(r.result); }; r.onerror = () => { db.close(); ko(r.error); };
   });
 }
+
+// La longueur de chaque corps rangé, en caractères : { uuid: n } (pour dire
+// d'avance le prix de leurs vecteurs). Un seul parcours de la base.
+export async function tailles() {
+  const db = await ouvrir();
+  return new Promise((ok, ko) => {
+    const res = {}, tr = db.transaction(MAGASIN, 'readonly');
+    tr.objectStore(MAGASIN).openCursor().onsuccess = e => {
+      const c = e.target.result;
+      if (!c) return;
+      res[c.key] = (c.value || []).reduce((s, t) => s + String(t[1] || '').length, 0);
+      c.continue();
+    };
+    tr.oncomplete = () => { db.close(); ok(res); };
+    tr.onerror = () => { db.close(); ko(tr.error); };
+  });
+}
