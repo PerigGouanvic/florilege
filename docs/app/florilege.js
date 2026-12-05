@@ -21,12 +21,15 @@ import * as captures from './captures.js?v=14';
 import { reprendreExport, reprendre } from './garde-export.js?v=11';
 import { infos, dessiner, THEMES, hacher } from './vignettes.js?v=11';
 import * as photos from './photos.js?v=12';
-import * as flora from './flora.js?v=20261205-1500';
-import './flora-cerveau.js?v=20261203-0400';   // le cerveau de Flora (sans clé, il se tait)
+import * as flora from './flora.js?v=20261205-1800';
+import './flora-cerveau.js?v=20261205-1800';   // le cerveau de Flora (sans clé, il se tait)
 import * as sauvegarde from './sauvegarde.js?v=20261203-0400';
 import { rendre, brut, reglerImages } from './texte-riche.js?v=20261203-0400';
 import * as images from './images.js?v=20261203-0400';
 import * as conversations from './conversations.js?v=20261203-0500';
+import { lireGroupes } from './vecteurs.js?v=20261205-1200';
+import { places, placeDe } from './groupes.js?v=20261205-1800';
+import { ecouter as ecouterFlora } from './flora-contrat.js';
 import * as corps from './corps.js?v=20261204-1';
 import { creerParente } from './parente.js?v=20261204-1';
 import { creerBallet, disposer } from './ballet.js?v=20261204-1';
@@ -448,6 +451,8 @@ function calculerPlis() {
 // (une par source : l'export, les photos, chaque jeu), jusqu'à ce qu'on en
 // redemande une à Flora. Sans largeur fixée : tous les couloirs.
 const COULOIRS = 161, MILIEU = 80;
+const ECART_GROUPES = 7;   // couloirs entre deux places de groupes
+let groupesX = null;      // les grands groupes et l'ordre choisi (vecteurs.js, lireGroupes)
 const CLE_LARGEUR = 'florilege-largeur-v1';
 const largeurs = (() => { try { return JSON.parse(localStorage.getItem(CLE_LARGEUR)) || {}; } catch (_) { return {}; } })();
 const sourceDe = () => S.some(x => x.reelle) ? 'export' : S.some(x => x.photo) ? 'photos' : 'jeu-' + JEU;
@@ -463,8 +468,17 @@ function poser() {
     ? MILIEU + Math.round((i - (THEMES.length - 1) / 2) * 5)
     : lo + Math.round(i / Math.max(1, THEMES.length - 1) * (K - 1)));
   const indiceTheme = new Map(THEMES.map((th, i) => [th.nom, i]));
-  // les conversations importées : leur propre couloir, à gauche des thèmes
+  // les conversations importées : leur propre couloir, à gauche des thèmes ;
+  // une fois les grands groupes placés par la personne (l'entrevue de Flora),
+  // chacune va à la place de son groupe, de gauche à droite
   const centreConv = K >= COULOIRS ? MILIEU - Math.round((THEMES.length + 1) / 2 * 5) - 6 : lo;
+  const pl = groupesX && groupesX.ordre ? places(groupesX.ordre) : null;
+  const centreGroupe = s => {
+    const p = pl && pl.n ? placeDe(groupesX.membres[s.uuid], pl) : null;
+    if (p === null) return centreConv;
+    return K >= COULOIRS ? MILIEU + Math.round((p - (pl.n - 1) / 2) * ECART_GROUPES)
+      : lo + Math.round(pl.n > 1 ? p / (pl.n - 1) * (K - 1) : (K - 1) / 2);
+  };
   const parTemps = S.map((_, i) => i).sort((a, b) => S[a].t - S[b].t);
   const bas = new Float64Array(COULOIRS).fill(Infinity);   // bas de la dernière spica posée dans chaque couloir
   let xMin = Infinity, xMax = -Infinity;
@@ -473,7 +487,7 @@ function poser() {
     const s = S[i];
     s.y = yDe(s.t);
     const th = indiceTheme.get(s.inf.theme.nom);              // les photos n'ont pas de thème : au milieu
-    const centre = s.conv ? centreConv : th === undefined ? MILIEU : centres[th];
+    const centre = s.conv ? centreGroupe(s) : th === undefined ? MILIEU : centres[th];
     let choisi = -1, meilleur = -Infinity, pris = 0;
     for (let c = lo; c <= hi; c++) if (s.y + ESPACE / 2 > bas[c]) pris++;
     occupation[i] = pris;
@@ -3033,7 +3047,21 @@ placerCamera();
 for (const pl of planches) renderer.initTexture(pl.tex);
 requestAnimationFrame(boucle);
 // les conversations rangées dans le téléphone : lues avant de poser la vie
-const convPret = conversations.charger().then(n => {
+// les grands groupes, s'ils sont placés ; un nouvel ordre accepté repose la vie
+const groupesPret = lireGroupes().then(g => { groupesX = g || null; }).catch(() => {});
+ecouterFlora('flora:groupes', ({ groupes } = {}) => {
+  groupesX = groupes || null;
+  if (!N) return;
+  const tCentre = tDe(vue.y);
+  poser(); appliquerProfondeurs();
+  vue.y = yDe(tCentre);
+  const ens = vueEnsemble(); distMax = ens.dist * 1.6;
+  remplirPositions();
+  for (const nt of nettes) { nt.i = -1; nt.maille.visible = false; }
+  derniereVue = '';
+  oublierIndex();
+});
+const convPret = Promise.all([groupesPret, conversations.charger()]).then(([, n]) => {
   if (params.get('conversations') === '1') montrerMessage(n ? `${f0(n)} conversations rangées dans le téléphone` : 'Aucune conversation dans ce fichier', 3500);
 }).catch(() => { /* rien de rangé */ });
 const reouvrir = params.get('versos') === '1' || params.get('conversations') === '1';

@@ -36,7 +36,8 @@ import * as iaLocale from './flora-ia-locale.js?v=20261203-0400';
 import { rendre, reglerImages } from './texte-riche.js?v=20261203-0400';
 import * as images from './images.js?v=20261203-0400';
 import * as conversations from './conversations.js?v=20261203-0500';
-import { creerVectorisation, magasinTelephone, dollars } from './vecteurs.js?v=20261205-1200';
+import { creerVectorisation, magasinTelephone, dollars, lireGroupes, ecrireGroupes } from './vecteurs.js?v=20261205-1200';
+import { debroussailler } from './groupes.js?v=20261205-1800';
 reglerImages(images.adresseLisible);
 
 const CLE_POS = 'florilege-flora-pos';
@@ -716,6 +717,8 @@ function brancherVecteurs() {
       await conversations.charger();
       const e = await v.etat();
       dire(e);
+      // tout est fait, et pas encore de groupes : l'entrevue d'accueil commence (une fois)
+      if (!e.restantes && e.faits && !enCours && !(await lireGroupes())) debroussaillerEtOuvrir();
       // commencé mais pas fini, et rien dans le fil pour continuer : on le propose (une fois par ouverture)
       if (!propose && !enCours && e.faits && e.restantes && !messages.some(x => x.de === 'vecteurs' && x.etat === 'attente')) {
         propose = true;
@@ -736,13 +739,33 @@ function brancherVecteurs() {
       enCours = false; dire(e);
       if (e.restantes) ajouter({ de: 'vecteurs', etat: 'attente', texte: `Vecteurs : ${n(e.faits)} conversations sur ${n(e.total)} faites avec ${e.modele}, pour ${dollars(e.cout)}`
         + (e.jetons ? ` (${n(e.jetons)} jetons)` : '') + `. Le reste (${n(e.restantes)}) coûterait environ ${dollars(e.estimeReste)}. Je continue ?` });
-      else ajouter({ de: 'note', texte: `Vecteurs : les ${n(e.total)} conversations sont faites (${e.modele}, ${dollars(e.cout)}).` });
+      else { ajouter({ de: 'note', texte: `Vecteurs : les ${n(e.total)} conversations sont faites (${e.modele}, ${dollars(e.cout)}).` }); debroussaillerEtOuvrir(); }
     } catch (err) {
       enCours = false;
       ajouter({ de: 'note', texte: 'Vecteurs : ' + err.message });
       await peindre();
     }
   }
+  // Le débroussaillage : les grands groupes, puis Flora ouvre l'entrevue (flora-cerveau.js).
+  let debroussaille = false;
+  async function debroussaillerEtOuvrir(k = null) {
+    if (debroussaille) return;
+    debroussaille = true;
+    ajouter({ de: 'note', texte: k ? `Je refais les groupes, en ${k}…` : 'Je regarde comment tes conversations se regroupent (une quinzaine de secondes)…' });
+    try {
+      await conversations.charger();
+      const vecs = await magasinTelephone().tous();
+      const elements = conversations.spicae().filter(c => vecs.has(c.uuid)).map(c => ({ uuid: c.uuid, v: vecs.get(c.uuid), titre: c.titre || c.question, t: c.t }));
+      const r = await debroussailler(elements, { k });
+      const meta = await magasinTelephone().meta();
+      const g = { modele: meta?.modele || null, k: r.k, quand: Date.now(), groupes: r.groupes, membres: r.membres, ordre: null };
+      await ecrireGroupes(g);
+      emettre('flora:groupes', { groupes: g });
+      emettre('flora:entrevue', { groupes: r.groupes, total: elements.length });
+    } catch (err) { ajouter({ de: 'note', texte: 'Groupes : ' + err.message }); }
+    debroussaille = false;
+  }
+  ecouter('flora:regrouper', ({ k } = {}) => debroussaillerEtOuvrir(k));
   continuerVecteurs = lancer;
   bLancer.addEventListener('click', lancer);
   bEff.addEventListener('click', async () => {

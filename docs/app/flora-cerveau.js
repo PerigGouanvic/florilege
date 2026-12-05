@@ -19,7 +19,9 @@
 import { emettre, ecouter, laScene, ACTIONS, CLES, MODELE_PAR_DEFAUT } from './flora-contrat.js';
 import { priseOpenRouter } from './flora-cerveau-prise.js?v=20261203-0400';
 import * as iaLocale from './flora-ia-locale.js?v=20261203-0400';
-import { lireReponse, ligneAction } from './flora-cerveau-actions.js';
+import { lireReponse, ligneAction, extraire, lireJson } from './flora-cerveau-actions.js';
+import { lireGroupes as lireGroupesTel, ecrireGroupes as ecrireGroupesTel } from './vecteurs.js?v=20261205-1200';
+import { verifierOrdre } from './groupes.js?v=20261205-1800';
 
 const TOURS_MAX = 24;             // messages gardés tels quels ; avant, un résumé
 const RESUME_MAX = 1500, CONTEXTE_MAX = 2800, VISIBLES_MAX = 20;
@@ -49,6 +51,25 @@ Quand la personne raconte un souvenir : propose-en une version écrite à la pre
 Si aucune action n'est utile, n'écris pas de ligne ACTION.`
   : `
 Ici, la carte n'est pas ouverte : tu converses seulement, n'écris aucune ligne ACTION.`);
+}
+
+// L'entrevue d'accueil (ETAT.md, concept 9) : la personne place ses grands
+// groupes, de gauche (ce qui fait fondement pour elle) à droite (ce qui ouvre
+// ou referme). Le placement lui appartient : Flora écoute, aide, n'impose rien.
+const CLE_ENTREVUE = 'florilege-flora-entrevue';
+const POLARITES = 'ancrage / ouverture, local / global, concret / abstrait, particulier / général, ce qui est donné / ce qui est nouveau, sujet / ce qu\'il fait / ce qu\'il touche, prémisse / conclusion, cause / effet, source / commentaire, tronc / bifurcation, question / réponse, ce qu\'on lit / ce qu\'on écrit en retour, moi / autrui';
+function consignesEntrevue(e) {
+  const liste = e.groupes.map(g => `${g.n}. ${g.nom} (${g.taille} conversations ; par exemple : ${g.titres.slice(0, 3).map(t => '« ' + court(t, 60) + ' »').join(', ')})`).join('\n');
+  return `
+
+En ce moment, tu mènes l'entrevue d'accueil. Tu as trouvé dans les conversations de la personne ${e.groupes.length} grands groupes. Elle va les placer sur une ligne : à gauche ce qui fait fondement pour elle, à droite ce qui ouvre ou referme. Ce placement lui appartient et dit sa singularité : le même sujet peut être un fondement pour l'une et une exigence extérieure pour l'autre. N'invente jamais l'ordre, ne juge pas, ne suggère pas de place « normale ».
+Écoute, reformule en une phrase, pose une seule question à la fois. Si elle hésite sur un groupe, aide-la avec une polarité (${POLARITES}) : « c'est plutôt un point de départ ou un point d'arrivée pour toi ? ».
+Elle peut réunir des groupes, en renommer. Quand tu sais où vont les groupes dont elle a parlé, propose sur la dernière ligne :
+ACTION ordonnerGroupes {"ordre": [3, [1, 7], 5], "noms": {"3": "Le corps"}}
+"ordre" va de gauche à droite ; des numéros entre crochets sont des groupes réunis à la même place ; "noms" seulement pour ceux qu'elle a renommés. Les groupes dont elle n'a pas parlé restent où ils sont.
+Si elle veut plus ou moins de groupes : ACTION regrouper {"k": 8}
+Les groupes :
+${liste}`;
 }
 
 const deux = n => String(n).padStart(2, '0');
@@ -95,6 +116,8 @@ export function demarrerCerveau({
   fabriquerPrise,                           // pour une IA locale : () => prise ou null
   maintenant = () => Date.now(),
   delaiFait = DELAI_FAIT,
+  lireGroupes = lireGroupesTel,             // les grands groupes (vecteurs.js) ; injectables pour les essais
+  ecrireGroupes = ecrireGroupesTel,
 } = {}) {
   const prise = fabriquerPrise || (() => {
     // le modèle du téléphone, si la personne l'a choisi et que l'application le porte
@@ -118,6 +141,32 @@ export function demarrerCerveau({
     try { stockage?.setItem(CLES.conversation, JSON.stringify(mem)); } catch (_) { /* rien */ }
   }
   const noter = s => garder('user', `(Florilège) ${s}`);
+  // ── l'entrevue : { actif, groupes: [{ n, nom, taille, titres }] } ──
+  let entrevue = null;
+  try { entrevue = JSON.parse(stockage?.getItem(CLE_ENTREVUE) || 'null'); } catch (_) { /* rien */ }
+  const garderEntrevue = () => { try { stockage?.setItem(CLE_ENTREVUE, JSON.stringify(entrevue)); } catch (_) { /* rien */ } };
+  const enEntrevue = () => !!(entrevue && entrevue.actif && Array.isArray(entrevue.groupes) && entrevue.groupes.length);
+  // une action de l'entrevue dans la réponse : { texte, action? , erreur? } ou null si aucune
+  function lireEntrevue(reponse) {
+    const { texte, brut } = extraire(reponse);
+    if (!brut) return null;
+    const nom = String(brut.nom).toLowerCase();
+    const args = lireJson(brut.args);
+    if (nom === 'ordonnergroupes') {
+      const v = verifierOrdre(args, entrevue.groupes);
+      if (v.erreur) return { texte, erreur: v.erreur };
+      const nomDe = g => v.noms[g] || entrevue.groupes.find(x => x.n === g)?.nom || `groupe ${g}`;
+      const phrase = v.ordre.map(x => Array.isArray(x) ? x.map(nomDe).join(' + ') : nomDe(x)).join(' · ');
+      return { texte, action: { action: 'ordonnerGroupes', args: v, resume: `Placer, de gauche à droite : ${phrase}` } };
+    }
+    if (nom === 'regrouper') {
+      const k = Math.round(Number(args?.k));
+      if (!(k >= 2 && k <= 40)) return { texte, erreur: 'regrouper : il faut "k", un nombre de groupes entre 2 et 40' };
+      return { texte, action: { action: 'regrouper', args: { k }, resume: `Refaire les groupes, en ${k}` } };
+    }
+    return null;
+  }
+
 
   // ── les états et les messages ──
   let etat = null;
@@ -142,7 +191,7 @@ export function demarrerCerveau({
     // Un seul message système, en tête : certains fournisseurs ignorent ou refusent les
     // messages système placés plus loin. Le contexte du moment (scène, page vue, extraits)
     // voyage donc avec la demande, dans le dernier message de la personne.
-    const messages = [{ role: 'system', content: consignes(!!scene)
+    const messages = [{ role: 'system', content: consignes(!!scene) + (enEntrevue() ? consignesEntrevue(entrevue) : '')
       + (mem.resume ? '\n\nRésumé du début de la conversation :\n' + mem.resume : '') }];
     messages.push(...mem.tours);
     const joint = [contexte(scene, maintenant(), posee)];
@@ -192,14 +241,20 @@ export function demarrerCerveau({
       if (memo === demande) memo = demande + '\n\n' + blocExtraits;
     }
 
-    let lu = lireReponse(rep, scene, defauts);
-    if (!scene && (lu.action || lu.erreur)) lu = { texte: lu.texte };   // pas d'espace : pas d'action
+    // pendant l'entrevue, ses deux actions passent avant celles de l'espace
+    const lire = r => {
+      const e = enEntrevue() ? lireEntrevue(r) : null;
+      if (e) return e;
+      const l = lireReponse(r, scene, defauts);
+      return !scene && (l.action || l.erreur) ? { texte: l.texte } : l;   // pas d'espace : pas d'action
+    };
+    let lu = lire(rep);
     if (lu.erreur) {
       // une seule seconde chance, en disant l'erreur à l'IA
       try {
         const rep2 = await p.envoyer([...messages, { role: 'assistant', content: rep },
           { role: 'user', content: `(Florilège) Ta ligne ACTION n'a pas pu être lue : ${lu.erreur}. Redonne ta réponse, avec au plus une ligne ACTION correcte, ou sans ligne ACTION.` }]);
-        const lu2 = lireReponse(rep2, scene, defauts);
+        const lu2 = lire(rep2);
         lu = lu2.erreur ? { texte: lu2.texte || lu.texte } : lu2;
       } catch (_) { lu = { texte: lu.texte }; }
     }
@@ -236,6 +291,63 @@ export function demarrerCerveau({
     return false;
   }
 
+  // les actions de l'entrevue, faites ici (pas par l'espace)
+  async function faireEntrevue(id, a) {
+    changer('agit');
+    let ok = true, message = '';
+    try {
+      if (a.action === 'ordonnerGroupes') {
+        const g = await lireGroupes();
+        if (!g) throw new Error('les groupes ne sont plus dans le téléphone');
+        g.ordre = a.args.ordre;
+        for (const x of g.groupes) if (a.args.noms[x.n]) x.nom = a.args.noms[x.n];
+        g.quandOrdre = maintenant();
+        await ecrireGroupes(g);
+        entrevue = { ...entrevue, actif: false, groupes: g.groupes.map(x => ({ n: x.n, nom: x.nom, taille: x.taille, titres: x.titres.slice(0, 3) })) };
+        garderEntrevue();
+        emettre('flora:groupes', { groupes: g });
+        message = 'Les conversations ont pris leur place en X.';
+      } else {
+        emettre('flora:regrouper', { k: a.args.k });
+        message = 'Je refais les groupes.';
+      }
+    } catch (e) { ok = false; message = e?.message || String(e); }
+    enCours.set(id, { ...a, minuteur: 0 });
+    emettre('flora:fait', { id, ok, message });
+  }
+
+  // Les groupes viennent d'être trouvés (flora.js) : Flora les nomme, puis ouvre l'entrevue.
+  async function ouvrirEntrevue({ groupes, total } = {}) {
+    if (!Array.isArray(groupes) || !groupes.length) return;
+    const p = prise();
+    changer('reflechit');
+    let noms = {};
+    if (p) {
+      try {
+        const rep = await p.envoyer([
+          { role: 'system', content: 'Tu nommes des groupes de conversations d\'une personne avec des IA. Pour chaque groupe, un nom court (deux à quatre mots, en français) qui dit le sujet commun des titres, sans jugement. Réponds seulement par un objet JSON : {"1": "nom", "2": "nom", …}.' },
+          { role: 'user', content: groupes.map(g => `Groupe ${g.n} (${g.taille} conversations) :\n` + g.titres.map(t => '- ' + court(t, 100)).join('\n')).join('\n\n') },
+        ]);
+        noms = lireJson(rep) || {};
+      } catch (_) { noms = {}; }
+    }
+    const nommes = groupes.map(g => ({ n: g.n, nom: court(String(noms[g.n] || noms[String(g.n)] || `Groupe ${g.n}`), 60), taille: g.taille, titres: g.titres.slice(0, 3) }));
+    try {
+      const g = await lireGroupes();
+      if (g) { for (const x of g.groupes) { const y = nommes.find(z => z.n === x.n); if (y) x.nom = y.nom; } await ecrireGroupes(g); }
+    } catch (_) { /* les noms restent dans l'entrevue */ }
+    entrevue = { actif: true, groupes: nommes, quand: maintenant() };
+    garderEntrevue();
+    const nb = n => n.toLocaleString('fr-CA');
+    const texte = `J'ai lu tes ${nb(total || nommes.reduce((s, g) => s + g.taille, 0))} conversations. Ta vie semble s'organiser en ${nommes.length} grands groupes :\n\n`
+      + nommes.map(g => `${g.n}. **${g.nom}** (${nb(g.taille)}) : ${g.titres.slice(0, 2).map(t => '« ' + court(t, 50) + ' »').join(', ')}`).join('\n')
+      + `\n\nJe voudrais savoir comment tu les organises. Qu'est-ce qui fait fondement pour toi, à gauche ? Qu'est-ce qui ouvre, ou referme, à droite ? Tu peux aussi réunir des groupes, en renommer, ou m'en demander plus ou moins.`;
+    noter(`L'entrevue d'accueil commence : ${nommes.length} grands groupes trouvés dans les conversations.`);
+    garder('assistant', texte);
+    dire(texte);
+    changer('repos');
+  }
+
   const arrets = [
     ecouter('flora:dire', ({ texte } = {}) => {
       if (!texte || !String(texte).trim()) return;
@@ -264,6 +376,7 @@ export function demarrerCerveau({
       enFile(() => tour(demande, `(Florilège) Flora est posée sur « ${court(s.titre || s.id, 60)} » (${s.id}).`, { pres: String(s.id) }));
     }),
     ecouter('flora:levee', () => { posee = null; }),
+    ecouter('flora:entrevue', e => { enFile(() => ouvrirEntrevue(e)); }),
     ecouter('flora:ecran', e => {
       if (!e || !(e.texte || e.url)) return;
       ecran = { ...e, quand: maintenant() };
@@ -283,6 +396,7 @@ export function demarrerCerveau({
         if (c && prise()) { changer('ecoute'); enFile(() => tour(`Corrige ta proposition (${a.resume}) : ${c}`, c)); return; }
         noter(`La personne a refusé : ${a.resume}.`); changer(attente.size ? 'propose' : 'repos'); return;
       }
+      if (a.action === 'ordonnerGroupes' || a.action === 'regrouper') { faireEntrevue(id, a); return; }
       const args = { ...a.args };
       if (a.action === 'poserFleur' && typeof correction === 'string' && correction.trim()) args.texte = correction.trim();
       const minuteur = setTimeout(() => {
@@ -310,6 +424,7 @@ export function demarrerCerveau({
     arreter() { arrets.forEach(f => f()); for (const a of enCours.values()) clearTimeout(a.minuteur); },
     etat: () => etat,
     memoire: () => mem,
+    entrevue: () => entrevue,
     attendre: () => file,
   };
 }

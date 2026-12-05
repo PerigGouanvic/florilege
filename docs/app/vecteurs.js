@@ -127,6 +127,12 @@ export function magasinTelephone() {
   };
 }
 
+// Les groupes (groupes.js) et l'ordre choisi par la personne, gardés à côté
+// des vecteurs : { modele, k, quand, groupes: [{ n, nom, taille, titres, debut, fin }],
+// membres: { uuid: [g1, g2, s1, s2] }, ordre: null | [...] }.
+export const lireGroupes = () => op('meta', 'readonly', m => m.get('groupes')).catch(() => null);
+export const ecrireGroupes = g => op('meta', 'readwrite', m => g ? m.put(g, 'groupes') : m.delete('groupes'));
+
 // ─── Le travail ──────────────────────────────────────────────────────────
 // creerVectorisation({ conversations: () => [{uuid, titre, question, verso}], cle: () => clé,
 //   magasin, fetch, modeles }) → { etat(), avancer({ toutes, rapporter }) }.

@@ -1,0 +1,130 @@
+#!/usr/bin/env python3
+"""L'entrevue d'accueil dans la page, sans réseau.
+
+300 conversations inventées en cinq familles ; un faux OpenRouter rend des
+vecteurs par famille et les réponses de Flora. On vectorise tout ; Flora
+regroupe, nomme, ouvre l'entrevue (« ta vie semble s'organiser en … grands
+groupes ») ; on lui répond ; elle propose l'ordre ; on accepte ; les
+conversations prennent leur place en X, de gauche à droite dans l'ordre choisi.
+Captures dans /tmp/entrevue/.
+
+Usage : python3 outils/tests/test_entrevue_navigateur.py [chemin de Chrome]
+"""
+
+import asyncio
+import json
+import random
+import sys
+from pathlib import Path
+
+from playwright.async_api import async_playwright
+
+sys.path.insert(0, str(Path(__file__).parent))
+from test_epreuve_navigateur import servir, CHROME  # noqa: E402
+
+SORTIE = Path("/tmp/entrevue")
+FAMILLES = ["jardin", "musique", "voyage", "cuisine", "lecture"]
+FICHIER = json.dumps({"format": "florilege-conversations-1", "source": "sourcefictive", "conversations": [
+    {"uuid": f"u{i:03d}", "t": 1700000000000 + i * 3600000, "titre": f"{FAMILLES[i % 5]} : question {i}", "question": f"{FAMILLES[i % 5]} {i}", "verso": "réponse", "n": 2}
+    for i in range(300)]})
+rnd = random.Random(3)
+AXES = {f: [rnd.random() - 0.5 for _ in range(1024)] for f in FAMILLES}
+
+
+def vecteur(texte):
+    f = next(x for x in FAMILLES if texte.startswith(x))
+    return [x + (rnd.random() - 0.5) * 0.3 for x in AXES[f]]
+
+
+async def essai(port):
+    SORTIE.mkdir(exist_ok=True)
+    async with async_playwright() as p:
+        b = await p.chromium.launch(executable_path=CHROME, args=[
+            "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
+        ctx = await b.new_context(viewport={"width": 412, "height": 860}, device_scale_factor=1, has_touch=True)
+        usage = {"v": 1.0}
+        noms_vus = {}
+
+        async def cle(route):
+            await route.fulfill(json={"data": {"usage": usage["v"]}})
+
+        async def emb(route):
+            d = json.loads(route.request.post_data)
+            usage["v"] += 0.0001 * len(d["input"])
+            await route.fulfill(json={"model": d["model"], "usage": {"prompt_tokens": 10 * len(d["input"])},
+                                      "data": [{"index": i, "embedding": vecteur(t)} for i, t in enumerate(d["input"])]})
+
+        async def chat(route):
+            d = json.loads(route.request.post_data)
+            sys_ = d["messages"][0]["content"]
+            if "nom court" in sys_:
+                # nommer : le groupe dont les titres commencent par la famille
+                contenu = d["messages"][1]["content"]
+                for bloc in contenu.split("Groupe ")[1:]:
+                    n = bloc.split(" ")[0]
+                    fam = next(f for f in FAMILLES if f"- {f}" in bloc)
+                    noms_vus[fam] = int(n)
+                rep = json.dumps({str(n): fam.capitalize() for fam, n in noms_vus.items()})
+            elif "Musique" in d["messages"][-1]["content"]:
+                o = [noms_vus["musique"], [noms_vus["jardin"], noms_vus["cuisine"]], noms_vus["voyage"], noms_vus["lecture"]]
+                rep = f'Je place donc la musique à gauche.\nACTION ordonnerGroupes {{"ordre": {json.dumps(o)}}}'
+            else:
+                rep = "D'accord."
+            await route.fulfill(json={"choices": [{"message": {"content": rep}}]})
+        await ctx.route("https://openrouter.ai/api/v1/key", cle)
+        await ctx.route("https://openrouter.ai/api/v1/embeddings", emb)
+        await ctx.route("https://openrouter.ai/api/v1/chat/completions", chat)
+
+        pg = await ctx.new_page()
+        erreurs = []
+        pg.on("pageerror", lambda e: erreurs.append(str(e)))
+        await pg.goto(f"http://127.0.0.1:{port}/app/?jeu=petit")
+        await pg.wait_for_timeout(2000)
+        await pg.evaluate("""async f => { const c = await import('./conversations.js?v=20261203-0500'); return c.ranger(f, 'essai.json'); }""", FICHIER)
+        await pg.evaluate("localStorage.setItem('florilege-flora-cle-openrouter', 'sk-or-v1-essai')")
+        await pg.goto(f"http://127.0.0.1:{port}/app/?jeu=petit&conversations=1")
+        await pg.wait_for_timeout(3000)
+        avant = {c["uuid"]: c["x"] for c in await pg.evaluate("__essai.conversations()")}
+        assert len(avant) == 300, len(avant)
+        assert len(set(round(x) for x in avant.values())) <= 4, "avant : leur couloir à part"
+
+        await pg.click("#flora"); await pg.wait_for_timeout(300)
+        await pg.click(".flora-bulle-commandes summary"); await pg.click(".flora-bulle-commandes summary")
+        await pg.wait_for_timeout(500)
+        await pg.locator("#flora-vecteurs-lancer").scroll_into_view_if_needed()
+        await pg.click("#flora-vecteurs-lancer")
+        carte = pg.locator(".flora-bulle-fil li.vecteurs").last
+        await carte.locator("button[data-choix=continuer]").wait_for(timeout=10000)
+        await carte.locator("button[data-choix=continuer]").click()
+        await pg.wait_for_function("document.querySelector('.flora-bulle-fil').textContent.includes('comment tu les organises')", timeout=20000)
+        fil = await pg.text_content(".flora-bulle-fil")
+        assert "300 conversations. Ta vie semble s'organiser en 5 grands groupes" in fil, fil[-600:]
+        assert "Musique" in fil and "Lecture" in fil, fil[-600:]
+        await pg.screenshot(path=str(SORTIE / "1-ouverture.png"))
+
+        await pg.fill("#texte", "La Musique est mon fondement, puis le jardin, puis le voyage")
+        await pg.click("#poser")
+        prop = pg.locator(".flora-bulle-fil li.proposition").last
+        await prop.wait_for(timeout=10000)
+        assert "Musique" in await prop.text_content(), await prop.text_content()
+        await pg.screenshot(path=str(SORTIE / "2-proposition.png"))
+        await prop.locator("button[data-choix=accepte]").click()
+        await pg.wait_for_timeout(1500)
+        apres = await pg.evaluate("__essai.conversations()")
+        x = {f: [c["x"] for c in apres if json.loads(FICHIER)["conversations"][int(c["uuid"][1:])]["titre"].startswith(f)] for f in FAMILLES}
+        moy = {f: sum(v) / len(v) for f, v in x.items()}
+        assert moy["musique"] < moy["jardin"] < moy["voyage"] < moy["lecture"], moy
+        assert abs(moy["jardin"] - moy["cuisine"]) < 3, ("réunis : même place", moy)
+        g = await pg.evaluate("""async () => { const v = await import('./vecteurs.js?v=20261205-1200'); const g = await v.lireGroupes(); return [g.ordre, g.groupes.map(x => x.nom)]; }""")
+        assert g[0] and len(g[0]) == 4 and isinstance(g[0][1], list), g
+        await pg.click("#flora"); await pg.wait_for_timeout(400)
+        await pg.screenshot(path=str(SORTIE / "3-places.png"))
+        assert not erreurs, erreurs
+        assert not (await pg.text_content("#erreur") or "").strip(), await pg.text_content("#erreur")
+        await b.close()
+    print("entrevue (navigateur) : ok", {f: round(v, 1) for f, v in moy.items()})
+
+
+if __name__ == "__main__":
+    s = servir()
+    asyncio.run(essai(s.server_address[1]))
