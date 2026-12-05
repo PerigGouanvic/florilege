@@ -200,6 +200,7 @@ function peindrePage(li, m) {
   corps.className = 'flora-page-corps';
   corps.textContent = m.texte;
   tete.addEventListener('click', () => li.classList.toggle('ouverte'));
+  if (m.ouverte) li.classList.add('ouverte');   // dépliée d'emblée (un lasso court)
   li.append(tete, corps);
 }
 
@@ -533,6 +534,8 @@ function recevoirLasso(o) {
     ajouter({ de: 'flora', texte: "Pour lire ce que tu entoures ou ce que tu regardes, j'ai besoin d'une permission, une seule fois : Réglages › Accessibilité › Applications installées › « Flora (lasso) ». Si c'est grisé : Réglages › Applications › Florilège › ⋮ › Autoriser les paramètres restreints. Puis recommence." });
     return;
   }
+  // des caractères invisibles seulement : comme rien
+  if (o.texte && !o.texte.replace(/[\s\u200b-\u200f\u2028\u2029\u2060\ufeff\u00ad]/g, '')) o.texte = '';
   if (!o.texte) {
     ajouter({ de: 'flora', texte: o.vu
       ? `Je ne vois rien de lisible à l'écran${chez} : des images, ou une application qui me le cache.`
@@ -545,8 +548,10 @@ function recevoirLasso(o) {
     ajouter({ de: 'flora', texte: `Je vois${o.titre ? ` « ${o.titre} »` : ''}${ou} : ${o.texte.length} caractères. Touche la page pour la lire en entier.` });
     ajouter({ de: 'page', texte: o.texte, titre: o.titre || 'Ce que je vois', app: o.app });
   } else if (o.texte.length <= 800) {
-    // court : cité dans son message ; long : une page repliée, qu'on touche pour la lire
-    ajouter({ de: 'flora', texte: `Voici ce que j'ai lu dans ton lasso${chez} :\n\n` + o.texte.split('\n').map(l => '> ' + l).join('\n') });
+    // court : le texte brut, déplié (sans passer par le Markdown, où un texte lu à
+    // l'écran peut s'effacer) ; long : une page repliée, qu'on touche pour la lire
+    ajouter({ de: 'flora', texte: `Voici ce que j'ai lu dans ton lasso${chez} :` });
+    ajouter({ de: 'page', texte: o.texte, titre: o.titre || 'Lasso', app: o.app, ouverte: true });
   } else {
     ajouter({ de: 'flora', texte: `J'ai lu ${o.texte.length} caractères dans ton lasso${chez}. Touche la page pour la lire.` });
     ajouter({ de: 'page', texte: o.texte, titre: o.titre || 'Lasso', app: o.app });
