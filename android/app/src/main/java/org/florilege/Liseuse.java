@@ -18,8 +18,9 @@ import java.util.List;
 
 // Flora lit ce qu'on entoure avec sa pastille (le lasso, Pastille.java) : un
 // service d'accessibilité que la personne active une fois (Réglages ›
-// Accessibilité). Il ne lit rien de lui-même : seulement au moment du lasso,
-// seulement le texte dans la boucle, jamais les mots de passe. Les zones que les
+// Accessibilité). Il ne lit rien de lui-même : seulement au moment du lasso
+// (le texte dans la boucle) ou quand on touche deux fois la pastille (tout
+// l'écran), jamais les mots de passe. Les zones que les
 // applications marquent sensibles lui restent cachées (Android 16).
 public class Liseuse extends AccessibilityService {
     static volatile Liseuse ici;
@@ -34,7 +35,8 @@ public class Liseuse extends AccessibilityService {
 
     // Le texte dans la boucle (coordonnées de l'écran), en JSON pour la page
     // ({ lasso, app, titre?, url?, texte }) ; null si le service n'est pas activé.
-    static String lire(Context c, Path boucle, int largeur, int hauteur) {
+    // vu : tout l'écran (« qu'est-ce que tu vois ? »), pas un lasso
+    static String lire(Context c, Path boucle, int largeur, int hauteur, boolean vu) {
         Liseuse l = ici;
         if (l == null) return null;
         try {
@@ -73,6 +75,7 @@ public class Liseuse extends AccessibilityService {
             }
             JSONObject o = new JSONObject();
             o.put("lasso", true);
+            if (vu) o.put("vu", true);
             if (app != null) o.put("app", app);
             if (titre != null) o.put("titre", titre);
             if (url != null) o.put("url", url);
@@ -81,7 +84,7 @@ public class Liseuse extends AccessibilityService {
             o.put("t", System.currentTimeMillis());
             return o.toString();
         } catch (Exception e) {
-            return "{\"lasso\":true,\"texte\":\"\"}";
+            return vu ? "{\"lasso\":true,\"vu\":true,\"texte\":\"\"}" : "{\"lasso\":true,\"texte\":\"\"}";
         }
     }
 

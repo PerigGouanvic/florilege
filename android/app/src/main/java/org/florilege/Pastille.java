@@ -48,6 +48,8 @@ import android.view.animation.OvershootInterpolator;
 //                    Les zones de l'écran apparaissent pendant qu'on l'emporte :
 //                    en bas le × (la retirer), en haut la fleur (retrouver
 //                    l'espace, Florilège). Côtés : repos. Coins : réservés.
+//   toucher deux fois  « qu'est-ce que tu vois ? » : elle lit tout l'écran,
+//                    le met dans son fil, le résume, cherche ce qui résonne
 //   appui long, puis l'emmener autour d'un passage : le lasso. Un trait doré
 //                    la suit ; lâchée, la boucle se ferme : c'est la sélection.
 //                    Flora lit le texte dans la boucle (Liseuse.java, service
@@ -224,12 +226,14 @@ public final class Pastille extends Service {
     void gestes() {
         final int seuil = px(8);
         GestureDetector g = new GestureDetector(this, new GestureDetector.SimpleOnGestureListener() {
-            // sans double toucher : le toucher répond tout de suite
-            @Override public boolean onSingleTapUp(MotionEvent e) {
+            // le toucher simple attend d'être sûr qu'il n'y en aura pas un second
+            @Override public boolean onSingleTapConfirmed(MotionEvent e) {
                 effacerLasso();
                 basculerFil();
                 return true;
             }
+            // toucher deux fois : « qu'est-ce que tu vois ? » (elle lit tout l'écran)
+            @Override public boolean onDoubleTap(MotionEvent e) { voir(); return true; }
             @Override public void onLongPress(MotionEvent e) {
                 if (glisse) return;
                 rond.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
@@ -237,7 +241,6 @@ public final class Pastille extends Service {
                 commencerLasso(e.getRawX(), e.getRawY());
             }
         });
-        g.setOnDoubleTapListener(null);
         rond.setOnTouchListener((v, e) -> {
             g.onTouchEvent(e);
             switch (e.getActionMasked()) {
@@ -548,19 +551,33 @@ public final class Pastille extends Service {
         trait.postDelayed(effacer, DUREE_LASSO);
 
         // Flora lit ce qu'il y a dans la boucle, puis le dit dans son fil
-        int[] b = bord();
-        String lu = Liseuse.lire(this, trait.chemin, largeurEcran, hauteurEcran);
+        transmettre(Liseuse.lire(this, trait.chemin, largeurEcran, hauteurEcran, false), bord());
+    }
+
+    // « Qu'est-ce que tu vois ? » (toucher deux fois) : elle lit tout l'écran
+    void voir() {
+        effacerLasso();
+        rond.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY);
+        int[] retour = filOuvert ? new int[]{avantX, avantY} : new int[]{lpRond.x, lpRond.y};
+        fermerTout(false);   // ce qu'elle lit, c'est l'application en dessous, pas son propre fil
+        Path tout = new Path();
+        tout.addRect(0, 0, largeurEcran, hauteurEcran, Path.Direction.CW);
+        transmettre(Liseuse.lire(this, tout, largeurEcran, hauteurEcran, true), retour);
+    }
+
+    // ce qu'elle a lu part vers le fil (la préférence « ecran », comme pour l'assistant)
+    void transmettre(String lu, int[] retour) {
         SharedPreferences p = getSharedPreferences("florilege", MODE_PRIVATE);
         if (lu == null) {
-            // pas encore activée : elle le demande (une fois), puis on refait le lasso
+            // pas encore activée : elle le demande (une fois), puis on recommence
             p.edit().putString("ecran", "{\"lasso\":true,\"sansAcces\":true}").apply();
-            allerA(b[0], b[1]);
+            allerA(retour[0], retour[1]);
             Intent i = new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             try { startActivity(i); } catch (Exception e) { }
             return;
         }
         p.edit().putString("ecran", lu).apply();
-        ouvrirFil(b[0], b[1]);   // elle regagnera son bord quand le fil se refermera
+        ouvrirFil(retour[0], retour[1]);   // elle regagnera sa place quand le fil se refermera
     }
 
     void effacerLasso() {

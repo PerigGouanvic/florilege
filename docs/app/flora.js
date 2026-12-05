@@ -528,25 +528,35 @@ function recevoirEcran() {
 // Ce que Flora a lu dans le lasso de sa pastille (Pastille.java, Liseuse.java) :
 // elle le dit, le garde comme contexte du prochain échange, propose l'adresse.
 function recevoirLasso(o) {
+  const chez = o.app ? ` (${o.app})` : '';
   if (o.sansAcces) {
-    ajouter({ de: 'flora', texte: "Pour lire ce que tu entoures, j'ai besoin d'une permission, une seule fois : Réglages › Accessibilité › Applications installées › « Flora (lasso) ». Si c'est grisé : Réglages › Applications › Florilège › ⋮ › Autoriser les paramètres restreints. Puis refais ton lasso." });
+    ajouter({ de: 'flora', texte: "Pour lire ce que tu entoures ou ce que tu regardes, j'ai besoin d'une permission, une seule fois : Réglages › Accessibilité › Applications installées › « Flora (lasso) ». Si c'est grisé : Réglages › Applications › Florilège › ⋮ › Autoriser les paramètres restreints. Puis recommence." });
     return;
   }
   if (!o.texte) {
-    ajouter({ de: 'flora', texte: `Je n'ai rien pu lire dans ton lasso${o.app ? ` (${o.app})` : ''} : une image, ou une zone que l'application me cache.` });
+    ajouter({ de: 'flora', texte: o.vu
+      ? `Je ne vois rien de lisible à l'écran${chez} : des images, ou une application qui me le cache.`
+      : `Je n'ai rien pu lire dans ton lasso${chez} : une image, ou une zone que l'application me cache.` });
     return;
   }
   const ou = o.app ? ` dans ${o.app}` : '';
-  // court : cité dans son message ; long : une page repliée, qu'on touche pour la lire
-  if (o.texte.length <= 800)
-    ajouter({ de: 'flora', texte: `Voici ce que j'ai lu dans ton lasso${o.app ? ` (${o.app})` : ''} :\n\n` + o.texte.split('\n').map(l => '> ' + l).join('\n') });
-  else {
-    ajouter({ de: 'flora', texte: `J'ai lu ${o.texte.length} caractères dans ton lasso${o.app ? ` (${o.app})` : ''}. Touche la page pour la lire.` });
+  if (o.vu) {
+    // « qu'est-ce que tu vois ? » : tout l'écran, en page repliée ; puis un résumé et ce qui résonne
+    ajouter({ de: 'flora', texte: `Je vois${o.titre ? ` « ${o.titre} »` : ''}${ou} : ${o.texte.length} caractères. Touche la page pour la lire en entier.` });
+    ajouter({ de: 'page', texte: o.texte, titre: o.titre || 'Ce que je vois', app: o.app });
+  } else if (o.texte.length <= 800) {
+    // court : cité dans son message ; long : une page repliée, qu'on touche pour la lire
+    ajouter({ de: 'flora', texte: `Voici ce que j'ai lu dans ton lasso${chez} :\n\n` + o.texte.split('\n').map(l => '> ' + l).join('\n') });
+  } else {
+    ajouter({ de: 'flora', texte: `J'ai lu ${o.texte.length} caractères dans ton lasso${chez}. Touche la page pour la lire.` });
     ajouter({ de: 'page', texte: o.texte, titre: o.titre || 'Lasso', app: o.app });
   }
   try { localStorage.setItem('florilege-flora-ecran', JSON.stringify({ url: o.url, titre: o.titre, app: o.app, texte: o.texte, quand: Date.now() })); } catch (_) { /* trop grand */ }
   emettre('flora:ecran', { url: o.url, titre: o.titre, app: o.app, texte: o.texte });
-  emettre('flora:lasso', { texte: o.texte, app: o.app });   // la résonance (resonance-vue.js), par-dessus l'écran
+  // le résumé : demandé au cerveau (sans clé, il se tait), qui a l'écran pour contexte
+  if (o.vu) emettre('flora:dire', { texte: "Résume en trois ou quatre phrases ce que je regarde à l'écran, puis dis en une phrase ce qui pourrait m'y intéresser. Réponds en français." });
+  // la résonance (resonance-vue.js), par-dessus l'écran : pour tout l'écran, le début suffit au sens
+  emettre('flora:lasso', { texte: o.vu ? o.texte.slice(0, 2400) : o.texte, app: o.app, vu: !!o.vu });
   if (o.url) {
     ajouter({ de: 'adresse', intro: 'La page' + ou, url: o.url, titre: o.titre, texte: o.url });
     vuDansPressePapiers(o.url);
