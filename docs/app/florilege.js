@@ -30,7 +30,7 @@ import * as images from './images.js?v=20261203-0400';
 import * as conversations from './conversations.js?v=20261203-0500';
 import { lireGroupes, magasinTelephone } from './vecteurs.js?v=20261205-2000';
 import { places, placeDe } from './groupes.js?v=20261205-1800';
-import { ecouter as ecouterFlora, CLES as CLES_FLORA } from './flora-contrat.js';
+import { ecouter as ecouterFlora, emettre as emettreFlora, CLES as CLES_FLORA } from './flora-contrat.js';
 import { reliefs, texteDuPassage } from './relief.js?v=20261206-1000';
 import * as corps from './corps.js?v=20261205-2000';
 import { creerParente } from './parente.js?v=20261204-1';
@@ -2263,6 +2263,9 @@ async function lancerAppel(i0, k, choix = null) {
     const r = { passage: choix.texte, mots: [choix.texte] };
     appel.reliefs.set(s0.uuid, { tour: k, r });
     if (f0) f0.marquerRelief(k, r);
+    // Flora le dit dans son fil, et le garde en tête pour le prochain échange
+    direFlora(`Tu as entouré, dans « ${s0.titre} » (${dateCourte.format(s0.t)}) :\n« ${choix.texte.length > 600 ? choix.texte.slice(0, 600) + '…' : choix.texte} »`);
+    emettreFlora('flora:ecran', { titre: s0.titre, app: 'Florilège', texte: choix.texte });
   }
   if (f0) { f0.marquerAppel(k); f0.viser(k, { elan: false }); }
   volerVers(cadrerSpica(i0, PART_APPEL), 900);
@@ -2283,7 +2286,15 @@ async function lancerAppel(i0, k, choix = null) {
   if (!ceux) ceux = await parente.parents(texte, { exclure: s0.uuid, max: 10 });
   if (!appel || appel.i !== i0 || appel.tour !== k) return;   // un autre appel, ou le retour, entre-temps
   const presents = ceux.map(p => ({ ...p, i: indiceConv(p.uuid) })).filter(p => p.i !== undefined && p.i !== i0);
-  if (!presents.length) { montrerMessage(`Aucune conversation ne répond à ce passage (${parSens ? 'par le sens' : 'parenté par mots partagés'}).`, 3000); return; }
+  if (!presents.length) {
+    montrerMessage(`Aucune conversation ne répond à ce passage (${parSens ? 'par le sens' : 'parenté par mots partagés'}).`, 3000);
+    if (choix) direFlora('Rien dans tes autres conversations ne répond vraiment à ces mots.');
+    return;
+  }
+  if (choix) {
+    const noms = presents.slice(0, 5).map(p => `« ${S[p.i].titre} » (${dateCourte.format(S[p.i].t)})`);
+    direFlora(`${presents.length > 1 ? `${presents.length} conversations répondent` : 'Une conversation répond'}${parSens ? '' : ' (par les mots)'} : ${noms.join(', ')}${presents.length > 5 ? '…' : ''}. ${presents.length > 1 ? 'Leurs mots qui résonnent sont en or ; touche ailleurs pour que chacune reprenne sa place.' : 'Ses mots qui résonnent sont en or ; touche ailleurs pour qu\'elle reprenne sa place.'}`);
+  }
   for (const p of presents) appel.reponses.set(p.uuid, p.tour);
   // le relief : dans chaque passage qui répond, les mots qui résonnent avec le tour touché
   if (parSens) {
@@ -2301,6 +2312,9 @@ async function lancerAppel(i0, k, choix = null) {
   ballet.appeler(venues, performance.now() / 1000);
   montrerMessage(`${presents.length} conversation${presents.length > 1 ? 's répondent' : ' répond'} ${parSens ? '(par le sens)' : '(parenté par mots, en attendant les vecteurs)'}`, 2500);
 }
+// Un mot de Flora dans son fil (comme ceux de la pastille par-dessus l'écran)
+const direFlora = texte => emettreFlora('flora:message', { id: 'appel-' + Date.now() + Math.random().toString(36).slice(2, 5), de: 'flora', texte, quand: Date.now(), systeme: true });
+
 // Le relief (relief.js) de conversations appelées : liste [{ uuid, tour, part }],
 // q le vecteur de ce qu'on cherche ; gardé dans l'appel, posé sur les fenêtres.
 async function calculerReliefs(a, q, liste) {
