@@ -16,7 +16,7 @@ export function indexer(passages) {
     uuids.push(uuid); tailles.push(p.n); total += p.n;
   }
   const debut = new Int32Array(uuids.length + 1);
-  const q = new Int8Array(total * DIM), e = new Float32Array(total), tours = new Int32Array(total);
+  const q = new Int8Array(total * DIM), e = new Float32Array(total), tours = new Int32Array(total), parts = new Uint16Array(total);
   let o = 0;
   uuids.forEach((uuid, c) => {
     const p = passages.get(uuid);
@@ -24,19 +24,21 @@ export function indexer(passages) {
     q.set(p.q.subarray(0, p.n * DIM), o * DIM);
     e.set(p.e.subarray(0, p.n), o);
     if (p.tours) tours.set(p.tours.subarray(0, p.n), o); else tours.fill(-1, o, o + p.n);
+    if (p.parts) parts.set(p.parts.subarray(0, p.n), o);
     o += p.n;
   });
   debut[uuids.length] = o;
   const rang = new Map(uuids.map((u, c) => [u, c]));
-  return { uuids, debut, q, e, tours, total, rang };
+  return { uuids, debut, q, e, tours, parts, total, rang };
 }
 
 // q : Float32Array(DIM), de longueur 1 → les max conversations les plus proches,
-// chacune par son meilleur passage : [{ uuid, score, tour }], la meilleure d'abord.
+// chacune par son meilleur passage : [{ uuid, score, tour, part }], la meilleure d'abord
+// (part : le numéro du passage dans son tour, pour le relief).
 // exclure : un uuid, ou un ensemble d'uuid.
 export function chercher(index, q, { max = 3, exclure = null } = {}) {
   const exclues = exclure instanceof Set ? exclure : new Set(exclure ? [exclure] : []);
-  const { uuids, debut, q: Q, e, tours } = index;
+  const { uuids, debut, q: Q, e, tours, parts } = index;
   const meilleurs = [];   // tas simple : on garde les max meilleurs (max est petit)
   let seuil = -Infinity;
   for (let c = 0; c < uuids.length; c++) {
@@ -50,7 +52,7 @@ export function chercher(index, q, { max = 3, exclure = null } = {}) {
       if (s > best) { best = s; bi = i; }
     }
     if (bi < 0 || (meilleurs.length >= max && best <= seuil)) continue;
-    meilleurs.push({ uuid: uuids[c], score: best, tour: tours[bi] });
+    meilleurs.push({ uuid: uuids[c], score: best, tour: tours[bi], part: parts ? parts[bi] : 0 });
     meilleurs.sort((a, b) => b.score - a.score);
     if (meilleurs.length > max) meilleurs.length = max;
     seuil = meilleurs[meilleurs.length - 1].score;

@@ -74,6 +74,12 @@ const STYLE = `
 .fenetre .tour.ia { padding: 2px 0; }
 .fenetre .tour.vise { background: rgba(255,214,120,0.55); box-shadow: 0 0 0 4px rgba(255,214,120,0.55); }
 .fenetre .tour.appel { background: rgba(255,214,120,0.36); box-shadow: -6px 0 0 0 #c9962c; }
+/* le relief (relief.js) : le tour garde seulement son trait d'or à gauche ; le passage
+   teinté, les mots qui résonnent en or */
+.fenetre .tour.relief.appel, .fenetre .tour.relief.vise { background: none; box-shadow: -6px 0 0 0 #c9962c; }
+.fenetre mark { color: inherit; border-radius: 3px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.fenetre mark.teinte { background: rgba(255,214,120,0.16); }
+.fenetre mark.or { background: rgba(255,200,90,0.58); box-shadow: 0 0 0 1px rgba(201,150,44,0.35); }
 .fenetre .tour p { margin: 0 0 0.75em; } .fenetre .tour p:last-child, .fenetre .tour ul:last-child, .fenetre .tour ol:last-child { margin-bottom: 0; }
 .fenetre .tour h3, .fenetre .tour h4, .fenetre .tour h5 { font-size: 17px; font-weight: 600; line-height: 1.35; margin: 1em 0 0.35em; }
 .fenetre .tour ul, .fenetre .tour ol { margin: 0 0 0.75em; padding-left: 1.25em; } .fenetre .tour li { margin: 0 0 0.3em; }
@@ -122,6 +128,50 @@ const K_VISE = 34, C_VISE = 5.2, K_BORD = 90, C_BORD = 14, FROTTEMENT = 2.4;
 
 // `toucher(px, py)` : ce que fait un toucher bref quand la fenêtre est en
 // lecture et prend donc les doigts elle-même (florilege.js, toucherFenetre).
+// Entourer de <mark class=…> le texte cherché, dans le rendu d'un tour (qui peut
+// traverser plusieurs éléments : gras, liens, paragraphes). La comparaison ignore
+// la casse, les accents, la ponctuation et les espaces : le passage cherché vient
+// d'une copie nettoyée du Markdown (relief.js). Rend vrai si le texte est trouvé
+// (au besoin par son début et sa fin).
+const plat = c => c.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const signifiant = c => /[\p{L}\p{N}]/u.test(c);
+export function surligner(racine, cherche, classe) {
+  const noeuds = [], carte = [];   // carte : pour chaque caractère signifiant, [n° de nœud, position]
+  let texte = '';
+  const marche = document.createTreeWalker(racine, NodeFilter.SHOW_TEXT);
+  for (let n = marche.nextNode(); n; n = marche.nextNode()) {
+    const v = n.nodeValue;
+    for (let i = 0; i < v.length; i++) {
+      if (!signifiant(v[i])) continue;
+      const p = plat(v[i]);
+      for (const c of p) if (signifiant(c)) { texte += c; carte.push([noeuds.length, i]); }
+    }
+    noeuds.push(n);
+  }
+  const aiguille = [...plat(String(cherche || ''))].filter(signifiant).join('');
+  if (aiguille.length < 2) return false;
+  let a = texte.indexOf(aiguille), b = a + aiguille.length - 1;
+  if (a < 0) {   // le début et la fin, séparément (un renvoi, un lien retiré au milieu)
+    const L = Math.min(40, Math.floor(aiguille.length / 2));
+    a = texte.indexOf(aiguille.slice(0, L));
+    const f = a < 0 ? -1 : texte.indexOf(aiguille.slice(-L), a);
+    if (a < 0 || f < 0 || f - a > aiguille.length * 1.6) return false;
+    b = f + L - 1;
+  }
+  const [na, ia] = carte[a], [nb, ib] = carte[b];
+  // de la fin vers le début, pour que les coupures ne déplacent pas les positions restantes
+  for (let k = nb; k >= na; k--) {
+    let n = noeuds[k];
+    const debut = k === na ? ia : 0, fin = k === nb ? ib + 1 : n.nodeValue.length;
+    if (fin <= debut || !n.nodeValue.slice(debut, fin).trim()) continue;
+    if (fin < n.nodeValue.length) n.splitText(fin);
+    if (debut > 0) n = n.splitText(debut);
+    const m = document.createElement('mark'); m.className = classe;
+    n.parentNode.insertBefore(m, n); m.append(n);
+  }
+  return true;
+}
+
 export function creerFenetre({ titre = '', sousTitre = '', adresse = '', source = '', toucher = () => {} } = {}) {
   mettreStyle();
   const four = fournisseur(source), pal = four[four.theme] || four.clair;
@@ -157,6 +207,7 @@ export function creerFenetre({ titre = '', sousTitre = '', adresse = '', source 
       rou.append(d); elTours.push(d);
     });
     if (note) { const n = document.createElement('div'); n.className = 'note'; n.textContent = note; rou.append(n); }
+    for (const [k, r] of reliefs) poserRelief(k, r);
     if (vise >= 0) { const k = vise; vise = -1; viser(k); }
   }
 
@@ -166,10 +217,32 @@ export function creerFenetre({ titre = '', sousTitre = '', adresse = '', source 
     vise = k;
     if (k < 0 || !elTours[k]) { cible = null; return; }
     const d = elTours[k], hv = HAUTEUR - TETE;
-    cible = Math.max(bas(), Math.min(0, -(d.offsetTop - hv / 2 + Math.min(d.offsetHeight, hv * 0.8) / 2)));
+    // avec un relief : on vise les mots en or (sinon le passage teinté), pas le milieu du tour
+    const m = d.querySelector('mark.or') || d.querySelector('mark.teinte');
+    if (m) {
+      const y = (m.getBoundingClientRect().top - rou.getBoundingClientRect().top) / (echelle || 1);
+      const h = Math.min(m.getBoundingClientRect().height / (echelle || 1), hv * 0.6);
+      cible = Math.max(bas(), Math.min(0, -(y - hv * 0.42 + h / 2)));
+    } else
+      cible = Math.max(bas(), Math.min(0, -(d.offsetTop - hv / 2 + Math.min(d.offsetHeight, hv * 0.8) / 2)));
     // la roulette prend son élan à rebours, puis tourne : dans un sens ou dans l'autre
     if (elan) v = -Math.sign(cible - s || 1) * Math.min(900, 200 + Math.abs(cible - s) * 0.6);
   }
+  // Le relief d'un tour (relief.js) : { passage, mots } ; gardé, reposé si la fenêtre se remplit à nouveau.
+  const reliefs = new Map();
+  function marquerRelief(k, r) {
+    if (!r) { reliefs.delete(k); return; }
+    reliefs.set(k, r);
+    if (elTours[k]) { poserRelief(k, r); if (vise === k) viser(k, { elan: false }); }
+  }
+  function poserRelief(k, r) {
+    const d = elTours[k];
+    if (!d || d.classList.contains('relief')) return;
+    if (!surligner(d, r.passage, 'teinte')) return;   // le passage introuvable dans le rendu : on garde le tour entier
+    d.classList.add('relief');
+    for (const m of r.mots || []) surligner(d, m, 'or');
+  }
+
   function marquerAppel(k) {
     for (const d of elTours) d.classList.remove('appel');
     if (elTours[k]) elTours[k].classList.add('appel');
@@ -276,7 +349,7 @@ export function creerFenetre({ titre = '', sousTitre = '', adresse = '', source 
   }
 
   return {
-    el, remplir, boutonSous, adresse, viser, marquerAppel, pas, debutGlisse, glisse, finGlisse, tourSous, porteSous, hauteurDe, marquerPorte,
+    el, remplir, boutonSous, adresse, viser, marquerAppel, marquerRelief, pas, debutGlisse, glisse, finGlisse, tourSous, porteSous, hauteurDe, marquerPorte,
     tours: () => tours,
     visee: () => vise,
     defilement: () => s,

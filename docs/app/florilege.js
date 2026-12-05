@@ -28,14 +28,15 @@ import { initPastille } from './pastille.js?v=20261206-0900';
 import { rendre, brut, reglerImages } from './texte-riche.js?v=20261203-0400';
 import * as images from './images.js?v=20261203-0400';
 import * as conversations from './conversations.js?v=20261203-0500';
-import { lireGroupes } from './vecteurs.js?v=20261205-2000';
+import { lireGroupes, magasinTelephone } from './vecteurs.js?v=20261205-2000';
 import { places, placeDe } from './groupes.js?v=20261205-1800';
-import { ecouter as ecouterFlora } from './flora-contrat.js';
+import { ecouter as ecouterFlora, CLES as CLES_FLORA } from './flora-contrat.js';
+import { reliefs, texteDuPassage } from './relief.js?v=20261206-1000';
 import * as corps from './corps.js?v=20261205-2000';
 import { creerParente } from './parente.js?v=20261204-1';
-import { chercheur } from './resonance.js?v=20261206-0800';
+import { chercheur } from './resonance.js?v=20261206-1000';
 import { creerBallet, disposer } from './ballet.js?v=20261204-1';
-import { creerFenetre, LARGEUR as L_FEN, HAUTEUR as H_FEN } from './roulette.js?v=20261204-2';
+import { creerFenetre, LARGEUR as L_FEN, HAUTEUR as H_FEN } from './roulette.js?v=20261206-1000';
 reglerImages(images.adresseLisible);   // dans l'application, les images des fleurs sont gardées
 import { plier as plierPoint, deplier, ajouter, ecart, angleDeLEcart, part, ouverture, ANGLE_MAX } from './plis.js?v=6';
 
@@ -2112,6 +2113,8 @@ function ouvrirFenetre(i) {
     else f.remplir([['personne', s.question || s.titre], ['ia', s.verso ? s.verso + ' …' : '']],
       'Le corps entier de cette conversation n\'est pas encore rangé dans le téléphone (Flora › Ouvrir › Perplexity, le fichier …-corps.jsonl.gz).');
     if (appel && appel.i === i) { f.marquerAppel(appel.tour); f.viser(appel.tour, { elan: false }); }
+    const rel = appel && appel.reliefs && appel.reliefs.get(s.uuid);
+    if (rel) f.marquerRelief(rel.tour, rel.r);
   });
   return f;
 }
@@ -2251,7 +2254,7 @@ function fermerFiche() {
 async function lancerAppel(i0, k) {
   const s0 = S[i0], f0 = fenetres.get(i0);
   const texte = f0 && f0.tours() && f0.tours()[k] ? f0.tours()[k][1] : `${s0.titre} ${s0.question || ''} ${s0.verso || ''}`;
-  appel = { i: i0, uuid: s0.uuid, tour: k, reponses: new Map() };
+  appel = { i: i0, uuid: s0.uuid, tour: k, reponses: new Map(), reliefs: new Map() };
   for (const f of fenetres.values()) { f.marquerAppel(-1); if (f !== f0) f.viser(-1); }
   if (f0) { f0.marquerAppel(k); f0.viser(k, { elan: false }); }
   volerVers(cadrerSpica(i0, PART_APPEL), 900);
@@ -2270,6 +2273,11 @@ async function lancerAppel(i0, k) {
   const presents = ceux.map(p => ({ ...p, i: indiceConv(p.uuid) })).filter(p => p.i !== undefined && p.i !== i0);
   if (!presents.length) { montrerMessage(`Aucune conversation ne répond à ce passage (${parSens ? 'par le sens' : 'parenté par mots partagés'}).`, 3000); return; }
   for (const p of presents) appel.reponses.set(p.uuid, p.tour);
+  // le relief : dans chaque passage qui répond, les mots qui résonnent avec le tour touché
+  if (parSens) {
+    const a = appel;
+    chercheur().vecteur(s0.uuid, k).then(q => q && calculerReliefs(a, q, presents)).catch(() => null);
+  }
   const places = disposer(presents.length, { hauteur: H * s0.echelle, aspect: camera.aspect, part: PART_APPEL, rapport: L / H });
   const chez = i => ballet.bouge(i) ? null : { x: S[i].x, y: S[i].y, z: S[i].z, echelle: S[i].echelle };
   const venues = presents.map((p, r) => ({
@@ -2281,6 +2289,30 @@ async function lancerAppel(i0, k) {
   ballet.appeler(venues, performance.now() / 1000);
   montrerMessage(`${presents.length} conversation${presents.length > 1 ? 's répondent' : ' répond'} ${parSens ? '(par le sens)' : '(parenté par mots, en attendant les vecteurs)'}`, 2500);
 }
+// Le relief (relief.js) de conversations appelées : liste [{ uuid, tour, part }],
+// q le vecteur de ce qu'on cherche ; gardé dans l'appel, posé sur les fenêtres.
+async function calculerReliefs(a, q, liste) {
+  if (!a || !liste || !liste.length) return;
+  let cle = null;
+  try { cle = localStorage.getItem(CLES_FLORA.cleIA); } catch (_) { /* rien */ }
+  const meta = await magasinTelephone().meta().catch(() => null);
+  const demandes = [], ou = new Map();
+  for (const p of liste) {
+    if (!(p.tour >= 0)) continue;
+    const tours = await corps.lire(p.uuid).catch(() => null);
+    const texte = texteDuPassage(tours, p.tour, p.part || 0);
+    if (texte) { demandes.push({ id: p.uuid, q, texte }); ou.set(p.uuid, p.tour); }
+  }
+  const res = await reliefs(demandes, { cle, modele: meta && meta.modele });
+  if (appel !== a) return;   // un autre appel entre-temps
+  for (const [uuid, r] of res) {
+    const tour = ou.get(uuid);
+    a.reliefs.set(uuid, { tour, r });
+    const i = indiceConv(uuid), f = i === undefined ? null : fenetres.get(i);
+    if (f && f.tours()) f.marquerRelief(tour, r);
+  }
+}
+
 function finirAppel() {
   appel = null;
   for (const f of fenetres.values()) { f.marquerAppel(-1); f.viser(-1); }
@@ -3099,7 +3131,13 @@ window.florilegeAller = async (uuid, tour) => {
   const i = indiceConv(uuid);
   if (i === undefined) { montrerMessage('Cette conversation n\'est pas dans l\'espace.', 3000); return; }
   if (appel) finirAppel();
-  lancerAppel(i, Number.isFinite(+tour) && +tour >= 0 ? +tour : 1);
+  const t = Number.isFinite(+tour) && +tour >= 0 ? +tour : 1;
+  await lancerAppel(i, t);
+  // après un lasso (resonance-vue.js) : dans la conversation au centre, les mots qui résonnent avec lui
+  let l = null;
+  try { l = JSON.parse(localStorage.getItem('florilege-lasso-relief') || 'null'); } catch (_) { /* rien */ }
+  const r = l && Date.now() - l.quand < 30 * 60000 && (l.resultats || []).find(x => x.uuid === uuid);
+  if (r && appel && appel.i === i) calculerReliefs(appel, Float32Array.from(l.q), [{ uuid, tour: t, part: r.part }]);
 };
 if (params.get('pardessus') === '1' && params.get('uuid')) depart.then(() => setTimeout(() => window.florilegeAller(params.get('uuid'), params.get('tour')), 400));
 

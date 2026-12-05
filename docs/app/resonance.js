@@ -7,20 +7,21 @@
 // où elle répond. Les vecteurs ne disent que le voisinage.
 
 import { vectoriserPaquet, normaliserA, magasinTelephone, DIM, ErreurVecteurs } from './vecteurs.js?v=20261205-2000';
-import { indexer, chercher, vecteurDe } from './resonance-calcul.js?v=20261206-0800';
+import { indexer, chercher, vecteurDe } from './resonance-calcul.js?v=20261206-1000';
 
 // Le chercheur : un fil de calcul qui garde les passages en mémoire
 // (resonance-travail.js) ; à défaut, le même calcul dans la page.
 //   chercheur().charger()                       → { conversations, passages }
 //   chercheur().chercher(q, { max, exclure })    → [{ uuid, score, tour }]
-//   chercheur().parents(uuid, tour, { max })     → [{ uuid, score, tour }] | null
+//   chercheur().parents(uuid, tour, { max })     → [{ uuid, score, tour, part }] | null
+//   chercheur().vecteur(uuid, tour)              → Float32Array(DIM) | null
 let unique = null;
 export function chercheur({ magasin = magasinTelephone() } = {}) {
   if (unique) return unique;
   let travail = null;
   try {
     if (typeof Worker === 'function')
-      travail = new Worker(new URL('./resonance-travail.js?v=20261206-0800', import.meta.url), { type: 'module' });
+      travail = new Worker(new URL('./resonance-travail.js?v=20261206-1000', import.meta.url), { type: 'module' });
   } catch (_) { travail = null; }
   if (travail) {
     let n = 0;
@@ -36,6 +37,7 @@ export function chercheur({ magasin = magasinTelephone() } = {}) {
       charger: () => demander({ type: 'charger' }),
       chercher: (q, { max = 3, exclure = null } = {}) => demander({ type: 'chercher', q, max, exclure }),
       parents: (uuid, tour, { max = 10 } = {}) => demander({ type: 'parents', uuid, tour, max }),
+      vecteur: (uuid, tour) => demander({ type: 'vecteur', uuid, tour }),
       oublier: () => demander({ type: 'oublier' }),
     };
   } else {
@@ -45,6 +47,7 @@ export function chercheur({ magasin = magasinTelephone() } = {}) {
       charger: async () => { const ix = await pret(); return { conversations: ix.uuids.length, passages: ix.total }; },
       chercher: async (q, o = {}) => chercher(await pret(), q, o),
       parents: async (uuid, tour, { max = 10 } = {}) => { const ix = await pret(); const q = vecteurDe(ix, uuid, tour); return q ? chercher(ix, q, { max, exclure: uuid }) : null; },
+      vecteur: async (uuid, tour) => vecteurDe(await pret(), uuid, tour),
       oublier: async () => { index = null; return true; },
     };
   }
@@ -61,7 +64,9 @@ export async function resonances(texte, { cle, fetch: f = globalThis.fetch?.bind
   const ch = chercheur({ magasin });
   ch.charger().catch(() => null);   // le chargement des passages part pendant que la question voyage
   const { vecteurs } = await vectoriserPaquet({ cle, modele: meta.modele, textes: [String(texte).slice(0, 2400)], fetch: f });
-  const r = await ch.chercher(normaliserA(vecteurs[0], DIM), { max });
+  const q = normaliserA(vecteurs[0], DIM);
+  const r = await ch.chercher(q, { max });
   if (!r.length) throw new ErreurVecteurs("Je ne trouve aucun passage vectorisé dans le téléphone.");
+  r.q = q;   // ce qu'on cherchait, pour le relief (relief.js)
   return r;
 }

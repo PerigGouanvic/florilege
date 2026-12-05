@@ -4,10 +4,10 @@
 // Toucher hors de la fenêtre la referme (avant de refermer le fil).
 
 import { ecouter, emettre, CLES } from './flora-contrat.js';
-import { resonances } from './resonance.js?v=20261206-0800';
+import { resonances } from './resonance.js?v=20261206-1000';
 import * as conversations from './conversations.js?v=20261203-0500';
 import * as corps from './corps.js?v=20261205-2000';
-import { creerFenetre, LARGEUR, HAUTEUR, fournisseur } from './roulette.js?v=20261204-2';
+import { creerFenetre, LARGEUR, HAUTEUR, fournisseur } from './roulette.js?v=20261206-1000';
 
 const dire = texte => emettre('flora:message', { id: 'resonance-' + Date.now() + Math.random(), de: 'flora', texte, quand: Date.now(), systeme: true });
 const date = t => { try { return new Date(t).toLocaleDateString('fr-CA', { day: 'numeric', month: 'long', year: 'numeric' }); } catch (_) { return ''; } };
@@ -68,7 +68,10 @@ export function initResonance() {
     try {
       await conversations.charger();
       const parUuid = new Map(conversations.spicae().map(c => [c.uuid, c]));
-      const trouves = (await resonances(texte, { cle, max: 3 })).filter(x => parUuid.has(x.uuid));
+      const brut = await resonances(texte, { cle, max: 3 });
+      const trouves = brut.filter(x => parUuid.has(x.uuid));
+      // pour le relief dans l'espace qui parle (florilege.js, florilegeAller) : ce qu'on cherchait, et où
+      try { localStorage.setItem('florilege-lasso-relief', JSON.stringify({ quand: Date.now(), q: Array.from(brut.q || []), resultats: trouves.map(x => ({ uuid: x.uuid, tour: x.tour, part: x.part })) })); } catch (_) { /* rien */ }
       if (!trouves.length) { dire("Rien dans tes conversations ne répond vraiment à ce passage."); return; }
       const tous = trouves.map(x => ({ ...x, c: parUuid.get(x.uuid) }));
       // dans l'application : chaque résultat devient une pastille ; la toucher fait parler l'espace
