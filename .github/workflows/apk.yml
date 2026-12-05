@@ -32,6 +32,8 @@ jobs:
       - name: Dater l'application
         run: |
           D=$(TZ=America/Toronto date +%Y%m%d-%H%M)
+          # le nom du fichier téléchargé dit la même date que l'appli (heure du Québec)
+          echo "NOM_APK=florilege-appli-$(TZ=America/Toronto date -d "${D:0:8} ${D:9:2}:${D:11:2}" +%Y-%m-%d-%Hh%M).apk" >> "$GITHUB_ENV"
           sed -i "s/DATE = \".*\"/DATE = \"$D\"/" app/src/main/java/org/florilege/Version.java
           cat app/src/main/java/org/florilege/Version.java
 
@@ -39,14 +41,16 @@ jobs:
         run: gradle assembleDebug --no-daemon
 
       - name: Renommer
-        run: cp app/build/outputs/apk/debug/app-debug.apk florilege.apk
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk florilege.apk
+          cp florilege.apk "$NOM_APK"
 
       - name: Publier en pré-version (téléchargeable depuis le téléphone)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete apk --yes --cleanup-tag || true
-          gh release create apk florilege.apk \
+          gh release create apk florilege.apk "$NOM_APK" \
             --title "Florilège (APK)" \
             --notes "Florilège pour Android, construit automatiquement depuis le dossier android/." \
             --prerelease \
