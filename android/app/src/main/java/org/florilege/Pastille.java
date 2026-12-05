@@ -50,7 +50,8 @@ import android.view.animation.OvershootInterpolator;
 //                    l'espace, Florilège). Côtés : repos. Coins : réservés.
 //   appui long, puis l'emmener autour d'un passage : le lasso. Un trait doré
 //                    la suit ; lâchée, la boucle se ferme : c'est la sélection.
-//                    (Elle ne lit pas encore ce qu'elle entoure.)
+//                    Flora lit le texte dans la boucle (Liseuse.java, service
+//                    d'accessibilité activé une fois) et le dit dans son fil.
 //
 // Au repos (5 déc., Perig : « le changement de taille servira à autre chose ») :
 // pincer et toucher deux fois ne font rien (changerTaille reste).
@@ -304,9 +305,12 @@ public final class Pastille extends Service {
 
     void basculerFil() { if (filOuvert) fermerFil(true); else ouvrirFil(); }
 
-    void ouvrirFil() {
+    void ouvrirFil() { ouvrirFil(lpRond.x, lpRond.y); }
+
+    // retourX, retourY : où elle reviendra quand le fil se refermera
+    void ouvrirFil(int retourX, int retourY) {
         filOuvert = true;
-        avantX = lpRond.x; avantY = lpRond.y;
+        avantX = retourX; avantY = retourY;
         int x = px(10), y = barre + px(8);
         allerA(x, y);
         // FilActivity mesure où commence sa fenêtre et laisse la place sous la pastille
@@ -347,11 +351,17 @@ public final class Pastille extends Service {
 
     // lâchée, elle se range au bord le plus proche, comme les bulles de Messenger
     void rangerAuBord() {
+        int[] b = bord();
+        allerA(b[0], b[1]);
+    }
+
+    // le bord le plus proche (et le retenir)
+    int[] bord() {
         int marge = px(6);
         int x = lpRond.x + taille / 2 < largeurEcran / 2 ? marge : largeurEcran - taille - marge;
         int y = Math.max(barre + px(90), Math.min(hauteurEcran - taille - px(140), lpRond.y));
-        allerA(x, y);
         prefs.edit().putInt("x", x).putInt("y", y).apply();
+        return new int[]{x, y};
     }
 
     // ─── Les zones de l'écran : en bas le ×, en haut la fleur ─────────────
@@ -421,7 +431,21 @@ public final class Pastille extends Service {
                 + Math.round(r.right) + "," + Math.round(r.bottom)).apply();
         trait.removeCallbacks(effacer);
         trait.postDelayed(effacer, DUREE_LASSO);
-        rangerAuBord();   // elle regagne d'elle-même son bord
+
+        // Flora lit ce qu'il y a dans la boucle, puis le dit dans son fil
+        int[] b = bord();
+        String lu = Liseuse.lire(this, trait.chemin, largeurEcran, hauteurEcran);
+        SharedPreferences p = getSharedPreferences("florilege", MODE_PRIVATE);
+        if (lu == null) {
+            // pas encore activée : elle le demande (une fois), puis on refait le lasso
+            p.edit().putString("ecran", "{\"lasso\":true,\"sansAcces\":true}").apply();
+            allerA(b[0], b[1]);
+            Intent i = new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            try { startActivity(i); } catch (Exception e) { }
+            return;
+        }
+        p.edit().putString("ecran", lu).apply();
+        ouvrirFil(b[0], b[1]);   // elle regagnera son bord quand le fil se refermera
     }
 
     void effacerLasso() {

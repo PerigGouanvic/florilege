@@ -508,6 +508,7 @@ function recevoirEcran() {
   let o = null;
   try { o = JSON.parse(window.FloraBulle?.prendreEcran?.() || 'null'); } catch (_) { return; }
   if (!o) return;
+  if (o.lasso) { recevoirLasso(o); return; }
   const quoi = o.titre ? `« ${o.titre} »` + (o.app ? ` dans ${o.app}` : '') : (o.app || 'une page');
   if (o.url) ajouter({ de: 'adresse', intro: 'Tu regardais' + (o.app ? ' dans ' + o.app : ''), url: o.url, titre: o.titre, texte: o.url });
   else ajouter({ de: 'flora', texte: `Tu regardais ${quoi}, mais l'application ne m'a pas donné d'adresse.` });
@@ -521,6 +522,33 @@ function recevoirEcran() {
   }
   if (o.url) {
     vuDansPressePapiers(o.url);   // la même adresse ne sera pas reproposée par le presse-papiers
+  }
+}
+
+// Ce que Flora a lu dans le lasso de sa pastille (Pastille.java, Liseuse.java) :
+// elle le dit, le garde comme contexte du prochain échange, propose l'adresse.
+function recevoirLasso(o) {
+  if (o.sansAcces) {
+    ajouter({ de: 'flora', texte: "Pour lire ce que tu entoures, j'ai besoin d'une permission, une seule fois : Réglages › Accessibilité › Applications installées › « Flora (lasso) ». Si c'est grisé : Réglages › Applications › Florilège › ⋮ › Autoriser les paramètres restreints. Puis refais ton lasso." });
+    return;
+  }
+  if (!o.texte) {
+    ajouter({ de: 'flora', texte: `Je n'ai rien pu lire dans ton lasso${o.app ? ` (${o.app})` : ''} : une image, ou une zone que l'application me cache.` });
+    return;
+  }
+  const ou = o.app ? ` dans ${o.app}` : '';
+  // court : cité dans son message ; long : une page repliée, qu'on touche pour la lire
+  if (o.texte.length <= 800)
+    ajouter({ de: 'flora', texte: `Voici ce que j'ai lu dans ton lasso${o.app ? ` (${o.app})` : ''} :\n\n` + o.texte.split('\n').map(l => '> ' + l).join('\n') });
+  else {
+    ajouter({ de: 'flora', texte: `J'ai lu ${o.texte.length} caractères dans ton lasso${o.app ? ` (${o.app})` : ''}. Touche la page pour la lire.` });
+    ajouter({ de: 'page', texte: o.texte, titre: o.titre || 'Lasso', app: o.app });
+  }
+  try { localStorage.setItem('florilege-flora-ecran', JSON.stringify({ url: o.url, titre: o.titre, app: o.app, texte: o.texte, quand: Date.now() })); } catch (_) { /* trop grand */ }
+  emettre('flora:ecran', { url: o.url, titre: o.titre, app: o.app, texte: o.texte });
+  if (o.url) {
+    ajouter({ de: 'adresse', intro: 'La page' + ou, url: o.url, titre: o.titre, texte: o.url });
+    vuDansPressePapiers(o.url);
   }
 }
 

@@ -1,0 +1,141 @@
+package org.florilege;
+
+import android.accessibilityservice.AccessibilityService;
+import android.content.Context;
+import android.content.pm.ApplicationInfo;
+import android.content.pm.PackageManager;
+import android.graphics.Path;
+import android.graphics.Rect;
+import android.graphics.Region;
+import android.view.accessibility.AccessibilityEvent;
+import android.view.accessibility.AccessibilityNodeInfo;
+import android.view.accessibility.AccessibilityWindowInfo;
+
+import org.json.JSONObject;
+
+import java.util.ArrayList;
+import java.util.List;
+
+// Flora lit ce qu'on entoure avec sa pastille (le lasso, Pastille.java) : un
+// service d'accessibilité que la personne active une fois (Réglages ›
+// Accessibilité). Il ne lit rien de lui-même : seulement au moment du lasso,
+// seulement le texte dans la boucle, jamais les mots de passe. Les zones que les
+// applications marquent sensibles lui restent cachées (Android 16).
+public class Liseuse extends AccessibilityService {
+    static volatile Liseuse ici;
+    static final int MAX_NOEUDS = 4000;
+
+    @Override protected void onServiceConnected() { ici = this; }
+    @Override public void onAccessibilityEvent(AccessibilityEvent e) { }
+    @Override public void onInterrupt() { }
+    @Override public void onDestroy() { if (ici == this) ici = null; super.onDestroy(); }
+
+    static boolean active() { return ici != null; }
+
+    // Le texte dans la boucle (coordonnées de l'écran), en JSON pour la page
+    // ({ lasso, app, titre?, url?, texte }) ; null si le service n'est pas activé.
+    static String lire(Context c, Path boucle, int largeur, int hauteur) {
+        Liseuse l = ici;
+        if (l == null) return null;
+        try {
+            Region zone = new Region();
+            zone.setPath(boucle, new Region(0, 0, largeur, hauteur));
+            Rect bz = zone.getBounds();
+            long aireZone = Math.max(1L, (long) bz.width() * bz.height());
+
+            List<Morceau> morceaux = new ArrayList<>();
+            String app = null, titre = null, url = null;
+            int[] compte = {0};
+            for (AccessibilityWindowInfo w : l.getWindows()) {
+                if (w.getType() != AccessibilityWindowInfo.TYPE_APPLICATION) continue;
+                AccessibilityNodeInfo racine = w.getRoot();
+                if (racine == null) continue;
+                CharSequence paquet = racine.getPackageName();
+                if (paquet == null || c.getPackageName().contentEquals(paquet)) continue;   // pas Florilège lui-même
+                Rect bw = new Rect();
+                w.getBoundsInScreen(bw);
+                if (!Rect.intersects(bw, bz)) continue;
+                int avant = morceaux.size();
+                parcourir(racine, zone, aireZone, morceaux, compte);
+                if (morceaux.size() > avant && app == null) {
+                    app = nomApp(c, paquet.toString());
+                    if (w.getTitle() != null) titre = w.getTitle().toString();
+                    url = chercherAdresse(racine);
+                }
+            }
+            morceaux.sort((a, b) -> a.r.top != b.r.top ? Integer.compare(a.r.top, b.r.top) : Integer.compare(a.r.left, b.r.left));
+            StringBuilder t = new StringBuilder();
+            Morceau prec = null;
+            for (Morceau m : morceaux) {
+                if (prec != null) t.append(Math.abs(m.r.top - prec.r.top) > Math.min(m.r.height(), prec.r.height()) / 2 ? "\n" : " ");
+                t.append(m.texte);
+                prec = m;
+            }
+            JSONObject o = new JSONObject();
+            o.put("lasso", true);
+            if (app != null) o.put("app", app);
+            if (titre != null) o.put("titre", titre);
+            if (url != null) o.put("url", url);
+            String s = t.toString().trim();
+            o.put("texte", s.length() > 100000 ? s.substring(0, 100000) : s);
+            o.put("t", System.currentTimeMillis());
+            return o.toString();
+        } catch (Exception e) {
+            return "{\"lasso\":true,\"texte\":\"\"}";
+        }
+    }
+
+    static final class Morceau {
+        final Rect r; final String texte;
+        Morceau(Rect r, String texte) { this.r = r; this.texte = texte; }
+    }
+
+    // en profondeur : le texte le plus fin l'emporte (pas de doublon parent / enfant)
+    static boolean parcourir(AccessibilityNodeInfo n, Region zone, long aireZone, List<Morceau> sortie, int[] compte) {
+        if (n == null || ++compte[0] > MAX_NOEUDS) return false;
+        Rect r = new Rect();
+        n.getBoundsInScreen(r);
+        if (r.isEmpty() || !Rect.intersects(r, zone.getBounds())) return false;
+        boolean enfants = false;
+        for (int k = 0; k < n.getChildCount(); k++)
+            enfants |= parcourir(n.getChild(k), zone, aireZone, sortie, compte);
+        if (enfants) return true;
+        if (n.isPassword()) return false;
+        CharSequence cs = n.getText();
+        if (cs == null || cs.length() == 0) cs = n.getContentDescription();
+        if (cs == null) return false;
+        String texte = cs.toString().trim();
+        if (texte.isEmpty()) return false;
+        // dans la boucle : la moitié du morceau, ou la moitié de la boucle (un paragraphe plus grand qu'elle)
+        Region dedans = new Region(r);
+        if (!dedans.op(zone, Region.Op.INTERSECT)) return false;
+        Rect bi = dedans.getBounds();
+        long aire = (long) bi.width() * bi.height(), aireNoeud = Math.max(1L, (long) r.width() * r.height());
+        if (aire * 2 < aireNoeud && aire * 2 < aireZone) return false;
+        sortie.add(new Morceau(r, texte));
+        return true;
+    }
+
+    // la barre d'adresse d'un navigateur (Chrome, Brave… : …:id/url_bar), si elle est là
+    static String chercherAdresse(AccessibilityNodeInfo racine) {
+        try {
+            for (String id : new String[]{"url_bar", "mozac_browser_toolbar_url_view", "url_field"}) {
+                List<AccessibilityNodeInfo> l = racine.findAccessibilityNodeInfosByViewId(racine.getPackageName() + ":id/" + id);
+                if (l != null && !l.isEmpty() && l.get(0).getText() != null) {
+                    String u = l.get(0).getText().toString().trim();
+                    if (u.isEmpty()) continue;
+                    return u.matches("^[a-z]+://.*") ? u : "https://" + u;
+                }
+            }
+        } catch (Exception e) { }
+        return null;
+    }
+
+    static String nomApp(Context c, String paquet) {
+        try {
+            PackageManager pm = c.getPackageManager();
+            ApplicationInfo ai = pm.getApplicationInfo(paquet, 0);
+            return pm.getApplicationLabel(ai).toString();
+        } catch (Exception e) { return paquet; }
+    }
+}
