@@ -191,6 +191,12 @@ public final class Pastille extends Service {
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, drapeaux, PixelFormat.TRANSLUCENT);
         lp.gravity = Gravity.TOP | Gravity.LEFT;
         if (!touchable) lp.alpha = opacite;
+        // des coordonnées de l'écran entier : sans cela (Android 11 et plus), y = 0 tombe
+        // sous la barre d'état, et la pastille se trouve plus bas que prévu
+        if (Build.VERSION.SDK_INT >= 30) {
+            lp.setFitInsetsTypes(0);
+            lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
+        }
         return lp;
     }
 

@@ -26,6 +26,7 @@ function montrer(c, tour) {
   fermer();
   const f = creerFenetre({ titre: c.titre, source: c.source, adresse: c.adresse, sousTitre: date(c.t) });
   fenetre = f;
+  f.el.style.zIndex = '40';   // au-dessus du fil (#bulle), dont les messages la cacheraient
   f.lire(true);   // elle prend les doigts : on la fait tourner
   const h = Math.min(innerHeight * 0.6, 520), echelle = h / HAUTEUR, l = LARGEUR * echelle;
   const r = { x: (innerWidth - l) / 2, y: 52 * echelle + 8, h };
@@ -33,8 +34,8 @@ function montrer(c, tour) {
   const pas = t => {
     if (fenetre !== f) return;
     const dt = Math.min(0.05, (t - avant) / 1000); avant = t;
-    f.placer(r, t / 1000);
-    f.pas(dt);
+    try { f.placer(r, t / 1000); f.pas(dt); }
+    catch (e) { dire('La fenêtre a trébuché : ' + (e && e.message || e)); fermer(); return; }
     boucle = requestAnimationFrame(pas);
   };
   boucle = requestAnimationFrame(pas);
