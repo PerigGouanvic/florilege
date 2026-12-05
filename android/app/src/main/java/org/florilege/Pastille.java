@@ -29,7 +29,6 @@ import android.util.DisplayMetrics;
 import android.view.GestureDetector;
 import android.view.Gravity;
 import android.view.MotionEvent;
-import android.view.ScaleGestureDetector;
 import android.view.View;
 import android.view.WindowManager;
 import android.view.animation.OvershootInterpolator;
@@ -40,13 +39,17 @@ import android.view.animation.OvershootInterpolator;
 // mouvements sont libres.
 //
 // Première épreuve (5 déc. 2026) : elle ne lit rien de l'écran.
-//   glisser          la déplacer (vers le × en bas : la retirer)
-//   pincer           la grandir ou la rapetisser
-//   toucher deux fois  taille suivante (petite, moyenne, grande)
+//   glisser          la déplacer ; lâchée, elle se range au bord le plus
+//                    proche (vers le × en bas : la retirer)
 //   appui long       devenir un cadre ; le cadre laisse passer le toucher
 //                    (opacité 0,8 au plus, règle d'Android 12) ; la poignée
 //                    en bas à droite le redimensionne
-//   toucher          ouvrir le fil transparent, FilActivity (en cadre : redevenir pastille)
+//   toucher          ouvrir le fil : la pastille monte en haut à gauche, la
+//                    conversation transparente s'ouvre sous elle (FilActivity) ;
+//                    la toucher de nouveau referme (en cadre : redevenir pastille)
+//
+// Au repos (5 déc., Perig : « le changement de taille servira à autre chose ») :
+// pincer et toucher deux fois ne changent plus la taille (changerTaille reste).
 //
 // Dans Florilège même, elle se cache : une seule Flora, celle de la carte.
 public final class Pastille extends Service {
@@ -90,8 +93,7 @@ public final class Pastille extends Service {
 
     Rond rond;
     WindowManager.LayoutParams lpRond;
-    static final int[] TAILLES = {64, 100, 150};   // en dp
-    int cran = 1;
+    static final int TAILLE = 60;   // en dp, proche de la pastille de Messenger
     int taille;   // en px
 
     Cadre cadre;
@@ -122,8 +124,7 @@ public final class Pastille extends Service {
         prefs = getSharedPreferences("pastille", MODE_PRIVATE);
         visage = BitmapFactory.decodeResource(getResources(), R.drawable.ic_flora_bulle);
 
-        cran = prefs.getInt("cran", 1);
-        taille = prefs.getInt("taille", px(TAILLES[cran]));
+        taille = px(TAILLE);
         rond = new Rond(this, visage, true);
         lpRond = parametres(taille, taille, true);
         lpRond.x = prefs.getInt("x", largeurEcran - taille - px(8));
@@ -145,6 +146,7 @@ public final class Pastille extends Service {
         active = false;
         if (ici == this) ici = null;
         if (anim != null) anim.cancel();
+        if (filOuvert) { filOuvert = false; FilActivity.refermer(); }
         retirerVue(croix); retirerVue(poignee); retirerVue(cadre); retirerVue(rond);
         Bulle.poser(this);   // la bulle revient
         super.onDestroy();
@@ -200,8 +202,8 @@ public final class Pastille extends Service {
     }
 
     void retenir() {
-        prefs.edit().putInt("x", lpRond.x).putInt("y", lpRond.y)
-                .putInt("taille", taille).putInt("cran", cran).apply();
+        if (filOuvert) return;   // la place en haut est provisoire
+        prefs.edit().putInt("x", lpRond.x).putInt("y", lpRond.y).apply();
     }
 
     // ─── Les gestes ───────────────────────────────────────────────────────
@@ -212,32 +214,20 @@ public final class Pastille extends Service {
     void gestes() {
         final int seuil = px(8);
         GestureDetector g = new GestureDetector(this, new GestureDetector.SimpleOnGestureListener() {
-            @Override public boolean onSingleTapConfirmed(MotionEvent e) {
-                if (enCadre) sortirDuCadre(); else ouvrirConversation();
-                return true;
-            }
-            @Override public boolean onDoubleTap(MotionEvent e) {
-                if (enCadre) return true;
-                cran = (cran + 1) % TAILLES.length;
-                changerTaille(px(TAILLES[cran]), true);
+            // sans double toucher : le toucher répond tout de suite
+            @Override public boolean onSingleTapUp(MotionEvent e) {
+                if (enCadre) sortirDuCadre(); else basculerFil();
                 return true;
             }
             @Override public void onLongPress(MotionEvent e) {
                 if (glisse || pince) return;
                 rond.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
+                if (filOuvert) fermerFil(false);   // le cadre s'ouvre de là où elle est
                 if (!enCadre) entrerDansLeCadre();
             }
         });
-        ScaleGestureDetector s = new ScaleGestureDetector(this, new ScaleGestureDetector.SimpleOnScaleGestureListener() {
-            @Override public boolean onScaleBegin(ScaleGestureDetector d) { pince = true; return true; }
-            @Override public boolean onScale(ScaleGestureDetector d) {
-                int t = Math.round(taille * d.getScaleFactor());
-                changerTaille(Math.max(px(44), Math.min(px(240), t)), false);
-                return true;
-            }
-        });
+        g.setOnDoubleTapListener(null);
         rond.setOnTouchListener((v, e) -> {
-            s.onTouchEvent(e);
             g.onTouchEvent(e);
             switch (e.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
@@ -248,7 +238,11 @@ public final class Pastille extends Service {
                 case MotionEvent.ACTION_MOVE:
                     if (pince || e.getPointerCount() > 1) break;
                     float dx = e.getRawX() - doigtX, dy = e.getRawY() - doigtY;
-                    if (!glisse && Math.hypot(dx, dy) > seuil) { glisse = true; if (!enCadre) montrerCroix(true); }
+                    if (!glisse && Math.hypot(dx, dy) > seuil) {
+                        glisse = true;
+                        if (filOuvert) fermerFil(false);   // on l'emporte : le fil se referme
+                        if (!enCadre) montrerCroix(true);
+                    }
                     if (glisse) {
                         lpRond.x = departX + Math.round(dx);
                         lpRond.y = departY + Math.round(dy);
@@ -263,6 +257,7 @@ public final class Pastille extends Service {
                         boolean retirer = surLaCroix();
                         montrerCroix(false);
                         if (retirer) { stopSelf(); return true; }
+                        rangerAuBord();
                     }
                     if (glisse || pince) retenir();
                     glisse = false;
@@ -295,9 +290,64 @@ public final class Pastille extends Service {
         maj(rond, lpRond);
     }
 
-    void ouvrirConversation() {
-        Intent i = new Intent(this, FilActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        try { startActivity(i); } catch (Exception e) { }
+    // ─── Le fil : la pastille monte en haut, la conversation s'ouvre sous elle ─
+    boolean filOuvert;
+    int avantX, avantY;   // sa place avant d'ouvrir le fil
+
+    void basculerFil() { if (filOuvert) fermerFil(true); else ouvrirFil(); }
+
+    void ouvrirFil() {
+        filOuvert = true;
+        avantX = lpRond.x; avantY = lpRond.y;
+        int barre = 0;
+        int id = getResources().getIdentifier("status_bar_height", "dimen", "android");
+        if (id > 0) barre = getResources().getDimensionPixelSize(id);
+        int x = px(10), y = barre + px(8);
+        allerA(x, y);
+        // la page commence sous la pastille (en px CSS, depuis le haut de la fenêtre, sous la barre d'état)
+        int haut = Math.round((y + taille - barre) / dp) + 8;
+        Intent i = new Intent(this, FilActivity.class)
+                .putExtra("haut", haut)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try { startActivity(i); } catch (Exception e) { filOuvert = false; allerA(avantX, avantY); }
+    }
+
+    // revenir : la pastille regagne sa place (anime) ; le fil se referme s'il est encore là
+    void fermerFil(boolean revenir) {
+        if (!filOuvert) return;
+        filOuvert = false;
+        FilActivity.refermer();
+        if (revenir) allerA(avantX, avantY);
+    }
+
+    // appelé par FilActivity quand le fil s'est refermé (Retour, vide, ↗, autre appli)
+    static void filFerme() {
+        Pastille p = ici;
+        if (p != null && p.filOuvert) p.fermerFil(true);
+    }
+
+    void allerA(int x, int y) {
+        if (anim != null) anim.cancel();
+        final int x0 = lpRond.x, y0 = lpRond.y;
+        anim = ValueAnimator.ofFloat(0f, 1f);
+        anim.setDuration(320);
+        anim.setInterpolator(new OvershootInterpolator(1.2f));
+        anim.addUpdateListener(a -> {
+            float f = (float) a.getAnimatedValue();
+            lpRond.x = Math.round(x0 + (x - x0) * f);
+            lpRond.y = Math.round(y0 + (y - y0) * f);
+            maj(rond, lpRond);
+        });
+        anim.start();
+    }
+
+    // lâchée, elle se range au bord le plus proche, comme les bulles de Messenger
+    void rangerAuBord() {
+        int marge = px(6);
+        int x = lpRond.x + taille / 2 < largeurEcran / 2 ? marge : largeurEcran - taille - marge;
+        int y = Math.max(px(40), Math.min(hauteurEcran - taille - px(120), lpRond.y));
+        allerA(x, y);
+        prefs.edit().putInt("x", x).putInt("y", y).apply();
     }
 
     // ─── Le × pour la retirer ─────────────────────────────────────────────
