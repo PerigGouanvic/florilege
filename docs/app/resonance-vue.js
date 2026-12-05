@@ -7,7 +7,7 @@ import { ecouter, emettre, CLES } from './flora-contrat.js';
 import { resonances } from './resonance.js?v=20261206-0400';
 import * as conversations from './conversations.js?v=20261203-0500';
 import * as corps from './corps.js?v=20261205-2000';
-import { creerFenetre, LARGEUR, HAUTEUR } from './roulette.js?v=20261204-2';
+import { creerFenetre, LARGEUR, HAUTEUR, fournisseur } from './roulette.js?v=20261204-2';
 
 const dire = texte => emettre('flora:message', { id: 'resonance-' + Date.now() + Math.random(), de: 'flora', texte, quand: Date.now(), systeme: true });
 const date = t => { try { return new Date(t).toLocaleDateString('fr-CA', { day: 'numeric', month: 'long', year: 'numeric' }); } catch (_) { return ''; } };
@@ -68,9 +68,20 @@ export function initResonance() {
     try {
       await conversations.charger();
       const parUuid = new Map(conversations.spicae().map(c => [c.uuid, c]));
-      const trouves = (await resonances(texte, { cle })).filter(x => parUuid.has(x.uuid));
+      const trouves = (await resonances(texte, { cle, max: 3 })).filter(x => parUuid.has(x.uuid));
       if (!trouves.length) { dire("Rien dans tes conversations ne répond vraiment à ce passage."); return; }
-      const [a, ...autres] = trouves.map(x => ({ ...x, c: parUuid.get(x.uuid) }));
+      const tous = trouves.map(x => ({ ...x, c: parUuid.get(x.uuid) }));
+      // dans l'application : chaque résultat devient une pastille ; la toucher fait parler l'espace
+      if (window.FloraBulle?.resultats) {
+        const court = t => { try { return new Date(t).toLocaleDateString('fr-CA', { month: 'short', year: '2-digit' }).replace('.', ''); } catch (_) { return ''; } };
+        window.FloraBulle.resultats(JSON.stringify(tous.map(x => ({
+          uuid: x.uuid, tour: x.tour, titre: x.c.titre, signe: fournisseur(x.c.source).signe || '•', date: court(x.c.t) }))));
+        dire(`${tous.length > 1 ? `${tous.length} conversations résonnent` : 'Une conversation résonne'} : `
+          + tous.map(x => `« ${x.c.titre} » (${date(x.c.t)})`).join(', ')
+          + `. Touche ${tous.length > 1 ? 'leurs pastilles' : 'sa pastille'}, à côté de moi : l'espace te ${tous.length > 1 ? 'les' : 'la'} montrera.`);
+        return;
+      }
+      const [a, ...autres] = tous;
       dire(`Ça résonne avec « ${a.c.titre} » (${date(a.c.t)}).` + (autres.length
         ? ` Aussi : ${autres.map(x => `« ${x.c.titre} »`).join(', ')}.` : ''));
       montrer(a.c, a.tour);

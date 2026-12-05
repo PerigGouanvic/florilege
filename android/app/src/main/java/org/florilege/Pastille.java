@@ -153,7 +153,8 @@ public final class Pastille extends Service {
         active = false;
         if (ici == this) ici = null;
         if (anim != null) anim.cancel();
-        if (filOuvert) { filOuvert = false; FilActivity.refermer(); }
+        fermerTout(false);
+        viderResultats();
         retirerVue(croix); retirerVue(fleur); retirerVue(trait); retirerVue(rond);
         Bulle.poser(this);   // la bulle revient
         super.onDestroy();
@@ -210,6 +211,7 @@ public final class Pastille extends Service {
 
     void montrer(boolean oui) {
         int vis = oui ? View.VISIBLE : View.GONE;
+        for (Puce v : puces) v.setVisibility(vis);
         if (rond != null) rond.setVisibility(vis);
         if (trait != null) trait.setVisibility(vis);
     }
@@ -305,39 +307,145 @@ public final class Pastille extends Service {
         maj(rond, lpRond);
     }
 
-    // ─── Le fil : la pastille monte en haut, la conversation s'ouvre sous elle ─
-    boolean filOuvert;
-    int avantX, avantY;   // sa place avant d'ouvrir le fil
+    // ─── Les vues : le fil de Flora, ou l'espace qui parle ─────────────────
+    // Dépliée, la pastille monte en haut à gauche ; à côté d'elle, la rangée des
+    // pastilles de résultats (les conversations qui résonnent avec le dernier
+    // lasso). Sous la rangée : le fil (toucher Flora) ou l'espace (toucher un
+    // résultat), une seule vue à la fois. Toucher ce qui est ouvert referme tout.
+    static final int AUCUNE = 0, FIL = 1, ESPACE = 2;
+    int vueOuverte = AUCUNE;
+    int actif = -1;            // le résultat dont l'espace parle
+    boolean filOuvert;         // dépliée (fil ou espace)
+    int avantX, avantY;        // sa place avant de se déplier
 
-    void basculerFil() { if (filOuvert) fermerFil(true); else ouvrirFil(); }
+    int haut() { return barre + px(8); }
+    int basRangee() { return haut() + taille; }
+
+    void basculerFil() {
+        if (vueOuverte == FIL) { fermerTout(true); return; }
+        if (vueOuverte == ESPACE) {   // de l'espace au fil
+            vueOuverte = FIL; actif = -1; marquerActif();
+            EspaceActivity.refermer();
+            lancer(FilActivity.class, null, -1);
+            return;
+        }
+        ouvrirFil();
+    }
 
     void ouvrirFil() { ouvrirFil(lpRond.x, lpRond.y); }
 
-    // retourX, retourY : où elle reviendra quand le fil se refermera
+    // retourX, retourY : où elle reviendra quand tout se refermera
     void ouvrirFil(int retourX, int retourY) {
-        filOuvert = true;
-        avantX = retourX; avantY = retourY;
-        int x = px(10), y = barre + px(8);
-        allerA(x, y);
-        // FilActivity mesure où commence sa fenêtre et laisse la place sous la pastille
-        Intent i = new Intent(this, FilActivity.class)
-                .putExtra("bas", y + taille)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        try { startActivity(i); } catch (Exception e) { filOuvert = false; allerA(avantX, avantY); }
+        deplier(retourX, retourY);
+        vueOuverte = FIL;
+        lancer(FilActivity.class, null, -1);
     }
 
-    // revenir : la pastille regagne sa place (anime) ; le fil se referme s'il est encore là
-    void fermerFil(boolean revenir) {
+    void deplier(int retourX, int retourY) {
+        if (!filOuvert) { avantX = retourX; avantY = retourY; }
+        filOuvert = true;
+        allerA(px(10), haut());
+        montrerRangee(true);
+    }
+
+    void ouvrirEspace(int k) {
+        if (k < 0 || k >= resultats.size()) return;
+        if (vueOuverte == ESPACE && actif == k) { fermerTout(true); return; }
+        Resultat r = resultats.get(k);
+        actif = k; marquerActif();
+        if (vueOuverte == ESPACE && EspaceActivity.aller(r.uuid, r.tour)) return;
+        int avant = vueOuverte;
+        if (!filOuvert) deplier(lpRond.x, lpRond.y);
+        vueOuverte = ESPACE;
+        if (avant == FIL) FilActivity.refermer();
+        lancer(EspaceActivity.class, r.uuid, r.tour);
+    }
+
+    void lancer(Class<?> quoi, String uuid, int tour) {
+        Intent i = new Intent(this, quoi).putExtra("bas", basRangee()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        if (uuid != null) i.putExtra("uuid", uuid).putExtra("tour", tour);
+        try { startActivity(i); } catch (Exception e) { fermerTout(true); }
+    }
+
+    // revenir : la pastille regagne sa place (anime)
+    void fermerTout(boolean revenir) {
         if (!filOuvert) return;
-        filOuvert = false;
-        FilActivity.refermer();
+        int v = vueOuverte;
+        vueOuverte = AUCUNE; actif = -1; filOuvert = false;
+        if (v == FIL) FilActivity.refermer();
+        if (v == ESPACE) EspaceActivity.refermer();
+        montrerRangee(false);
+        marquerActif();
         if (revenir) allerA(avantX, avantY);
     }
+    void fermerFil(boolean revenir) { fermerTout(revenir); }
 
-    // appelé par FilActivity quand le fil s'est refermé (Retour, vide, autre appli)
-    static void filFerme() {
+    // appelé par FilActivity ou EspaceActivity quand elle s'est refermée (Retour, à côté, autre appli)
+    static void vueFermee(int quelle) {
         Pastille p = ici;
-        if (p != null && p.filOuvert) p.fermerFil(true);
+        if (p != null && p.vueOuverte == quelle) p.fermerTout(true);
+    }
+
+    // ─── Les pastilles de résultats ───────────────────────────────────────
+    static final int RESULTATS = 3;
+    static final class Resultat { String uuid, titre, signe, date; int tour; }
+    final java.util.List<Resultat> resultats = new java.util.ArrayList<>();
+    final java.util.List<Puce> puces = new java.util.ArrayList<>();
+    final java.util.List<WindowManager.LayoutParams> lpPuces = new java.util.ArrayList<>();
+
+    // depuis le fil (resonance-vue.js) : [{ uuid, tour, titre, signe, date }]
+    static void recevoirResultats(String json) {
+        Pastille p = ici;
+        if (p != null && p.rond != null) p.rond.post(() -> p.poserResultats(json));
+    }
+
+    void poserResultats(String json) {
+        viderResultats();
+        try {
+            org.json.JSONArray a = new org.json.JSONArray(json);
+            for (int k = 0; k < a.length() && k < RESULTATS; k++) {
+                org.json.JSONObject o = a.getJSONObject(k);
+                Resultat r = new Resultat();
+                r.uuid = o.getString("uuid"); r.tour = o.optInt("tour", -1);
+                r.titre = o.optString("titre"); r.signe = o.optString("signe", "•"); r.date = o.optString("date");
+                resultats.add(r);
+            }
+        } catch (Exception e) { return; }
+        int tp = px(46);
+        for (int k = 0; k < resultats.size(); k++) {
+            final int n = k;
+            Puce v = new Puce(this, resultats.get(k));
+            v.setOnClickListener(x -> ouvrirEspace(n));
+            v.setContentDescription(resultats.get(k).titre);
+            WindowManager.LayoutParams lp = parametres(tp, tp, true);
+            lp.x = px(10) + taille + px(12) + k * (tp + px(8));
+            lp.y = haut() + (taille - tp) / 2;
+            puces.add(v); lpPuces.add(lp);
+        }
+        if (filOuvert) montrerRangee(true);
+    }
+
+    void viderResultats() {
+        montrerRangee(false);
+        puces.clear(); lpPuces.clear(); resultats.clear();
+        if (vueOuverte == ESPACE) { vueOuverte = AUCUNE; EspaceActivity.refermer(); }
+        actif = -1;
+    }
+
+    void montrerRangee(boolean oui) {
+        for (int k = 0; k < puces.size(); k++) {
+            Puce v = puces.get(k);
+            if (oui && !v.isAttachedToWindow()) {
+                v.setScaleX(0.3f); v.setScaleY(0.3f); v.setAlpha(0f);
+                wm.addView(v, lpPuces.get(k));
+                v.animate().scaleX(1f).scaleY(1f).alpha(1f).setStartDelay(80L * k).setDuration(260)
+                        .setInterpolator(new OvershootInterpolator(1.6f)).start();
+            } else if (!oui) retirerVue(v);
+        }
+    }
+
+    void marquerActif() {
+        for (int k = 0; k < puces.size(); k++) puces.get(k).actif(k == actif);
     }
 
     void allerA(int x, int y) {
@@ -407,6 +515,7 @@ public final class Pastille extends Service {
 
     void commencerLasso(float x, float y) {
         lasso = true;
+        viderResultats();   // un nouveau lasso : de nouvelles résonances
         effacerLasso();
         trait = new Trait(this);
         lpTrait = parametres(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT, false);
@@ -496,6 +605,36 @@ public final class Pastille extends Service {
             c.drawCircle(r, r, r - bord, peinture);
             anneau.setStrokeWidth(bord);
             c.drawCircle(r, r, r - bord / 2f, anneau);
+        }
+    }
+
+    // une pastille de résultat : le signe de sa source et sa date, cerclés d'or
+    // (plus vif quand l'espace parle d'elle)
+    static final class Puce extends View {
+        final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        final Resultat r;
+        boolean actif;
+        Puce(Context c, Resultat r) { super(c); this.r = r; }
+        void actif(boolean oui) { if (oui != actif) { actif = oui; invalidate(); } }
+        @Override protected void onDraw(Canvas c) {
+            float t = Math.min(getWidth(), getHeight()), m = t / 2f, bord = Math.max(2f, t * (actif ? 0.07f : 0.04f));
+            p.setStyle(Paint.Style.FILL);
+            p.setColor(Color.rgb(26, 26, 46));
+            c.drawCircle(m, m, m - bord, p);
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(bord);
+            p.setColor(actif ? Color.rgb(255, 214, 120) : Color.argb(200, 232, 196, 104));
+            if (actif) p.setShadowLayer(t * 0.12f, 0, 0, Color.argb(200, 255, 200, 100)); else p.clearShadowLayer();
+            c.drawCircle(m, m, m - bord / 2f - (actif ? t * 0.04f : 0), p);
+            p.clearShadowLayer();
+            p.setStyle(Paint.Style.FILL);
+            p.setTextAlign(Paint.Align.CENTER);
+            p.setColor(Color.rgb(255, 214, 120));
+            p.setTextSize(t * 0.34f);
+            c.drawText(r.signe == null || r.signe.isEmpty() ? "•" : r.signe, m, m + t * 0.04f, p);
+            p.setColor(Color.argb(220, 232, 230, 223));
+            p.setTextSize(t * 0.17f);
+            c.drawText(r.date == null ? "" : r.date, m, m + t * 0.30f, p);
         }
     }
 

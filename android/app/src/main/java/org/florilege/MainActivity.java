@@ -97,7 +97,8 @@ public class MainActivity extends Activity {
 
         // toujours la dernière version publiée : l'adresse change à chaque
         // ouverture, le téléphone ne ressert donc pas une page gardée en mémoire
-        vue.loadUrl(PAGE + "?r=" + Long.toString(System.currentTimeMillis(), 36));
+        vue.loadUrl(adresse());
+        if (pardessus()) { capteur.mettreEnPause(true); return; }   // l'espace par-dessus l'écran : rien d'autre
         recevoir(getIntent());
         // la bulle de Flora, toujours présente (Android 13 et plus : demander d'abord)
         if (android.os.Build.VERSION.SDK_INT >= 33
@@ -107,6 +108,10 @@ public class MainActivity extends Activity {
         // le dossier de sauvegarde, s'il est choisi : ce qui manque d'un côté ou de l'autre
         if (Dossier.arbre(this) != null) synchroniser(false);
     }
+
+    // EspaceActivity (l'espace qui parle, par-dessus l'écran) change ces deux-là
+    boolean pardessus() { return false; }
+    String adresse() { return PAGE + "?r=" + Long.toString(System.currentTimeMillis(), 36); }
 
     static final int DEMANDE_NOTIFS = 2;
     static volatile boolean devant;   // la carte est à l'écran (la pastille se cache)
@@ -121,7 +126,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onStop() {
         super.onStop();
-        if (!Pastille.active) Bulle.poser(this);   // la pastille, si elle est là, tient lieu de bulle
+        if (!pardessus() && !Pastille.active) Bulle.poser(this);   // la pastille, si elle est là, tient lieu de bulle
     }
 
     @Override
@@ -163,14 +168,14 @@ public class MainActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
-        devant = false;
-        Pastille.cacher(false);
+        if (!pardessus()) { devant = false; Pastille.cacher(false); }
         capteur.mettreEnPause(true);
     }
 
     @Override
     protected void onResume() {
         super.onResume();
+        if (pardessus()) { capteur.mettreEnPause(true); return; }   // un seul capteur : celui de l'application
         Bulle.retirer(this);   // dans l'application, une seule Flora : la pastille de la carte
         devant = true;
         Pastille.cacher(true);

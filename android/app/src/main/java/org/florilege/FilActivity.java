@@ -30,23 +30,28 @@ public class FilActivity extends BulleActivity {
     @Override
     protected void onCreate(android.os.Bundle etat) {
         super.onCreate(etat);
-        int bas = getIntent().getIntExtra("bas", 0);
+        sousLaPastille(this, getIntent().getIntExtra("bas", 0));
+    }
+
+    // Une fenêtre d'activité posée sous la pastille (et sa rangée) jusqu'en bas ;
+    // toucher au-dessus la referme. Partagé avec EspaceActivity.
+    static void sousLaPastille(android.app.Activity a, int bas) {
         if (bas <= 0) return;
-        float dp = getResources().getDisplayMetrics().density;
+        float dp = a.getResources().getDisplayMetrics().density;
         int bord;   // le bas de la place offerte aux applications (au-dessus de la barre de navigation)
         if (android.os.Build.VERSION.SDK_INT >= 30) {
-            android.view.WindowMetrics wm = getWindowManager().getCurrentWindowMetrics();
+            android.view.WindowMetrics wm = a.getWindowManager().getCurrentWindowMetrics();
             android.graphics.Insets nav = wm.getWindowInsets().getInsets(android.view.WindowInsets.Type.navigationBars());
             bord = wm.getBounds().height() - nav.bottom;
         } else {
-            bord = getResources().getDisplayMetrics().heightPixels;
+            bord = a.getResources().getDisplayMetrics().heightPixels;
         }
-        android.view.WindowManager.LayoutParams lp = getWindow().getAttributes();
+        android.view.WindowManager.LayoutParams lp = a.getWindow().getAttributes();
         lp.gravity = android.view.Gravity.BOTTOM;
         lp.width = android.view.WindowManager.LayoutParams.MATCH_PARENT;
         lp.height = Math.max(Math.round(200 * dp), bord - bas - Math.round(8 * dp));
-        getWindow().setAttributes(lp);
-        setFinishOnTouchOutside(true);
+        a.getWindow().setAttributes(lp);
+        a.setFinishOnTouchOutside(true);
     }
 
     @Override Object pont() { return new PontFil(); }
@@ -56,6 +61,9 @@ public class FilActivity extends BulleActivity {
         public void fermer() { runOnUiThread(FilActivity.this::finish); }
         @JavascriptInterface
         public int haut() { return haut; }
+        // les conversations qui résonnent avec le lasso : autant de pastilles (l'espace qui parle)
+        @JavascriptInterface
+        public void resultats(String json) { Pastille.recevoirResultats(json); }
     }
 
     @Override
@@ -67,7 +75,7 @@ public class FilActivity extends BulleActivity {
     @Override
     protected void onPause() {
         super.onPause();
-        if (isFinishing()) Pastille.filFerme();   // la pastille regagne sa place sans attendre
+        if (isFinishing()) Pastille.vueFermee(Pastille.FIL);   // la pastille regagne sa place sans attendre
     }
 
     @Override
@@ -79,7 +87,7 @@ public class FilActivity extends BulleActivity {
     @Override
     protected void onDestroy() {
         if (actuelle == this) actuelle = null;
-        Pastille.filFerme();
+        Pastille.vueFermee(Pastille.FIL);
         super.onDestroy();
     }
 }

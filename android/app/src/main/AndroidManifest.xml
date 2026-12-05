@@ -76,6 +76,18 @@
             android:windowSoftInputMode="adjustResize"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
+        <!-- L'espace qui parle : la vraie page de Florilège par-dessus l'écran (toucher une pastille de résultat) -->
+        <activity
+            android:name=".EspaceActivity"
+            android:label="Florilège"
+            android:exported="false"
+            android:launchMode="singleInstance"
+            android:taskAffinity="org.florilege.espace"
+            android:excludeFromRecents="true"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
+            android:windowSoftInputMode="adjustResize"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
         <!-- La pastille de Flora par-dessus l'écran : un service qui dure tant qu'elle est là -->
         <service
             android:name=".Pastille"

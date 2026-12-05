@@ -3078,6 +3078,20 @@ const depart = convPret.then(() => params.get('export') === '1' || reouvrir || (
       return null;
     })
   : charger());
+// L'espace qui parle (par-dessus l'écran, EspaceActivity) : se poser sur une
+// conversation et l'appeler, comme si on touchait son passage : la roulette
+// tourne jusqu'au tour, les parentes accourent. L'application l'appelle aussi
+// quand on touche une autre pastille de résultat.
+window.florilegeAller = async (uuid, tour) => {
+  await depart.catch(() => null); await convPret;
+  for (let essai = 0; essai < 40 && indiceConv(uuid) === undefined; essai++) await new Promise(r => setTimeout(r, 150));
+  const i = indiceConv(uuid);
+  if (i === undefined) { montrerMessage('Cette conversation n\'est pas dans l\'espace.', 3000); return; }
+  if (appel) finirAppel();
+  lancerAppel(i, Number.isFinite(+tour) && +tour >= 0 ? +tour : 1);
+};
+if (params.get('pardessus') === '1' && params.get('uuid')) depart.then(() => setTimeout(() => window.florilegeAller(params.get('uuid'), params.get('tour')), 400));
+
 depart.then(spicae => {
   if (!spicae) return;
   if (mesures.photos || mesures.tiktok) return;   // un choix de l'usager est arrivé pendant le chargement
