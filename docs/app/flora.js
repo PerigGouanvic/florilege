@@ -321,6 +321,7 @@ function peindre(m) {
   else if (m.de === 'page') peindrePage(li, m);
   else if (m.de === 'extrait') peindreExtrait(li, m);
   else if (m.de === 'adresse') peindreAdresse(li, m);
+  else if (m.de === 'vecteurs') peindreVecteurs(li, m);
   else if (m.de === 'flora') peindreAvecBlocs(li, m.texte);
   else if (m.de === 'personne' || m.de === 'fleur') rendre(li, m.texte);
   else li.textContent = m.texte;
@@ -547,6 +548,38 @@ function peindreAdresse(li, m) {
     li.append(suite);
   }
 }
+// Les vecteurs, après le premier paquet : le prix du reste, et de quoi
+// continuer d'un toucher, ici dans le fil (le bouton d'Outils est tout en bas).
+let continuerVecteurs = null;   // branché par brancherVecteurs
+function peindreVecteurs(li, m) {
+  li.replaceChildren();
+  li.classList.add('flora');
+  li.dataset.etat = m.etat || 'attente';
+  const corps = document.createElement('div'); corps.textContent = m.texte;
+  li.append(corps);
+  if ((m.etat || 'attente') === 'attente') {
+    const choix = document.createElement('div'); choix.className = 'flora-proposition-choix';
+    for (const [quoi, mot] of [['continuer', 'Continuer'], ['plus-tard', 'Plus tard']]) {
+      const b = document.createElement('button'); b.type = 'button'; b.dataset.choix = quoi; b.textContent = mot;
+      b.addEventListener('click', e => { e.stopPropagation(); traiterVecteurs(m.id, quoi); });
+      choix.append(b);
+    }
+    li.append(choix);
+  } else {
+    const suite = document.createElement('div'); suite.className = 'suite';
+    suite.textContent = m.etat === 'lancee' ? 'Lancé.' : 'Plus tard : ⋯ › tout › Outils › Continuer, tout en bas.';
+    li.append(suite);
+  }
+}
+function traiterVecteurs(id, quoi) {
+  const m = messages.find(x => x.de === 'vecteurs' && x.id === id);
+  if (!m) return;
+  m.etat = quoi === 'continuer' ? 'lancee' : 'plus-tard';
+  ecrire(CLE_FIL, messages);
+  const li = [...fil.children].find(x => x.dataset.id === id);
+  if (li) peindreVecteurs(li, m);
+  if (quoi === 'continuer') continuerVecteurs?.();
+}
 function traiterAdresse(id, quoi) {
   const m = messages.find(x => x.de === 'adresse' && x.id === id);
   if (!m) return;
@@ -669,28 +702,49 @@ function brancherVecteurs() {
       + (e.jetons ? `, ${n(e.jetons)} jetons` : '') + '.' + (e.restantes ? ` Reste ${n(e.restantes)}, environ ${dollars(e.estimeReste)}.` : ' Tout est fait.');
     bLancer.textContent = `Continuer (environ ${dollars(e.estimeReste)})`;
   }
-  async function peindre() {
-    try { await conversations.charger(); dire(await v.etat()); } catch (err) { elEtat.textContent = 'Vecteurs : ' + err.message; }
+  // l'avancée se voit aussi sur la carte du fil qu'on a touchée
+  function direAussiDansLeFil(e) {
+    dire(e);
+    const m = [...messages].reverse().find(x => x.de === 'vecteurs' && x.etat === 'lancee');
+    const li = m && [...fil.children].find(x => x.dataset.id === m.id);
+    const suite = li?.querySelector('.suite');
+    if (suite) suite.textContent = `En cours : ${n(e.faits)} sur ${n(e.total)}, ${dollars(e.cout)} dépensés.`;
   }
-  bLancer.addEventListener('click', async () => {
+  let propose = false;
+  async function peindre() {
+    try {
+      await conversations.charger();
+      const e = await v.etat();
+      dire(e);
+      // commencé mais pas fini, et rien dans le fil pour continuer : on le propose (une fois par ouverture)
+      if (!propose && !enCours && e.faits && e.restantes && !messages.some(x => x.de === 'vecteurs' && x.etat === 'attente')) {
+        propose = true;
+        ajouter({ de: 'vecteurs', etat: 'attente', texte: `Vecteurs : ${n(e.faits)} conversations sur ${n(e.total)} sont faites (${e.modele}). Le reste (${n(e.restantes)}) coûterait environ ${dollars(e.estimeReste)}. Je continue ?` });
+      }
+    } catch (err) { elEtat.textContent = 'Vecteurs : ' + err.message; }
+  }
+  async function lancer() {
     if (enCours) return;
+    propose = true;
     enCours = true; bLancer.hidden = true; bEff.hidden = true;
     let e0 = null;
     try { e0 = await v.etat(); } catch (_) { /* rien */ }
     const toutes = !!(e0 && e0.faits);
     elEtat.textContent = toutes ? 'Vecteurs : en cours…' : 'Vecteurs : premier paquet, le temps de trouver un modèle sans rétention…';
     try {
-      const e = await v.avancer({ toutes, rapporter: dire });
+      const e = await v.avancer({ toutes, rapporter: direAussiDansLeFil });
       enCours = false; dire(e);
-      ajouter({ de: 'note', texte: e.restantes
-        ? `Vecteurs : ${n(e.faits)} conversations faites avec ${e.modele}, pour ${dollars(e.cout)}. Le reste coûterait environ ${dollars(e.estimeReste)} : ⋯ › Outils › Continuer.`
-        : `Vecteurs : les ${n(e.total)} conversations sont faites (${e.modele}, ${dollars(e.cout)}).` });
+      if (e.restantes) ajouter({ de: 'vecteurs', etat: 'attente', texte: `Vecteurs : ${n(e.faits)} conversations sur ${n(e.total)} faites avec ${e.modele}, pour ${dollars(e.cout)}`
+        + (e.jetons ? ` (${n(e.jetons)} jetons)` : '') + `. Le reste (${n(e.restantes)}) coûterait environ ${dollars(e.estimeReste)}. Je continue ?` });
+      else ajouter({ de: 'note', texte: `Vecteurs : les ${n(e.total)} conversations sont faites (${e.modele}, ${dollars(e.cout)}).` });
     } catch (err) {
       enCours = false;
       ajouter({ de: 'note', texte: 'Vecteurs : ' + err.message });
       await peindre();
     }
-  });
+  }
+  continuerVecteurs = lancer;
+  bLancer.addEventListener('click', lancer);
   bEff.addEventListener('click', async () => {
     try { await v.effacer(); ajouter({ de: 'note', texte: 'Vecteurs effacés du téléphone.' }); } catch (err) { ajouter({ de: 'note', texte: 'Vecteurs : ' + err.message }); }
     peindre();

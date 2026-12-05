@@ -77,9 +77,23 @@ async def essai(port):
         bouton = await pg.text_content("#flora-vecteurs-lancer")
         assert "Continuer (environ 0,01 $)" in bouton, bouton
         await pg.screenshot(path=str(SORTIE / "1-premier-paquet.png"))
-        await pg.click("#flora-vecteurs-lancer")
+        # la carte du fil propose de continuer
+        carte = pg.locator(".flora-bulle-fil li.vecteurs").last
+        assert "Je continue ?" in await carte.text_content(), await carte.text_content()
+        # sans carte (fil effacé), rouvrir Florilège la repropose
+        await pg.evaluate("localStorage.removeItem('florilege-flora-bulle-fil')")
+        await pg.reload(); await pg.wait_for_timeout(2500)
+        await pg.click("#flora"); await pg.wait_for_timeout(1200)
+        carte = pg.locator(".flora-bulle-fil li.vecteurs").last
+        assert "100 conversations sur 150 sont faites" in await carte.text_content(), await pg.text_content(".flora-bulle-fil")
+        assert await pg.locator(".flora-bulle-fil li.vecteurs").count() == 1
+        await pg.screenshot(path=str(SORTIE / "1b-carte.png"))
+        await carte.locator("button[data-choix=continuer]").click()
         await pg.wait_for_function("document.querySelector('.flora-vecteurs-etat').textContent.includes('Tout est fait')", timeout=10000)
         assert await pg.is_hidden("#flora-vecteurs-lancer")
+        assert "Lancé" in await carte.text_content() or "En cours" in await carte.text_content()
+        await pg.click(".flora-bulle-commandes summary"); await pg.click(".flora-bulle-commandes summary")
+        await pg.wait_for_timeout(300)
         fil = await pg.text_content("#bulle")
         assert "les 150 conversations sont faites" in fil, fil[-400:]
         await pg.screenshot(path=str(SORTIE / "2-fini.png"))
