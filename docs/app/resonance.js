@@ -7,33 +7,61 @@
 // où elle répond. Les vecteurs ne disent que le voisinage.
 
 import { vectoriserPaquet, normaliserA, magasinTelephone, DIM, ErreurVecteurs } from './vecteurs.js?v=20261205-2000';
+import { indexer, chercher, vecteurDe } from './resonance-calcul.js?v=20261206-0800';
 
-// q : Float32Array(DIM) de longueur 1 ; passages : Map uuid → { n, q, e, tours } (serrés)
-// → [{ uuid, score, tour }] les max meilleures conversations, chacune par son meilleur passage
-export function meilleurs(q, passages, max = 3) {
-  const res = [];
-  for (const [uuid, p] of passages) {
-    if (!p || !p.n) continue;
-    let best = -2, bi = 0;
-    for (let i = 0; i < p.n; i++) {
-      let s = 0;
-      const o = i * DIM;
-      for (let j = 0; j < DIM; j++) s += q[j] * p.q[o + j];
-      s *= p.e[i];
-      if (s > best) { best = s; bi = i; }
-    }
-    res.push({ uuid, score: best, tour: p.tours ? p.tours[bi] : -1 });
+// Le chercheur : un fil de calcul qui garde les passages en mémoire
+// (resonance-travail.js) ; à défaut, le même calcul dans la page.
+//   chercheur().charger()                       → { conversations, passages }
+//   chercheur().chercher(q, { max, exclure })    → [{ uuid, score, tour }]
+//   chercheur().parents(uuid, tour, { max })     → [{ uuid, score, tour }] | null
+let unique = null;
+export function chercheur({ magasin = magasinTelephone() } = {}) {
+  if (unique) return unique;
+  let travail = null;
+  try {
+    if (typeof Worker === 'function')
+      travail = new Worker(new URL('./resonance-travail.js?v=20261206-0800', import.meta.url), { type: 'module' });
+  } catch (_) { travail = null; }
+  if (travail) {
+    let n = 0;
+    const attente = new Map();
+    travail.onmessage = ({ data }) => {
+      const a = attente.get(data.id); if (!a) return;
+      attente.delete(data.id);
+      if (data.erreur) a.ko(new Error(data.erreur)); else a.ok(data.r);
+    };
+    travail.onerror = e => { for (const a of attente.values()) a.ko(new Error(e.message || 'fil de calcul')); attente.clear(); };
+    const demander = m => new Promise((ok, ko) => { const id = ++n; attente.set(id, { ok, ko }); travail.postMessage({ ...m, id }); });
+    unique = {
+      charger: () => demander({ type: 'charger' }),
+      chercher: (q, { max = 3, exclure = null } = {}) => demander({ type: 'chercher', q, max, exclure }),
+      parents: (uuid, tour, { max = 10 } = {}) => demander({ type: 'parents', uuid, tour, max }),
+      oublier: () => demander({ type: 'oublier' }),
+    };
+  } else {
+    let index = null;
+    const pret = async () => index || (index = indexer(await magasin.passages()));
+    unique = {
+      charger: async () => { const ix = await pret(); return { conversations: ix.uuids.length, passages: ix.total }; },
+      chercher: async (q, o = {}) => chercher(await pret(), q, o),
+      parents: async (uuid, tour, { max = 10 } = {}) => { const ix = await pret(); const q = vecteurDe(ix, uuid, tour); return q ? chercher(ix, q, { max, exclure: uuid }) : null; },
+      oublier: async () => { index = null; return true; },
+    };
   }
-  res.sort((a, b) => b.score - a.score);
-  return res.slice(0, max);
+  return unique;
 }
+
+// Pour les essais : le calcul seul, sans fil (passages : Map uuid → serrés).
+export const meilleurs = (q, passages, max = 3) => chercher(indexer(passages), q, { max });
 
 export async function resonances(texte, { cle, fetch: f = globalThis.fetch?.bind(globalThis), magasin = magasinTelephone(), max = 3 } = {}) {
   if (!cle) throw new ErreurVecteurs("Il me faut la clé OpenRouter pour chercher ce qui résonne : ⋯ › Outils.");
   const meta = await magasin.meta().catch(() => null);
   if (!meta || !meta.modele) throw new ErreurVecteurs("Tes conversations ne sont pas encore vectorisées : dans Florilège, ⋯ › Outils › Vectoriser les conversations.");
-  const passages = await magasin.passages();
-  if (!passages.size) throw new ErreurVecteurs("Je ne trouve aucun passage vectorisé dans le téléphone.");
+  const ch = chercheur({ magasin });
+  ch.charger().catch(() => null);   // le chargement des passages part pendant que la question voyage
   const { vecteurs } = await vectoriserPaquet({ cle, modele: meta.modele, textes: [String(texte).slice(0, 2400)], fetch: f });
-  return meilleurs(normaliserA(vecteurs[0], DIM), passages, max);
+  const r = await ch.chercher(normaliserA(vecteurs[0], DIM), { max });
+  if (!r.length) throw new ErreurVecteurs("Je ne trouve aucun passage vectorisé dans le téléphone.");
+  return r;
 }

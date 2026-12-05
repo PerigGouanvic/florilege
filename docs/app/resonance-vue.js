@@ -4,7 +4,7 @@
 // Toucher hors de la fenêtre la referme (avant de refermer le fil).
 
 import { ecouter, emettre, CLES } from './flora-contrat.js';
-import { resonances } from './resonance.js?v=20261206-0400';
+import { resonances } from './resonance.js?v=20261206-0800';
 import * as conversations from './conversations.js?v=20261203-0500';
 import * as corps from './corps.js?v=20261205-2000';
 import { creerFenetre, LARGEUR, HAUTEUR, fournisseur } from './roulette.js?v=20261204-2';

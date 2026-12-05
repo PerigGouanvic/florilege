@@ -21,7 +21,7 @@ import * as captures from './captures.js?v=14';
 import { reprendreExport, reprendre } from './garde-export.js?v=11';
 import { infos, dessiner, THEMES, hacher } from './vignettes.js?v=11';
 import * as photos from './photos.js?v=12';
-import * as flora from './flora.js?v=20261206-0400';
+import * as flora from './flora.js?v=20261206-0800';
 import './flora-cerveau.js?v=20261205-2000';   // le cerveau de Flora (sans clé, il se tait)
 import * as sauvegarde from './sauvegarde.js?v=20261203-0400';
 import { initPastille } from './pastille.js?v=20261206-0130';
@@ -33,6 +33,7 @@ import { places, placeDe } from './groupes.js?v=20261205-1800';
 import { ecouter as ecouterFlora } from './flora-contrat.js';
 import * as corps from './corps.js?v=20261205-2000';
 import { creerParente } from './parente.js?v=20261204-1';
+import { chercheur } from './resonance.js?v=20261206-0800';
 import { creerBallet, disposer } from './ballet.js?v=20261204-1';
 import { creerFenetre, LARGEUR as L_FEN, HAUTEUR as H_FEN } from './roulette.js?v=20261204-2';
 reglerImages(images.adresseLisible);   // dans l'application, les images des fleurs sont gardées
@@ -2254,10 +2255,20 @@ async function lancerAppel(i0, k) {
   for (const f of fenetres.values()) { f.marquerAppel(-1); if (f !== f0) f.viser(-1); }
   if (f0) { f0.marquerAppel(k); f0.viser(k, { elan: false }); }
   volerVers(cadrerSpica(i0, PART_APPEL), 900);
-  const ceux = await parente.parents(texte, { exclure: s0.uuid, max: 10 });
+  // par le sens d'abord (les vecteurs des passages, si le téléphone les a), sinon par les mots partagés
+  let ceux = null, parSens = false;
+  try {
+    const r = await chercheur().parents(s0.uuid, k, { max: 10 });
+    if (r && r.length) {
+      // seules les vraies parentes : assez proches dans l'absolu, et pas trop loin de la meilleure
+      const haut = r[0].score || 1, seuil = Math.max(0.2, haut * 0.6);
+      ceux = r.filter(x => x.score >= seuil).map(x => ({ ...x, score: x.score / haut })); parSens = true;
+    }
+  } catch (_) { /* pas de vecteurs : les mots */ }
+  if (!ceux) ceux = await parente.parents(texte, { exclure: s0.uuid, max: 10 });
   if (!appel || appel.i !== i0 || appel.tour !== k) return;   // un autre appel, ou le retour, entre-temps
   const presents = ceux.map(p => ({ ...p, i: indiceConv(p.uuid) })).filter(p => p.i !== undefined && p.i !== i0);
-  if (!presents.length) { montrerMessage('Aucune conversation ne répond à ce passage (parenté par mots partagés).', 3000); return; }
+  if (!presents.length) { montrerMessage(`Aucune conversation ne répond à ce passage (${parSens ? 'par le sens' : 'parenté par mots partagés'}).`, 3000); return; }
   for (const p of presents) appel.reponses.set(p.uuid, p.tour);
   const places = disposer(presents.length, { hauteur: H * s0.echelle, aspect: camera.aspect, part: PART_APPEL, rapport: L / H });
   const chez = i => ballet.bouge(i) ? null : { x: S[i].x, y: S[i].y, z: S[i].z, echelle: S[i].echelle };
@@ -2268,7 +2279,7 @@ async function lancerAppel(i0, k) {
   // l'appelante était elle-même venue répondre : elle reste où elle est
   if (ballet.bouge(i0)) venues.unshift({ i: i0, chez: null, vers: { x: s0.x, y: s0.y, z: s0.z, echelle: s0.echelle } });
   ballet.appeler(venues, performance.now() / 1000);
-  montrerMessage(`${presents.length} conversation${presents.length > 1 ? 's répondent' : ' répond'} (parenté par mots, en attendant les vecteurs)`, 2500);
+  montrerMessage(`${presents.length} conversation${presents.length > 1 ? 's répondent' : ' répond'} ${parSens ? '(par le sens)' : '(parenté par mots, en attendant les vecteurs)'}`, 2500);
 }
 function finirAppel() {
   appel = null;
@@ -3091,6 +3102,13 @@ window.florilegeAller = async (uuid, tour) => {
   lancerAppel(i, Number.isFinite(+tour) && +tour >= 0 ? +tour : 1);
 };
 if (params.get('pardessus') === '1' && params.get('uuid')) depart.then(() => setTimeout(() => window.florilegeAller(params.get('uuid'), params.get('tour')), 400));
+
+ecouterFlora('flora:vecteurs', () => chercheur().oublier().catch(() => null));   // de nouveaux vecteurs
+// les passages vectorisés, chargés à l'avance dans leur fil de calcul (s'il y en a) :
+// le premier appel n'attendra pas les 51 Mo
+depart.then(() => setTimeout(() => {
+  import('./vecteurs.js?v=20261205-2000').then(v => v.magasinTelephone().meta()).then(m => { if (m && m.modele) chercheur().charger().catch(() => null); }).catch(() => null);
+}, params.get('pardessus') === '1' ? 0 : 4000));
 
 depart.then(spicae => {
   if (!spicae) return;

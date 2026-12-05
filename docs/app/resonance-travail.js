@@ -1,0 +1,33 @@
+// Le fil de calcul des résonances (Web Worker de module) : il charge une fois
+// les passages vectorisés du téléphone (environ 51 Mo), les garde en mémoire,
+// et répond sans figer la page.
+//   { id, type: 'charger' }                         → { conversations, passages }
+//   { id, type: 'chercher', q, max, exclure }       → [{ uuid, score, tour }]
+//   { id, type: 'parents', uuid, tour, max }        → [{ uuid, score, tour }] | null (pas de passages)
+//   { id, type: 'oublier' }                         → true (les vecteurs ont changé)
+
+import { indexer, chercher, vecteurDe } from './resonance-calcul.js?v=20261206-0800';
+import { magasinTelephone } from './vecteurs.js?v=20261205-2000';
+
+let index = null, chargement = null;
+const pret = () => index ? Promise.resolve(index)
+  : (chargement ??= magasinTelephone().passages().then(p => (index = indexer(p))).finally(() => { chargement = null; }));
+
+onmessage = async ({ data: m }) => {
+  try {
+    let r;
+    if (m.type === 'oublier') { index = null; r = true; }
+    else {
+      const ix = await pret();
+      if (m.type === 'charger') r = { conversations: ix.uuids.length, passages: ix.total };
+      else if (m.type === 'chercher') r = chercher(ix, m.q, { max: m.max, exclure: m.exclure });
+      else if (m.type === 'parents') {
+        const q = vecteurDe(ix, m.uuid, m.tour);
+        r = q ? chercher(ix, q, { max: m.max, exclure: m.uuid }) : null;
+      } else throw new Error('demande inconnue : ' + m.type);
+    }
+    postMessage({ id: m.id, r });
+  } catch (e) {
+    postMessage({ id: m.id, erreur: String(e && e.message || e) });
+  }
+};

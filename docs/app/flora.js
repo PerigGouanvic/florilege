@@ -776,6 +776,7 @@ function brancherVecteurs() {
     elEtat.textContent = toutes ? 'Vecteurs : en cours…' : 'Vecteurs : je mesure tes conversations, puis un premier paquet…';
     try {
       const e = await v.avancer({ toutes, rapporter: direAussiDansLeFil });
+      emettre('flora:vecteurs', {});   // les résonances relisent les passages (resonance.js)
       enCours = false; dire(e);
       if (e.restantes) ajouter({ de: 'vecteurs', etat: 'attente', texte: `Vecteurs : ${n(e.faits)} conversations sur ${n(e.total)} faites (${n(e.passages)} passages) avec ${e.modele}, pour ${dollars(e.cout)}`
         + (e.jetons ? ` (${n(e.jetons)} jetons)` : '') + `. Le reste (${n(e.restantes)}) coûterait environ ${dollars(e.estimeReste)}. Je continue ?` });
