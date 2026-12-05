@@ -31,8 +31,8 @@ public class BulleActivity extends Activity {
         WebSettings r = vue.getSettings();
         r.setJavaScriptEnabled(true);
         r.setDomStorageEnabled(true);
-        vue.setBackgroundColor(0xFF181B23);
-        vue.addJavascriptInterface(new Pont(), "FloraBulle");
+        vue.setBackgroundColor(fond());
+        vue.addJavascriptInterface(pont(), "FloraBulle");
         vue.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest q) {
@@ -50,8 +50,13 @@ public class BulleActivity extends Activity {
         });
         setContentView(vue);
         // toujours la dernière version publiée
-        vue.loadUrl(PAGE + "?r=" + Long.toString(System.currentTimeMillis(), 36));
+        vue.loadUrl(adresse());
     }
+
+    // ce que FilActivity (le fil par-dessus l'écran) change : le fond, l'adresse, le pont
+    int fond() { return 0xFF181B23; }
+    String adresse() { return PAGE + "?r=" + Long.toString(System.currentTimeMillis(), 36); }
+    Object pont() { return new Pont(); }
 
     long quitte = 0;   // quand la bulle a été repliée pour la dernière fois
 
@@ -64,7 +69,7 @@ public class BulleActivity extends Activity {
         if (vue == null) return;
         // repliée plus de cinq minutes : la page est rechargée (une version neuve a pu paraître)
         if (quitte > 0 && System.currentTimeMillis() - quitte > 5 * 60000)
-            vue.loadUrl(PAGE + "?r=" + Long.toString(System.currentTimeMillis(), 36));
+            vue.loadUrl(adresse());
         // sinon, relire le fil (la carte a pu y écrire)
         else vue.evaluateJavascript("document.dispatchEvent(new Event('visibilitychange'))", null);
     }
@@ -122,7 +127,7 @@ public class BulleActivity extends Activity {
     }
 
     // ce que l'assistant a vu à l'écran (AssistantSession), pris une seule fois
-    final class Pont {
+    class Pont {
         @JavascriptInterface
         public void ouvrirFlorilege() {
             startActivity(new Intent(BulleActivity.this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));

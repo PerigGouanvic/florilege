@@ -5,7 +5,9 @@
 <meta name="color-scheme" content="dark">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
 <title>Flora</title>
-<link rel="stylesheet" href="flora.css?v=20261204-0054">
+<link rel="stylesheet" href="flora.css?v=20261205-2330">
+<!-- par-dessus l'écran (toucher la pastille) : le fil transparent, comme sur la carte -->
+<script>if (/[?&]pardessus=1/.test(location.search)) document.documentElement.classList.add('pardessus');</script>
 </head>
 <body>
 <!-- Flora seule : la conversation, ouverte par la bulle Android par-dessus les
@@ -36,6 +38,14 @@
   if (window.FloraBulle?.fermer) {
     fermer.hidden = false;
     fermer.addEventListener('click', () => window.FloraBulle.fermer());
+    // par-dessus l'écran : toucher le vide (entre les messages) referme le fil
+    if (document.documentElement.classList.contains('pardessus')) {
+      const fil = document.querySelector('.flora-bulle-fil');
+      for (const zone of [document.getElementById('bulle'), fil])
+        zone.addEventListener('click', e => {
+          if (e.target === zone && !getSelection().toString()) window.FloraBulle.fermer();
+        });
+    }
   }
 </script>
 </body>

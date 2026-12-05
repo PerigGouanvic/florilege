@@ -256,3 +256,17 @@ html.seule, html.seule body { margin: 0; height: 100%; background: #181b23; colo
 #bulle .flora-ia-locale select { flex-basis: 100%; }
 #bulle .flora-ia-etat { flex-basis: 100%; font: 12.5px/1.4 system-ui, sans-serif; color: rgba(232,230,223,0.7); }
 #bulle .flora-ia-locale button[hidden] { display: none; }
+
+/* Par-dessus l'écran (bulle.html?pardessus=1, ouvert par la pastille) : le fil de la carte,
+   transparent, sur l'application en cours ; les messages se rangent en bas, près de la saisie,
+   le vide au-dessus referme le fil. */
+html.seule.pardessus, html.seule.pardessus body { background: transparent; }
+html.pardessus #bulle.seule { background: transparent; }
+html.pardessus .flora-bulle-fil > li:first-child { margin-top: auto; }
+html.pardessus .flora-bulle-fil li { box-shadow: 0 2px 10px rgba(0,0,0,0.45); }
+html.pardessus .flora-bulle-fil li.note, html.pardessus .flora-bulle-fil li.vide {
+  background: rgba(13,15,20,0.62); color: rgba(232,230,223,0.8); border-radius: 10px; padding: 3px 9px; box-shadow: none; }
+html.pardessus .flora-bulle-saisie textarea { background: rgba(24,27,35,0.82); }
+html.pardessus #bulle.poser .flora-bulle-saisie textarea { background: rgba(243,236,220,0.95); }
+html.pardessus .flora-bulle-saisie button { opacity: 0.85; text-shadow: 0 1px 4px #000; }
+html.pardessus #flora-ouvrir-appli, html.pardessus #flora-fermer { color: rgba(255,214,120,0.8); text-shadow: 0 1px 4px #000; }

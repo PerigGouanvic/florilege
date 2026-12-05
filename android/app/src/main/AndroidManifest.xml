@@ -65,6 +65,17 @@
             android:windowSoftInputMode="adjustResize"
             android:theme="@android:style/Theme.Material.NoActionBar" />
 
+        <!-- Le fil de Flora par-dessus l'écran, transparent (toucher la pastille) -->
+        <activity
+            android:name=".FilActivity"
+            android:label="Flora"
+            android:exported="false"
+            android:launchMode="singleInstance"
+            android:taskAffinity="org.florilege.fil"
+            android:excludeFromRecents="true"
+            android:windowSoftInputMode="adjustResize"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
         <!-- La pastille de Flora par-dessus l'écran : un service qui dure tant qu'elle est là -->
         <service
             android:name=".Pastille"

@@ -46,7 +46,7 @@ import android.view.animation.OvershootInterpolator;
 //   appui long       devenir un cadre ; le cadre laisse passer le toucher
 //                    (opacité 0,8 au plus, règle d'Android 12) ; la poignée
 //                    en bas à droite le redimensionne
-//   toucher          ouvrir la conversation (en cadre : redevenir pastille)
+//   toucher          ouvrir le fil transparent, FilActivity (en cadre : redevenir pastille)
 //
 // Dans Florilège même, elle se cache : une seule Flora, celle de la carte.
 public final class Pastille extends Service {
@@ -296,7 +296,7 @@ public final class Pastille extends Service {
     }
 
     void ouvrirConversation() {
-        Intent i = new Intent(this, BulleActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        Intent i = new Intent(this, FilActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         try { startActivity(i); } catch (Exception e) { }
     }
 
