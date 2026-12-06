@@ -21,7 +21,7 @@ import * as captures from './captures.js?v=14';
 import { reprendreExport, reprendre } from './garde-export.js?v=11';
 import { infos, dessiner, THEMES, hacher } from './vignettes.js?v=11';
 import * as photos from './photos.js?v=12';
-import * as flora from './flora.js?v=20261206-1400';
+import * as flora from './flora.js?v=20261206-2300';
 import './flora-cerveau.js?v=20261206-1400';   // le cerveau de Flora (sans clé, il se tait)
 import * as sauvegarde from './sauvegarde.js?v=20261203-0400';
 import { initPastille } from './pastille.js?v=20261206-0900';
@@ -32,12 +32,12 @@ import { lireGroupes, magasinTelephone } from './vecteurs.js?v=20261205-2000';
 import { places, placeDe } from './groupes.js?v=20261205-1800';
 import { ecouter as ecouterFlora, emettre as emettreFlora, CLES as CLES_FLORA } from './flora-contrat.js';
 import { reliefs, texteDuPassage } from './relief.js?v=20261206-1000';
-import * as corps from './corps.js?v=20261205-2000';
+import * as corps from './corps.js?v=20261206-2300';
 import { creerParente } from './parente.js?v=20261204-1';
 import { chercheur, vecteurDuTexte } from './resonance.js?v=20261206-1200';
 import { creerLasso } from './lasso-carte.js?v=20261206-1200';
 import { creerBallet, placesOrganiques } from './ballet.js?v=20261206-1830';
-import { creerFenetre, LARGEUR as L_FEN, HAUTEUR as H_FEN } from './roulette.js?v=20261206-1200';
+import { creerFenetre, fournisseur, SANS, LARGEUR as L_FEN, HAUTEUR as H_FEN } from './roulette.js?v=20261206-2300';
 reglerImages(images.adresseLisible);   // dans l'application, les images des fleurs sont gardées
 import { plier as plierPoint, deplier, ajouter, ecart, angleDeLEcart, part, ouverture, ANGLE_MAX } from './plis.js?v=6';
 
@@ -285,12 +285,125 @@ function repeindreSpica(sp) {
   for (const nt of nettes) if (nt.i === s.i) { nt.i = -1; nt.maille.visible = false; }
 }
 
-// Une conversation importée (une IA, une recherche) : une carte de papier
-// vert d'eau, la source en petit, le titre, la question dessous.
+// Une conversation importée (une IA, une recherche). De loin comme de près,
+// elle a l'apparence de sa fenêtre (roulette.js) : la carte en est la
+// miniature (Perig, 6 déc. : l'écart entre la carte de loin et la fenêtre de
+// près était énorme). Mêmes couleurs, même en-tête, la question en bulle à
+// droite, le début de la réponse ; de très loin, des traits aux mêmes places.
+// La fenêtre qui s'ouvre de près se pose exactement dessus.
+const hexRvb = x => [1, 3, 5].map(k => parseInt(x.slice(k, k + 2), 16) / 255);
+const paletteConv = s => { const f = fournisseur(s.source); return { f, p: f[f.theme] || f.clair }; };
 function infosConv(s) {
-  return { h: hacher(s.lien), h2: hacher(s.lien + '#'), theme: { nom: 'conversation' }, legende: s.titre, moyenne: [0.86, 0.91, 0.9] };
+  return { h: hacher(s.lien), h2: hacher(s.lien + '#'), theme: { nom: 'conversation' }, legende: s.titre, moyenne: hexRvb(paletteConv(s).p.b) };
 }
-function dessinerConv(ctx, w, h, s, { date = '', papier = false } = {}) {
+// ce que la fenêtre montre quand le corps n'est pas rangé (ouvrirFenetre)
+const toursDeRepli = s => [['personne', s.question || s.titre], ['ia', s.verso ? s.verso + ' …' : '']];
+const sansRenvois = t => brut(t).replace(/\s*\[\d{1,3}(?:\s*,\s*\d{1,3})*\]/g, '');
+// `tours` : le corps ([[rôle, Markdown], …]) s'il est déjà lu ; sinon la question
+// seule, et la réponse en traits
+function dessinerMiniature(ctx, w, h, s, { tours = null, coins = false } = {}) {
+  const { f, p } = paletteConv(s);
+  const k = w / L_FEN, tete = 50 * k, trait = Math.max(1, k);
+  ctx.clearRect(0, 0, w, h);
+  ctx.fillStyle = p.b;
+  if (coins && ctx.roundRect) { ctx.beginPath(); ctx.roundRect(0, 0, w, h, 16 * k); ctx.fill(); } else ctx.fillRect(0, 0, w, h);
+  ctx.fillStyle = p.l; ctx.fillRect(0, tete - trait, w, trait);
+  const rs = 11 * k, cx = 14 * k + rs;
+  ctx.fillStyle = p.a; ctx.beginPath(); ctx.arc(cx, tete / 2, rs, 0, 2 * Math.PI); ctx.fill();
+  const gauche = 16 * k, droite = w - 16 * k, large = droite - gauche;
+  const bulleMax = large * 0.84, lh = 25.6 * k;
+  const question = (tours && tours.find(t => t[0] === 'personne' && t[1])?.[1]) || s.question || s.titre || '';
+  if (w < 100) {   // de loin : des traits aux places du texte
+    const ep = Math.max(1, 6 * k);
+    ctx.fillStyle = p.t; ctx.globalAlpha = 0.55;
+    ctx.fillRect(cx + rs + 9 * k, tete / 2 - ep / 2, (w - cx - rs - 23 * k) * 0.85, ep);
+    ctx.globalAlpha = 1;
+    let y = tete + 24 * k;
+    const lignesQ = Math.min(3, Math.max(1, Math.ceil(question.length / 32)));
+    const bh = lignesQ * lh + 18 * k;
+    ctx.fillStyle = p.u; ctx.fillRect(droite - bulleMax, y, bulleMax, bh);
+    ctx.fillStyle = p.t; ctx.globalAlpha = 0.3;
+    for (let n = 0; n < lignesQ; n++) ctx.fillRect(droite - bulleMax + 14 * k, y + 9 * k + n * lh + lh * 0.35, (bulleMax - 28 * k) * (n === lignesQ - 1 ? 0.6 : 1), ep);
+    y += bh + 14 * k + 2 * k;
+    ctx.globalAlpha = 0.22;
+    for (let n = 0; y + lh < h; n++, y += lh) ctx.fillRect(gauche, y + lh * 0.35, large * (n % 5 === 4 ? 0.55 : 1), ep);
+    ctx.globalAlpha = 1;
+    return;
+  }
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = p.b; ctx.textAlign = 'center';
+  ctx.font = `${Math.round(12 * k)}px ${SANS}`;
+  ctx.fillText(f.signe, cx, tete / 2);
+  ctx.textAlign = 'start';
+  // l'en-tête : le fournisseur en gras, puis le titre, coupé d'un « … »
+  let x = cx + rs + 9 * k;
+  const finTete = w - 14 * k;
+  ctx.font = `600 ${14 * k}px ${SANS}`; ctx.fillStyle = p.t;
+  ctx.fillText(f.nom, x, tete / 2); x += ctx.measureText(f.nom).width;
+  ctx.font = `500 ${14 * k}px ${SANS}`; ctx.fillStyle = p.m;
+  let titre = ' · ' + (s.titre || '');
+  if (ctx.measureText(titre).width > finTete - x) {
+    while (titre.length > 3 && ctx.measureText(titre + '…').width > finTete - x) titre = titre.slice(0, -1);
+    titre += '…';
+  }
+  ctx.fillText(titre, x, tete / 2);
+  // le corps, coupé sous l'en-tête comme la vue de la fenêtre
+  ctx.save();
+  ctx.beginPath(); ctx.rect(0, tete, w, h - tete); ctx.clip();
+  ctx.textBaseline = 'alphabetic';
+  const police = f.police, fs = 16 * k, base = lh * 0.5 + fs * 0.35;
+  const couper = (texte, largeur) => {
+    const lignes = [];
+    for (const para of String(texte).split('\n')) {
+      let l = '';
+      for (const mot of para.split(/\s+/).filter(Boolean)) {
+        const essai = l ? l + ' ' + mot : mot;
+        if (l && ctx.measureText(essai).width > largeur) { lignes.push(l); l = mot; } else l = essai;
+      }
+      lignes.push(l);
+    }
+    return lignes;
+  };
+  // les marges comme dans la fenêtre : entre deux tours, la plus grande des deux
+  let y = tete + 8 * k, marge = 0;
+  const liste = tours || [['personne', question], ['ia', null]];
+  for (const [role, md] of liste) {
+    if (y > h) break;
+    if (role === 'personne') {
+      if (!md) continue;
+      ctx.font = `${fs}px ${police}`;
+      const lignes = couper(sansRenvois(md).replace(/\n+/g, ' '), bulleMax - 28 * k);
+      const lb = lignes.length > 1 ? bulleMax : Math.min(bulleMax, ctx.measureText(lignes[0]).width + 28 * k);
+      y += Math.max(marge, 16 * k);
+      const bh = lignes.length * lh + 18 * k;
+      ctx.fillStyle = p.u; ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(droite - lb, y, lb, bh, 20 * k); else ctx.rect(droite - lb, y, lb, bh);
+      ctx.fill();
+      ctx.fillStyle = p.t;
+      lignes.forEach((l, n) => ctx.fillText(l, droite - lb + 14 * k, y + 9 * k + n * lh + base));
+      y += bh; marge = 14 * k;
+    } else if (md === null) {   // la réponse pas encore lue : des traits pâles
+      y += marge + 2 * k;
+      ctx.fillStyle = p.t; ctx.globalAlpha = 0.16;
+      for (let n = 0; y < h; n++, y += lh) ctx.fillRect(gauche, y + lh * 0.38, large * (n % 5 === 4 ? 0.55 : 1), Math.max(1, 5 * k));
+      ctx.globalAlpha = 1;
+    } else {
+      if (!md) continue;
+      y += marge + 2 * k;
+      const paras = sansRenvois(md).split(/\n\s*\n/).map(x => x.trim()).filter(Boolean);
+      ctx.font = `${fs}px ${police}`; ctx.fillStyle = p.t;
+      paras.forEach((para, n) => {
+        if (n) y += 12 * k;
+        for (const l of couper(para, large)) { if (y < h) ctx.fillText(l, gauche, y + base); y += lh; }
+      });
+      y += 2 * k; marge = 10 * k;
+    }
+  }
+  ctx.restore();
+}
+function dessinerConv(ctx, w, h, s, { date = '', papier = false, tours = null, coins = false } = {}) {
+  if (!papier) { dessinerMiniature(ctx, w, h, s, { tours, coins }); return; }
+  // de dos, la page vivante (placerPage) garde son papier
   ctx.fillStyle = '#dfe9e6'; ctx.fillRect(0, 0, w, h);
   ctx.fillStyle = '#5f8f86'; ctx.fillRect(0, 0, w, Math.max(1, h * 0.018));   // le liseré de la source
   const marge = w * 0.08;
@@ -1000,7 +1113,14 @@ function peindreNette(n, i, largeur, garderAlpha = false) {
     };
     if (!photos.moyenneSiPrete(s)) photos.demanderMoyenne(s).then(repeindre);
     if (largeur >= 512 && !photos.grandeSiPrete(s, w)) photos.demanderGrande(s, w, h).then(repeindre);
-  } else if (s.conv) dessinerConv(ctx, w, h, s, { date: dateFr.format(s.t) });
+  } else if (s.conv) {
+    // le corps, s'il est déjà lu : le début de la réponse ; sinon on le lit, puis on repeint
+    const t = corps.enMemoire(s.uuid);
+    dessinerConv(ctx, w, h, s, { coins: true, tours: t === undefined ? null : t || toursDeRepli(s) });
+    if (t === undefined) corps.lire(s.uuid).catch(() => null).then(() => {
+      if (n.i === i && n.taille === largeur && corps.enMemoire(s.uuid) !== undefined) peindreNette(n, i, largeur, true);
+    });
+  }
   else if (s.ecrit) dessinerEcrit(ctx, w, h, s, { date: dateFr.format(s.t) });
   else if (enAttente(s)) dessinerAttente(ctx, w, h, s, { date: dateFr.format(s.t) });
   else dessiner(ctx, 0, 0, w, h, s.inf, { fundus: s.fundus, date: dateFr.format(s.t) });
@@ -2263,7 +2383,7 @@ function ouvrirFenetre(i) {
   corps.lire(s.uuid).catch(() => null).then(tours => {
     if (fenetres.get(i) !== f) return;
     if (tours) f.remplir(tours);
-    else f.remplir([['personne', s.question || s.titre], ['ia', s.verso ? s.verso + ' …' : '']],
+    else f.remplir(toursDeRepli(s),
       'Le corps entier de cette conversation n\'est pas encore rangé dans le téléphone (Flora › Ouvrir › Perplexity, le fichier …-corps.jsonl.gz).');
     if (appel && appel.i === i) { f.marquerAppel(appel.tour); f.viser(appel.tour, { elan: false }); }
     const rel = appel && appel.reliefs && appel.reliefs.get(s.uuid);

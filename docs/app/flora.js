@@ -39,7 +39,7 @@ import * as conversations from './conversations.js?v=20261203-0500';
 import { creerVectorisation, magasinTelephone, dollars, lireGroupes, ecrireGroupes } from './vecteurs.js?v=20261205-2000';
 import { debroussailler } from './groupes.js?v=20261205-1800';
 import { passages as decouper, GRAIN } from './passages.js?v=20261205-2000';
-import * as corps from './corps.js?v=20261205-2000';
+import * as corps from './corps.js?v=20261206-2300';
 reglerImages(images.adresseLisible);
 
 const CLE_POS = 'florilege-flora-pos';

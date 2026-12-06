@@ -105,6 +105,9 @@ export async function lire(uuid) {
   return v;
 }
 
+// Le corps déjà lu, sans attendre : undefined s'il ne l'est pas encore (null s'il n'est pas rangé).
+export const enMemoire = uuid => recents.get(uuid);
+
 // Combien de corps sont rangés (pour le dire dans Flora).
 export async function nombre() {
   const db = await ouvrir();

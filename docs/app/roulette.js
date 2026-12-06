@@ -34,7 +34,7 @@ const MAX_RICHE = 150000;                     // au-delà, le texte n'est plus m
 // Les fournisseurs : fonds (page b, bulle u), encre t, pâle m, accent a, filet l,
 // police, et le thème où la personne les utilise (Perplexity : clair, Perig,
 // 4 déc. ; les autres à demander, clair en attendant).
-const SANS = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+export const SANS = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
 export const FOURNISSEURS = {
   perplexity: { nom: 'Perplexity', signe: '✳', clair: { b: '#fcfcf9', u: '#f1f1ec', t: '#13343b', m: '#64645f', a: '#20808d', l: '#e5e5df' }, sombre: { b: '#191a1a', u: '#232525', t: '#e8e8e6', m: '#8d9191', a: '#20b8cd', l: '#2d2f2f' }, police: SANS, theme: 'clair' },
   chatgpt: { nom: 'ChatGPT', signe: '◎', clair: { b: '#ffffff', u: '#f4f4f4', t: '#0d0d0d', m: '#6b6b6b', a: '#0d0d0d', l: '#e5e5e5' }, sombre: { b: '#212121', u: '#303030', t: '#ececec', m: '#b4b4b4', a: '#ececec', l: '#3a3a3a' }, police: SANS, theme: 'clair' },
