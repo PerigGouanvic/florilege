@@ -16,6 +16,7 @@
     transform: translateY(-100%); white-space: nowrap; }
   .repere.present { color: #ffd678; font-weight: 600; }
   .repere.pli { color: #8fc1ff; left: auto; right: 8px; }
+  .repere.gauche { left: 0; right: auto; }
   #page { position: fixed; left: 0; top: 0; pointer-events: none; opacity: 0; transition: opacity 0.22s;
     overflow: hidden; transform-origin: 0 0; box-sizing: border-box; }
   #page.visible { opacity: 1; }
@@ -230,6 +231,6 @@
     d.textContent = 'Erreur : ' + (e.reason && e.reason.message || e.reason);
   });
 </script>
-<script type="module" src="florilege.js?v=20261207-0400"></script>
+<script type="module" src="florilege.js?v=20261207-0500"></script>
 </body>
 </html>

@@ -1602,13 +1602,12 @@ function dessinerReperes(yBas, yHaut, pxu) {
     let a = pt(x, ys[0]);
     for (let k = 1; k < ys.length; k++) { const b = pt(x, ys[k]); segment(...a, ...b, c); a = b; }
   };
-  const html = [];
+  let nEt = 0;
   const etiquette = (yd, texte, cls, x = X_GAUCHE) => {
     const [xx, yy, zz] = pt(x, yd);
     const e = versEcran(xx, yy, zz);
     if (!e.devant || e.y < 20 || e.y > innerHeight + 10) return false;
-    const gauche = cls === 'pli' ? '' : `left:${Math.max(6, e.x + 4).toFixed(1)}px`;
-    html.push(`<div class="repere ${cls}" style="top:${e.y.toFixed(1)}px;${gauche}">${texte}</div>`);
+    poserEtiquette(nEt++, cls, e.y, cls === 'pli' ? null : Math.max(6, e.x + 4), texte);
     return e.y;
   };
   // ce que l'écran montre, en Y droit (avant les plis)
@@ -1665,7 +1664,7 @@ function dessinerReperes(yBas, yHaut, pxu) {
     if (Math.abs(ouverture(q) - 1) < 0.03) continue;
     const couloirs = Math.round((q.yb - q.ya) / (L * 1.12));
     const [xx, yy, zz] = pt(q.ya, q.xc), e = versEcran(xx, yy, zz);
-    if (e.devant && e.y > 20 && e.y < innerHeight) html.push(`<div class="repere pli" style="top:${e.y.toFixed(1)}px;left:${Math.max(6, e.x + 4).toFixed(1)}px;right:auto">${(q.etire || 1) > 1 ? `étiré ×${q.etire.toFixed(1)}` : 'pli'} : ${couloirs} colonnes</div>`);
+    if (e.devant && e.y > 20 && e.y < innerHeight) poserEtiquette(nEt++, 'pli', e.y, Math.max(6, e.x + 4), `${(q.etire || 1) > 1 ? `étiré ×${q.etire.toFixed(1)}` : 'pli'} : ${couloirs} colonnes`);
   }
   // les plis du temps plissé
   if (plisse) {
@@ -1683,7 +1682,22 @@ function dessinerReperes(yBas, yHaut, pxu) {
   geoLignes.setDrawRange(0, n * 2);
   geoLignes.attributes.position.needsUpdate = true;
   geoLignes.attributes.color.needsUpdate = true;
-  elReperes.innerHTML = html.join('');
+  for (let k = nEt; k < etiquettes.length && etiquettes[k].vu; k++) { etiquettes[k].vu = false; etiquettes[k].el.style.display = 'none'; }
+}
+// Les étiquettes des repères sont réutilisées d'une image à l'autre (mesure de Perig,
+// 7 déc. : reconstruire leur HTML à chaque image coûtait ~1 ms et une mise en page) :
+// on ne touche qu'à ce qui change, et la place passe par transform.
+const etiquettes = [];
+function poserEtiquette(k, cls, y, x, texte) {
+  let t = etiquettes[k];
+  if (!t) { const el = document.createElement('div'); el.style.top = '0'; elReperes.appendChild(el); t = etiquettes[k] = { el, cls: null, texte: null, pos: null, vu: true }; }
+  if (!t.vu) { t.vu = true; t.el.style.display = ''; }
+  const droite = x == null;
+  const c = droite ? 'repere ' + cls : 'repere ' + cls + ' gauche';
+  if (t.cls !== c) { t.cls = c; t.el.className = c; }
+  if (t.texte !== texte) { t.texte = texte; t.el.textContent = texte; }
+  const pos = droite ? `translateY(${y.toFixed(1)}px) translateY(-100%)` : `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translateY(-100%)`;
+  if (t.pos !== pos) { t.pos = pos; t.el.style.transform = pos; }
 }
 
 // ─── La caméra ───────────────────────────────────────────────────────────
