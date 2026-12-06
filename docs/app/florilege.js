@@ -1436,14 +1436,18 @@ function dessinerReperes(yBas, yHaut, pxu) {
 }
 
 // ─── La caméra ───────────────────────────────────────────────────────────
-// Le regard (6 déc., avec Perig) : la caméra reste où elle est et tourne la tête.
-// Pendant un appel, pour chaque côté d'où viennent des sœurs, elle se tourne vers
-// la plus parente là où elle EST (chez elle, parfois des années plus loin), resserre
-// son champ comme des jumelles pour la reconnaître, la regarde partir, puis la suit
-// des yeux jusqu'à son arrivée ; le champ s'élargit à mesure qu'elle approche.
-// Aucune taille ne change : seul le champ de la caméra. Tout geste ramène le regard.
-const REGARD_TOUR = 0.8, REGARD_ATTENTE = 0.7, REGARD_RETOUR = 0.9, PART_SUIVIE = 0.4;
-const regard = { suivi: null, retour: null, q: new THREE.Quaternion(), fov: FOV, actif: false, R: 0 };
+// Le regard (6 déc., avec Perig) : pendant un appel, pour chaque côté d'où viennent
+// des sœurs, la caméra va voir la plus parente là où elle EST (chez elle, parfois des
+// années plus loin), la regarde partir, puis la suit jusqu'à son arrivée.
+// Depuis près du plan, ce qui est loin dans le temps ne se voit que par la tranche
+// (premier essai : des milliers de rayures) : la caméra monte donc d'abord, assez
+// pour la voir à 60° au plus de la verticale, puis tourne la tête et resserre son
+// champ comme des jumelles ; elle redescend à mesure que la sœur approche.
+// Aucune taille ne change : seuls la place et le champ de la caméra. Tout geste
+// ramène le regard.
+const REGARD_TOUR = 1.3, REGARD_ATTENTE = 0.8, REGARD_RETOUR = 1.1, PART_SUIVIE = 0.4;
+const COT_REGARD = 1 / Math.tan(THREE.MathUtils.degToRad(60));   // monter jusqu'à voir à 60° de la verticale
+const regard = { suivi: null, retour: null, q: new THREE.Quaternion(), fov: FOV, actif: false, R: 0, h: 0 };
 const _f0 = new THREE.Vector3(), _d = new THREE.Vector3(), _qR = new THREE.Quaternion();
 const _qBase = new THREE.Quaternion(), _qP = new THREE.Quaternion(), _qC = new THREE.Quaternion(), _qO = new THREE.Quaternion(), _qT = new THREE.Quaternion();
 const lisseR = u => { u = Math.max(0, Math.min(1, u)); return u * u * (3 - 2 * u); };
@@ -1460,6 +1464,29 @@ function visee(i, qBase, out) {
   out.copy(qBase).premultiply(_qR);
   const h = H * S[i].echelle;
   return Math.min(FOV, Math.max(0.002, THREE.MathUtils.radToDeg(2 * Math.atan(h / (2 * R * PART_SUIVIE)))));
+}
+// de combien monter pour voir S[i] sans la voir par la tranche
+function hauteurPour(i) {
+  const L = Math.hypot((S[i].x - vue.x) * ex, S[i].y - vue.y);
+  return Math.max(0, L * COT_REGARD - vue.dist);
+}
+const entreH = (a, b, e) => entreLog(vue.dist + a, vue.dist + b, e) - vue.dist;
+// la hauteur de la caméra au-dessus de sa place, au même rythme que la tête
+function hauteurRegard(t) {
+  let h = 0;
+  const s = regard.suivi;
+  if (s && t < s.fin) {
+    const k = s.phases.findIndex(p => t < p.tFin);
+    if (k < 0) { const p = s.phases[s.phases.length - 1]; h = entreH(hauteurPour(p.i), 0, lisseR((t - p.tFin) / REGARD_RETOUR)); }
+    else {
+      const p = s.phases[k];
+      const hP = k > 0 ? hauteurPour(s.phases[k - 1].i) : 0;
+      h = t < p.tIn ? hP : t < p.tIn + REGARD_TOUR ? entreH(hP, hauteurPour(p.i), lisseR((t - p.tIn) / REGARD_TOUR)) : hauteurPour(p.i);
+    }
+  }
+  if (regard.retour) { const r = regard.retour; h = entreH(r.h, h, lisseR((t - r.t) / REGARD_RETOUR * 2)); }
+  regard.h = h;
+  return h;
 }
 function appliquerRegard(t) {
   if (!regard.suivi && !regard.retour) { regard.actif = false; camera.fov = FOV; return; }
@@ -1498,7 +1525,7 @@ function appliquerRegard(t) {
 }
 function regarderDevant(t) {
   if (!regard.actif) return;
-  regard.retour = { t, q: regard.q.clone(), fov: regard.fov };
+  regard.retour = { t, q: regard.q.clone(), fov: regard.fov, h: regard.h };
   regard.suivi = null;
 }
 function placerCamera() {
@@ -1508,18 +1535,19 @@ function placerCamera() {
   if (maille) maille.material.uniforms.uEcart.value = ex;
   // tour : la caméra tourne autour du point regardé ; à un demi-tour, on voit
   // l'espace de derrière, le verso de chaque élément
-  const r = vue.dist * Math.cos(a);
-  camera.position.set(vue.x * ex + r * Math.sin(vue.tour), vue.y - vue.dist * Math.sin(a), vue.z + r * Math.cos(vue.tour));
+  const d = vue.dist + ((regard.suivi || regard.retour) ? hauteurRegard(performance.now() / 1000) : (regard.h = 0));   // le regard monte la caméra
+  const r = d * Math.cos(a);
+  camera.position.set(vue.x * ex + r * Math.sin(vue.tour), vue.y - d * Math.sin(a), vue.z + r * Math.cos(vue.tour));
   camera.up.set(0, 1, 0);
   camera.lookAt(vue.x * ex, vue.y, vue.z);
   appliquerRegard(performance.now() / 1000);
-  camera.near = Math.max(0.005, vue.dist * 0.01);
+  camera.near = Math.max(0.005, vue.dist * 0.01, regard.h * 0.004);
   // Inclinée, la caméra voit le passé filer jusqu'à l'horizon : le lointain
   // n'est plus coupé, il doit aller au moins jusqu'à la plus ancienne spica.
   const yLoin = N ? S[ordreY[N - 1]].y : 0;
   camera.far = a > 0.01 ? Math.max(vue.dist * 80, (yLoin - camera.position.y) * 1.5 + vue.dist * 4)
                         : vue.dist * 3 + 50;
-  if (regard.actif) camera.far = Math.max(camera.far, regard.R * 2 + vue.dist * 3);   // jusqu'à celle qu'on regarde, au loin
+  if (regard.actif) camera.far = Math.max(camera.far, regard.R * 2 + (vue.dist + regard.h) * 3);   // jusqu'à celle qu'on regarde, au loin
   camera.aspect = innerWidth / innerHeight;
   // Contre-plongée : le point regardé descend vers le bas de l'écran à mesure
   // qu'on incline, pour laisser au-dessus toute la place au passé qui s'éloigne.
@@ -2191,9 +2219,13 @@ function ouvrirFenetre(i) {
 }
 function servirFenetres(maintenant, dt) {
   const voulues = [];
-  if (!deDos() && vue.incl < 0.01) {
+  // les fenêtres sont dessinées de face : seulement quand la caméra regarde le plan presque
+  // de face (pas pendant que le regard est monté voir une sœur au loin)
+  const deFace = !regard.actif || camera.getWorldDirection(versOeil).z < -0.85;
+  if (!deDos() && vue.incl < 0.01 && deFace) {
     for (let k = 0; k < visibles.n; k++) {
       const i = visibles.i[k], r = visibles.rects[k];
+      if (appel && i !== appel.i && !appel.reponses.has(S[i].uuid)) continue;   // pendant un appel : l'appelante et les sœurs
       if (!S[i].conv || Math.abs(S[i].incl || 0) + Math.abs(S[i].inclX || 0) > 0.2) continue;
       if (r.h < innerHeight * FENETRE_MIN || r.h > innerHeight * 1.6) continue;
       voulues.push([i, r]);

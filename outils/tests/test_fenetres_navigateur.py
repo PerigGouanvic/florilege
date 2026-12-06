@@ -188,7 +188,7 @@ async def essai(port, captures):
         await pg.evaluate("i => __essai.appeler(i, 3)", i)
         await pg.wait_for_timeout(1200)
         await pg.screenshot(path=f"{captures}/fenetres-2-elles-viennent.png")
-        await pg.wait_for_timeout(12000)   # la caméra va chercher chacune chez elle et la suit
+        await pg.wait_for_timeout(16000)   # la caméra monte voir chacune chez elle et la suit
         await pg.screenshot(path=f"{captures}/fenetres-3-appel.png")
         # la ressemblance se dit par la profondeur : derrière l'appelante, à la taille de tout ce
         # qui est à ce Z (l'espace se distord en Z : × e^(0,45 · ΔZ / 1,2))
