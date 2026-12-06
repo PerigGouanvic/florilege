@@ -1447,7 +1447,7 @@ function dessinerReperes(yBas, yHaut, pxu) {
 // ramène le regard.
 // des durées de base (secondes) multipliées par la lenteur choisie (Flora › Voir) ;
 // Perig, 6 déc. : « énormément beaucoup trop rapide » (deux fois), d'où des bases lentes
-const REGARD_TOUR = 3.5, REGARD_ATTENTE = 2.2, REGARD_RETOUR = 3, PART_SUIVIE = 0.4;
+const REGARD_TOUR = 3.5, REGARD_ATTENTE = 2.2, REGARD_RETOUR = 3, PART_SUIVIE = 0.2;
 const CLE_LENTEUR = 'florilege-lenteur-venues';
 let lenteur = (() => { const v = +localStorage.getItem(CLE_LENTEUR); return v >= 0.25 && v <= 4 ? v : 1; })();
 const COT_REGARD = 1 / Math.tan(THREE.MathUtils.degToRad(60));   // monter jusqu'à voir à 60° de la verticale
@@ -1458,20 +1458,45 @@ const lisseR = u => { u = Math.max(0, Math.min(1, u)); return u * u * (3 - 2 * u
 const entreLog = (a, b, e) => Math.exp(Math.log(a) + (Math.log(b) - Math.log(a)) * e);
 // l'orientation qui regarde S[i] depuis la caméra (la plus petite rotation depuis
 // l'orientation de base), et le champ qui le montre sur PART_SUIVIE de l'écran
-function visee(i, qBase, out) {
-  _d.set(S[i].x * ex, S[i].y, S[i].z).sub(camera.position);
-  const R = _d.length();
-  regard.R = Math.max(regard.R, R);
+// Ce que vise le regard pendant la phase p, au temps t : la sœur chez elle, puis,
+// une fois partie, peu à peu le milieu entre elle et l'appelante (à mi-trajet, les
+// deux sont dans le cadre : on voit d'où elle vient et où elle va). m : 0 à 1.
+const _pv = { x: 0, y: 0, z: 0, m: 0 };
+function pointVise(p, t) {
+  const a = S[p.i], c = appel ? S[appel.i] : null;
+  const m = c && t > p.tDepart ? lisseR((t - p.tDepart) / ((p.tFin - p.tDepart) * 0.5)) : 0;
+  const w = 0.5 * m;
+  _pv.x = a.x + ((c ? c.x : a.x) - a.x) * w; _pv.y = a.y + ((c ? c.y : a.y) - a.y) * w; _pv.z = a.z + ((c ? c.z : a.z) - a.z) * w; _pv.m = m;
+  return _pv;
+}
+const _dS = new THREE.Vector3(), _dC = new THREE.Vector3();
+// l'orientation qui regarde ce point depuis la caméra (la plus petite rotation depuis
+// l'orientation de base), et le champ : la sœur sur PART_SUIVIE de l'écran, et, une
+// fois partie, assez large pour garder aussi l'appelante
+function visee(p, t, qBase, out) {
+  const v = pointVise(p, t), a = S[p.i];
+  _d.set(v.x * ex, v.y, v.z).sub(camera.position);
+  regard.R = Math.max(regard.R, _d.length());
   _d.normalize();
   _f0.set(0, 0, -1).applyQuaternion(qBase);
   _qR.setFromUnitVectors(_f0, _d);
   out.copy(qBase).premultiply(_qR);
-  const h = H * S[i].echelle;
-  return Math.min(FOV, Math.max(0.002, THREE.MathUtils.radToDeg(2 * Math.atan(h / (2 * R * PART_SUIVIE)))));
+  _dS.set(a.x * ex, a.y, a.z).sub(camera.position);
+  const RS = _dS.length();
+  let fov = THREE.MathUtils.radToDeg(2 * Math.atan(H * a.echelle / (2 * RS * PART_SUIVIE)));
+  if (v.m > 0) {
+    const c = S[appel.i];
+    _dC.set(c.x * ex, c.y, c.z).sub(camera.position);
+    const theta = THREE.MathUtils.radToDeg(_dS.angleTo(_dC));
+    const lateral = Math.abs((a.x - c.x) * ex) > Math.abs(a.y - c.y);   // côte à côte : l'écran est étroit
+    fov = Math.max(fov, theta * 1.5 / (lateral ? Math.min(1, camera.aspect) : 1) * v.m);
+  }
+  return Math.min(FOV, Math.max(0.002, fov));
 }
-// de combien monter pour voir S[i] sans la voir par la tranche
-function hauteurPour(i) {
-  const L = Math.hypot((S[i].x - vue.x) * ex, S[i].y - vue.y);
+// de combien monter pour voir ce point sans le voir par la tranche
+function hauteurPour(p, t) {
+  const v = pointVise(p, t);
+  const L = Math.hypot((v.x - vue.x) * ex, v.y - vue.y);
   return Math.max(0, L * COT_REGARD - vue.dist);
 }
 const entreH = (a, b, e) => entreLog(vue.dist + a, vue.dist + b, e) - vue.dist;
@@ -1481,11 +1506,11 @@ function hauteurRegard(t) {
   const s = regard.suivi;
   if (s && t < s.fin) {
     const k = s.phases.findIndex(p => t < p.tFin);
-    if (k < 0) { const p = s.phases[s.phases.length - 1]; h = entreH(hauteurPour(p.i), 0, lisseR((t - p.tFin) / s.retour)); }
+    if (k < 0) { const p = s.phases[s.phases.length - 1]; h = entreH(hauteurPour(p, t), 0, lisseR((t - p.tFin) / s.retour)); }
     else {
       const p = s.phases[k];
-      const hP = k > 0 ? hauteurPour(s.phases[k - 1].i) : 0;
-      h = t < p.tIn ? hP : t < p.tIn + s.tour ? entreH(hP, hauteurPour(p.i), lisseR((t - p.tIn) / s.tour)) : hauteurPour(p.i);
+      const hP = k > 0 ? hauteurPour(s.phases[k - 1], t) : 0;
+      h = t < p.tIn ? hP : t < p.tIn + s.tour ? entreH(hP, hauteurPour(p, t), lisseR((t - p.tIn) / s.tour)) : hauteurPour(p, t);
     }
   }
   if (regard.retour) { const r = regard.retour; h = entreH(r.h, h, lisseR((t - r.t) / 0.6)); }
@@ -1502,16 +1527,16 @@ function appliquerRegard(t) {
   else if (s) {
     const k = s.phases.findIndex(p => t < p.tFin);
     if (k < 0) {   // la dernière est arrivée : le regard revient droit devant
-      const p = s.phases[s.phases.length - 1], fC = visee(p.i, qBase, _qC), e = lisseR((t - p.tFin) / s.retour);
+      const p = s.phases[s.phases.length - 1], fC = visee(p, t, qBase, _qC), e = lisseR((t - p.tFin) / s.retour);
       q = _qO.copy(_qC).slerp(qBase, e); fov = entreLog(fC, FOV, e);
     } else {
       const p = s.phases[k];
       if (t >= p.tIn) {
-        const fC = visee(p.i, qBase, _qC);
+        const fC = visee(p, t, qBase, _qC);
         if (t < p.tIn + s.tour) {   // la tête tourne : de devant (ou de la précédente) vers celle-ci, chez elle
           const e = lisseR((t - p.tIn) / s.tour);
           let fP = FOV;
-          if (k > 0) fP = visee(s.phases[k - 1].i, qBase, _qP); else _qP.copy(qBase);
+          if (k > 0) fP = visee(s.phases[k - 1], t, qBase, _qP); else _qP.copy(qBase);
           q = _qO.copy(_qP).slerp(_qC, e); fov = entreLog(fP, fC, e);
         } else { q = _qC; fov = fC; }   // elle attend chez elle, puis part : on la suit
       }
@@ -2471,7 +2496,7 @@ function accourir(i0, presents) {
         courbe: (venues.length % 2 ? 1 : -1) * (0.25 + 0.05 * k), rvis: dCam * 1.2,
       });
     });
-    phases.push({ i: origines[membres[0]].i, tIn: T, tFin: depart + dureeTete });
+    phases.push({ i: origines[membres[0]].i, tIn: T, tDepart: depart, tFin: depart + dureeTete });
     T = depart + dureeTete;   // la tête arrivée, le regard passe au côté suivant
   }
   regard.retour = null;
