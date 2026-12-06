@@ -21,7 +21,7 @@ import * as captures from './captures.js?v=14';
 import { reprendreExport, reprendre } from './garde-export.js?v=11';
 import { infos, dessiner, THEMES, hacher } from './vignettes.js?v=11';
 import * as photos from './photos.js?v=12';
-import * as flora from './flora.js?v=20261206-2300';
+import * as flora from './flora.js?v=20261207-0100';
 import './flora-cerveau.js?v=20261206-1400';   // le cerveau de Flora (sans clé, il se tait)
 import * as sauvegarde from './sauvegarde.js?v=20261203-0400';
 import { initPastille } from './pastille.js?v=20261206-0900';
@@ -35,9 +35,9 @@ import { reliefs, texteDuPassage } from './relief.js?v=20261206-1000';
 import * as corps from './corps.js?v=20261206-2300';
 import { creerParente } from './parente.js?v=20261204-1';
 import { chercheur, vecteurDuTexte } from './resonance.js?v=20261206-1200';
-import { creerLasso } from './lasso-carte.js?v=20261206-1200';
-import { creerBallet, placesOrganiques } from './ballet.js?v=20261206-1830';
-import { creerFenetre, fournisseur, SANS, LARGEUR as L_FEN, HAUTEUR as H_FEN } from './roulette.js?v=20261206-2300';
+import { creerLasso } from './lasso-carte.js?v=20261207-0100';
+import { creerBallet, placesOrganiques } from './ballet.js?v=20261207-0100';
+import { creerFenetre, fournisseur, SANS, LARGEUR as L_FEN, HAUTEUR as H_FEN } from './roulette.js?v=20261207-0100';
 reglerImages(images.adresseLisible);   // dans l'application, les images des fleurs sont gardées
 import { plier as plierPoint, deplier, ajouter, ecart, angleDeLEcart, part, ouverture, ANGLE_MAX } from './plis.js?v=6';
 
@@ -1937,9 +1937,13 @@ el.addEventListener('pointerdown', e => {
     geste = { debut: performance.now(), x: e.clientX, y: e.clientY, bouge: 0, dernier: performance.now() };
     // un doigt posé sur une fenêtre à roulette : il la fait défiler
     const f = fenetreSous(e.clientX, e.clientY);
-    if (f) { geste.fenetre = f; f.debutGlisse(e.clientY); }
+    // une sœur venue, tenue par son en-tête : on la déplace (Perig, 7 déc. : c'est à la
+    // personne de placer les choses), ou on la lance vers chez elle pour la renvoyer
+    const tire = f && appel && f.i !== appel.i && ballet.bouge(f.i) && f.teteSous(e.clientX, e.clientY);
+    if (tire) { geste.tire = { i: f.i, vx: 0, vy: 0 }; ballet.tenir(f.i, S[f.i].x, S[f.i].y, performance.now() / 1000); }
+    else if (f) { geste.fenetre = f; f.debutGlisse(e.clientY); }
     // un appui long sur une fenêtre : la lecture (elle prend les doigts, le texte se sélectionne)
-    if (f) appuiLong = setTimeout(() => {
+    if (f && !tire) appuiLong = setTimeout(() => {
       if (!geste || geste.bouge > 10 || doigts.size !== 1 || geste.fenetre !== f) return;
       f.finGlisse(); f.lire(true); geste = null;
       montrerMessage('Lecture : appui long sur le texte pour le sélectionner. Toucher hors de la fenêtre pour revenir.', 3500);
@@ -2069,6 +2073,16 @@ el.addEventListener('pointermove', e => {
   const d = doigts.get(e.pointerId);
   if (!d) return;
   const maintenant = performance.now();
+  if (doigts.size === 1 && geste && geste.tire) {
+    const t = geste.tire, dxp = e.clientX - d.x, dyp = e.clientY - d.y, sp = S[t.i];
+    const w = ecranVersEspace(t.i, dxp, dyp);
+    if (w) { ballet.tenir(t.i, sp.x + w.x, sp.y + w.y, maintenant / 1000); poserMobile(t.i, sp.x + w.x, sp.y + w.y, sp.z, sp.echelle); derniereVue = ''; }
+    const dt = Math.max(1, maintenant - geste.dernier) / 1000;
+    t.vx = t.vx * 0.5 + dxp / dt * 0.5; t.vy = t.vy * 0.5 + dyp / dt * 0.5;
+    geste.bouge += Math.hypot(dxp, dyp); geste.dernier = maintenant;
+    d.x = e.clientX; d.y = e.clientY;
+    return;
+  }
   if (doigts.size === 1 && geste && geste.fenetre) {
     geste.fenetre.glisse(e.clientY);
     geste.bouge += Math.hypot(e.clientX - d.x, e.clientY - d.y); geste.dernier = maintenant;
@@ -2141,6 +2155,15 @@ function finDoigt(e) {
   if (deux && deux.mode === 'incliner') { garderPrefVue(); if (saisie < 0) elConsigne.style.display = 'none'; }
   deux = null;
   clearTimeout(appuiLong);
+  if (geste && geste.tire) {
+    const t = geste.tire, g = geste;
+    geste = null; vitesse.x = vitesse.y = 0;
+    if (doigts.size === 0) {
+      if (g.bouge < 10 && performance.now() - g.debut < 350) { if (!toucherFenetre(g.x, g.y)) toucher(g.x, g.y); }
+      else { if (performance.now() - g.dernier > 120) t.vx = t.vy = 0; lacherSoeur(t); }
+    }
+    return;
+  }
   if (geste && geste.fenetre) geste.fenetre.finGlisse();
   if (geste && doigts.size === 0) {
     const duree = performance.now() - geste.debut;
@@ -2489,6 +2512,11 @@ function servirFenetres(maintenant, dt) {
     f.pas(dt);
     if (fiche && fiche.f === f) placerFiche(r);
   }
+  // la plus proche (la plus grande) par-dessus, comme dans l'espace ; c'est aussi elle que
+  // le doigt prend (fenetreSous) : l'ordre des fenêtres dans la page suit, s'il a changé
+  const ordre = voulues.map(([i]) => fenetres.get(i).el).reverse();
+  const dansLaPage = [...document.querySelectorAll('body > .fenetre')];
+  if (ordre.some((e, k) => dansLaPage.filter(x => ordre.includes(x))[k] !== e)) for (const e of ordre) document.body.append(e);
 }
 // ouvrir l'original comme le fait un lien de la page (l'application le confie à Android)
 function ouvrirLien(u) {
@@ -2520,9 +2548,9 @@ function toucherFenetre(px, py) {
     const porte = f.porteSous(px, py);
     if (porte) { ouvrirFiche(f, porte); return true; }
     if (fiche) { fermerFiche(); return true; }
-    const k = f.tourSous(px, py);
-    if (k >= 0) { lancerAppel(f.i, k); return true; }
-    return false;   // l'en-tête : on s'en approche, comme d'une carte
+    // un toucher simple n'appelle plus (Perig, 7 déc.) : on va à la fenêtre, comme à une carte ;
+    // appeler les sœurs passe par le lasso et Flora
+    return false;
   }
   if (fiche) { fermerFiche(); return true; }
   // les renvoyer chez elles demande un geste voulu (6 déc., Perig) : toucher deux fois le vide
@@ -2616,9 +2644,6 @@ async function lancerAppel(i0, k, choix = null) {
     const r = { passage: choix.texte, mots: [choix.texte] };
     appel.reliefs.set(s0.uuid, { tour: k, r });
     if (f0) f0.marquerRelief(k, r);
-    // Flora le dit dans son fil, et le garde en tête pour le prochain échange
-    direFlora(`Tu as entouré, dans « ${s0.titre} » (${dateCourte.format(s0.t)}) :\n« ${choix.texte.length > 600 ? choix.texte.slice(0, 600) + '…' : choix.texte} »`);
-    emettreFlora('flora:ecran', { titre: s0.titre, app: 'Florilège', texte: choix.texte });
   }
   if (f0) { f0.marquerAppel(k); f0.viser(k, { elan: false }); }
   volerVers(cadrerSpica(i0, PART_APPEL), 900);
@@ -2646,7 +2671,7 @@ async function lancerAppel(i0, k, choix = null) {
   }
   if (choix) {
     const noms = presents.slice(0, 5).map(p => `« ${S[p.i].titre} » (${dateCourte.format(S[p.i].t)})`);
-    direFlora(`${presents.length > 1 ? `${presents.length} conversations répondent` : 'Une conversation répond'}${parSens ? '' : ' (par les mots)'} : ${noms.join(', ')}${presents.length > 5 ? '…' : ''}. ${presents.length > 1 ? 'Leurs mots qui résonnent sont en or ; touche ailleurs pour que chacune reprenne sa place.' : 'Ses mots qui résonnent sont en or ; touche ailleurs pour qu\'elle reprenne sa place.'}`);
+    direFlora(`${presents.length > 1 ? `${presents.length} conversations répondent` : 'Une conversation répond'}${parSens ? '' : ' (par les mots)'} : ${noms.join(', ')}${presents.length > 5 ? '…' : ''}. ${presents.length > 1 ? 'Leurs mots qui résonnent sont en or. Tire une sœur par son en-tête pour la placer ; lance-la vers chez elle pour la renvoyer ; touche deux fois le vide pour toutes les renvoyer.' : 'Ses mots qui résonnent sont en or. Tire-la par son en-tête pour la placer ; lance-la vers chez elle, ou touche deux fois le vide, pour la renvoyer.'}`);
   }
   for (const p of presents) appel.reponses.set(p.uuid, p.tour);
   // le relief : dans chaque passage qui répond, les mots qui résonnent avec le tour touché
@@ -2749,6 +2774,41 @@ async function calculerReliefs(a, q, liste) {
   }
 }
 
+// Un déplacement à l'écran (pixels) → le même en x, y de l'espace, à la profondeur de S[i]
+// (la projection, linéarisée autour de la spica).
+function ecranVersEspace(i, dxp, dyp) {
+  const sp = S[i], eps = H * sp.echelle * 0.05;
+  const o = versEcran(sp.x * ex, sp.y, sp.z), a = versEcran((sp.x + eps) * ex, sp.y, sp.z), b = versEcran(sp.x * ex, sp.y + eps, sp.z);
+  if (!o.devant) return null;
+  const ax = (a.x - o.x) / eps, ay = (a.y - o.y) / eps, bx = (b.x - o.x) / eps, by = (b.y - o.y) / eps;
+  const det = ax * by - ay * bx;
+  if (Math.abs(det) < 1e-9) return null;
+  return { x: (dxp * by - dyp * bx) / det, y: (ax * dyp - ay * dxp) / det };
+}
+// La sœur lâchée : un geste vif vers le haut ou le bas, du côté d'où elle vient (son
+// heure), la renvoie chez elle ; dans l'autre sens, elle glisse un peu plus loin.
+const VIF = 500;   // pixels par seconde
+let dernierLacher = null;   // pour les essais
+function lacherSoeur(t) {
+  const sp = S[t.i], ch = ballet.chez(t.i), maintenant = performance.now() / 1000;
+  if (!ch) return;
+  if (Math.abs(t.vy) > VIF && Math.abs(t.vy) > Math.abs(t.vx)) {
+    // vers chez elle, à l'écran : la projection du trajet de retour
+    const eps = H * sp.echelle * 0.05;
+    const o = versEcran(sp.x * ex, sp.y, sp.z), b = versEcran(sp.x * ex, sp.y + eps, sp.z), a = versEcran((sp.x + eps) * ex, sp.y, sp.z);
+    const versChez = ((b.y - o.y) * (ch.y - sp.y) + (a.y - o.y) * (ch.x - sp.x)) / eps;
+    dernierLacher = { vx: t.vx, vy: t.vy, versChez };
+    if (Math.sign(versChez) === Math.sign(t.vy)) { renvoyerSoeur(t.i, maintenant); return; }
+  }
+  if (Math.hypot(t.vx, t.vy) > 250) {
+    const w = ecranVersEspace(t.i, t.vx * 0.15, t.vy * 0.15);
+    if (w) ballet.tenir(t.i, sp.x + w.x, sp.y + w.y, maintenant, { glisser: true });
+  }
+}
+function renvoyerSoeur(i, maintenant) {
+  ballet.renvoyer(i, maintenant);
+  if (ballet.rentre()) finirAppel();   // la dernière rentre : l'appel est fini
+}
 function finirAppel() {
   appel = null;
   for (const f of fenetres.values()) { f.marquerAppel(-1); f.effacerReliefs(); f.viser(-1); }
@@ -3492,10 +3552,26 @@ const piedFlora = !captures.dansLAppli ? `page ${datePage || '?'}`
 // l'appui long sur Flora : le lasso (comme la pastille par-dessus l'écran) ; les Mesures sont dans Outils
 const lassoCarte = creerLasso({
   fenetres: () => [...fenetres.values()],
-  choisi: ({ f, k, texte }) => { if (appel) finirAppel(); lancerAppel(f.i, k, { texte }); },
+  choisi: lassoChoisi,
   rien: () => montrerMessage('Entoure quelques mots dans une fenêtre de conversation : approche-toi d\'une conversation, puis promène Flora autour.', 3500),
 });
 flora.initFlora({ lasso: lassoCarte, pied: piedFlora });
+const lassos = new Map();   // carte de lasso dans le fil de Flora → ce qui a été entouré
+// les mots entourés, en or dans leur fenêtre ; Flora propose ce qu'on en fait
+function lassoChoisi({ f, k, texte }) {
+  const sp = S[f.i];
+  f.marquerRelief(k, { passage: texte, mots: [texte] });
+  emettreFlora('flora:ecran', { titre: sp.titre, app: 'Florilège', texte });
+  const id = flora.proposerLasso({ texte, titre: sp.titre, date: dateCourte.format(sp.t), t: sp.t, source: conversations.nomSource(sp.source) });
+  lassos.set(id, { uuid: sp.uuid, k, texte });
+}
+ecouterFlora('flora:lasso-choix', ({ id, quoi }) => {
+  if (quoi !== 'soeurs') return;
+  const l = lassos.get(id), i = l && indiceConv(l.uuid);
+  if (i === undefined || !S[i]) { direFlora('Ce lasso est d\'avant le dernier chargement : entoure à nouveau les mots.'); return; }
+  if (appel) finirAppel();
+  lancerAppel(i, l.k, { texte: l.texte });
+});
 sauvegarde.initSauvegarde();
 initPastille();
 
@@ -3506,6 +3582,9 @@ window.__essai = {
   conversations: () => S.filter(s => s.conv).map(s => ({ i: s.i, uuid: s.uuid, t: s.t, x: s.x, y: s.y })),
   fenetres: () => [...fenetres.entries()].map(([i, f]) => ({ i, uuid: S[i].uuid, visee: f.visee(), defilement: f.defilement(), tours: f.tours() ? f.tours().length : -1, rect: f.el.getBoundingClientRect().toJSON() })),
   appeler: (i, k) => lancerAppel(i, k), finirAppel: () => finirAppel(),
+  lacher: () => dernierLacher,
+  geste: () => geste && { tire: geste.tire ? geste.tire.i : -1, fenetre: !!geste.fenetre },
+  lasso: (i, k, texte) => fenetres.get(i) && lassoChoisi({ f: fenetres.get(i), k, texte }),
   fiche: () => fiche && { i: fiche.f.i, ...fiche.ref, rect: fiche.el.getBoundingClientRect().toJSON() },
   appel: () => appel && { i: appel.i, tour: appel.tour, reponses: [...appel.reponses] },
   ballet: () => ({ actif: ballet.actif(), mobiles: [...ballet.indices()] }),

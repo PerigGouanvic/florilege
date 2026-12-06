@@ -346,6 +346,12 @@ export function creerFenetre({ titre = '', sousTitre = '', adresse = '', source 
     if (p && p.el && p.el.classList.contains('renvoi')) p.el.classList.add('touche');
   }
 
+  // l'en-tête sous le doigt (on y tire une sœur pour la déplacer)
+  const teteEl = el.querySelector('.tete');
+  function teteSous(px, py) {
+    const q = teteEl.getBoundingClientRect(), marge = 6;
+    return px >= q.left && px <= q.right && py >= q.top - marge && py <= q.bottom + marge;
+  }
   // le bouton au-dessus de la fenêtre sous le doigt (« retourner », « ouvrir »), ou ''
   function boutonSous(px, py) {
     for (const b of el.querySelectorAll('.boutons span')) {
@@ -356,7 +362,7 @@ export function creerFenetre({ titre = '', sousTitre = '', adresse = '', source 
   }
 
   return {
-    el, remplir, boutonSous, adresse, viser, marquerAppel, marquerRelief, effacerReliefs, pas, debutGlisse, glisse, finGlisse, tourSous, porteSous, hauteurDe, marquerPorte,
+    el, remplir, boutonSous, teteSous, adresse, viser, marquerAppel, marquerRelief, effacerReliefs, pas, debutGlisse, glisse, finGlisse, tourSous, porteSous, hauteurDe, marquerPorte,
     tours: () => tours,
     visee: () => vise,
     defilement: () => s,

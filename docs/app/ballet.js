@@ -148,6 +148,24 @@ export function creerBallet() {
         a.e0 = a.e;   // sa taille en partant ; elle prend celle du Z où elle arrive, avec lui
       }
     },
+    // la personne la tient (pixels convertis en x, y de l'espace par florilege.js) : elle
+    // reste où le doigt la pose ; glisser : elle y va d'elle-même (lâchée d'un geste vif)
+    tenir(i, x, y, maintenant, { glisser = false } = {}) {
+      const a = m.get(i);
+      if (!a) return;
+      a.trajet = false; a.courbe = 0; a.debut = maintenant;
+      a.c = { ...a.c, x, y };
+      if (!glisser) { a.p = { ...a.p, x, y }; a.v = { x: 0, y: 0, z: 0 }; }
+      a.o = { ...a.p };
+    },
+    // elle seule rentre chez elle
+    renvoyer(i, maintenant) {
+      const a = m.get(i);
+      if (!a) return;
+      partir(i, a.p, a.chez, 0, maintenant, (Math.random() < 0.5 ? -1 : 1) * 0.2);
+      a.rentre = true; a.trajet = false;
+    },
+    chez: i => m.get(i)?.chez,
     // chacune reprend sa place
     retour(maintenant) {
       for (const [i, a] of m) { partir(i, a.p, a.chez, Math.random() * 0.4, maintenant, (Math.random() < 0.5 ? -1 : 1) * 0.3); a.rentre = true; a.trajet = false; }

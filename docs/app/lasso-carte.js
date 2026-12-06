@@ -26,7 +26,7 @@ export function creerLasso({ fenetres, choisi, rien = () => {} }) {
     effacer();
     svg = document.createElementNS(NS, 'svg');
     svg.setAttribute('class', 'lasso-carte');
-    Object.assign(svg.style, { position: 'fixed', inset: '0', width: '100%', height: '100%', zIndex: '18', pointerEvents: 'none', transition: 'opacity 0.6s' });
+    Object.assign(svg.style, { position: 'fixed', inset: '0', width: '100%', height: '100%', zIndex: '18', pointerEvents: 'none', transition: 'opacity 0.18s' });
     svg.innerHTML = '<defs><filter id="lasso-lueur"><feGaussianBlur stdDeviation="3"/></filter></defs>';
     const lueur = document.createElementNS(NS, 'path'); lueur.setAttribute('filter', 'url(#lasso-lueur)');
     trace = document.createElementNS(NS, 'path');
@@ -57,7 +57,9 @@ export function creerLasso({ fenetres, choisi, rien = () => {} }) {
   function fin() {
     if (!svg) return;
     dessiner(true);
-    const s = svg; setTimeout(() => { s.style.opacity = '0'; setTimeout(() => s.remove(), 700); }, 900);
+    // il s'efface aussitôt (Perig, 7 déc. : resté par-dessus, il ne suivait plus sa sélection) ;
+    // les mots pris restent marqués en or dans leur fenêtre
+    const s = svg; s.style.transition = 'opacity 0.18s'; requestAnimationFrame(() => { s.style.opacity = '0'; }); setTimeout(() => s.remove(), 260);
     svg = null;
     const choix = pts.length >= 3 ? lire(pts) : null;
     if (choix) choisi(choix); else rien();

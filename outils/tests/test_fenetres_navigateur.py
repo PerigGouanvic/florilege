@@ -183,6 +183,14 @@ async def essai(port, captures):
         await pg.evaluate("i => __essai.allerA(i)", i)
         await pg.wait_for_timeout(1500)
 
+        # un toucher simple sur un passage n'appelle plus (le lasso et Flora le font)
+        r = (await pg.evaluate("i => __essai.fenetres().find(f => f.i === i)", i))["rect"]
+        await toucher(r["x"] + r["width"] / 2, r["y"] + r["height"] * 0.45)
+        await pg.wait_for_timeout(400)
+        assert await pg.evaluate("__essai.appel()") is None
+        await pg.evaluate("i => __essai.allerA(i)", i)
+        await pg.wait_for_timeout(1500)
+
         # l'appel : on touche le dernier passage (mollets, posture, course)
         avant = {u: await pg.evaluate("i => __essai.spica(i)", c["i"]) for u, c in convs.items()}
         await pg.evaluate("__essai.lenteur(0.25)")   # les venues en accéléré, pour l'essai
@@ -219,6 +227,37 @@ async def essai(port, captures):
         assert await pg.evaluate("document.querySelectorAll('.fenetre .tour.vise').length") >= 1
         assert await pg.evaluate("document.querySelectorAll('.fenetre .tour.appel').length") == 1
 
+        # tirer une sœur par son en-tête : elle suit le doigt
+        async def glisser(x0, y0, dx, dy, pas=8, ms=40, ident=3):
+            await cdp.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": x0, "y": y0, "id": ident}]})
+            for k in range(1, pas + 1):
+                await pg.wait_for_timeout(ms)
+                await cdp.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": [{"x": x0 + dx * k / pas, "y": y0 + dy * k / pas, "id": ident}]})
+            await cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+        fp = next(x for x in await pg.evaluate("__essai.fenetres()") if x["uuid"] == "posture")["rect"]
+        x0, y0 = fp["x"] + fp["width"] * 0.5, fp["y"] + 25 * fp["height"] / 640
+        sp0 = await pg.evaluate("i => __essai.spica(i)", convs["posture"]["i"])
+        await glisser(x0, y0, 110, -30, pas=8, ms=60)
+        await pg.wait_for_timeout(600)
+        sp1 = await pg.evaluate("i => __essai.spica(i)", convs["posture"]["i"])
+        assert sp1["x"] > sp0["x"] and sp1["y"] > sp0["y"], (sp0, sp1)   # vers la droite et vers le haut (plus ancien)
+        fp1 = next(x for x in await pg.evaluate("__essai.fenetres()") if x["uuid"] == "posture")["rect"]
+        assert abs((fp1["x"] - fp["x"]) - 110) < 8 and abs((fp1["y"] - fp["y"]) + 30) < 8, (fp, fp1)
+        await pg.screenshot(path=f"{captures}/fenetres-3b-tiree.png")
+        # la lancer vers le haut : ce n'est pas chez elle (elle vient du présent, en bas), elle glisse seulement
+        await glisser(x0 + 110, y0 - 30, 0, -120, pas=3, ms=5)
+        await pg.wait_for_timeout(2500)
+        assert convs["posture"]["i"] in (await pg.evaluate("__essai.ballet()"))["mobiles"]
+        sp2 = await pg.evaluate("i => __essai.spica(i)", convs["posture"]["i"])
+        assert sp2["y"] > sp1["y"], (sp1, sp2)
+        # la lancer vers le bas, vers chez elle : elle rentre, seule
+        fp2 = next(x for x in await pg.evaluate("__essai.fenetres()") if x["uuid"] == "posture")["rect"]
+        await glisser(fp2["x"] + fp2["width"] * 0.5, fp2["y"] + 25 * fp2["height"] / 640, 0, 240, pas=3, ms=5)
+        await pg.wait_for_timeout(6000)
+        assert convs["posture"]["i"] not in (await pg.evaluate("__essai.ballet()"))["mobiles"]
+        assert await pg.evaluate("i => __essai.spica(i)", convs["posture"]["i"]) == avant["posture"]
+        assert convs["pieds"]["i"] in (await pg.evaluate("__essai.ballet()"))["mobiles"]   # l'autre reste
+
         # le retour : chacune reprend exactement sa place
         await pg.evaluate("__essai.finirAppel()")   # (sur le téléphone : toucher deux fois le vide)
         await pg.wait_for_timeout(1000)
@@ -227,6 +266,24 @@ async def essai(port, captures):
         assert not (await pg.evaluate("__essai.ballet()"))["actif"]
         for u, c in convs.items():
             assert await pg.evaluate("i => __essai.spica(i)", c["i"]) == avant[u], u
+        # le lasso : les mots en or, Flora propose trois cases ; « Appeler les sœurs » lance l'appel
+        await pg.evaluate("i => __essai.allerA(i)", i)
+        await pg.wait_for_timeout(1500)
+        await pg.evaluate("i => __essai.lasso(i, 3, 'les mollets')", i)
+        await pg.wait_for_timeout(300)
+        assert await pg.evaluate("document.querySelectorAll('.fenetre mark.or').length") >= 1
+        boutons = await pg.evaluate("[...document.querySelectorAll('#bulle li.lasso button')].map(b => b.dataset.choix)")
+        assert boutons == ["soeurs", "planter", "demander"], boutons
+        await pg.screenshot(path=f"{captures}/fenetres-5-lasso-flora.png")
+        assert await pg.evaluate("__essai.appel()") is None
+        await pg.click("#bulle li.lasso button[data-choix=soeurs]")
+        await pg.wait_for_timeout(500)
+        assert (await pg.evaluate("__essai.appel()"))["i"] == i
+        await pg.evaluate("__essai.finirAppel()")
+        await pg.wait_for_timeout(6000)
+        for u, c in convs.items():
+            assert await pg.evaluate("i => __essai.spica(i)", c["i"]) == avant[u], u
+
         # le Z par défaut (Flora → Voir) : tout avance d'un coup, les écarts restent
         j = convs["pain"]["i"]
         e0 = await pg.evaluate("i => __essai.echelle(i)", j)
