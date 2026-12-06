@@ -186,7 +186,11 @@ html.seule, html.seule body { margin: 0; height: 100%; background: #181b23; colo
 .flora-bulle-fil li.flora { position: relative; }
 #bulle .flora-message-copier { display: none; padding: 0; position: absolute; right: -8px; bottom: -8px; width: 30px; height: 30px; border-radius: 50%;
   border: 1px solid rgba(255,214,120,0.5); background: #2b3040; color: #ffd678; font: 15px/1 system-ui, sans-serif; }
-#bulle .flora-bulle-fil li.flora.outils .flora-message-copier { display: block; }
+#bulle .flora-message-planter { display: none; padding: 0; position: absolute; right: 28px; bottom: -8px; width: 30px; height: 30px; border-radius: 50%;
+  border: 1px solid rgba(255,214,120,0.5); background: #2b3040; color: #ffd678; font: 16px/1 system-ui, sans-serif; }
+#bulle .flora-bulle-fil li.flora.outils { padding-bottom: 20px; }
+#bulle .flora-bulle-fil li.flora.outils .flora-message-copier,
+#bulle .flora-bulle-fil li.flora.outils .flora-message-planter { display: block; }
 
 /* Le menu en deux temps : ⋯ montre les plus utilisées, « tout » au même endroit montre le reste.
    Une seule famille : icône au trait fin (même tracé pour toutes), mot court dessous. */

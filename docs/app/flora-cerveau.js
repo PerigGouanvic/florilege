@@ -50,7 +50,9 @@ ACTION poserFleur {"texte": "Penser à rappeler Jeanne pour le jardin."}
 Quand la personne raconte un souvenir : propose-en une version écrite à la première personne, sur le mode du souvenir (« Je me souviens… »), sans rien inventer ni embellir, et propose ACTION poserFleur avec "t" à l'époque évoquée.
 Si aucune action n'est utile, n'écris pas de ligne ACTION.`
   : `
-Ici, la carte n'est pas ouverte : tu converses seulement, n'écris aucune ligne ACTION.`);
+Ici, la carte n'est pas ouverte : tu ne peux ni voler, ni montrer, ni chercher dans la carte. Une seule action est possible : garder un texte dans la carte, comme une fleur, posée à l'heure présente (la carte la reprendra). Écris-la seule, sur la dernière ligne, exactement sous cette forme :
+ACTION poserFleur {"texte": "le texte à garder"}
+Propose-la quand la personne veut garder, poser, planter ou déposer quelque chose dans Florilège (ou « dans l'espace »), et après un résumé qu'elle t'a demandé : le "texte" est alors ce résumé, complet, précédé d'une ligne qui dit de quoi il s'agit (le titre de la page s'il est connu). Elle acceptera ou non d'un toucher : ne lui demande pas de copier. N'écris aucune autre ligne ACTION.`);
 }
 
 // L'entrevue d'accueil (ETAT.md, concept 9) : la personne place ses grands
@@ -246,7 +248,10 @@ export function demarrerCerveau({
       const e = enEntrevue() ? lireEntrevue(r) : null;
       if (e) return e;
       const l = lireReponse(r, scene, defauts);
-      return !scene && (l.action || l.erreur) ? { texte: l.texte } : l;   // pas d'espace : pas d'action
+      // pas d'espace : une seule action, garder une fleur (la bulle la pose elle-même, flora.js)
+      if (!scene && l.action && l.action.action !== 'poserFleur') return { texte: l.texte };
+      if (!scene && l.action) { const a = { ...l.action.args }; delete a.pres; return { texte: l.texte, action: { ...l.action, args: a } }; }
+      return !scene && l.erreur ? { texte: l.texte } : l;
     };
     let lu = lire(rep);
     if (lu.erreur) {

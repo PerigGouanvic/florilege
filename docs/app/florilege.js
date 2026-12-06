@@ -21,8 +21,8 @@ import * as captures from './captures.js?v=14';
 import { reprendreExport, reprendre } from './garde-export.js?v=11';
 import { infos, dessiner, THEMES, hacher } from './vignettes.js?v=11';
 import * as photos from './photos.js?v=12';
-import * as flora from './flora.js?v=20261206-1200';
-import './flora-cerveau.js?v=20261205-2000';   // le cerveau de Flora (sans clé, il se tait)
+import * as flora from './flora.js?v=20261206-1400';
+import './flora-cerveau.js?v=20261206-1400';   // le cerveau de Flora (sans clé, il se tait)
 import * as sauvegarde from './sauvegarde.js?v=20261203-0400';
 import { initPastille } from './pastille.js?v=20261206-0900';
 import { rendre, brut, reglerImages } from './texte-riche.js?v=20261203-0400';
@@ -2875,7 +2875,16 @@ function relireEcrits() {
 setTimeout(relireEcrits, 0);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) relireEcrits(); });
 addEventListener('storage', e => { if (e.key === CLE_ECRITS) relireEcrits(); });
-addEventListener('florilege-ecrits', relireEcrits);
+addEventListener('florilege-ecrits', e => {
+  relireEcrits();
+  // une fleur plantée depuis le fil de Flora (flora.js, planter) : la vue y va
+  if (!e.detail?.voler || !N) return;
+  let liste = [];
+  try { liste = JSON.parse(localStorage.getItem(CLE_ECRITS)) || []; } catch (_) { return; }
+  const d = liste[liste.length - 1];
+  const i = d ? S.findIndex(x => x.ecrit && x.t === d.t && x.texte === d.texte) : -1;
+  if (i >= 0) volerVers(cadrerSpica(i), 900);
+});
 function montrerMessage(texte, ms = 4000) {
   elImport.textContent = texte; elImport.style.display = 'block';
   setTimeout(() => { elImport.style.display = 'none'; }, ms);

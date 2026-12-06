@@ -114,11 +114,31 @@ const pause = (ms = 0) => new Promise(r => setTimeout(r, ms));
   assert.equal(appels.length, 1);
   assert.equal(appels[0].corps.models[0], MODELE_PAR_DEFAUT);
   assert.equal(appels[0].entetes.Authorization, 'Bearer sk-or-v1-essai');
-  assert.match(appels[0].corps.messages[0].content, /n'écris aucune ligne ACTION/);
+  assert.match(appels[0].corps.messages[0].content, /Une seule action est possible/);
+  assert.doesNotMatch(appels[0].corps.messages[0].content, /- voler :/);
   assert.deepEqual(j.de('flora:message').map(m => m.texte), ['Bonjour, je t\'écoute.']);
-  assert.equal(j.de('flora:proposition').length, 0);
+  assert.equal(j.de('flora:proposition').length, 0);   // voler retiré : pas d'espace
   assert.deepEqual(j.de('flora:etat').map(e => e.etat), ['repos', 'ecoute', 'reflechit', 'repos']);
   c.arreter(); j.arreter();
+}
+
+// ── sans scène, garder une fleur reste possible : proposée, acceptée, exécutée (par la bulle) ──
+{
+  const st = stockage(); st.setItem(CLES.cleIA, 'sk-or-v1-essai');
+  const { f } = fausseIA(['Voici le résumé.\nACTION poserFleur {"texte": "Résumé de la page.", "pres": "s1"}']);
+  const j = journal();
+  const c = demarrerCerveau({ stockage: st, fetch: f });
+  const fini = ecouter('flora:executer', ({ id, action }) => { if (action === 'poserFleur') emettre('flora:fait', { id, ok: true }); });
+  emettre('flora:dire', { texte: 'Peux-tu déposer ton résumé dans l\'espace ?' });
+  await c.attendre();
+  const p = j.de('flora:proposition');
+  assert.equal(p.length, 1);
+  assert.equal(p[0].action, 'poserFleur');
+  assert.deepEqual(p[0].args, { texte: 'Résumé de la page.' });   // pas de voisin sans scène
+  emettre('flora:reponse', { id: p[0].id, choix: 'accepte' });
+  assert.equal(j.de('flora:executer').length, 1);
+  assert.equal(c.etat(), 'repos');
+  fini(); c.arreter(); j.arreter();
 }
 
 enregistrerScene(scene);

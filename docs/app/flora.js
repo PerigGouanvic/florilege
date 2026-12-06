@@ -30,7 +30,7 @@
 // Florilège compte aussi ce qu'on touche dans la bulle, pour ranger plus tard
 // les commandes selon l'usage (plan après les épreuves, lot 2).
 
-import { emettre, ecouter, CLES, MODELE_PAR_DEFAUT } from './flora-contrat.js';
+import { emettre, ecouter, laScene, CLES, MODELE_PAR_DEFAUT } from './flora-contrat.js';
 import { initMenu } from './flora-menu.js?v=20261204-0106';
 import * as iaLocale from './flora-ia-locale.js?v=20261203-0400';
 import { rendre, reglerImages } from './texte-riche.js?v=20261203-0400';
@@ -311,7 +311,18 @@ function brancherCopieLongue() {
         copier((m?.texte ?? c.textContent).trim());
         li.classList.remove('outils');
       });
-      li.append(b);
+      // ✿ planter le message entier comme une fleur, à l'heure présente
+      const p = document.createElement('button'); p.type = 'button'; p.className = 'flora-message-planter'; p.textContent = '✿';
+      p.setAttribute('aria-label', 'Planter le message dans la carte');
+      p.addEventListener('click', ev => {
+        ev.stopPropagation();
+        const m = messages.find(x => x.id === li.dataset.id);
+        const c = li.cloneNode(true);
+        c.querySelectorAll('button').forEach(x => x.remove());
+        if (planter((m?.texte ?? c.textContent).trim())) { montrerBref(seule ? 'Planté : la carte le reprendra.' : 'Planté.'); descendre(); }
+        li.classList.remove('outils');
+      });
+      li.append(p, b);
     }
     li.classList.toggle('outils');
   });
@@ -424,13 +435,22 @@ function dire() {
 // La bulle seule pose elle-même, dans la même liste que la carte
 // (florilege.js, CLE_ECRITS ; la carte la relit quand on y revient).
 const CLE_ECRITS = 'florilege-ecrits-v1';
-function poserSeule(texte) {
+function poserSeule(texte, t = Date.now()) {
   let liste = [];
   try { liste = JSON.parse(localStorage.getItem(CLE_ECRITS)) || []; } catch (_) { /* rien */ }
-  const t = Date.now();
-  liste.push({ t, recu: t, texte });
+  const n = liste.filter(x => x.t === t).length;   // deux à la même milliseconde
+  liste.push(n ? { t, n, recu: Date.now(), texte } : { t, recu: Date.now(), texte });
   try { localStorage.setItem(CLE_ECRITS, JSON.stringify(liste)); return true; }
   catch (_) { ajouter({ de: 'note', texte: 'Impossible de le garder dans le téléphone.' }); return false; }
+}
+// Planter un texte de Flora (son geste ✿, ou sa proposition acceptée) : une fleur
+// dans la même liste ; la carte la reprend (tout de suite si elle est là, sinon au retour).
+function planter(texte, t) {
+  texte = String(texte || '').trim();
+  if (!texte || !poserSeule(texte, Number.isFinite(t) ? t : Date.now())) return false;
+  ajouter({ de: 'fleur', texte });
+  if (!seule) dispatchEvent(new CustomEvent('florilege-ecrits', { detail: { voler: true } }));
+  return true;
 }
 
 // Le fil a pu grandir ailleurs (la bulle seule et la carte le partagent).
@@ -487,6 +507,13 @@ function initSaisie() {
       const m = messages.find(x => x.id === li.dataset.id);
       if (m?.parti) { li.replaceChildren(); peindreExtrait(li, m); }
     }
+  });
+  // sans espace enregistré (bulle seule, fil par-dessus l'écran, et la carte tant que
+  // l'espace n'exécute pas les actions) : la bulle plante elle-même la fleur acceptée
+  ecouter('flora:executer', ({ id, action, args = {} } = {}) => {
+    if (action !== 'poserFleur' || laScene()) return;
+    const ok = planter(args.texte, args.t);
+    emettre('flora:fait', { id, ok, message: ok ? (seule ? 'La carte la reprendra.' : '') : 'Impossible de la garder dans le téléphone.' });
   });
   ecouter('flora:fait', ({ id, ok, message }) => {
     changerProposition(id, { etat: ok ? 'faite' : 'ratee', suite: message || '' });
