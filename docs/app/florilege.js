@@ -85,6 +85,46 @@ function dateVersion(texte) {   // AAAAMMJJ-HHMM → « 1 déc. 13 h 06 »
 }
 const datePage = dateVersion(/[?&]v=([\d-]+)/.exec(import.meta.url)?.[1]);
 const VERSION_VUE = datePage ? `v. ${datePage}` : 'version inconnue';
+// Les images lentes et ce qui les a remplies (Perig, 7 déc. : des à-coups quand les sœurs
+// arrivent ; on mesure avant de corriger). compter(nom, f) : le temps passé dans f, ajouté
+// à l'image en cours ; une image de plus de 50 ms garde le détail. Les noms marqués
+// « dans » sont comptés à l'intérieur d'un autre (ils ne s'additionnent pas au reste).
+const DANS = new Set(['fenêtre créée', 'miniature', 'mise en page']);
+const chrono = new Map(), chronoTotal = new Map();
+mesures.lentes = []; mesures.nLentes = 0; mesures.nImages = 0; mesures.depuis = performance.now();
+function compter(nom, f) {
+  const t = performance.now();
+  try { return f(); } finally { const d = performance.now() - t; chrono.set(nom, (chrono.get(nom) || 0) + d); }
+}
+function remettreMesures() {
+  mesures.lentes = []; mesures.nLentes = 0; mesures.nImages = 0; mesures.depuis = performance.now(); chronoTotal.clear(); mesures.navigateur = [];
+}
+function bilanImage(duree) {
+  mesures.nImages++;
+  for (const [k, v] of chrono) chronoTotal.set(k, (chronoTotal.get(k) || 0) + v);
+  if (duree > 50) {
+    mesures.nLentes++;
+    let js = 0;
+    for (const [k, v] of chrono) if (!DANS.has(k)) js += v;
+    const parts = [...chrono].filter(([, v]) => v >= 2).sort((a, b) => b[1] - a[1]);
+    mesures.lentes.push({ duree, parts, reste: Math.max(0, duree - js), appel: !!appel });
+    if (mesures.lentes.length > 8) mesures.lentes.shift();
+  }
+  chrono.clear();
+}
+// le navigateur lui-même (mise en page, styles) : l'API des images longues, si la WebView l'a
+mesures.navigateur = [];
+try {
+  if (PerformanceObserver.supportedEntryTypes?.includes('long-animation-frame'))
+    new PerformanceObserver(l => {
+      for (const e of l.getEntries()) {
+        const fin = e.startTime + e.duration;
+        mesures.navigateur.push({ duree: e.duration, scripts: e.renderStart ? e.renderStart - e.startTime : e.duration,
+          rendu: e.renderStart ? (e.styleAndLayoutStart || fin) - e.renderStart : 0, miseEnPage: e.styleAndLayoutStart ? fin - e.styleAndLayoutStart : 0 });
+        if (mesures.navigateur.length > 40) mesures.navigateur.shift();
+      }
+    }).observe({ type: 'long-animation-frame', buffered: false });
+} catch (_) { /* pas d'API : on garde nos chronos */ }
 const elMesures = document.getElementById('mesures');
 elMesures.classList.add('replie');
 // Les mesures sont cachées : un appui long sur Flora les montre ou les cache.
@@ -348,6 +388,11 @@ function couperEnLignes(texte, large, police) {
   return lignes;
 }
 function miseEnPage(s, tours) {
+  const cle0 = s.uuid + (tours ? '|c' : '|r');
+  if (misesEnPage.has(cle0)) return misesEnPage.get(cle0);
+  return compter('mise en page', () => miseEnPage1(s, tours));
+}
+function miseEnPage1(s, tours) {
   const cle = s.uuid + (tours ? '|c' : '|r');
   if (misesEnPage.has(cle)) return misesEnPage.get(cle);
   const { f } = paletteConv(s);
@@ -390,7 +435,8 @@ function miseEnPage(s, tours) {
 }
 // `tours` : le corps ([[rôle, Markdown], …]) s'il est déjà lu ; sinon ce que la
 // fenêtre montre sans le corps (la question, le début de la réponse)
-function dessinerMiniature(ctx, w, h, s, { tours = null, coins = false } = {}) {
+function dessinerMiniature(ctx, w, h, s, opts = {}) { compter('miniature', () => dessinerMiniature1(ctx, w, h, s, opts)); }
+function dessinerMiniature1(ctx, w, h, s, { tours = null, coins = false } = {}) {
   const { f, p } = paletteConv(s);
   const k = w / L_FEN, tete = 50, texte = w >= 100;
   ctx.clearRect(0, 0, w, h);
@@ -2469,18 +2515,22 @@ const indiceConv = uuid => {
 
 function ouvrirFenetre(i) {
   const s = S[i];
-  const f = creerFenetre({ adresse: s.adresse, titre: s.titre, source: s.source, toucher: toucherFenetre,
-    sousTitre: `${dateCourte.format(s.t)} · ${conversations.nomSource(s.source)}${s.n > 2 ? ` · ${Math.round(s.n / 2)} échanges` : ''}` });
+  const f = compter('fenêtre créée', () => creerFenetre({ adresse: s.adresse, titre: s.titre, source: s.source, toucher: toucherFenetre,
+    sousTitre: `${dateCourte.format(s.t)} · ${conversations.nomSource(s.source)}${s.n > 2 ? ` · ${Math.round(s.n / 2)} échanges` : ''}` }));
   f.i = i;
   // le corps n'est lu que maintenant, quand la fenêtre s'approche
   corps.lire(s.uuid).catch(() => null).then(tours => {
     if (fenetres.get(i) !== f) return;
-    if (tours) f.remplir(tours);
-    else f.remplir(toursDeRepli(s),
-      'Le corps entier de cette conversation n\'est pas encore rangé dans le téléphone (Flora › Ouvrir › Perplexity, le fichier …-corps.jsonl.gz).');
-    if (appel && appel.i === i) { f.marquerAppel(appel.tour); f.viser(appel.tour, { elan: false }); }
-    const rel = appel && appel.reliefs && appel.reliefs.get(s.uuid);
-    if (rel) f.marquerRelief(rel.tour, rel.r);
+    compter('texte mis en forme', () => {
+      if (tours) f.remplir(tours);
+      else f.remplir(toursDeRepli(s),
+        'Le corps entier de cette conversation n\'est pas encore rangé dans le téléphone (Flora › Ouvrir › Perplexity, le fichier …-corps.jsonl.gz).');
+    });
+    compter('surlignage', () => {
+      if (appel && appel.i === i) { f.marquerAppel(appel.tour); f.viser(appel.tour, { elan: false }); }
+      const rel = appel && appel.reliefs && appel.reliefs.get(s.uuid);
+      if (rel) f.marquerRelief(rel.tour, rel.r);
+    });
   });
   return f;
 }
@@ -2636,6 +2686,7 @@ function fermerFiche() {
 // choix : { texte } quand l'appel vient d'un lasso sur quelques mots du tour k
 // (l'appel ne cherche alors que ce qui répond à ces mots-là)
 async function lancerAppel(i0, k, choix = null) {
+  remettreMesures(); mesures.parAppel = true;   // les mesures disent ce que coûte cet appel
   const s0 = S[i0], f0 = fenetres.get(i0);
   const texte = choix ? choix.texte : f0 && f0.tours() && f0.tours()[k] ? f0.tours()[k][1] : `${s0.titre} ${s0.question || ''} ${s0.verso || ''}`;
   appel = { i: i0, uuid: s0.uuid, tour: k, reponses: new Map(), reliefs: new Map() };
@@ -2912,6 +2963,7 @@ function boucle(maintenant) {
   precedent = maintenant;
   imageNo++;
   // mesure des images
+  bilanImage(duree);
   mesures.images.push(duree);
   if (mesures.images.length > 120) mesures.images.shift();
   if (mesures.parcours && !mesures.parcours.fini) {
@@ -2923,7 +2975,7 @@ function boucle(maintenant) {
   }
   // mouvement
   avancerVol(maintenant);
-  if (ballet.actif()) { ballet.pas(dt, maintenant / 1000, poserMobile); derniereVue = ''; }
+  if (ballet.actif()) { compter('ballet', () => ballet.pas(dt, maintenant / 1000, poserMobile)); derniereVue = ''; }
   if (!vol && doigts.size === 0 && (vitesse.x || vitesse.y)) {
     vue.x += vitesse.x * dt; vue.y += vitesse.y * dt;
     const f = Math.exp(-dt * 4.5);
@@ -2945,12 +2997,12 @@ function boucle(maintenant) {
 
   const secondes = maintenant / 1000;
   if (N && deDos() !== coteDos) changerCote();
-  balayer(secondes);
+  compter('balayer', () => balayer(secondes));
   if (N) {
-    servirVignettes(secondes);
-    servirNettes(secondes, dt);
-    servirPage(secondes);
-    servirFenetres(secondes, dt);
+    compter('vignettes', () => servirVignettes(secondes));
+    compter('nettes', () => servirNettes(secondes, dt));
+    compter('page', () => servirPage(secondes));
+    compter('fenêtres', () => servirFenetres(secondes, dt));
     if (mesures.parcours && !mesures.parcours.fini) {
       const st = mesures.parcours.stats;
       st.manquantesMax = Math.max(st.manquantesMax, mesures.manquantes);
@@ -2961,7 +3013,7 @@ function boucle(maintenant) {
   estomperEchelle(secondes);
   suivreSaisie();
   suivreAnneaux();
-  renderer.render(scene, camera);
+  compter('rendu 3D', () => renderer.render(scene, camera));
 
   if (premiere && N) { premiere = false; mesures.chargement.premiereImage = performance.now() - t0Jeu; }
   if (maintenant - dernierAffichage > 500) {
@@ -2983,7 +3035,7 @@ function afficherMesures() {
   const octetsNettes = nettes.reduce((a, n) => a + (n.i >= 0 ? n.canvas.width * n.canvas.height * 4 : 0), 0);
   const gpu = (2 * TAILLE_PLANCHE * TAILLE_PLANCHE * 4 + N * 10 * 4 + octetsNettes) / 1e6;
   const info = renderer.info.render;
-  let txt = `${VERSION_VUE}   ${f0(1000 / moy)} i/s  (pire ${f0(pire)} ms)   ${f0(N)} spicae\n`;
+  let txt = `${VERSION_VUE}   ${f0(1000 / moy)} i/s  (pire ${f0(pire)} ms)   ${f0(N)} spicae   à-coups ${f0(mesures.nLentes)}\n`;
   txt += `<span class="detail">`;
   txt += `à l'écran ${f0(mesures.enEcran)} · vignettes ${f0(mesures.vignettes)} · nettes ${mesures.nettes} · page ${mesures.page}\n`;
   txt += `manquantes ${f0(mesures.manquantes)} · fines ${f0(mesures.fines)}/${f0(mesures.finesVoulues)} · peintes ${f0(mesures.tuilesParSec)}/s\n` +
@@ -3010,6 +3062,21 @@ function afficherMesures() {
     const st = mesures.parcours.stats;
     const d = (mesures.parcours.fini ? st.duree : performance.now() - st.debut) / 1000;
     txt += `parcours ${mesures.parcours.interrompu ? 'interrompu' : mesures.parcours.fini ? 'fini' : 'en cours'} : ${f0(st.images / d)} i/s en moyenne, ${st.aCoups25} images > 25 ms, ${st.aCoups50} > 50 ms, pire ${f0(st.pire)} ms, manquantes au plus ${f0(st.manquantesMax)} (fines ${f0(st.manquantesFinesMax)})\n`;
+  }
+  // les à-coups : depuis le dernier appel (ou le chargement)
+  {
+    const ms = v => `${f0(v)} ms`;
+    const depuis = (performance.now() - mesures.depuis) / 1000;
+    txt += `à-coups depuis ${mesures.parAppel ? "le dernier appel" : "le chargement"} (${f0(depuis)} s) : ${f0(mesures.nLentes)} images > 50 ms sur ${f0(mesures.nImages)}\n`;
+    const lourds = [...chronoTotal].sort((a, b) => b[1] - a[1]).slice(0, 6);
+    if (lourds.length) txt += `le plus lourd en tout : ${lourds.map(([k, v]) => `${k}${DANS.has(k) ? ' (dans)' : ''} ${ms(v)}`).join(' · ')}\n`;
+    for (const l of mesures.lentes.slice(-4).reverse())
+      txt += `  ${ms(l.duree)} = ${l.parts.slice(0, 4).map(([k, v]) => `${k} ${f0(v)}`).join(' · ')}${l.parts.length ? ' · ' : ''}reste ${f0(l.reste)}\n`;
+    const nav = mesures.navigateur;
+    if (nav.length) {
+      const pireMEP = Math.max(...nav.map(e => e.miseEnPage)), moyMEP = nav.reduce((a, e) => a + e.miseEnPage, 0) / nav.length;
+      txt += `navigateur : ${nav.length} images longues · mise en page moyenne ${ms(moyMEP)}, pire ${ms(pireMEP)} · scripts pire ${ms(Math.max(...nav.map(e => e.scripts)))}\n`;
+    }
   }
   const t = flora.touches();
   const tt = Object.entries(t).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(' · ');
