@@ -219,7 +219,7 @@ export function creerFenetre({ titre = '', sousTitre = '', adresse = '', source 
   let s = 0, v = 0, cible = null, main = null, vise = -1, echelle = 1, depuis = 0, visible = false, lecture = false;
   // le plus bas où l'on peut descendre ; la hauteur du texte est suivie sans forcer de mise
   // en page à chaque image (ResizeObserver, après la mise en page du navigateur)
-  let hRou = 0;
+  let hRou = 0, posee = '', tourne = '';
   if (typeof ResizeObserver === 'function') new ResizeObserver(e => { hRou = e[0].borderBoxSize?.[0]?.blockSize ?? rou.offsetHeight; }).observe(rou);
   const bas = () => Math.min(0, (HAUTEUR - TETE) - (hRou || rou.offsetHeight));
 
@@ -329,7 +329,8 @@ export function creerFenetre({ titre = '', sousTitre = '', adresse = '', source 
       s += v * dt;
       if (Math.abs(v) < 2 && s <= 0 && s >= b) v = 0;
     }
-    rou.style.transform = `translateY(${s.toFixed(1)}px)`;
+    const tr = `translateY(${s.toFixed(1)}px)`;
+    if (tr !== tourne) { tourne = tr; rou.style.transform = tr; }
   }
 
   // Les gestes, en pixels de l'écran (la fenêtre est à l'échelle `echelle`).
@@ -341,7 +342,8 @@ export function creerFenetre({ titre = '', sousTitre = '', adresse = '', source 
     s += hors ? d * 0.35 : d;   // au-delà du bord, on tire un élastique
     v = v * 0.5 + d / Math.max(0.008, (t - main.t) / 1000) * 0.5;
     main.y = y; main.t = t;
-    rou.style.transform = `translateY(${s.toFixed(1)}px)`;
+    const tr = `translateY(${s.toFixed(1)}px)`;
+    if (tr !== tourne) { tourne = tr; rou.style.transform = tr; }
   }
   function finGlisse() { if (main && performance.now() - main.t > 90) v = 0; main = null; }
 
@@ -437,7 +439,8 @@ export function creerFenetre({ titre = '', sousTitre = '', adresse = '', source 
     // poser sur le rectangle de la carte à l'écran ; montrer après un court instant
     placer(r, maintenant) {
       echelle = r.h / HAUTEUR;
-      el.style.transform = `translate(${r.x.toFixed(1)}px, ${r.y.toFixed(1)}px) scale(${echelle.toFixed(4)})`;
+      const tr = `translate(${r.x.toFixed(1)}px, ${r.y.toFixed(1)}px) scale(${echelle.toFixed(4)})`;
+      if (tr !== posee) { posee = tr; el.style.transform = tr; }   // immobile : rien à réécrire
       if (!depuis) depuis = maintenant;
       if (!visible && maintenant - depuis > 0.12) { el.classList.add('visible'); visible = true; }
     },

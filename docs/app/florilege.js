@@ -37,7 +37,7 @@ import { creerParente } from './parente.js?v=20261204-1';
 import { chercheur, vecteurDuTexte } from './resonance.js?v=20261206-1200';
 import { creerLasso } from './lasso-carte.js?v=20261207-0100';
 import { creerBallet, placesOrganiques } from './ballet.js?v=20261207-0100';
-import { creerFenetre, fournisseur, SANS, LARGEUR as L_FEN, HAUTEUR as H_FEN } from './roulette.js?v=20261207-0600';
+import { creerFenetre, fournisseur, SANS, LARGEUR as L_FEN, HAUTEUR as H_FEN } from './roulette.js?v=20261207-0700';
 reglerImages(images.adresseLisible);   // dans l'application, les images des fleurs sont gardées
 import { plier as plierPoint, deplier, ajouter, ecart, angleDeLEcart, part, ouverture, ANGLE_MAX } from './plis.js?v=6';
 
@@ -149,7 +149,7 @@ function montrerMesures(oui = !mesuresVisibles) {
 }
 const t0 = performance.now();
 
-function etat(txt) { elMesures.textContent = txt; }
+function etat(txt) { elMesures.textContent = txt; elMesures._ligne = null; }
 
 // ─── Scène ───────────────────────────────────────────────────────────────
 const conteneur = document.getElementById('scene');
@@ -1639,7 +1639,15 @@ function dessinerReperes(yBas, yHaut, pxu) {
   const occupe = (a, b) => apresT(a - 0.5) > apresT(b - 0.5);
   while (d.getTime() <= tBas && compte < 400) {
     const y = yDe(d.getTime()), apres = suivant(d, p);
-    if (!occupe(d.getTime(), apres.getTime())) { d = apres; compte++; continue; }
+    if (!occupe(d.getTime(), apres.getTime())) {
+      // période vide : sauter d'un coup jusqu'à la période de la spica suivante (au loin,
+      // pendant le regard, des centaines de périodes vides étaient parcourues une à une)
+      const reste = apresT(d.getTime() - 0.5);
+      if (!reste) break;
+      const tSuiv = tsTries[tsTries.length - reste];
+      const saut = arrondir(tSuiv - p.ms * 1.1, p);
+      d = saut.getTime() > apres.getTime() ? saut : apres; compte++; continue;
+    }
     seg(y, [0.32, 0.34, 0.42]);
     const [xx, yy, zz] = pt(X_GAUCHE, y), e = versEcran(xx, yy, zz);
     if (e.y - dernierY > 28) { if (etiquette(y, libelle(d, p), '') !== false) dernierY = e.y; }
@@ -1680,8 +1688,10 @@ function dessinerReperes(yBas, yHaut, pxu) {
     }
   }
   geoLignes.setDrawRange(0, n * 2);
-  geoLignes.attributes.position.needsUpdate = true;
-  geoLignes.attributes.color.needsUpdate = true;
+  // n'envoyer à la carte graphique que les segments tracés, pas les 16 000 réservés
+  for (const a of [geoLignes.attributes.position, geoLignes.attributes.color]) {
+    a.clearUpdateRanges(); a.addUpdateRange(0, Math.max(6, n * 6)); a.needsUpdate = true;
+  }
   for (let k = nEt; k < etiquettes.length && etiquettes[k].vu; k++) { etiquettes[k].vu = false; etiquettes[k].el.style.display = 'none'; }
 }
 // Les étiquettes des repères sont réutilisées d'une image à l'autre (mesure de Perig,
@@ -1970,22 +1980,28 @@ function rectEcran(i) {   // rectangle d'une spica à l'écran, en pixels CSS
 // Pendant le regard, vues de loin, l'appelante et les sœurs ne sont que des points :
 // un anneau doré sur chacune, pour les suivre des yeux (l'appelante, plein ; les sœurs, fin).
 const anneaux = [];
+// on n'écrit dans le style que ce qui change (mesure de Perig, 7 déc. : écrire chaque
+// image coûtait ~0,25 ms, même quand rien ne bougeait)
+function styler(d, cle, val) { if (d['_' + cle] !== val) { d['_' + cle] = val; d.style[cle] = val; } }
 function suivreAnneaux() {
   const liste = regard.actif && appel ? [appel.i, ...[...ballet.indices()].filter(i => i !== appel.i)] : [];
+  if (!liste.length && !anneaux.vus) return;
   while (anneaux.length < liste.length) {
     const d = document.createElement('div');
-    d.style.cssText = 'position:fixed;pointer-events:none;border-radius:50%;z-index:4;display:none;box-shadow:0 0 14px rgba(255,200,100,0.55)';
+    d.style.cssText = 'position:fixed;left:0;top:0;pointer-events:none;border-radius:50%;z-index:4;display:none;box-shadow:0 0 14px rgba(255,200,100,0.55)';
+    d._display = 'none';
     document.body.appendChild(d); anneaux.push(d);
   }
+  anneaux.vus = 0;
   anneaux.forEach((d, k) => {
     const r = k < liste.length ? rectEcran(liste[k]) : null;
-    if (!r) { d.style.display = 'none'; return; }
-    const diam = Math.max(22, Math.hypot(r.w, r.h) * 1.15);
-    if (r.h > 90) { d.style.display = "none"; return; }   // assez grande pour se voir seule
-    d.style.display = 'block';
-    d.style.border = (k ? '1.5px' : '2.5px') + ' solid rgba(255,214,120,' + (k ? 0.8 : 0.95) + ')';
-    d.style.width = d.style.height = diam + 'px';
-    d.style.left = (r.x + r.w / 2 - diam / 2) + 'px'; d.style.top = (r.y + r.h / 2 - diam / 2) + 'px';
+    if (!r || r.h > 90) { styler(d, 'display', 'none'); return; }   // assez grande pour se voir seule
+    anneaux.vus++;
+    const diam = Math.round(Math.max(22, Math.hypot(r.w, r.h) * 1.15));
+    styler(d, 'display', 'block');
+    styler(d, 'border', (k ? '1.5px' : '2.5px') + ' solid rgba(255,214,120,' + (k ? 0.8 : 0.95) + ')');
+    styler(d, 'width', diam + 'px'); styler(d, 'height', diam + 'px');
+    styler(d, 'transform', `translate(${(r.x + r.w / 2 - diam / 2).toFixed(1)}px,${(r.y + r.h / 2 - diam / 2).toFixed(1)}px)`);
   });
 }
 function suivreSaisie() {
@@ -3000,7 +3016,7 @@ function estomperEchelle(sec) {
   echelleVis = cible ? Math.min(1, echelleVis + pas) : Math.max(0, echelleVis - pas);
   lignes.material.opacity = 0.35 * echelleVis;
   lignes.visible = echelleVis > 0;
-  elReperes.style.opacity = echelleVis.toFixed(3);
+  styler(elReperes, 'opacity', echelleVis.toFixed(3));
 }
 
 function boucle(maintenant) {
@@ -3081,6 +3097,16 @@ function afficherMesures() {
   const gpu = (2 * TAILLE_PLANCHE * TAILLE_PLANCHE * 4 + N * 10 * 4 + octetsNettes) / 1e6;
   const info = renderer.info.render;
   let txt = `${VERSION_VUE}   ${f0(1000 / moy)} i/s  (pire ${f0(pire)} ms)   ${f0(N)} spicae   à-coups ${f0(mesures.nLentes)}\n`;
+  // détail fermé (ou mesures cachées) : la première ligne seulement ; tout recalculer et
+  // réécrire toutes les demi-secondes coûtait un à-coup (essai, 7 déc.)
+  if (elMesures.classList.contains('replie') || (!mesuresVisibles && N > 0)) {
+    const l = txt.trimEnd();
+    if (elMesures._ligne !== l) { elMesures._ligne = l; elMesures.textContent = l; }
+    appliquerMesures();
+    window.__mesures = { ...mesures, moy, pire, images: undefined, vue: { ...vue }, ex };
+    return;
+  }
+  elMesures._ligne = null;
   txt += `<span class="detail">`;
   txt += `à l'écran ${f0(mesures.enEcran)} · vignettes ${f0(mesures.vignettes)} · nettes ${mesures.nettes} · page ${mesures.page}\n`;
   txt += `manquantes ${f0(mesures.manquantes)} · fines ${f0(mesures.fines)}/${f0(mesures.finesVoulues)} · peintes ${f0(mesures.tuilesParSec)}/s\n` +
@@ -3394,6 +3420,7 @@ boutons.detail.addEventListener('click', () => {
   if (!mesuresVisibles) { montrerMesures(true); elMesures.classList.add('replie'); }
   elMesures.classList.toggle('replie');
   boutons.detail.classList.toggle('actif', !elMesures.classList.contains('replie'));
+  if (N) afficherMesures();
 });
 
 // ─── Écrire, partager : un texte posé au présent ─────────────────────────
