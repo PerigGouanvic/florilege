@@ -15,6 +15,7 @@ Usage : python3 outils/tests/test_fenetres_navigateur.py [chemin de Chrome]
 
 import asyncio
 import gzip
+import math
 import json
 import os
 import sys
@@ -189,10 +190,14 @@ async def essai(port, captures):
         await pg.screenshot(path=f"{captures}/fenetres-2-elles-viennent.png")
         await pg.wait_for_timeout(6500)   # la caméra tourne la tête vers chaque côté d'où elles viennent
         await pg.screenshot(path=f"{captures}/fenetres-3-appel.png")
-        # aucune taille ne change : seule la profondeur dit la ressemblance (derrière l'appelante)
+        # la ressemblance se dit par la profondeur : derrière l'appelante, à la taille de tout ce
+        # qui est à ce Z (l'espace se distord en Z : × e^(0,45 · ΔZ / 1,2))
+        e0 = await pg.evaluate("i => __essai.echelle(i)", i)
         for u in ("pieds", "posture"):
-            assert await pg.evaluate("i => __essai.echelle(i)", convs[u]["i"]) == await pg.evaluate("i => __essai.echelle(i)", i), u
-            assert (await pg.evaluate("i => __essai.spica(i)", convs[u]["i"]))["z"] < 0, u
+            z = (await pg.evaluate("i => __essai.spica(i)", convs[u]["i"]))["z"]
+            assert z < 0, u
+            e = await pg.evaluate("i => __essai.echelle(i)", convs[u]["i"])
+            assert abs(e / e0 - math.exp(0.45 * z / 1.2)) < 0.02, (u, e, e0, z)
         # l'ordre d'origine est gardé : la plus ancienne (plus haut dans le temps) reste au-dessus
         assert (await pg.evaluate("i => __essai.spica(i)", convs["pieds"]["i"]))["y"] > (await pg.evaluate("i => __essai.spica(i)", convs["posture"]["i"]))["y"]
         assert (await pg.evaluate("__essai.regard()"))["cles"] is None   # le regard est revenu droit devant

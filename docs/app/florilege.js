@@ -36,7 +36,7 @@ import * as corps from './corps.js?v=20261205-2000';
 import { creerParente } from './parente.js?v=20261204-1';
 import { chercheur, vecteurDuTexte } from './resonance.js?v=20261206-1200';
 import { creerLasso } from './lasso-carte.js?v=20261206-1200';
-import { creerBallet, placesOrganiques } from './ballet.js?v=20261206-1600';
+import { creerBallet, placesOrganiques } from './ballet.js?v=20261206-1700';
 import { creerFenetre, LARGEUR as L_FEN, HAUTEUR as H_FEN } from './roulette.js?v=20261206-1200';
 reglerImages(images.adresseLisible);   // dans l'application, les images des fleurs sont gardées
 import { plier as plierPoint, deplier, ajouter, ecart, angleDeLEcart, part, ouverture, ANGLE_MAX } from './plis.js?v=6';
@@ -2346,8 +2346,16 @@ function accourir(i0, presents) {
   const dCam = hauteur / PART_APPEL / (2 * TAN);
   const chez = i => ballet.bouge(i) ? null : { x: S[i].x, y: S[i].y, z: S[i].z, echelle: S[i].echelle };
   const origines = presents.map(p => { const c = chez(p.i) || { x: S[p.i].x, y: S[p.i].y, z: S[p.i].z, echelle: S[p.i].echelle }; return { ...p, c, dx: (c.x - s0.x) * ex, dy: c.y - s0.y }; });
+  // l'espace se distord en Z (ETAT, concept 10) : une sœur qui recule prend la taille
+  // de tout ce qui est à ce Z (× e^(−K_PROF · d / AVANCE)) en plus de la perspective
+  const distorsion = d => Math.exp(-K_PROF * d / AVANCE);
+  const recul = a => {   // d tel que distorsion(d) · dCam / (dCam + d) = a
+    let lo = 0, hi = dCam * (1 / a);
+    for (let k = 0; k < 50; k++) { const m = (lo + hi) / 2; if (distorsion(m) * dCam / (dCam + m) > a) lo = m; else hi = m; }
+    return (lo + hi) / 2;
+  };
   const places = placesOrganiques(origines.map(o => ({ dx: o.dx, dy: o.dy, score: o.score })),
-    { hauteur, dCam, aspect: camera.aspect, part: PART_APPEL, rapport: L / H });
+    { hauteur, dCam, aspect: camera.aspect, part: PART_APPEL, rapport: L / H, recul });
   // les côtés : directions d'origine voisines (moins de 50°) regroupées
   const angle = o => Math.atan2(o.dy, o.dx);
   const ordre = origines.map((o, r) => r).sort((a, b) => angle(origines[a]) - angle(origines[b]));
@@ -2387,7 +2395,7 @@ function accourir(i0, presents) {
       dureeMax = Math.max(dureeMax, duree + k * 0.22);
       venues.push({
         i: o.i, chez: o.c,
-        vers: { x: s0.x + pl.dx / ex, y: s0.y + pl.dy, z: s0.z + pl.dz - 0.01 * venues.length, echelle: o.c.echelle },
+        vers: { x: s0.x + pl.dx / ex, y: s0.y + pl.dy, z: s0.z + pl.dz - 0.01 * venues.length, echelle: s0.echelle * distorsion(-pl.dz) },
         delai: T + REGARD_TOUR * 0.5 - maintenant + k * 0.22, duree,
         courbe: (venues.length % 2 ? 1 : -1) * (0.25 + 0.05 * k), rvis: rvis * 1.05,
       });

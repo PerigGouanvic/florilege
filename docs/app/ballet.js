@@ -47,7 +47,9 @@ export function disposer(n, { hauteur, aspect, part, rapport }) {
 // l'écran ; part : part de l'écran qu'occupe l'appelante ; rapport : largeur /
 // hauteur d'une carte. Rend [{ dx, dy, dz, a }] (a : taille apparente relative).
 export const APPARENT_MAX = 0.78, APPARENT_MIN = 0.3;
-export function placesOrganiques(venues, { hauteur, dCam, aspect, part, rapport }) {
+// recul(a) : de combien reculer (monde) pour paraître a fois l'appelante ; par
+// défaut la perspective seule ; Florilège y ajoute la distorsion de l'espace en Z.
+export function placesOrganiques(venues, { hauteur, dCam, aspect, part, rapport, recul = a => dCam * (1 / a - 1) }) {
   const n = venues.length;
   if (!n) return [];
   // en unités de la hauteur de l'appelante, dans son plan (ce que voit l'écran)
@@ -84,7 +86,7 @@ export function placesOrganiques(venues, { hauteur, dCam, aspect, part, rapport 
   }
   // du plan de l'appelante à la profondeur : plus loin, l'écart grandit d'autant
   return p.map(q => {
-    const dz = dCam * (1 / q.a - 1);
+    const dz = recul(q.a);
     const k = (dCam + dz) / dCam;
     return { dx: q.x * hauteur * k, dy: q.y * hauteur * k, dz: -dz, a: q.a };
   });
@@ -108,7 +110,7 @@ function surTrajet(a, maintenant) {
     r = rv * (1 - e);
   }
   const ang = a.ang0 + a.courbe * Math.sin(Math.PI * e);
-  return { x: a.c.x + Math.cos(ang) * r, y: a.c.y + Math.sin(ang) * r, z: a.o.z + (a.c.z - a.o.z) * e, u };
+  return { x: a.c.x + Math.cos(ang) * r, y: a.c.y + Math.sin(ang) * r, z: a.o.z + (a.c.z - a.o.z) * e, ech: a.e0 + (a.c.echelle - a.e0) * e, u };
 }
 
 export function creerBallet() {
@@ -143,7 +145,7 @@ export function creerBallet() {
         a.trajet = true; a.duree = v.duree; a.rvis = v.rvis;
         a.L0 = Math.hypot(a.o.x - a.c.x, a.o.y - a.c.y);
         a.ang0 = Math.atan2(a.o.y - a.c.y, a.o.x - a.c.x);
-        a.e = a.c.echelle;
+        a.e0 = a.e;   // sa taille en partant ; elle prend celle du Z où elle arrive, avec lui
       }
     },
     // chacune reprend sa place
@@ -155,8 +157,8 @@ export function creerBallet() {
       for (const [i, a] of m) {
         if (a.trajet) {
           const q = surTrajet(a, maintenant);
-          if (q.u >= 1) { a.trajet = false; a.p = { ...a.c }; a.v = { x: 0, y: 0, z: 0 }; }
-          else { a.p = { x: q.x, y: q.y, z: q.z }; poser(i, q.x, q.y, q.z, a.e); continue; }
+          if (q.u >= 1) { a.trajet = false; a.p = { ...a.c }; a.v = { x: 0, y: 0, z: 0 }; a.e = a.c.echelle; }
+          else { a.p = { x: q.x, y: q.y, z: q.z }; a.e = q.ech; poser(i, q.x, q.y, q.z, q.ech); continue; }
         }
         if (maintenant >= a.debut) {
           for (const k of ['x', 'y', 'z']) { a.v[k] += (-K * (a.p[k] - a.c[k]) - C * a.v[k]) * dt; a.p[k] += a.v[k] * dt; }
