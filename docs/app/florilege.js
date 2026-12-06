@@ -1631,7 +1631,11 @@ function dessinerReperes(yBas, yHaut, pxu) {
   // (en temps plissé ou au rythme, une heure n'a pas partout la même hauteur)
   const demiPas = 60 / pxu;
   const msParPx = Math.max(1, (tDe(vue.y - demiPas) - tDe(vue.y + demiPas)) / 120);
-  const p = PAS_TEMPS.find(q => q.ms / msParPx >= 46) || PAS_TEMPS[PAS_TEMPS.length - 1];
+  // et pas plus de LIGNES_MAX périodes sur toute la tranche examinée : pendant le voyage de
+  // la caméra, elle couvre des années vues en perspective, et l'heure du milieu de l'écran
+  // traçait des centaines de lignes (Perig, 7 déc. : « beaucoup de lignes superflues »)
+  const LIGNES_MAX = 40;
+  const p = PAS_TEMPS.find(q => q.ms / msParPx >= 46 && (tBas - tHaut) / q.ms <= LIGNES_MAX) || PAS_TEMPS[PAS_TEMPS.length - 1];
   let d = arrondir(tHaut, p), dernierY = -1e9, compte = 0;
   // une ligne et sa date seulement si quelque chose tombe dans la période qu'elle ouvre
   // (Perig, 7 déc. : tracées partout, même dans le vide, elles faisaient un effet massif) ;
@@ -1688,6 +1692,7 @@ function dessinerReperes(yBas, yHaut, pxu) {
     }
   }
   geoLignes.setDrawRange(0, n * 2);
+  mesures.segments = n; mesures.segmentsPire = Math.max(mesures.segmentsPire || 0, n);
   // n'envoyer à la carte graphique que les segments tracés, pas les 16 000 réservés
   for (const a of [geoLignes.attributes.position, geoLignes.attributes.color]) {
     a.clearUpdateRanges(); a.addUpdateRange(0, Math.max(6, n * 6)); a.needsUpdate = true;
