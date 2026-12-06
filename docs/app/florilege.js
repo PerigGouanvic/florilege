@@ -36,7 +36,7 @@ import * as corps from './corps.js?v=20261205-2000';
 import { creerParente } from './parente.js?v=20261204-1';
 import { chercheur, vecteurDuTexte } from './resonance.js?v=20261206-1200';
 import { creerLasso } from './lasso-carte.js?v=20261206-1200';
-import { creerBallet, disposer } from './ballet.js?v=20261204-1';
+import { creerBallet, placesOrganiques } from './ballet.js?v=20261206-1600';
 import { creerFenetre, LARGEUR as L_FEN, HAUTEUR as H_FEN } from './roulette.js?v=20261206-1200';
 reglerImages(images.adresseLisible);   // dans l'application, les images des fleurs sont gardées
 import { plier as plierPoint, deplier, ajouter, ecart, angleDeLEcart, part, ouverture, ANGLE_MAX } from './plis.js?v=6';
@@ -1436,6 +1436,25 @@ function dessinerReperes(yBas, yHaut, pxu) {
 }
 
 // ─── La caméra ───────────────────────────────────────────────────────────
+// Le regard (6 déc.) : un tour de tête de la caméra, sans la déplacer, pour voir
+// arriver les fenêtres sœurs du côté d'où elles viennent. Des clés [{ t, yaw, pitch }]
+// (secondes), suivies en douceur ; tout geste ramène le regard droit devant.
+const regard = { yaw: 0, pitch: 0, cles: null };
+function avancerRegard(t) {
+  const c = regard.cles;
+  if (!c) return;
+  if (t >= c[c.length - 1].t) { regard.yaw = c[c.length - 1].yaw; regard.pitch = c[c.length - 1].pitch; regard.cles = null; return; }
+  let k = 0;
+  while (k < c.length - 1 && t >= c[k + 1].t) k++;
+  if (t < c[0].t) return;
+  const a = c[k], b = c[k + 1], u = (t - a.t) / (b.t - a.t || 1), e = u * u * (3 - 2 * u);
+  regard.yaw = a.yaw + (b.yaw - a.yaw) * e;
+  regard.pitch = a.pitch + (b.pitch - a.pitch) * e;
+}
+function regarderDevant(t, duree = 0.45) {
+  if (!regard.yaw && !regard.pitch && !regard.cles) return;
+  regard.cles = [{ t, yaw: regard.yaw, pitch: regard.pitch }, { t: t + duree, yaw: 0, pitch: 0 }];
+}
 function placerCamera() {
   const a = vue.incl;
   camera.aspect = innerWidth / innerHeight;
@@ -1447,6 +1466,8 @@ function placerCamera() {
   camera.position.set(vue.x * ex + r * Math.sin(vue.tour), vue.y - vue.dist * Math.sin(a), vue.z + r * Math.cos(vue.tour));
   camera.up.set(0, 1, 0);
   camera.lookAt(vue.x * ex, vue.y, vue.z);
+  // le regard : la caméra reste où elle est et tourne la tête (vers ce qui arrive)
+  if (regard.yaw || regard.pitch) { camera.rotateY(regard.yaw); camera.rotateX(regard.pitch); }
   camera.near = Math.max(0.005, vue.dist * 0.01);
   // Inclinée, la caméra voit le passé filer jusqu'à l'horizon : le lointain
   // n'est plus coupé, il doit aller au moins jusqu'à la plus ancienne spica.
@@ -1588,6 +1609,7 @@ el.addEventListener('pointerdown', e => {
   el.setPointerCapture(e.pointerId);
   doigts.set(e.pointerId, { x: e.clientX, y: e.clientY });
   arreterParcours();
+  regarderDevant(performance.now() / 1000);
   if (vol && vol.fin) vol.fin();
   vol = null; vitesse.x = vitesse.y = 0;
   clearTimeout(appuiLong);
@@ -1901,7 +1923,7 @@ const visibles = { n: 0, i: new Int32Array(0), rects: [] };
 const mat4 = new THREE.Matrix4();
 let derniereVue = '';
 function balayer(maintenant) {
-  const cle = `${vue.x},${vue.y},${vue.z},${vue.dist},${vue.incl},${modeTemps},${innerWidth},${innerHeight},${N}`;
+  const cle = `${vue.x},${vue.y},${vue.z},${vue.dist},${vue.incl},${regard.yaw},${regard.pitch},${modeTemps},${innerWidth},${innerHeight},${N}`;
   if (cle === derniereVue && imageNo % 15) return;   // vue immobile : on garde le dernier balayage
   derniereVue = cle;
   // de quelle tranche de temps l'écran a-t-il besoin ?
@@ -1910,6 +1932,9 @@ function balayer(maintenant) {
   if (vue.incl < 0.01) {
     const demi = innerHeight / 2 / pxu * 1.15 + H;
     yBas = vue.y - demi; yHaut = vue.y + demi;
+    // la tête tournée vers le haut ou le bas : la tranche s'étend de ce côté
+    if (regard.pitch > 0.01) yHaut = Infinity;
+    if (regard.pitch < -0.01) yBas = -Infinity;
   } else {
     const h = pointDuPlan(innerWidth / 2, 0), b = pointDuPlan(innerWidth / 2, innerHeight);
     yHaut = h ? Math.max(h.y, vue.y) + 5 : Infinity;   // l'horizon est visible : tout le passé
@@ -2179,9 +2204,16 @@ function toucherFenetre(px, py) {
     return false;   // l'en-tête : on s'en approche, comme d'une carte
   }
   if (fiche) { fermerFiche(); return true; }
-  if (appel) { finirAppel(); return true; }
+  // les renvoyer chez elles demande un geste voulu (6 déc., Perig) : toucher deux fois le vide
+  if (appel) {
+    const t = performance.now();
+    if (t - videTouche < 380) { videTouche = -1e9; finirAppel(); }
+    else { videTouche = t; montrerMessage('Touche deux fois le vide pour les renvoyer chez elles.', 1800); }
+    return true;
+  }
   return false;
 }
+let videTouche = -1e9;
 
 // ─── Les références : des spicae dormantes ───────────────────────────────
 // Chaque renvoi [n] et chaque lien d'une conversation est une spica qui dort
@@ -2301,16 +2333,74 @@ async function lancerAppel(i0, k, choix = null) {
     const a = appel;
     (q ? Promise.resolve(q) : chercheur().vecteur(s0.uuid, k)).then(v => v && calculerReliefs(a, v, presents)).catch(() => null);
   }
-  const places = disposer(presents.length, { hauteur: H * s0.echelle, aspect: camera.aspect, part: PART_APPEL, rapport: L / H });
-  const chez = i => ballet.bouge(i) ? null : { x: S[i].x, y: S[i].y, z: S[i].z, echelle: S[i].echelle };
-  const venues = presents.map((p, r) => ({
-    i: p.i, chez: chez(p.i),
-    vers: { x: s0.x + places[r].dx / ex, y: s0.y + places[r].dy, z: s0.z + 0.01 * (presents.length - r), echelle: s0.echelle * places[r].echelle },
-  }));
-  // l'appelante était elle-même venue répondre : elle reste où elle est
-  if (ballet.bouge(i0)) venues.unshift({ i: i0, chez: null, vers: { x: s0.x, y: s0.y, z: s0.z, echelle: s0.echelle } });
-  ballet.appeler(venues, performance.now() / 1000);
+  accourir(i0, presents.map(p => ({ ...p, score: parSens ? (p.score - 0.6) / 0.4 : p.score })));   // par le sens : 0,6 à 1 de la meilleure
   montrerMessage(`${presents.length} conversation${presents.length > 1 ? 's répondent' : ' répond'} ${parSens ? '(par le sens)' : '(parenté par mots, en attendant les vecteurs)'}`, 2500);
+}
+// Les sœurs accourent (6 déc., avec Perig) : chacune garde le côté d'où elle vient,
+// sa ressemblance se dit par la profondeur (aucune taille ne change), et la caméra
+// tourne la tête vers chaque côté d'où elles arrivent, l'un après l'autre : celles
+// qui viennent du même côté arrivent ensemble, le côté le plus parent d'abord.
+const REGARD_TOUR = 0.6, DUREE_MIN = 2.2, DUREE_MAX = 3.6;
+function accourir(i0, presents) {
+  const s0 = S[i0], hauteur = H * s0.echelle;
+  const dCam = hauteur / PART_APPEL / (2 * TAN);
+  const chez = i => ballet.bouge(i) ? null : { x: S[i].x, y: S[i].y, z: S[i].z, echelle: S[i].echelle };
+  const origines = presents.map(p => { const c = chez(p.i) || { x: S[p.i].x, y: S[p.i].y, z: S[p.i].z, echelle: S[p.i].echelle }; return { ...p, c, dx: (c.x - s0.x) * ex, dy: c.y - s0.y }; });
+  const places = placesOrganiques(origines.map(o => ({ dx: o.dx, dy: o.dy, score: o.score })),
+    { hauteur, dCam, aspect: camera.aspect, part: PART_APPEL, rapport: L / H });
+  // les côtés : directions d'origine voisines (moins de 50°) regroupées
+  const angle = o => Math.atan2(o.dy, o.dx);
+  const ordre = origines.map((o, r) => r).sort((a, b) => angle(origines[a]) - angle(origines[b]));
+  const groupes = [];
+  for (const r of ordre) {
+    const g = groupes[groupes.length - 1], a = angle(origines[r]);
+    if (g && a - g.a0 < 0.87) g.m.push(r); else groupes.push({ a0: a, m: [r] });
+  }
+  if (groupes.length > 1) {   // le cercle se referme : le dernier côté peut rejoindre le premier
+    const f = groupes[groupes.length - 1], d = groupes[0];
+    if (angle(origines[d.m[d.m.length - 1]]) + 2 * Math.PI - f.a0 < 0.87) { d.m.push(...f.m); groupes.pop(); }
+  }
+  const meilleur = g => Math.max(...g.m.map(r => origines[r].score ?? 0));
+  groupes.sort((a, b) => meilleur(b) - meilleur(a));
+  // le regard : la moitié de ce que voit l'écran, un peu moins
+  const aV = Math.atan(TAN) * 0.85, aH = Math.atan(TAN * camera.aspect) * 0.85;
+  const maintenant = performance.now() / 1000;
+  let T = Math.max(maintenant, vol ? (vol.debut + vol.duree) / 1000 : maintenant);
+  const cles = [{ t: maintenant, yaw: regard.yaw, pitch: regard.pitch }, { t: T, yaw: regard.yaw, pitch: regard.pitch }];
+  const venues = [];
+  let fin = T;
+  for (const g of groupes) {
+    let ux = 0, uy = 0;
+    for (const r of g.m) { const D = Math.hypot(origines[r].dx, origines[r].dy) || 1; ux += origines[r].dx / D; uy += origines[r].dy / D; }
+    const D = Math.hypot(ux, uy) || 1; ux /= D; uy /= D;
+    const yaw = -ux * aH, pitch = uy * aV;
+    cles.push({ t: T + REGARD_TOUR, yaw, pitch });
+    // où une venue de ce côté entre dans le regard (distance dans le plan de l'appelante)
+    const bordX = dCam * Math.tan(2 * aH / 0.85 * 0.95), bordY = dCam * Math.tan(Math.min(1.3, 2 * aV / 0.85 * 0.95));
+    const rvis = Math.min(Math.abs(ux) > 1e-3 ? bordX / Math.abs(ux) : Infinity, Math.abs(uy) > 1e-3 ? bordY / Math.abs(uy) : Infinity);
+    const membres = g.m.slice().sort((a, b) => (origines[b].score ?? 0) - (origines[a].score ?? 0));
+    let dureeMax = 0;
+    membres.forEach((r, k) => {
+      const o = origines[r], pl = places[r];
+      const L0 = Math.hypot(o.dx, o.dy);
+      const duree = Math.min(DUREE_MAX, Math.max(DUREE_MIN, DUREE_MIN + 0.35 * Math.log10(1 + L0 / hauteur)));
+      dureeMax = Math.max(dureeMax, duree + k * 0.22);
+      venues.push({
+        i: o.i, chez: o.c,
+        vers: { x: s0.x + pl.dx / ex, y: s0.y + pl.dy, z: s0.z + pl.dz - 0.01 * venues.length, echelle: o.c.echelle },
+        delai: T + REGARD_TOUR * 0.5 - maintenant + k * 0.22, duree,
+        courbe: (venues.length % 2 ? 1 : -1) * (0.25 + 0.05 * k), rvis: rvis * 1.05,
+      });
+    });
+    fin = T + REGARD_TOUR * 0.5 + dureeMax;
+    T = T + REGARD_TOUR * 0.5 + dureeMax * 0.72;   // le regard passe au côté suivant quand celles-ci se posent
+    cles.push({ t: T, yaw, pitch });
+  }
+  cles.push({ t: Math.max(T + 0.2, fin - 0.3) + 0.9, yaw: 0, pitch: 0 });
+  regard.cles = cles;
+  // l'appelante était elle-même venue répondre : elle reste où elle est
+  if (ballet.bouge(i0)) venues.unshift({ i: i0, chez: null, vers: { x: s0.x, y: s0.y, z: s0.z, echelle: s0.echelle }, delai: 0, duree: 0.6, courbe: 0, rvis: 1 });
+  ballet.accourir(venues, maintenant);
 }
 // Un mot de Flora dans son fil (comme ceux de la pastille par-dessus l'écran)
 const direFlora = texte => emettreFlora('flora:message', { id: 'appel-' + Date.now() + Math.random().toString(36).slice(2, 5), de: 'flora', texte, quand: Date.now(), systeme: true });
@@ -2425,7 +2515,7 @@ let t0Jeu = t0, precedent = performance.now(), premiere = true, dernierAffichage
 let vueEchelle = '', bougeA = -1e9, echelleVis = 1, secEchelle = 0;
 function estomperEchelle(sec) {
   const dt = Math.min(0.1, Math.max(0, sec - secEchelle)); secEchelle = sec;
-  const cle = `${vue.x},${vue.y},${vue.z},${vue.dist},${vue.incl},${modeTemps}`;
+  const cle = `${vue.x},${vue.y},${vue.z},${vue.dist},${vue.incl},${regard.yaw},${regard.pitch},${modeTemps}`;
   if (cle !== vueEchelle || doigts.size || vol) { vueEchelle = cle; bougeA = sec; }
   const cible = sec - bougeA < 1.2 ? 1 : 0;
   const pas = dt / (cible ? 0.15 : 0.9);   // apparaît vite, s'efface doucement (secondes)
@@ -2470,6 +2560,7 @@ function boucle(maintenant) {
     if (x !== vue.x) { vue.x = x; vitesse.x = 0; }
   }
   if (N && Math.abs(vue.y - origine) > 2e4) remplirPositions();
+  if (regard.cles) { avancerRegard(maintenant / 1000); derniereVue = ''; }
   placerCamera();
 
   const secondes = maintenant / 1000;
@@ -3095,6 +3186,7 @@ window.__essai = {
   fiche: () => fiche && { i: fiche.f.i, ...fiche.ref, rect: fiche.el.getBoundingClientRect().toJSON() },
   appel: () => appel && { i: appel.i, tour: appel.tour, reponses: [...appel.reponses] },
   ballet: () => ({ actif: ballet.actif(), mobiles: [...ballet.indices()] }),
+  regard: () => ({ yaw: regard.yaw, pitch: regard.pitch, cles: regard.cles && regard.cles.length }),
   images: () => S.filter(s => s.imageRecue).map(s => ({ lien: s.lien, t: s.t, photo: !!s.photo, i: s.i })),
   imageFleurPeinte: texte => { const s = S.find(x => x.ecrit && x.texte === texte); return !!(s && images.imageFleur(images.premiereImage(s.texte))); },
   allerA: i => volerVers(cadrerSpica(i), 600), chercher: q => chercherMots(q).map(r => r.i), reglerProfondeur, profondeursAuHasard, garderProfondeurs, n: () => N,

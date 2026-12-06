@@ -187,8 +187,15 @@ async def essai(port, captures):
         await pg.evaluate("i => __essai.appeler(i, 3)", i)
         await pg.wait_for_timeout(1200)
         await pg.screenshot(path=f"{captures}/fenetres-2-elles-viennent.png")
-        await pg.wait_for_timeout(2800)
+        await pg.wait_for_timeout(6500)   # la caméra tourne la tête vers chaque côté d'où elles viennent
         await pg.screenshot(path=f"{captures}/fenetres-3-appel.png")
+        # aucune taille ne change : seule la profondeur dit la ressemblance (derrière l'appelante)
+        for u in ("pieds", "posture"):
+            assert await pg.evaluate("i => __essai.echelle(i)", convs[u]["i"]) == await pg.evaluate("i => __essai.echelle(i)", i), u
+            assert (await pg.evaluate("i => __essai.spica(i)", convs[u]["i"]))["z"] < 0, u
+        # l'ordre d'origine est gardé : la plus ancienne (plus haut dans le temps) reste au-dessus
+        assert (await pg.evaluate("i => __essai.spica(i)", convs["pieds"]["i"]))["y"] > (await pg.evaluate("i => __essai.spica(i)", convs["posture"]["i"]))["y"]
+        assert (await pg.evaluate("__essai.regard()"))["cles"] is None   # le regard est revenu droit devant
         a = await pg.evaluate("__essai.appel()")
         reponses = dict(a["reponses"])
         assert "pieds" in reponses and "posture" in reponses, reponses
@@ -207,7 +214,7 @@ async def essai(port, captures):
         assert await pg.evaluate("document.querySelectorAll('.fenetre .tour.appel').length") == 1
 
         # le retour : chacune reprend exactement sa place
-        await pg.evaluate("__essai.finirAppel()")
+        await pg.evaluate("__essai.finirAppel()")   # (sur le téléphone : toucher deux fois le vide)
         await pg.wait_for_timeout(1000)
         await pg.screenshot(path=f"{captures}/fenetres-4-retour.png")
         await pg.wait_for_timeout(4000)

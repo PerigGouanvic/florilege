@@ -35,6 +35,82 @@ export function disposer(n, { hauteur, aspect, part, rapport }) {
   return places.slice(0, n);
 }
 
+// Les places organiques (6 déc., Perig) : chaque venue garde le côté d'où elle
+// vient (direction de sa place d'origine vue de l'appelante, donc l'ordre en X et
+// en Y), et sa ressemblance se dit par la profondeur seule : la plus parente
+// presque au Z de l'appelante, les autres plus loin derrière. Aucune taille ne
+// change : seule la distance fait paraître plus petit (principe cardinal).
+//
+// venues : [{ dx, dy, score }] — dx, dy : écart d'origine à l'appelante (monde) ;
+// score : 0 à 1 (1 : la plus parente). hauteur : hauteur de l'appelante (monde) ;
+// dCam : distance de la caméra à l'appelante ; aspect : largeur / hauteur de
+// l'écran ; part : part de l'écran qu'occupe l'appelante ; rapport : largeur /
+// hauteur d'une carte. Rend [{ dx, dy, dz, a }] (a : taille apparente relative).
+export const APPARENT_MAX = 0.78, APPARENT_MIN = 0.3;
+export function placesOrganiques(venues, { hauteur, dCam, aspect, part, rapport }) {
+  const n = venues.length;
+  if (!n) return [];
+  // en unités de la hauteur de l'appelante, dans son plan (ce que voit l'écran)
+  const demiH = 0.5 / part, demiW = demiH * aspect;
+  const w0 = 0.5 * rapport, h0 = 0.5, g = 0.04;
+  const p = venues.map(v => {
+    const s = Math.max(0, Math.min(1, v.score ?? 0.5));
+    const a = APPARENT_MIN + (APPARENT_MAX - APPARENT_MIN) * s;
+    const D = Math.hypot(v.dx, v.dy) / hauteur;
+    let ux = v.dx / hauteur, uy = v.dy / hauteur;
+    if (D < 1e-6) { ux = 0; uy = 1; } else { ux /= D; uy /= D; }
+    const wa = w0 * a, ha = h0 * a;
+    // juste dégagée de l'appelante dans sa direction, un peu plus loin si elle vient de loin
+    const t = Math.min(Math.abs(ux) > 1e-6 ? (w0 + wa + g) / Math.abs(ux) : Infinity, Math.abs(uy) > 1e-6 ? (h0 + ha + g) / Math.abs(uy) : Infinity)
+      + 0.06 * Math.log10(1 + D);
+    return { x: ux * t, y: uy * t, wa, ha, a };
+  });
+  // elles s'écartent l'une de l'autre sans se recouvrir, et restent à l'écran
+  const borner = q => {
+    q.x = Math.max(-demiW + q.wa * 0.6, Math.min(demiW - q.wa * 0.6, q.x));
+    q.y = Math.max(-demiH + q.ha * 0.6, Math.min(demiH - q.ha * 0.6, q.y));
+  };
+  for (let it = 0; it < 40; it++) {
+    for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
+      const A = p[i], B = p[j];
+      const ox = A.wa + B.wa + g - Math.abs(A.x - B.x), oy = A.ha + B.ha + g - Math.abs(A.y - B.y);
+      if (ox <= 0 || oy <= 0) continue;
+      // le moins coûteux des deux axes ; la plus parente bouge moins
+      const fa = B.a / (A.a + B.a), fb = 1 - fa;
+      if (ox < oy) { const sx = A.x < B.x ? -1 : 1; A.x += sx * ox * fa; B.x -= sx * ox * fb; }
+      else { const sy = A.y < B.y ? -1 : 1; A.y += sy * oy * fa; B.y -= sy * oy * fb; }
+    }
+    p.forEach(borner);
+  }
+  // du plan de l'appelante à la profondeur : plus loin, l'écart grandit d'autant
+  return p.map(q => {
+    const dz = dCam * (1 / q.a - 1);
+    const k = (dCam + dz) / dCam;
+    return { dx: q.x * hauteur * k, dy: q.y * hauteur * k, dz: -dz, a: q.a };
+  });
+}
+
+// Un trajet qui vient de loin, en deux temps : hors de la vue, la distance fond
+// comme un logarithme (les années se franchissent en un instant) ; puis, à partir
+// de `rvis` (le bord de ce que montre le regard), elle entre, ralentit et se pose,
+// la route tournant doucement. Z glisse pendant ce second temps.
+const PART_LOIN = 0.28;   // part de la durée passée hors de la vue
+function surTrajet(a, maintenant) {
+  const u = Math.max(0, Math.min(1, (maintenant - a.debut) / a.duree));
+  const rv = Math.min(a.rvis, a.L0);
+  let r, e = 0;
+  if (u < PART_LOIN && a.L0 > rv) {
+    const w = u / PART_LOIN;
+    r = rv * Math.pow(a.L0 / rv, 1 - w * w);
+  } else {
+    const v = a.L0 > rv ? (u - PART_LOIN) / (1 - PART_LOIN) : u;
+    e = 1 - Math.pow(1 - v, 3);
+    r = rv * (1 - e);
+  }
+  const ang = a.ang0 + a.courbe * Math.sin(Math.PI * e);
+  return { x: a.c.x + Math.cos(ang) * r, y: a.c.y + Math.sin(ang) * r, z: a.o.z + (a.c.z - a.o.z) * e, u };
+}
+
 export function creerBallet() {
   const m = new Map();   // i → mobile
 
@@ -55,13 +131,33 @@ export function creerBallet() {
         a.chez = { ...(m.get(v.i)?.chez || v.chez) }; a.rentre = false;
       });
     },
+    // venues de loin : [{ i, chez, vers, delai, duree, courbe, rvis }] (secondes ; rvis :
+    // distance à l'arrivée où la venue entre dans le regard)
+    accourir(venues, maintenant) {
+      const gardes = new Set(venues.map(v => v.i));
+      for (const [i, a] of m) if (!gardes.has(i)) { partir(i, a.p, a.chez, Math.random() * 0.3, maintenant, (Math.random() < 0.5 ? -1 : 1) * 0.25); a.rentre = true; a.trajet = false; }
+      for (const v of venues) {
+        const avant = m.get(v.i);
+        const a = partir(v.i, avant?.p || v.chez, v.vers, v.delai, maintenant, v.courbe);
+        a.chez = { ...(avant?.chez || v.chez) }; a.rentre = false;
+        a.trajet = true; a.duree = v.duree; a.rvis = v.rvis;
+        a.L0 = Math.hypot(a.o.x - a.c.x, a.o.y - a.c.y);
+        a.ang0 = Math.atan2(a.o.y - a.c.y, a.o.x - a.c.x);
+        a.e = a.c.echelle;
+      }
+    },
     // chacune reprend sa place
     retour(maintenant) {
-      for (const [i, a] of m) { partir(i, a.p, a.chez, Math.random() * 0.4, maintenant, (Math.random() < 0.5 ? -1 : 1) * 0.3); a.rentre = true; }
+      for (const [i, a] of m) { partir(i, a.p, a.chez, Math.random() * 0.4, maintenant, (Math.random() < 0.5 ? -1 : 1) * 0.3); a.rentre = true; a.trajet = false; }
     },
     // avance d'un pas ; poser(i, x, y, z, echelle) pour chacune ; rend le nombre de mobiles
     pas(dt, maintenant, poser) {
       for (const [i, a] of m) {
+        if (a.trajet) {
+          const q = surTrajet(a, maintenant);
+          if (q.u >= 1) { a.trajet = false; a.p = { ...a.c }; a.v = { x: 0, y: 0, z: 0 }; }
+          else { a.p = { x: q.x, y: q.y, z: q.z }; poser(i, q.x, q.y, q.z, a.e); continue; }
+        }
         if (maintenant >= a.debut) {
           for (const k of ['x', 'y', 'z']) { a.v[k] += (-K * (a.p[k] - a.c[k]) - C * a.v[k]) * dt; a.p[k] += a.v[k] * dt; }
           a.e += (a.c.echelle - a.e) * Math.min(1, dt * K_TAILLE);
@@ -84,6 +180,7 @@ export function creerBallet() {
       const a = m.get(i);
       if (!a) return 1;
       if (maintenant < a.debut) return 0;
+      if (a.trajet) return surTrajet(a, maintenant).u;
       const L = Math.hypot(a.c.x - a.o.x, a.c.y - a.o.y, a.c.z - a.o.z);
       return L ? Math.max(0, Math.min(1, 1 - Math.hypot(a.p.x - a.c.x, a.p.y - a.c.y, a.p.z - a.c.z) / L)) : 1;
     },

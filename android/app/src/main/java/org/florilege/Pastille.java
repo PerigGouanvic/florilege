@@ -144,7 +144,7 @@ public final class Pastille extends Service {
         active = true;
         ici = this;
         if (MainActivity.devant) montrer(false);
-        Bulle.retirer(this);   // une seule Flora : la pastille remplace la bulle
+        Bulle.retirer(this);   // l'ancienne bulle système, si une version d'avant l'a laissée
     }
 
     @Override
@@ -158,7 +158,6 @@ public final class Pastille extends Service {
         fermerTout(false);
         viderResultats();
         retirerVue(croix); retirerVue(fleur); retirerVue(trait); retirerVue(rond);
-        Bulle.poser(this);   // la bulle revient
         super.onDestroy();
     }
 

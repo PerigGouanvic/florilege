@@ -100,11 +100,11 @@ public class MainActivity extends Activity {
         vue.loadUrl(adresse());
         if (pardessus()) { capteur.mettreEnPause(true); return; }   // l'espace par-dessus l'écran : rien d'autre
         recevoir(getIntent());
-        // la bulle de Flora, toujours présente (Android 13 et plus : demander d'abord)
+        // la notification de la pastille de Flora (Android 13 et plus : demander d'abord)
         if (android.os.Build.VERSION.SDK_INT >= 33
                 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED)
             requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, DEMANDE_NOTIFS);
-        // (la bulle se pose en sortant de l'application, onStop)
+        // (la pastille se pose en sortant de l'application, onStop)
         // le dossier de sauvegarde, s'il est choisi : ce qui manque d'un côté ou de l'autre
         if (Dossier.arbre(this) != null) synchroniser(false);
     }
@@ -119,14 +119,20 @@ public class MainActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int code, String[] permissions, int[] resultats) {
         super.onRequestPermissionsResult(code, permissions, resultats);
-        if (code == DEMANDE_NOTIFS) Bulle.poser(this);
+        if (code == DEMANDE_NOTIFS) lancerPastille();
     }
 
-    // en quittant la carte : la bulle reste (reposée si on l'avait écartée)
+    // en quittant la carte : la pastille de Flora reste par-dessus l'écran, d'elle-même
+    // (6 déc., Perig : l'ancienne bulle système est retirée, plus besoin d'Outils › Pastille).
+    // Retirée par le ×, elle revient la prochaine fois qu'on quitte Florilège.
     @Override
     protected void onStop() {
         super.onStop();
-        if (!pardessus() && !Pastille.active) Bulle.poser(this);   // la pastille, si elle est là, tient lieu de bulle
+        if (!pardessus()) lancerPastille();
+    }
+    void lancerPastille() {
+        if (Pastille.active || !android.provider.Settings.canDrawOverlays(this)) return;
+        try { Pastille.lancer(this); } catch (Exception e) { /* service refusé : Outils › Pastille reste */ }
     }
 
     @Override
@@ -176,7 +182,7 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         if (pardessus()) { capteur.mettreEnPause(true); return; }   // un seul capteur : celui de l'application
-        Bulle.retirer(this);   // dans l'application, une seule Flora : la pastille de la carte
+        Bulle.retirer(this);   // l'ancienne bulle système, si une version d'avant l'a laissée
         devant = true;
         Pastille.cacher(true);
         // retour des réglages : la permission « par-dessus les autres applis » vient d'être donnée

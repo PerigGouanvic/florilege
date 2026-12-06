@@ -63,3 +63,28 @@ assert.deepEqual(pos.get(7), { x: 0, y: 100, z: 0, e: 1 }, 'retour exact à sa p
 assert.deepEqual(pos.get(9), { x: 5, y: -300, z: 0, e: 1 });
 
 console.log('parenté et ballet : bon');
+
+// ── les places organiques (6 déc.) : côté d'origine gardé, ressemblance = profondeur ──
+{
+  const { placesOrganiques, APPARENT_MAX, APPARENT_MIN } = await import('../../docs/app/ballet.js');
+  const geo = { hauteur: 10, dCam: 25, aspect: 0.48, part: 0.42, rapport: 0.5625 };
+  const v = [
+    { dx: -300, dy: 0, score: 1 },      // à gauche, la plus parente
+    { dx: 300, dy: 0, score: 0 },       // à droite, la moins parente
+    { dx: 0, dy: 5000, score: 0.5 },    // du passé (en haut)
+    { dx: 0, dy: -800, score: 0.5 },    // plus récente (en bas)
+  ];
+  const p = placesOrganiques(v, geo);
+  assert.ok(p[0].dx < 0 && p[1].dx > 0, 'gauche reste à gauche');
+  assert.ok(p[2].dy > 0 && p[3].dy < 0, 'le passé reste en haut');
+  assert.ok(Math.abs(p[0].a - APPARENT_MAX) < 1e-9 && Math.abs(p[1].a - APPARENT_MIN) < 1e-9);
+  assert.ok(p[0].dz > p[2].dz && p[2].dz > p[1].dz, 'moins parente = plus loin derrière');
+  assert.ok(p.every(q => q.dz <= 0));
+  // vues depuis la caméra, elles ne se recouvrent pas (au plan de l'appelante)
+  const ecran = p.map(q => { const k = geo.dCam / (geo.dCam - q.dz); return { x: q.dx * k / 10, y: q.dy * k / 10, w: 0.5 * 0.5625 * q.a, h: 0.5 * q.a }; });
+  for (let i = 0; i < 4; i++) for (let j = i + 1; j < 4; j++) {
+    const A = ecran[i], B = ecran[j];
+    assert.ok(Math.abs(A.x - B.x) >= A.w + B.w - 1e-6 || Math.abs(A.y - B.y) >= A.h + B.h - 1e-6, `pas de recouvrement ${i} ${j}`);
+  }
+  console.log('places organiques : bon');
+}
