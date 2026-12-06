@@ -2333,8 +2333,8 @@ async function lancerAppel(i0, k, choix = null) {
     const a = appel;
     (q ? Promise.resolve(q) : chercheur().vecteur(s0.uuid, k)).then(v => v && calculerReliefs(a, v, presents)).catch(() => null);
   }
-  accourir(i0, presents.map(p => ({ ...p, score: parSens ? (p.score - 0.6) / 0.4 : p.score })));   // par le sens : 0,6 à 1 de la meilleure
-  montrerMessage(`${presents.length} conversation${presents.length > 1 ? 's répondent' : ' répond'} ${parSens ? '(par le sens)' : '(parenté par mots, en attendant les vecteurs)'}`, 2500);
+  const cotes = accourir(i0, presents.map(p => ({ ...p, score: parSens ? (p.score - 0.6) / 0.4 : p.score })));   // par le sens : 0,6 à 1 de la meilleure
+  montrerMessage(`${presents.length} conversation${presents.length > 1 ? 's répondent' : ' répond'} ${parSens ? '(par le sens)' : '(parenté par mots, en attendant les vecteurs)'}${cotes ? ` · le regard se tourne vers ${cotes} côté${cotes > 1 ? 's' : ''}` : ''}`, 3500);
 }
 // Les sœurs accourent (6 déc., avec Perig) : chacune garde le côté d'où elle vient,
 // sa ressemblance se dit par la profondeur (aucune taille ne change), et la caméra
@@ -2409,6 +2409,7 @@ function accourir(i0, presents) {
   // l'appelante était elle-même venue répondre : elle reste où elle est
   if (ballet.bouge(i0)) venues.unshift({ i: i0, chez: null, vers: { x: s0.x, y: s0.y, z: s0.z, echelle: s0.echelle }, delai: 0, duree: 0.6, courbe: 0, rvis: 1 });
   ballet.accourir(venues, maintenant);
+  return groupes.length;
 }
 // Un mot de Flora dans son fil (comme ceux de la pastille par-dessus l'écran)
 const direFlora = texte => emettreFlora('flora:message', { id: 'appel-' + Date.now() + Math.random().toString(36).slice(2, 5), de: 'flora', texte, quand: Date.now(), systeme: true });
