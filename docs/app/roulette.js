@@ -177,6 +177,27 @@ export function surligner(racine, cherche, classe) {
   return true;
 }
 
+// le travail de mise en forme en attente, toutes fenêtres confondues, fait quand le
+// navigateur est libre (requestIdleCallback, sinon un court délai)
+const enAttente = new Set();
+let planifie = false;
+function planifier() {
+  if (planifie || !enAttente.size) return;
+  planifie = true;
+  const suite = deadline => {
+    planifie = false;
+    let premier = true;
+    for (const f of [...enAttente]) {
+      if (!premier && deadline && deadline.timeRemaining() < 2) break;
+      premier = false;
+      if (!f()) enAttente.delete(f);
+    }
+    planifier();
+  };
+  if (typeof requestIdleCallback === 'function') requestIdleCallback(suite, { timeout: 400 });
+  else setTimeout(suite, 50);
+}
+
 export function creerFenetre({ titre = '', sousTitre = '', adresse = '', source = '', toucher = () => {} } = {}) {
   mettreStyle();
   const four = fournisseur(source), pal = four[four.theme] || four.clair;
@@ -202,22 +223,51 @@ export function creerFenetre({ titre = '', sousTitre = '', adresse = '', source 
   if (typeof ResizeObserver === 'function') new ResizeObserver(e => { hRou = e[0].borderBoxSize?.[0]?.blockSize ?? rou.offsetHeight; }).observe(rou);
   const bas = () => Math.min(0, (HAUTEUR - TETE) - (hRou || rou.offsetHeight));
 
+  // Mise en forme par morceaux (mesure de Perig, 7 déc. : 17 à 21 ms par fenêtre qui
+  // arrive) : chaque tour est d'abord posé en texte brut ; le tour visé et ses voisins
+  // sont mis en forme tout de suite, les autres quand le téléphone a un moment.
+  // Hors de vue, un tour ne compte que pour sa hauteur réservée (content-visibility).
+  let aFormer = [];   // indices des tours encore bruts qui seront mis en forme
+  function former(k) {
+    const d = elTours[k];
+    if (!d || !d.aFormer) return;
+    d.aFormer = false;
+    d.classList.remove('brut', 'relief');
+    rendre(d, tours[k][1]); marquerRenvois(d);
+    const r = reliefs.get(k);
+    if (r) poserRelief(k, r);
+  }
+  // un morceau du travail en attente, le plus près du tour visé d'abord ; faux s'il n'en reste plus
+  function formerUnPeu(finir) {
+    aFormer = aFormer.filter(k => elTours[k] && elTours[k].aFormer);
+    if (!aFormer.length || !el.isConnected) { aFormer = []; return false; }
+    const c = vise >= 0 ? vise : 0;
+    aFormer.sort((a, b) => Math.abs(a - c) - Math.abs(b - c));
+    const t0 = performance.now();
+    while (aFormer.length && (finir || performance.now() - t0 < 3)) former(aFormer.shift());
+    if (vise >= 0 && !main && cible !== null) revise = false;   // les hauteurs ont pu changer : viser à nouveau en arrivant
+    return aFormer.length > 0;
+  }
   function remplir(t, note = '') {
     tours = t || [];
-    rou.replaceChildren(); elTours = [];
+    rou.replaceChildren(); elTours = []; aFormer = [];
     let riche = 0;
     tours.forEach(([role, md], k) => {
       const d = document.createElement('div');
       d.className = 'tour ' + (role === 'personne' ? 'personne' : 'ia');
       d.dataset.k = k;
       if (!md) d.style.display = 'none';
-      else if (riche < MAX_RICHE) { rendre(d, md); riche += md.length; marquerRenvois(d); }
-      else { d.classList.add('brut'); d.textContent = md; }
+      else {
+        d.classList.add('brut'); d.textContent = md;
+        if (riche < MAX_RICHE) { riche += md.length; d.aFormer = true; aFormer.push(k); }
+      }
       rou.append(d); elTours.push(d);
     });
     if (note) { const n = document.createElement('div'); n.className = 'note'; n.textContent = note; rou.append(n); }
-    for (const [k, r] of reliefs) poserRelief(k, r);
+    former(0); former(1);
+    for (const [k, r] of reliefs) { former(k); poserRelief(k, r); }
     if (vise >= 0) { const k = vise; vise = -1; viser(k); }
+    if (aFormer.length) enAttente.add(formerUnPeu), planifier();
   }
 
   // Tourner jusqu'au tour k (surligné à l'arrivée) ; -1 : plus de visée.
@@ -225,6 +275,7 @@ export function creerFenetre({ titre = '', sousTitre = '', adresse = '', source 
     for (const d of elTours) d.classList.remove('vise');
     vise = k; revise = false;
     if (k < 0 || !elTours[k]) { cible = null; return; }
+    former(k - 1); former(k); former(k + 1);
     const d = elTours[k], hv = HAUTEUR - TETE;
     // avec un relief : on vise les mots en or (sinon le passage teinté), pas le milieu du tour
     const m = d.querySelector('mark.or') || d.querySelector('mark.teinte');
@@ -243,6 +294,7 @@ export function creerFenetre({ titre = '', sousTitre = '', adresse = '', source 
     if (!r) { effacerReliefs(); return; }
     if (reliefs.size) effacerReliefs();   // un seul relief à la fois dans une fenêtre
     reliefs.set(k, r);
+    former(k);
     if (elTours[k]) { poserRelief(k, r); if (vise === k) viser(k, { elan: false }); }
   }
   // tout effacer : les marques déballées, les tours rendus à leur teinte d'avant
@@ -394,6 +446,8 @@ export function creerFenetre({ titre = '', sousTitre = '', adresse = '', source 
       const r = el.getBoundingClientRect(), dessus = 46 * echelle;
       return px >= r.left && px <= r.right && py >= r.top - dessus && py <= r.bottom;
     },
-    detruire() { el.remove(); },
+    detruire() { el.remove(); enAttente.delete(formerUnPeu); },
+    // tout mettre en forme maintenant (essais)
+    finirMiseEnForme() { formerUnPeu(true); enAttente.delete(formerUnPeu); },
   };
 }

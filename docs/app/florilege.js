@@ -37,7 +37,7 @@ import { creerParente } from './parente.js?v=20261204-1';
 import { chercheur, vecteurDuTexte } from './resonance.js?v=20261206-1200';
 import { creerLasso } from './lasso-carte.js?v=20261207-0100';
 import { creerBallet, placesOrganiques } from './ballet.js?v=20261207-0100';
-import { creerFenetre, fournisseur, SANS, LARGEUR as L_FEN, HAUTEUR as H_FEN } from './roulette.js?v=20261207-0400';
+import { creerFenetre, fournisseur, SANS, LARGEUR as L_FEN, HAUTEUR as H_FEN } from './roulette.js?v=20261207-0600';
 reglerImages(images.adresseLisible);   // dans l'application, les images des fleurs sont gardées
 import { plier as plierPoint, deplier, ajouter, ecart, angleDeLEcart, part, ouverture, ANGLE_MAX } from './plis.js?v=6';
 

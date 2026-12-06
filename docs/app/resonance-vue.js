@@ -7,7 +7,7 @@ import { ecouter, emettre, CLES } from './flora-contrat.js';
 import { resonances } from './resonance.js?v=20261206-1200';
 import * as conversations from './conversations.js?v=20261203-0500';
 import * as corps from './corps.js?v=20261206-2300';
-import { creerFenetre, LARGEUR, HAUTEUR, fournisseur } from './roulette.js?v=20261207-0400';
+import { creerFenetre, LARGEUR, HAUTEUR, fournisseur } from './roulette.js?v=20261207-0600';
 
 const dire = texte => emettre('flora:message', { id: 'resonance-' + Date.now() + Math.random(), de: 'flora', texte, quand: Date.now(), systeme: true });
 const date = t => { try { return new Date(t).toLocaleDateString('fr-CA', { day: 'numeric', month: 'long', year: 'numeric' }); } catch (_) { return ''; } };
