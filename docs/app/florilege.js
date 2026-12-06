@@ -37,7 +37,7 @@ import { creerParente } from './parente.js?v=20261204-1';
 import { chercheur, vecteurDuTexte } from './resonance.js?v=20261206-1200';
 import { creerLasso } from './lasso-carte.js?v=20261207-0100';
 import { creerBallet, placesOrganiques } from './ballet.js?v=20261207-0100';
-import { creerFenetre, fournisseur, SANS, LARGEUR as L_FEN, HAUTEUR as H_FEN } from './roulette.js?v=20261207-0100';
+import { creerFenetre, fournisseur, SANS, LARGEUR as L_FEN, HAUTEUR as H_FEN } from './roulette.js?v=20261207-0400';
 reglerImages(images.adresseLisible);   // dans l'application, les images des fleurs sont gardées
 import { plier as plierPoint, deplier, ajouter, ecart, angleDeLEcart, part, ouverture, ANGLE_MAX } from './plis.js?v=6';
 
@@ -3007,7 +3007,7 @@ function boucle(maintenant) {
     if (duree > st.pire) st.pire = duree;
   }
   // mouvement
-  avancerVol(maintenant);
+  compter('vol', () => avancerVol(maintenant));
   if (ballet.actif()) { compter('ballet', () => ballet.pas(dt, maintenant / 1000, poserMobile)); derniereVue = ''; }
   if (!vol && doigts.size === 0 && (vitesse.x || vitesse.y)) {
     vue.x += vitesse.x * dt; vue.y += vitesse.y * dt;
@@ -3026,7 +3026,7 @@ function boucle(maintenant) {
   }
   if (N && Math.abs(vue.y - origine) > 2e4) remplirPositions();
   if (regard.actif) derniereVue = '';
-  placerCamera();
+  compter('caméra', () => placerCamera());
 
   const secondes = maintenant / 1000;
   if (N && deDos() !== coteDos) changerCote();
@@ -3043,9 +3043,7 @@ function boucle(maintenant) {
     }
   }
   if (maille) maille.material.uniforms.uTemps.value = secondes;
-  estomperEchelle(secondes);
-  suivreSaisie();
-  suivreAnneaux();
+  compter('anneaux, échelle', () => { estomperEchelle(secondes); suivreSaisie(); suivreAnneaux(); });
   compter('rendu 3D', () => renderer.render(scene, camera));
 
   if (premiere && N) { premiere = false; mesures.chargement.premiereImage = performance.now() - t0Jeu; }
@@ -3053,7 +3051,7 @@ function boucle(maintenant) {
     mesures.tuilesParSec = (mesures.tuilesCompte - dernierCompteTuiles) / ((maintenant - dernierAffichage) / 1000);
     dernierCompteTuiles = mesures.tuilesCompte;
     dernierAffichage = maintenant;
-    if (N) afficherMesures();
+    if (N) compter('mesures', () => afficherMesures());
   }
 }
 

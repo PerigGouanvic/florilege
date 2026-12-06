@@ -53,6 +53,11 @@ const STYLE = `
 .fenetre { position: fixed; z-index: 1; left: 0; top: 0; width: ${LARGEUR}px; height: ${HAUTEUR}px; transform-origin: 0 0;
   pointer-events: none; opacity: 0; transition: opacity 0.25s; }
 .fenetre.visible { opacity: 1; }
+/* les à-coups (mesures de Perig, 7 déc.) : la mise en page d'une fenêtre ne dérange pas les
+   autres, et les tours hors de vue ne sont ni mis en page ni peints (le navigateur garde
+   leur dernière hauteur) */
+.fenetre { contain: layout style size; }
+.fenetre .tour { content-visibility: auto; contain-intrinsic-size: auto 260px; }
 .fenetre .ecran { position: absolute; inset: 0; border-radius: 16px; overflow: hidden; background: var(--b); color: var(--t);
   font: 16px/1.6 var(--police); box-shadow: 0 0 22px 4px rgba(255,214,120,0.30); }
 .fenetre.lecture { pointer-events: auto; touch-action: none; }
@@ -189,9 +194,13 @@ export function creerFenetre({ titre = '', sousTitre = '', adresse = '', source 
   const rou = el.querySelector('.rou'), vueEl = el.querySelector('.vue');
   document.body.append(el);
 
-  let tours = null, elTours = [];
+  let tours = null, elTours = [], revise = false;
   let s = 0, v = 0, cible = null, main = null, vise = -1, echelle = 1, depuis = 0, visible = false, lecture = false;
-  const bas = () => Math.min(0, (HAUTEUR - TETE) - rou.offsetHeight);   // le plus bas où l'on peut descendre
+  // le plus bas où l'on peut descendre ; la hauteur du texte est suivie sans forcer de mise
+  // en page à chaque image (ResizeObserver, après la mise en page du navigateur)
+  let hRou = 0;
+  if (typeof ResizeObserver === 'function') new ResizeObserver(e => { hRou = e[0].borderBoxSize?.[0]?.blockSize ?? rou.offsetHeight; }).observe(rou);
+  const bas = () => Math.min(0, (HAUTEUR - TETE) - (hRou || rou.offsetHeight));
 
   function remplir(t, note = '') {
     tours = t || [];
@@ -214,7 +223,7 @@ export function creerFenetre({ titre = '', sousTitre = '', adresse = '', source 
   // Tourner jusqu'au tour k (surligné à l'arrivée) ; -1 : plus de visée.
   function viser(k, { elan = true } = {}) {
     for (const d of elTours) d.classList.remove('vise');
-    vise = k;
+    vise = k; revise = false;
     if (k < 0 || !elTours[k]) { cible = null; return; }
     const d = elTours[k], hv = HAUTEUR - TETE;
     // avec un relief : on vise les mots en or (sinon le passage teinté), pas le milieu du tour
@@ -259,6 +268,7 @@ export function creerFenetre({ titre = '', sousTitre = '', adresse = '', source 
     if (main) return;
     if (cible !== null) {
       v += (-K_VISE * (s - cible) - C_VISE * v) * dt; s += v * dt;
+      if (vise >= 0 && !revise && Math.abs(s - cible) < 40) { revise = true; const k = vise; viser(k, { elan: false }); revise = true; }
       if (vise >= 0 && Math.abs(s - cible) < 4 && Math.abs(v) < 60 && !elTours[vise].classList.contains('vise')) elTours[vise].classList.add('vise');
     } else {
       const b = bas();
