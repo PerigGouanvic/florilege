@@ -89,7 +89,7 @@ const VERSION_VUE = datePage ? `v. ${datePage}` : 'version inconnue';
 // arrivent ; on mesure avant de corriger). compter(nom, f) : le temps passé dans f, ajouté
 // à l'image en cours ; une image de plus de 50 ms garde le détail. Les noms marqués
 // « dans » sont comptés à l'intérieur d'un autre (ils ne s'additionnent pas au reste).
-const DANS = new Set(['fenêtre créée', 'miniature', 'mise en page']);
+const DANS = new Set(['fenêtre créée', 'miniature', 'mise en page', 'repères']);
 const chrono = new Map(), chronoTotal = new Map();
 mesures.lentes = []; mesures.nLentes = 0; mesures.nImages = 0; mesures.depuis = performance.now();
 function compter(nom, f) {
@@ -97,7 +97,7 @@ function compter(nom, f) {
   try { return f(); } finally { const d = performance.now() - t; chrono.set(nom, (chrono.get(nom) || 0) + d); }
 }
 function remettreMesures() {
-  mesures.lentes = []; mesures.nLentes = 0; mesures.nImages = 0; mesures.depuis = performance.now(); chronoTotal.clear(); mesures.navigateur = [];
+  mesures.lentes = []; mesures.nLentes = 0; mesures.nImages = 0; mesures.depuis = performance.now(); chronoTotal.clear(); mesures.navigateur = []; navScripts.clear();
 }
 function bilanImage(duree) {
   mesures.nImages++;
@@ -114,11 +114,21 @@ function bilanImage(duree) {
 }
 // le navigateur lui-même (mise en page, styles) : l'API des images longues, si la WebView l'a
 mesures.navigateur = [];
+const navScripts = new Map();
 try {
   if (PerformanceObserver.supportedEntryTypes?.includes('long-animation-frame'))
     new PerformanceObserver(l => {
       for (const e of l.getEntries()) {
         const fin = e.startTime + e.duration;
+        // les scripts de l'image longue, nommés : fonction (ou ce qui l'a lancée) et fichier
+        for (const sc of e.scripts || []) {
+          if (sc.duration < 5) continue;
+          const fichier = String(sc.sourceURL || '').split('/').pop().split('?')[0];
+          const nom = `${sc.sourceFunctionName || sc.invoker || '?'}${fichier ? ' (' + fichier + ')' : ''}`;
+          const v = navScripts.get(nom) || { ms: 0, n: 0, pire: 0, force: 0 };
+          v.ms += sc.duration; v.n++; v.pire = Math.max(v.pire, sc.duration); v.force += sc.forcedStyleAndLayoutDuration || 0;
+          navScripts.set(nom, v);
+        }
         mesures.navigateur.push({ duree: e.duration, scripts: e.renderStart ? e.renderStart - e.startTime : e.duration,
           rendu: e.renderStart ? (e.styleAndLayoutStart || fin) - e.renderStart : 0, miseEnPage: e.styleAndLayoutStart ? fin - e.styleAndLayoutStart : 0 });
         if (mesures.navigateur.length > 40) mesures.navigateur.shift();
@@ -1833,6 +1843,14 @@ function placerCamera() {
 }
 
 const rayon = new THREE.Raycaster(), plan = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0), ndc = new THREE.Vector2();
+// le point de l'écran posé sur le plan z (ou null si le rayon le manque)
+function pointA(px, py, z) {
+  ndc.set(px / innerWidth * 2 - 1, -(py / innerHeight) * 2 + 1);
+  plan.constant = -z;
+  rayon.setFromCamera(ndc, camera);
+  const p = new THREE.Vector3();
+  return rayon.ray.intersectPlane(plan, p) ? p : null;
+}
 function pointDuPlan(px, py) {
   ndc.set(px / innerWidth * 2 - 1, -(py / innerHeight) * 2 + 1);
   plan.constant = -vue.z;
@@ -2324,8 +2342,18 @@ function balayer(maintenant) {
   if (vue.incl < 0.01) {
     const demi = innerHeight / 2 / pxu * 1.15 + H;
     yBas = vue.y - demi; yHaut = vue.y + demi;
-    // la tête tournée vers une sœur au loin : tout le temps peut être à l'écran
-    if (regard.actif) { yHaut = Infinity; yBas = -Infinity; }
+    // la tête tournée vers une sœur au loin : ce que montrent les quatre coins de l'écran,
+    // posés sur le plan le plus profond (là où le champ est le plus large) ; avant, tout le
+    // temps était examiné à chaque image (mesures de Perig, 7 déc. : 5 ms par image)
+    if (regard.actif) {
+      let lo = Infinity, hi = -Infinity;
+      for (const [px, py] of [[0, 0], [innerWidth, 0], [0, innerHeight], [innerWidth, innerHeight]]) {
+        const q = pointA(px, py, PROF_MIN * AVANCE - 1);
+        if (!q) { lo = -Infinity; hi = Infinity; break; }
+        lo = Math.min(lo, q.y); hi = Math.max(hi, q.y);
+      }
+      yBas = lo - 2 * H; yHaut = hi + 2 * H;
+    }
   } else {
     const h = pointDuPlan(innerWidth / 2, 0), b = pointDuPlan(innerWidth / 2, innerHeight);
     yHaut = h ? Math.max(h.y, vue.y) + 5 : Infinity;   // l'horizon est visible : tout le passé
@@ -2334,7 +2362,7 @@ function balayer(maintenant) {
   // préchargement dans la direction du mouvement
   const vy = vol ? 0 : vitesse.y * 0.5;
   if (vy > 0) yHaut += vy; else yBas += vy;
-  dessinerReperes(yBas, yHaut, pxu);
+  compter('repères', () => dessinerReperes(yBas, yHaut, pxu));
 
   visibles.n = 0;
   mesures.enEcran = 0; mesures.manquantes = 0;
@@ -2735,7 +2763,7 @@ async function lancerAppel(i0, k, choix = null) {
     const a = appel;
     (q ? Promise.resolve(q) : chercheur().vecteur(s0.uuid, k)).then(v => v && calculerReliefs(a, v, presents)).catch(() => null);
   }
-  const cotes = accourir(i0, presents.map(p => ({ ...p, score: parSens ? (p.score - 0.6) / 0.4 : p.score })));   // par le sens : 0,6 à 1 de la meilleure
+  const cotes = compter('accourir', () => accourir(i0, presents.map(p => ({ ...p, score: parSens ? (p.score - 0.6) / 0.4 : p.score }))));   // par le sens : 0,6 à 1 de la meilleure
   montrerMessage(`${presents.length} conversation${presents.length > 1 ? 's répondent' : ' répond'} ${parSens ? '(par le sens)' : '(parenté par mots, en attendant les vecteurs)'}${cotes ? ` · le regard va les chercher (${cotes} côté${cotes > 1 ? 's' : ''})` : ''}`, 3500);
 }
 // Les sœurs accourent (6 déc., avec Perig) : chacune garde le côté d'où elle vient,
@@ -3081,6 +3109,8 @@ function afficherMesures() {
     if (nav.length) {
       const pireMEP = Math.max(...nav.map(e => e.miseEnPage)), moyMEP = nav.reduce((a, e) => a + e.miseEnPage, 0) / nav.length;
       txt += `navigateur : ${nav.length} images longues · mise en page moyenne ${ms(moyMEP)}, pire ${ms(pireMEP)} · scripts pire ${ms(Math.max(...nav.map(e => e.scripts)))}\n`;
+      const sc = [...navScripts].sort((a, b) => b[1].ms - a[1].ms).slice(0, 6);
+      for (const [nom, v] of sc) txt += `  script ${nom} : ${ms(v.ms)} en ${v.n} fois, pire ${ms(v.pire)}${v.force > 1 ? `, dont mise en page forcée ${ms(v.force)}` : ''}\n`;
     }
   }
   const t = flora.touches();
