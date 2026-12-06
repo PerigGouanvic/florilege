@@ -299,107 +299,167 @@ function infosConv(s) {
 // ce que la fenêtre montre quand le corps n'est pas rangé (ouvrirFenetre)
 const toursDeRepli = s => [['personne', s.question || s.titre], ['ia', s.verso ? s.verso + ' …' : '']];
 const sansRenvois = t => brut(t).replace(/\s*\[\d{1,3}(?:\s*,\s*\d{1,3})*\]/g, '');
-// `tours` : le corps ([[rôle, Markdown], …]) s'il est déjà lu ; sinon la question
-// seule, et la réponse en traits
+// La mise en page de la miniature, calculée une fois à la taille de la fenêtre
+// (L_FEN × H_FEN pixels, mêmes mesures que le CSS de roulette.js), puis dessinée
+// à toute échelle : en texte de près, en traits de loin, aux mêmes places
+// (Perig, 6 déc. : les traits de très loin n'avaient pas la même mise en page,
+// un saut visible).
+const mesureur = document.createElement('canvas').getContext('2d');
+const misesEnPage = new Map();
+const RE_RENVOIS = /\[(\d{1,3}(?:\s*,\s*\d{1,3})*)\]/g;
+// des blocs à la façon de texte-riche.js : paragraphes (lignes gardées), titres, listes
+function blocsDe(md) {
+  const blocs = [];
+  let para = null, liste = false;
+  for (const l of String(md || '').replace(/\r\n?/g, '\n').split('\n')) {
+    let m;
+    if (!l.trim()) { para = null; liste = false; continue; }
+    if ((m = l.match(/^\s{0,3}#{1,3}\s+(.*)$/))) { para = null; liste = false; blocs.push({ t: 'titre', l: [m[1]] }); continue; }
+    if (/^\s{0,3}(-{3,}|\*{3,}|_{3,})\s*$/.test(l)) { para = null; liste = false; continue; }
+    if ((m = l.match(/^\s*([-*+]|\d+[.)])\s+(.*)$/))) { para = null; blocs.push({ t: 'item', l: [m[2]], premier: !liste, num: /\d/.test(m[1]) ? m[1] : '' }); liste = true; continue; }
+    if (liste && /^\s{2,}\S/.test(l)) { blocs[blocs.length - 1].l[0] += ' ' + l.trim(); continue; }
+    const t = l.replace(/^\s*>\s?/, '');
+    if (!para) { liste = false; para = { t: 'para', l: [t] }; blocs.push(para); } else para.l.push(t);
+  }
+  return blocs;
+}
+// une ligne de texte → des mots et des pastilles de renvoi, coupés à `large`
+function couperEnLignes(texte, large, police) {
+  const jetons = [];
+  for (const morceau of brut(texte).split(RE_RENVOIS).map((x, k) => [x, k % 2])) {
+    if (morceau[1]) { for (const n of morceau[0].split(',')) jetons.push({ n: n.trim() }); continue; }
+    for (const [k, mot] of morceau[0].split(/(\s+)/).entries()) if (k % 2 === 0 && mot) jetons.push({ t: mot, colle: k === 0 && jetons.length && !/^\s/.test(morceau[0]) });
+  }
+  mesureur.font = police;
+  const espace = mesureur.measureText(' ').width;
+  mesureur.font = `500 11px ${SANS}`;
+  for (const j of jetons) if (j.n !== undefined) j.w = Math.max(16, mesureur.measureText(j.n).width + 10) + 2;
+  mesureur.font = police;
+  for (const j of jetons) if (j.t !== undefined) j.w = mesureur.measureText(j.t).width;
+  const lignes = [];
+  let cour = [], x = 0;
+  for (const j of jetons) {
+    const ecart = cour.length && !(j.colle || j.n !== undefined) ? espace : 0;
+    if (cour.length && x + ecart + j.w > large && j.n === undefined) { lignes.push({ segs: cour, fin: x }); cour = []; x = 0; }
+    else x += ecart;
+    cour.push({ ...j, x }); x += j.w;
+  }
+  lignes.push({ segs: cour, fin: x });
+  return lignes;
+}
+function miseEnPage(s, tours) {
+  const cle = s.uuid + (tours ? '|c' : '|r');
+  if (misesEnPage.has(cle)) return misesEnPage.get(cle);
+  const { f } = paletteConv(s);
+  const W = L_FEN, H = H_FEN, tete = 50, gauche = 16, large = W - 32, bulleMax = large * 0.84, lh = 25.6;
+  const corpsP = `16px ${f.police}`, titreP = `600 17px ${f.police}`;
+  const items = [];
+  let y = tete + 8, marge = 0;
+  for (const [role, md] of tours || toursDeRepli(s)) {
+    if (y > H || !md) continue;
+    if (role === 'personne') {
+      const lignes = String(md).split('\n').flatMap(l => couperEnLignes(l, bulleMax - 28, corpsP));
+      const lb = lignes.length > 1 ? bulleMax : Math.min(bulleMax, lignes[0].fin + 28);
+      y += Math.max(marge, 16);
+      const bh = lignes.length * lh + 18, x0 = gauche + large - lb;
+      items.push({ k: 'bulle', x: x0, y, w: lb, h: bh });
+      lignes.forEach((l, n) => items.push({ k: 'ligne', x: x0 + 14, y: y + 9 + n * lh, lh, police: corpsP, ...l }));
+      y += bh; marge = 14;
+      continue;
+    }
+    y += marge + 2;
+    let bas = 0;   // la marge du bas du bloc précédent (elles fusionnent)
+    blocsDe(md).forEach((b, n) => {
+      if (y > H) return;
+      const titre = b.t === 'titre', item = b.t === 'item';
+      const haut = titre ? 17 : item && !b.premier ? 4.8 : 0;
+      if (n) y += Math.max(bas, item && !b.premier ? 4.8 : haut || 12); else y += haut;
+      const lhB = titre ? 22.95 : lh, xB = gauche + (item ? 20 : 0), police = titre ? titreP : corpsP;
+      if (item) items.push({ k: 'puce', x: gauche + 20, y, lh, num: b.num });
+      for (const l of b.l.flatMap(t => couperEnLignes(t, large - (item ? 20 : 0), police))) {
+        items.push({ k: 'ligne', x: xB, y, lh: lhB, police, titre, ...l }); y += lhB;
+      }
+      bas = titre ? 5.95 : item ? 4.8 : 12;
+    });
+    y += 2; marge = 10;
+  }
+  const r = { items };
+  misesEnPage.set(cle, r);
+  if (misesEnPage.size > 600) misesEnPage.delete(misesEnPage.keys().next().value);
+  return r;
+}
+// `tours` : le corps ([[rôle, Markdown], …]) s'il est déjà lu ; sinon ce que la
+// fenêtre montre sans le corps (la question, le début de la réponse)
 function dessinerMiniature(ctx, w, h, s, { tours = null, coins = false } = {}) {
   const { f, p } = paletteConv(s);
-  const k = w / L_FEN, tete = 50 * k, trait = Math.max(1, k);
+  const k = w / L_FEN, tete = 50, texte = w >= 100;
   ctx.clearRect(0, 0, w, h);
+  ctx.save();
+  ctx.scale(k, k);
+  const W = L_FEN, H = h / k;
   ctx.fillStyle = p.b;
-  if (coins && ctx.roundRect) { ctx.beginPath(); ctx.roundRect(0, 0, w, h, 16 * k); ctx.fill(); } else ctx.fillRect(0, 0, w, h);
-  ctx.fillStyle = p.l; ctx.fillRect(0, tete - trait, w, trait);
-  const rs = 11 * k, cx = 14 * k + rs;
+  if (coins && ctx.roundRect) { ctx.beginPath(); ctx.roundRect(0, 0, W, H, 16); ctx.fill(); } else ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = p.l; ctx.fillRect(0, tete - Math.max(1, 1 / k), W, Math.max(1, 1 / k));
+  const rs = 11, cx = 14 + rs;
   ctx.fillStyle = p.a; ctx.beginPath(); ctx.arc(cx, tete / 2, rs, 0, 2 * Math.PI); ctx.fill();
-  const gauche = 16 * k, droite = w - 16 * k, large = droite - gauche;
-  const bulleMax = large * 0.84, lh = 25.6 * k;
-  const question = (tours && tours.find(t => t[0] === 'personne' && t[1])?.[1]) || s.question || s.titre || '';
-  if (w < 100) {   // de loin : des traits aux places du texte
-    const ep = Math.max(1, 6 * k);
-    ctx.fillStyle = p.t; ctx.globalAlpha = 0.55;
-    ctx.fillRect(cx + rs + 9 * k, tete / 2 - ep / 2, (w - cx - rs - 23 * k) * 0.85, ep);
+  // un trait à la place d'un texte : sa largeur, à mi-hauteur de la ligne
+  const traitDe = (x, yMilieu, l, fs, couleur, alpha) => {
+    ctx.globalAlpha = alpha; ctx.fillStyle = couleur;
+    ctx.fillRect(x, yMilieu - fs * 0.3, l, Math.max(fs * 0.6, 1 / k));
     ctx.globalAlpha = 1;
-    let y = tete + 24 * k;
-    const lignesQ = Math.min(3, Math.max(1, Math.ceil(question.length / 32)));
-    const bh = lignesQ * lh + 18 * k;
-    ctx.fillStyle = p.u; ctx.fillRect(droite - bulleMax, y, bulleMax, bh);
-    ctx.fillStyle = p.t; ctx.globalAlpha = 0.3;
-    for (let n = 0; n < lignesQ; n++) ctx.fillRect(droite - bulleMax + 14 * k, y + 9 * k + n * lh + lh * 0.35, (bulleMax - 28 * k) * (n === lignesQ - 1 ? 0.6 : 1), ep);
-    y += bh + 14 * k + 2 * k;
-    ctx.globalAlpha = 0.22;
-    for (let n = 0; y + lh < h; n++, y += lh) ctx.fillRect(gauche, y + lh * 0.35, large * (n % 5 === 4 ? 0.55 : 1), ep);
-    ctx.globalAlpha = 1;
-    return;
-  }
-  ctx.textBaseline = 'middle';
-  ctx.fillStyle = p.b; ctx.textAlign = 'center';
-  ctx.font = `${Math.round(12 * k)}px ${SANS}`;
-  ctx.fillText(f.signe, cx, tete / 2);
-  ctx.textAlign = 'start';
+  };
   // l'en-tête : le fournisseur en gras, puis le titre, coupé d'un « … »
-  let x = cx + rs + 9 * k;
-  const finTete = w - 14 * k;
-  ctx.font = `600 ${14 * k}px ${SANS}`; ctx.fillStyle = p.t;
-  ctx.fillText(f.nom, x, tete / 2); x += ctx.measureText(f.nom).width;
-  ctx.font = `500 ${14 * k}px ${SANS}`; ctx.fillStyle = p.m;
+  let x = cx + rs + 9;
+  const finTete = W - 14;
+  ctx.textBaseline = 'middle';
+  ctx.font = `600 14px ${SANS}`;
+  const lNom = ctx.measureText(f.nom).width;
+  ctx.font = `500 14px ${SANS}`;
   let titre = ' · ' + (s.titre || '');
-  if (ctx.measureText(titre).width > finTete - x) {
-    while (titre.length > 3 && ctx.measureText(titre + '…').width > finTete - x) titre = titre.slice(0, -1);
+  if (ctx.measureText(titre).width > finTete - x - lNom) {
+    while (titre.length > 3 && ctx.measureText(titre + '…').width > finTete - x - lNom) titre = titre.slice(0, -1);
     titre += '…';
   }
-  ctx.fillText(titre, x, tete / 2);
+  const lTitre = ctx.measureText(titre).width;
+  if (texte) {
+    ctx.fillStyle = p.b; ctx.textAlign = 'center'; ctx.font = `12px ${SANS}`;
+    ctx.fillText(f.signe, cx, tete / 2);
+    ctx.textAlign = 'start';
+    ctx.font = `600 14px ${SANS}`; ctx.fillStyle = p.t; ctx.fillText(f.nom, x, tete / 2);
+    ctx.font = `500 14px ${SANS}`; ctx.fillStyle = p.m; ctx.fillText(titre, x + lNom, tete / 2);
+  } else {
+    traitDe(x, tete / 2, lNom, 14, p.t, 0.6);
+    traitDe(x + lNom + 10, tete / 2, lTitre - 10, 14, p.m, 0.35);
+  }
   // le corps, coupé sous l'en-tête comme la vue de la fenêtre
-  ctx.save();
-  ctx.beginPath(); ctx.rect(0, tete, w, h - tete); ctx.clip();
-  ctx.textBaseline = 'alphabetic';
-  const police = f.police, fs = 16 * k, base = lh * 0.5 + fs * 0.35;
-  const couper = (texte, largeur) => {
-    const lignes = [];
-    for (const para of String(texte).split('\n')) {
-      let l = '';
-      for (const mot of para.split(/\s+/).filter(Boolean)) {
-        const essai = l ? l + ' ' + mot : mot;
-        if (l && ctx.measureText(essai).width > largeur) { lignes.push(l); l = mot; } else l = essai;
-      }
-      lignes.push(l);
-    }
-    return lignes;
-  };
-  // les marges comme dans la fenêtre : entre deux tours, la plus grande des deux
-  let y = tete + 8 * k, marge = 0;
-  const liste = tours || [['personne', question], ['ia', null]];
-  for (const [role, md] of liste) {
-    if (y > h) break;
-    if (role === 'personne') {
-      if (!md) continue;
-      ctx.font = `${fs}px ${police}`;
-      const lignes = couper(sansRenvois(md).replace(/\n+/g, ' '), bulleMax - 28 * k);
-      const lb = lignes.length > 1 ? bulleMax : Math.min(bulleMax, ctx.measureText(lignes[0]).width + 28 * k);
-      y += Math.max(marge, 16 * k);
-      const bh = lignes.length * lh + 18 * k;
+  ctx.beginPath(); ctx.rect(0, tete, W, H - tete); ctx.clip();
+  for (const it of miseEnPage(s, tours).items) {
+    if (it.y > H) break;
+    if (it.k === 'bulle') {
       ctx.fillStyle = p.u; ctx.beginPath();
-      if (ctx.roundRect) ctx.roundRect(droite - lb, y, lb, bh, 20 * k); else ctx.rect(droite - lb, y, lb, bh);
+      if (ctx.roundRect) ctx.roundRect(it.x, it.y, it.w, it.h, 20); else ctx.rect(it.x, it.y, it.w, it.h);
       ctx.fill();
+    } else if (it.k === 'puce') {
       ctx.fillStyle = p.t;
-      lignes.forEach((l, n) => ctx.fillText(l, droite - lb + 14 * k, y + 9 * k + n * lh + base));
-      y += bh; marge = 14 * k;
-    } else if (md === null) {   // la réponse pas encore lue : des traits pâles
-      y += marge + 2 * k;
-      ctx.fillStyle = p.t; ctx.globalAlpha = 0.16;
-      for (let n = 0; y < h; n++, y += lh) ctx.fillRect(gauche, y + lh * 0.38, large * (n % 5 === 4 ? 0.55 : 1), Math.max(1, 5 * k));
-      ctx.globalAlpha = 1;
-    } else {
-      if (!md) continue;
-      y += marge + 2 * k;
-      const paras = sansRenvois(md).split(/\n\s*\n/).map(x => x.trim()).filter(Boolean);
-      ctx.font = `${fs}px ${police}`; ctx.fillStyle = p.t;
-      paras.forEach((para, n) => {
-        if (n) y += 12 * k;
-        for (const l of couper(para, large)) { if (y < h) ctx.fillText(l, gauche, y + base); y += lh; }
-      });
-      y += 2 * k; marge = 10 * k;
-    }
+      if (it.num) { if (texte) { ctx.font = `16px ${f.police}`; ctx.textAlign = 'end'; ctx.fillText(it.num, it.x - 6, it.y + it.lh / 2); ctx.textAlign = 'start'; } }
+      else { ctx.beginPath(); ctx.arc(it.x - 13, it.y + it.lh / 2, 2.6, 0, 2 * Math.PI); ctx.fill(); }
+    } else if (texte) {
+      ctx.font = it.police;
+      for (const g of it.segs) {
+        if (g.n !== undefined) {
+          ctx.fillStyle = p.u; ctx.beginPath();
+          const gx = it.x + g.x + 1, gw = g.w - 2;
+          if (ctx.roundRect) ctx.roundRect(gx, it.y + it.lh / 2 - 7, gw, 17, 8); else ctx.rect(gx, it.y + it.lh / 2 - 7, gw, 17);
+          ctx.fill();
+          ctx.fillStyle = p.m; ctx.font = `500 11px ${SANS}`; ctx.textAlign = 'center';
+          ctx.fillText(g.n, gx + gw / 2, it.y + it.lh / 2 + 1.5);
+          ctx.textAlign = 'start'; ctx.font = it.police;
+        } else { ctx.fillStyle = p.t; ctx.fillText(g.t, it.x + g.x, it.y + it.lh / 2); }
+      }
+    } else if (it.fin > 0) traitDe(it.x, it.y + it.lh / 2, it.fin, it.titre ? 17 : 16, p.t, it.titre ? 0.42 : 0.26);
   }
   ctx.restore();
+  ctx.textBaseline = 'alphabetic';
 }
 function dessinerConv(ctx, w, h, s, { date = '', papier = false, tours = null, coins = false } = {}) {
   if (!papier) { dessinerMiniature(ctx, w, h, s, { tours, coins }); return; }
@@ -777,6 +837,15 @@ function liberer(pl) {
   }
 }
 
+// Les cases d'une spica rendues : ses petites images seront repeintes (une capture
+// arrivée, le corps d'une conversation lu).
+function libererCases(i) {
+  for (const pl of planches) {
+    const c = pl.caseDe ? pl.caseDe[i] : -1;
+    if (c >= 0) { pl.occupant[c] = -1; pl.libres.push(c); pl.caseDe[i] = -1; pl.aCase.array[i] = -1; marquer(i); }
+  }
+}
+
 // Rend true si la petite image est posée, false si la planche est pleine,
 // null si elle attend son décodage (photo).
 function peindreTuile(pl, i, maintenant) {
@@ -797,7 +866,7 @@ function peindreTuile(pl, i, maintenant) {
   if (pl.libres.length === 0) return false;
   const c = pl.libres.pop();
   if (s.photo || s.capturee) peindrePhoto(pl.ctx, pl.tl, pl.th, s, v);
-  else if (s.conv) dessinerConv(pl.ctx, pl.tl, pl.th, s);
+  else if (s.conv) dessinerConv(pl.ctx, pl.tl, pl.th, s, { tours: corps.enMemoire(s.uuid) || null });
   else if (s.ecrit) dessinerEcrit(pl.ctx, pl.tl, pl.th, s);
   else if (enAttente(s)) dessinerAttente(pl.ctx, pl.tl, pl.th, s, { texte: false });
   else dessiner(pl.ctx, 0, 0, pl.tl, pl.th, s.inf, { texte: false, fundus: s.fundus });
@@ -1117,7 +1186,8 @@ function peindreNette(n, i, largeur, garderAlpha = false) {
     // le corps, s'il est déjà lu : le début de la réponse ; sinon on le lit, puis on repeint
     const t = corps.enMemoire(s.uuid);
     dessinerConv(ctx, w, h, s, { coins: true, tours: t === undefined ? null : t || toursDeRepli(s) });
-    if (t === undefined) corps.lire(s.uuid).catch(() => null).then(() => {
+    if (t === undefined) corps.lire(s.uuid).catch(() => null).then(lu => {
+      if (lu) libererCases(i);   // de loin aussi, la mise en page du corps entier
       if (n.i === i && n.taille === largeur && corps.enMemoire(s.uuid) !== undefined) peindreNette(n, i, largeur, true);
     });
   }
@@ -3068,11 +3138,7 @@ function marquerCapturee(s, version = 0) {
   s.capturee = true; s.url = captures.urlCapture(s.idv, false, version);
   s.urlPetite = captures.urlCapture(s.idv, true, version);
   s.orientation = 1; s.vignette = null; s.largeur = 540; s.hauteur = 960;
-  // ses cases peintes avec le dessin d'attente sont libérées : elle sera repeinte
-  for (const pl of planches) {
-    const c = pl.caseDe ? pl.caseDe[s.i] : -1;
-    if (c >= 0) { pl.occupant[c] = -1; pl.libres.push(c); pl.caseDe[s.i] = -1; pl.aCase.array[s.i] = -1; marquer(s.i); }
-  }
+  libererCases(s.i);   // ses cases peintes avec le dessin d'attente : elle sera repeinte
   for (const nt of nettes) if (nt.i === s.i) { nt.i = -1; nt.maille.visible = false; }
   if (pageI === s.i) remplirPage(s.i);   // la page ouverte se repeint avec la vraie image
   photos.demanderPetite(s, false);   // sa couleur de loin
