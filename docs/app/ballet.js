@@ -96,7 +96,7 @@ export function placesOrganiques(venues, { hauteur, dCam, aspect, part, rapport,
 // comme un logarithme (les années se franchissent en un instant) ; puis, à partir
 // de `rvis` (le bord de ce que montre le regard), elle entre, ralentit et se pose,
 // la route tournant doucement. Z glisse pendant ce second temps.
-const PART_LOIN = 0.28;   // part de la durée passée hors de la vue
+const PART_LOIN = 0.4;    // part de la durée à franchir les années (la caméra la suit, le champ s'élargit)
 function surTrajet(a, maintenant) {
   const u = Math.max(0, Math.min(1, (maintenant - a.debut) / a.duree));
   const rv = Math.min(a.rvis, a.L0);

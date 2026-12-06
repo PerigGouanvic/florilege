@@ -36,7 +36,7 @@ import * as corps from './corps.js?v=20261205-2000';
 import { creerParente } from './parente.js?v=20261204-1';
 import { chercheur, vecteurDuTexte } from './resonance.js?v=20261206-1200';
 import { creerLasso } from './lasso-carte.js?v=20261206-1200';
-import { creerBallet, placesOrganiques } from './ballet.js?v=20261206-1700';
+import { creerBallet, placesOrganiques } from './ballet.js?v=20261206-1830';
 import { creerFenetre, LARGEUR as L_FEN, HAUTEUR as H_FEN } from './roulette.js?v=20261206-1200';
 reglerImages(images.adresseLisible);   // dans l'application, les images des fleurs sont gardées
 import { plier as plierPoint, deplier, ajouter, ecart, angleDeLEcart, part, ouverture, ANGLE_MAX } from './plis.js?v=6';
@@ -1436,24 +1436,70 @@ function dessinerReperes(yBas, yHaut, pxu) {
 }
 
 // ─── La caméra ───────────────────────────────────────────────────────────
-// Le regard (6 déc.) : un tour de tête de la caméra, sans la déplacer, pour voir
-// arriver les fenêtres sœurs du côté d'où elles viennent. Des clés [{ t, yaw, pitch }]
-// (secondes), suivies en douceur ; tout geste ramène le regard droit devant.
-const regard = { yaw: 0, pitch: 0, cles: null };
-function avancerRegard(t) {
-  const c = regard.cles;
-  if (!c) return;
-  if (t >= c[c.length - 1].t) { regard.yaw = c[c.length - 1].yaw; regard.pitch = c[c.length - 1].pitch; regard.cles = null; return; }
-  let k = 0;
-  while (k < c.length - 1 && t >= c[k + 1].t) k++;
-  if (t < c[0].t) return;
-  const a = c[k], b = c[k + 1], u = (t - a.t) / (b.t - a.t || 1), e = u * u * (3 - 2 * u);
-  regard.yaw = a.yaw + (b.yaw - a.yaw) * e;
-  regard.pitch = a.pitch + (b.pitch - a.pitch) * e;
+// Le regard (6 déc., avec Perig) : la caméra reste où elle est et tourne la tête.
+// Pendant un appel, pour chaque côté d'où viennent des sœurs, elle se tourne vers
+// la plus parente là où elle EST (chez elle, parfois des années plus loin), resserre
+// son champ comme des jumelles pour la reconnaître, la regarde partir, puis la suit
+// des yeux jusqu'à son arrivée ; le champ s'élargit à mesure qu'elle approche.
+// Aucune taille ne change : seul le champ de la caméra. Tout geste ramène le regard.
+const REGARD_TOUR = 0.8, REGARD_ATTENTE = 0.7, REGARD_RETOUR = 0.9, PART_SUIVIE = 0.4;
+const regard = { suivi: null, retour: null, q: new THREE.Quaternion(), fov: FOV, actif: false, R: 0 };
+const _f0 = new THREE.Vector3(), _d = new THREE.Vector3(), _qR = new THREE.Quaternion();
+const _qBase = new THREE.Quaternion(), _qP = new THREE.Quaternion(), _qC = new THREE.Quaternion(), _qO = new THREE.Quaternion(), _qT = new THREE.Quaternion();
+const lisseR = u => { u = Math.max(0, Math.min(1, u)); return u * u * (3 - 2 * u); };
+const entreLog = (a, b, e) => Math.exp(Math.log(a) + (Math.log(b) - Math.log(a)) * e);
+// l'orientation qui regarde S[i] depuis la caméra (la plus petite rotation depuis
+// l'orientation de base), et le champ qui le montre sur PART_SUIVIE de l'écran
+function visee(i, qBase, out) {
+  _d.set(S[i].x * ex, S[i].y, S[i].z).sub(camera.position);
+  const R = _d.length();
+  regard.R = Math.max(regard.R, R);
+  _d.normalize();
+  _f0.set(0, 0, -1).applyQuaternion(qBase);
+  _qR.setFromUnitVectors(_f0, _d);
+  out.copy(qBase).premultiply(_qR);
+  const h = H * S[i].echelle;
+  return Math.min(FOV, Math.max(0.002, THREE.MathUtils.radToDeg(2 * Math.atan(h / (2 * R * PART_SUIVIE)))));
 }
-function regarderDevant(t, duree = 0.45) {
-  if (!regard.yaw && !regard.pitch && !regard.cles) return;
-  regard.cles = [{ t, yaw: regard.yaw, pitch: regard.pitch }, { t: t + duree, yaw: 0, pitch: 0 }];
+function appliquerRegard(t) {
+  if (!regard.suivi && !regard.retour) { regard.actif = false; camera.fov = FOV; return; }
+  regard.R = 0;
+  const qBase = _qBase.copy(camera.quaternion);
+  let q = null, fov = FOV;
+  const s = regard.suivi;
+  if (s && t >= s.fin) regard.suivi = null;
+  else if (s) {
+    const k = s.phases.findIndex(p => t < p.tFin);
+    if (k < 0) {   // la dernière est arrivée : le regard revient droit devant
+      const p = s.phases[s.phases.length - 1], fC = visee(p.i, qBase, _qC), e = lisseR((t - p.tFin) / REGARD_RETOUR);
+      q = _qO.copy(_qC).slerp(qBase, e); fov = entreLog(fC, FOV, e);
+    } else {
+      const p = s.phases[k];
+      if (t >= p.tIn) {
+        const fC = visee(p.i, qBase, _qC);
+        if (t < p.tIn + REGARD_TOUR) {   // la tête tourne : de devant (ou de la précédente) vers celle-ci, chez elle
+          const e = lisseR((t - p.tIn) / REGARD_TOUR);
+          let fP = FOV;
+          if (k > 0) fP = visee(s.phases[k - 1].i, qBase, _qP); else _qP.copy(qBase);
+          q = _qO.copy(_qP).slerp(_qC, e); fov = entreLog(fP, fC, e);
+        } else { q = _qC; fov = fC; }   // elle attend chez elle, puis part : on la suit
+      }
+    }
+  }
+  if (regard.retour) {   // un geste : retour droit devant, de là où l'on regardait
+    const r = regard.retour, e = lisseR((t - r.t) / REGARD_RETOUR * 2);
+    if (e >= 1) regard.retour = null;
+    else { q = _qT.copy(r.q).slerp(q || qBase, e); fov = entreLog(r.fov, fov, e); }
+  }
+  if (q) camera.quaternion.copy(q);
+  camera.fov = fov;
+  regard.q.copy(camera.quaternion); regard.fov = fov;
+  regard.actif = !!(regard.suivi || regard.retour);
+}
+function regarderDevant(t) {
+  if (!regard.actif) return;
+  regard.retour = { t, q: regard.q.clone(), fov: regard.fov };
+  regard.suivi = null;
 }
 function placerCamera() {
   const a = vue.incl;
@@ -1466,14 +1512,14 @@ function placerCamera() {
   camera.position.set(vue.x * ex + r * Math.sin(vue.tour), vue.y - vue.dist * Math.sin(a), vue.z + r * Math.cos(vue.tour));
   camera.up.set(0, 1, 0);
   camera.lookAt(vue.x * ex, vue.y, vue.z);
-  // le regard : la caméra reste où elle est et tourne la tête (vers ce qui arrive)
-  if (regard.yaw || regard.pitch) { camera.rotateY(regard.yaw); camera.rotateX(regard.pitch); }
+  appliquerRegard(performance.now() / 1000);
   camera.near = Math.max(0.005, vue.dist * 0.01);
   // Inclinée, la caméra voit le passé filer jusqu'à l'horizon : le lointain
   // n'est plus coupé, il doit aller au moins jusqu'à la plus ancienne spica.
   const yLoin = N ? S[ordreY[N - 1]].y : 0;
   camera.far = a > 0.01 ? Math.max(vue.dist * 80, (yLoin - camera.position.y) * 1.5 + vue.dist * 4)
                         : vue.dist * 3 + 50;
+  if (regard.actif) camera.far = Math.max(camera.far, regard.R * 2 + vue.dist * 3);   // jusqu'à celle qu'on regarde, au loin
   camera.aspect = innerWidth / innerHeight;
   // Contre-plongée : le point regardé descend vers le bas de l'écran à mesure
   // qu'on incline, pour laisser au-dessus toute la place au passé qui s'éloigne.
@@ -1923,7 +1969,7 @@ const visibles = { n: 0, i: new Int32Array(0), rects: [] };
 const mat4 = new THREE.Matrix4();
 let derniereVue = '';
 function balayer(maintenant) {
-  const cle = `${vue.x},${vue.y},${vue.z},${vue.dist},${vue.incl},${regard.yaw},${regard.pitch},${modeTemps},${innerWidth},${innerHeight},${N}`;
+  const cle = `${vue.x},${vue.y},${vue.z},${vue.dist},${vue.incl},${regard.actif},${regard.fov},${modeTemps},${innerWidth},${innerHeight},${N}`;
   if (cle === derniereVue && imageNo % 15) return;   // vue immobile : on garde le dernier balayage
   derniereVue = cle;
   // de quelle tranche de temps l'écran a-t-il besoin ?
@@ -1932,9 +1978,8 @@ function balayer(maintenant) {
   if (vue.incl < 0.01) {
     const demi = innerHeight / 2 / pxu * 1.15 + H;
     yBas = vue.y - demi; yHaut = vue.y + demi;
-    // la tête tournée vers le haut ou le bas : la tranche s'étend de ce côté
-    if (regard.pitch > 0.01) yHaut = Infinity;
-    if (regard.pitch < -0.01) yBas = -Infinity;
+    // la tête tournée vers une sœur au loin : tout le temps peut être à l'écran
+    if (regard.actif) { yHaut = Infinity; yBas = -Infinity; }
   } else {
     const h = pointDuPlan(innerWidth / 2, 0), b = pointDuPlan(innerWidth / 2, innerHeight);
     yHaut = h ? Math.max(h.y, vue.y) + 5 : Infinity;   // l'horizon est visible : tout le passé
@@ -2334,13 +2379,13 @@ async function lancerAppel(i0, k, choix = null) {
     (q ? Promise.resolve(q) : chercheur().vecteur(s0.uuid, k)).then(v => v && calculerReliefs(a, v, presents)).catch(() => null);
   }
   const cotes = accourir(i0, presents.map(p => ({ ...p, score: parSens ? (p.score - 0.6) / 0.4 : p.score })));   // par le sens : 0,6 à 1 de la meilleure
-  montrerMessage(`${presents.length} conversation${presents.length > 1 ? 's répondent' : ' répond'} ${parSens ? '(par le sens)' : '(parenté par mots, en attendant les vecteurs)'}${cotes ? ` · le regard se tourne vers ${cotes} côté${cotes > 1 ? 's' : ''}` : ''}`, 3500);
+  montrerMessage(`${presents.length} conversation${presents.length > 1 ? 's répondent' : ' répond'} ${parSens ? '(par le sens)' : '(parenté par mots, en attendant les vecteurs)'}${cotes ? ` · le regard va les chercher (${cotes} côté${cotes > 1 ? 's' : ''})` : ''}`, 3500);
 }
 // Les sœurs accourent (6 déc., avec Perig) : chacune garde le côté d'où elle vient,
 // sa ressemblance se dit par la profondeur (aucune taille ne change), et la caméra
 // tourne la tête vers chaque côté d'où elles arrivent, l'un après l'autre : celles
 // qui viennent du même côté arrivent ensemble, le côté le plus parent d'abord.
-const REGARD_TOUR = 0.6, DUREE_MIN = 2.2, DUREE_MAX = 3.6;
+const DUREE_MIN = 2.6, DUREE_MAX = 4.4;
 function accourir(i0, presents) {
   const s0 = S[i0], hauteur = H * s0.echelle;
   const dCam = hauteur / PART_APPEL / (2 * TAN);
@@ -2370,42 +2415,32 @@ function accourir(i0, presents) {
   }
   const meilleur = g => Math.max(...g.m.map(r => origines[r].score ?? 0));
   groupes.sort((a, b) => meilleur(b) - meilleur(a));
-  // le regard : la moitié de ce que voit l'écran, un peu moins
-  const aV = Math.atan(TAN) * 0.85, aH = Math.atan(TAN * camera.aspect) * 0.85;
+  // le regard : un côté après l'autre, il va chercher la plus parente chez elle et la suit
   const maintenant = performance.now() / 1000;
   let T = Math.max(maintenant, vol ? (vol.debut + vol.duree) / 1000 : maintenant);
-  const cles = [{ t: maintenant, yaw: regard.yaw, pitch: regard.pitch }, { t: T, yaw: regard.yaw, pitch: regard.pitch }];
-  const venues = [];
-  let fin = T;
+  const venues = [], phases = [];
   for (const g of groupes) {
-    let ux = 0, uy = 0;
-    for (const r of g.m) { const D = Math.hypot(origines[r].dx, origines[r].dy) || 1; ux += origines[r].dx / D; uy += origines[r].dy / D; }
-    const D = Math.hypot(ux, uy) || 1; ux /= D; uy /= D;
-    const yaw = -ux * aH, pitch = uy * aV;
-    cles.push({ t: T + REGARD_TOUR, yaw, pitch });
-    // où une venue de ce côté entre dans le regard (distance dans le plan de l'appelante)
-    const bordX = dCam * Math.tan(2 * aH / 0.85 * 0.95), bordY = dCam * Math.tan(Math.min(1.3, 2 * aV / 0.85 * 0.95));
-    const rvis = Math.min(Math.abs(ux) > 1e-3 ? bordX / Math.abs(ux) : Infinity, Math.abs(uy) > 1e-3 ? bordY / Math.abs(uy) : Infinity);
     const membres = g.m.slice().sort((a, b) => (origines[b].score ?? 0) - (origines[a].score ?? 0));
-    let dureeMax = 0;
+    const depart = T + REGARD_TOUR + REGARD_ATTENTE;
+    let dureeTete = 0;
     membres.forEach((r, k) => {
       const o = origines[r], pl = places[r];
       const L0 = Math.hypot(o.dx, o.dy);
-      const duree = Math.min(DUREE_MAX, Math.max(DUREE_MIN, DUREE_MIN + 0.35 * Math.log10(1 + L0 / hauteur)));
-      dureeMax = Math.max(dureeMax, duree + k * 0.22);
+      const duree = Math.min(DUREE_MAX, Math.max(DUREE_MIN, DUREE_MIN + 0.4 * Math.log10(1 + L0 / hauteur)));
+      if (!k) dureeTete = duree;
       venues.push({
         i: o.i, chez: o.c,
         vers: { x: s0.x + pl.dx / ex, y: s0.y + pl.dy, z: s0.z + pl.dz - 0.01 * venues.length, echelle: s0.echelle * distorsion(-pl.dz) },
-        delai: T + REGARD_TOUR * 0.5 - maintenant + k * 0.22, duree,
-        courbe: (venues.length % 2 ? 1 : -1) * (0.25 + 0.05 * k), rvis: rvis * 1.05,
+        delai: depart - maintenant + k * 0.22, duree,
+        courbe: (venues.length % 2 ? 1 : -1) * (0.25 + 0.05 * k), rvis: dCam * 1.2,
       });
     });
-    fin = T + REGARD_TOUR * 0.5 + dureeMax;
-    T = T + REGARD_TOUR * 0.5 + dureeMax * 0.72;   // le regard passe au côté suivant quand celles-ci se posent
-    cles.push({ t: T, yaw, pitch });
+    phases.push({ i: origines[membres[0]].i, tIn: T, tFin: depart + dureeTete });
+    T = depart + dureeTete;   // la tête arrivée, le regard passe au côté suivant
   }
-  cles.push({ t: Math.max(T + 0.2, fin - 0.3) + 0.9, yaw: 0, pitch: 0 });
-  regard.cles = cles;
+  regard.retour = null;
+  regard.suivi = phases.length ? { phases, fin: T + REGARD_RETOUR } : null;
+  regard.actif = !!regard.suivi;
   // l'appelante était elle-même venue répondre : elle reste où elle est
   if (ballet.bouge(i0)) venues.unshift({ i: i0, chez: null, vers: { x: s0.x, y: s0.y, z: s0.z, echelle: s0.echelle }, delai: 0, duree: 0.6, courbe: 0, rvis: 1 });
   ballet.accourir(venues, maintenant);
@@ -2524,7 +2559,7 @@ let t0Jeu = t0, precedent = performance.now(), premiere = true, dernierAffichage
 let vueEchelle = '', bougeA = -1e9, echelleVis = 1, secEchelle = 0;
 function estomperEchelle(sec) {
   const dt = Math.min(0.1, Math.max(0, sec - secEchelle)); secEchelle = sec;
-  const cle = `${vue.x},${vue.y},${vue.z},${vue.dist},${vue.incl},${regard.yaw},${regard.pitch},${modeTemps}`;
+  const cle = `${vue.x},${vue.y},${vue.z},${vue.dist},${vue.incl},${regard.actif},${regard.fov},${modeTemps}`;
   if (cle !== vueEchelle || doigts.size || vol) { vueEchelle = cle; bougeA = sec; }
   const cible = sec - bougeA < 1.2 ? 1 : 0;
   const pas = dt / (cible ? 0.15 : 0.9);   // apparaît vite, s'efface doucement (secondes)
@@ -2569,7 +2604,7 @@ function boucle(maintenant) {
     if (x !== vue.x) { vue.x = x; vitesse.x = 0; }
   }
   if (N && Math.abs(vue.y - origine) > 2e4) remplirPositions();
-  if (regard.cles) { avancerRegard(maintenant / 1000); derniereVue = ''; }
+  if (regard.actif) derniereVue = '';
   placerCamera();
 
   const secondes = maintenant / 1000;
@@ -3195,7 +3230,7 @@ window.__essai = {
   fiche: () => fiche && { i: fiche.f.i, ...fiche.ref, rect: fiche.el.getBoundingClientRect().toJSON() },
   appel: () => appel && { i: appel.i, tour: appel.tour, reponses: [...appel.reponses] },
   ballet: () => ({ actif: ballet.actif(), mobiles: [...ballet.indices()] }),
-  regard: () => ({ yaw: regard.yaw, pitch: regard.pitch, cles: regard.cles && regard.cles.length }),
+  regard: () => ({ actif: regard.actif, fov: regard.fov, phases: regard.suivi ? regard.suivi.phases.length : 0 }),
   images: () => S.filter(s => s.imageRecue).map(s => ({ lien: s.lien, t: s.t, photo: !!s.photo, i: s.i })),
   imageFleurPeinte: texte => { const s = S.find(x => x.ecrit && x.texte === texte); return !!(s && images.imageFleur(images.premiereImage(s.texte))); },
   allerA: i => volerVers(cadrerSpica(i), 600), chercher: q => chercherMots(q).map(r => r.i), reglerProfondeur, profondeursAuHasard, garderProfondeurs, n: () => N,
