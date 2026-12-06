@@ -1458,13 +1458,13 @@ const lisseR = u => { u = Math.max(0, Math.min(1, u)); return u * u * (3 - 2 * u
 const entreLog = (a, b, e) => Math.exp(Math.log(a) + (Math.log(b) - Math.log(a)) * e);
 // l'orientation qui regarde S[i] depuis la caméra (la plus petite rotation depuis
 // l'orientation de base), et le champ qui le montre sur PART_SUIVIE de l'écran
-// Ce que vise le regard pendant la phase p, au temps t : la sœur chez elle, puis,
-// une fois partie, peu à peu le milieu entre elle et l'appelante (à mi-trajet, les
-// deux sont dans le cadre : on voit d'où elle vient et où elle va). m : 0 à 1.
+// Ce que vise le regard pendant la phase p : le milieu entre la sœur et l'appelante,
+// toujours toutes deux dans le cadre (Perig, 6 déc. : regarder une chose de près sans
+// son contexte spatial est illisible ; il faut une vue d'ensemble pour situer). m : 1.
 const _pv = { x: 0, y: 0, z: 0, m: 0 };
 function pointVise(p, t) {
   const a = S[p.i], c = appel ? S[appel.i] : null;
-  const m = c && t > p.tDepart ? lisseR((t - p.tDepart) / ((p.tFin - p.tDepart) * 0.5)) : 0;
+  const m = c ? 1 : 0;
   const w = 0.5 * m;
   _pv.x = a.x + ((c ? c.x : a.x) - a.x) * w; _pv.y = a.y + ((c ? c.y : a.y) - a.y) * w; _pv.z = a.z + ((c ? c.z : a.z) - a.z) * w; _pv.m = m;
   return _pv;
@@ -1489,15 +1489,19 @@ function visee(p, t, qBase, out) {
     _dC.set(c.x * ex, c.y, c.z).sub(camera.position);
     const theta = THREE.MathUtils.radToDeg(_dS.angleTo(_dC));
     const lateral = Math.abs((a.x - c.x) * ex) > Math.abs(a.y - c.y);   // côte à côte : l'écran est étroit
-    fov = Math.max(fov, theta * 1.5 / (lateral ? Math.min(1, camera.aspect) : 1) * v.m);
+    fov = Math.max(fov, theta * MARGE_ENSEMBLE / (lateral ? Math.min(1, camera.aspect) : 1) * v.m);
   }
   return Math.min(FOV, Math.max(0.002, fov));
 }
-// de combien monter pour voir ce point sans le voir par la tranche
+// de combien monter pour voir ensemble la sœur et l'appelante (avec de la marge),
+// et jamais par la tranche
+const MARGE_ENSEMBLE = 1.6;
 function hauteurPour(p, t) {
-  const v = pointVise(p, t);
-  const L = Math.hypot((v.x - vue.x) * ex, v.y - vue.y);
-  return Math.max(0, L * COT_REGARD - vue.dist);
+  const v = pointVise(p, t), a = S[p.i], c = appel ? S[appel.i] : a;
+  const Lv = Math.hypot((v.x - vue.x) * ex, v.y - vue.y);
+  const demiY = Math.abs(a.y - c.y) / 2 + H * a.echelle, demiX = Math.abs((a.x - c.x) * ex) / 2 + L * a.echelle;
+  const loin = Math.max(demiY / TAN, demiX / (TAN * Math.min(1, camera.aspect))) * MARGE_ENSEMBLE;
+  return Math.max(0, Lv * COT_REGARD - vue.dist, loin - vue.dist);
 }
 const entreH = (a, b, e) => entreLog(vue.dist + a, vue.dist + b, e) - vue.dist;
 // la hauteur de la caméra au-dessus de sa place, au même rythme que la tête
@@ -1689,6 +1693,27 @@ function rectEcran(i) {   // rectangle d'une spica à l'écran, en pixels CSS
   const hpx = H * sp.echelle * camera.projectionMatrix.elements[5] * 0.5 * innerHeight / -projete.z;
   const e = versEcran(sp.x * ex, sp.y, sp.z);
   return { x: e.x - hpx * L / H / 2, y: e.y - hpx / 2, w: hpx * L / H, h: hpx };
+}
+// Pendant le regard, vues de loin, l'appelante et les sœurs ne sont que des points :
+// un anneau doré sur chacune, pour les suivre des yeux (l'appelante, plein ; les sœurs, fin).
+const anneaux = [];
+function suivreAnneaux() {
+  const liste = regard.actif && appel ? [appel.i, ...[...ballet.indices()].filter(i => i !== appel.i)] : [];
+  while (anneaux.length < liste.length) {
+    const d = document.createElement('div');
+    d.style.cssText = 'position:fixed;pointer-events:none;border-radius:50%;z-index:4;display:none;box-shadow:0 0 14px rgba(255,200,100,0.55)';
+    document.body.appendChild(d); anneaux.push(d);
+  }
+  anneaux.forEach((d, k) => {
+    const r = k < liste.length ? rectEcran(liste[k]) : null;
+    if (!r) { d.style.display = 'none'; return; }
+    const diam = Math.max(22, Math.hypot(r.w, r.h) * 1.15);
+    if (r.h > 90) { d.style.display = "none"; return; }   // assez grande pour se voir seule
+    d.style.display = 'block';
+    d.style.border = (k ? '1.5px' : '2.5px') + ' solid rgba(255,214,120,' + (k ? 0.8 : 0.95) + ')';
+    d.style.width = d.style.height = diam + 'px';
+    d.style.left = (r.x + r.w / 2 - diam / 2) + 'px'; d.style.top = (r.y + r.h / 2 - diam / 2) + 'px';
+  });
 }
 function suivreSaisie() {
   if (saisie < 0) return;
@@ -2685,6 +2710,7 @@ function boucle(maintenant) {
   if (maille) maille.material.uniforms.uTemps.value = secondes;
   estomperEchelle(secondes);
   suivreSaisie();
+  suivreAnneaux();
   renderer.render(scene, camera);
 
   if (premiere && N) { premiere = false; mesures.chargement.premiereImage = performance.now() - t0Jeu; }
