@@ -185,6 +185,7 @@ async def essai(port, captures):
 
         # l'appel : on touche le dernier passage (mollets, posture, course)
         avant = {u: await pg.evaluate("i => __essai.spica(i)", c["i"]) for u, c in convs.items()}
+        await pg.evaluate("__essai.lenteur(0.25)")   # les venues en accéléré, pour l'essai
         await pg.evaluate("i => __essai.appeler(i, 3)", i)
         await pg.wait_for_timeout(1200)
         await pg.screenshot(path=f"{captures}/fenetres-2-elles-viennent.png")

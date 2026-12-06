@@ -1445,7 +1445,11 @@ function dessinerReperes(yBas, yHaut, pxu) {
 // champ comme des jumelles ; elle redescend à mesure que la sœur approche.
 // Aucune taille ne change : seuls la place et le champ de la caméra. Tout geste
 // ramène le regard.
-const REGARD_TOUR = 1.3, REGARD_ATTENTE = 0.8, REGARD_RETOUR = 1.1, PART_SUIVIE = 0.4;
+// des durées de base (secondes) multipliées par la lenteur choisie (Flora › Voir) ;
+// Perig, 6 déc. : « énormément beaucoup trop rapide » (deux fois), d'où des bases lentes
+const REGARD_TOUR = 3.5, REGARD_ATTENTE = 2.2, REGARD_RETOUR = 3, PART_SUIVIE = 0.4;
+const CLE_LENTEUR = 'florilege-lenteur-venues';
+let lenteur = (() => { const v = +localStorage.getItem(CLE_LENTEUR); return v >= 0.25 && v <= 4 ? v : 1; })();
 const COT_REGARD = 1 / Math.tan(THREE.MathUtils.degToRad(60));   // monter jusqu'à voir à 60° de la verticale
 const regard = { suivi: null, retour: null, q: new THREE.Quaternion(), fov: FOV, actif: false, R: 0, h: 0 };
 const _f0 = new THREE.Vector3(), _d = new THREE.Vector3(), _qR = new THREE.Quaternion();
@@ -1477,14 +1481,14 @@ function hauteurRegard(t) {
   const s = regard.suivi;
   if (s && t < s.fin) {
     const k = s.phases.findIndex(p => t < p.tFin);
-    if (k < 0) { const p = s.phases[s.phases.length - 1]; h = entreH(hauteurPour(p.i), 0, lisseR((t - p.tFin) / REGARD_RETOUR)); }
+    if (k < 0) { const p = s.phases[s.phases.length - 1]; h = entreH(hauteurPour(p.i), 0, lisseR((t - p.tFin) / s.retour)); }
     else {
       const p = s.phases[k];
       const hP = k > 0 ? hauteurPour(s.phases[k - 1].i) : 0;
-      h = t < p.tIn ? hP : t < p.tIn + REGARD_TOUR ? entreH(hP, hauteurPour(p.i), lisseR((t - p.tIn) / REGARD_TOUR)) : hauteurPour(p.i);
+      h = t < p.tIn ? hP : t < p.tIn + s.tour ? entreH(hP, hauteurPour(p.i), lisseR((t - p.tIn) / s.tour)) : hauteurPour(p.i);
     }
   }
-  if (regard.retour) { const r = regard.retour; h = entreH(r.h, h, lisseR((t - r.t) / REGARD_RETOUR * 2)); }
+  if (regard.retour) { const r = regard.retour; h = entreH(r.h, h, lisseR((t - r.t) / 0.6)); }
   regard.h = h;
   return h;
 }
@@ -1498,14 +1502,14 @@ function appliquerRegard(t) {
   else if (s) {
     const k = s.phases.findIndex(p => t < p.tFin);
     if (k < 0) {   // la dernière est arrivée : le regard revient droit devant
-      const p = s.phases[s.phases.length - 1], fC = visee(p.i, qBase, _qC), e = lisseR((t - p.tFin) / REGARD_RETOUR);
+      const p = s.phases[s.phases.length - 1], fC = visee(p.i, qBase, _qC), e = lisseR((t - p.tFin) / s.retour);
       q = _qO.copy(_qC).slerp(qBase, e); fov = entreLog(fC, FOV, e);
     } else {
       const p = s.phases[k];
       if (t >= p.tIn) {
         const fC = visee(p.i, qBase, _qC);
-        if (t < p.tIn + REGARD_TOUR) {   // la tête tourne : de devant (ou de la précédente) vers celle-ci, chez elle
-          const e = lisseR((t - p.tIn) / REGARD_TOUR);
+        if (t < p.tIn + s.tour) {   // la tête tourne : de devant (ou de la précédente) vers celle-ci, chez elle
+          const e = lisseR((t - p.tIn) / s.tour);
           let fP = FOV;
           if (k > 0) fP = visee(s.phases[k - 1].i, qBase, _qP); else _qP.copy(qBase);
           q = _qO.copy(_qP).slerp(_qC, e); fov = entreLog(fP, fC, e);
@@ -1514,7 +1518,7 @@ function appliquerRegard(t) {
     }
   }
   if (regard.retour) {   // un geste : retour droit devant, de là où l'on regardait
-    const r = regard.retour, e = lisseR((t - r.t) / REGARD_RETOUR * 2);
+    const r = regard.retour, e = lisseR((t - r.t) / 0.6);
     if (e >= 1) regard.retour = null;
     else { q = _qT.copy(r.q).slerp(q || qBase, e); fov = entreLog(r.fov, fov, e); }
   }
@@ -2417,7 +2421,7 @@ async function lancerAppel(i0, k, choix = null) {
 // sa ressemblance se dit par la profondeur (aucune taille ne change), et la caméra
 // tourne la tête vers chaque côté d'où elles arrivent, l'un après l'autre : celles
 // qui viennent du même côté arrivent ensemble, le côté le plus parent d'abord.
-const DUREE_MIN = 2.6, DUREE_MAX = 4.4;
+const DUREE_MIN = 7, DUREE_MAX = 12;
 function accourir(i0, presents) {
   const s0 = S[i0], hauteur = H * s0.echelle;
   const dCam = hauteur / PART_APPEL / (2 * TAN);
@@ -2453,17 +2457,17 @@ function accourir(i0, presents) {
   const venues = [], phases = [];
   for (const g of groupes) {
     const membres = g.m.slice().sort((a, b) => (origines[b].score ?? 0) - (origines[a].score ?? 0));
-    const depart = T + REGARD_TOUR + REGARD_ATTENTE;
+    const depart = T + (REGARD_TOUR + REGARD_ATTENTE) * lenteur;
     let dureeTete = 0;
     membres.forEach((r, k) => {
       const o = origines[r], pl = places[r];
       const L0 = Math.hypot(o.dx, o.dy);
-      const duree = Math.min(DUREE_MAX, Math.max(DUREE_MIN, DUREE_MIN + 0.4 * Math.log10(1 + L0 / hauteur)));
+      const duree = Math.min(DUREE_MAX, Math.max(DUREE_MIN, DUREE_MIN + 1.1 * Math.log10(1 + L0 / hauteur))) * lenteur;
       if (!k) dureeTete = duree;
       venues.push({
         i: o.i, chez: o.c,
         vers: { x: s0.x + pl.dx / ex, y: s0.y + pl.dy, z: s0.z + pl.dz - 0.01 * venues.length, echelle: s0.echelle * distorsion(-pl.dz) },
-        delai: depart - maintenant + k * 0.22, duree,
+        delai: depart - maintenant + k * 0.6 * lenteur, duree,
         courbe: (venues.length % 2 ? 1 : -1) * (0.25 + 0.05 * k), rvis: dCam * 1.2,
       });
     });
@@ -2471,7 +2475,7 @@ function accourir(i0, presents) {
     T = depart + dureeTete;   // la tête arrivée, le regard passe au côté suivant
   }
   regard.retour = null;
-  regard.suivi = phases.length ? { phases, fin: T + REGARD_RETOUR } : null;
+  regard.suivi = phases.length ? { phases, fin: T + REGARD_RETOUR * lenteur, tour: REGARD_TOUR * lenteur, retour: REGARD_RETOUR * lenteur } : null;
   regard.actif = !!regard.suivi;
   // l'appelante était elle-même venue répondre : elle reste où elle est
   if (ballet.bouge(i0)) venues.unshift({ i: i0, chez: null, vers: { x: s0.x, y: s0.y, z: s0.z, echelle: s0.echelle }, delai: 0, duree: 0.6, courbe: 0, rvis: 1 });
@@ -2733,6 +2737,12 @@ const boutons = {
   curseur.addEventListener('change', garderPrefVue);
 }
 {
+  // la lenteur des venues de l'appel (×1 : les durées de base)
+  const cL = document.getElementById('lenteur'), vL = document.getElementById('lenteurVal');
+  const direL = () => { vL.textContent = '×' + lenteur.toFixed(2).replace('.', ',').replace(/,?0+$/, ''); };
+  cL.value = lenteur; direL();
+  cL.addEventListener('input', () => { lenteur = +cL.value; direL(); });
+  cL.addEventListener('change', () => { try { localStorage.setItem(CLE_LENTEUR, String(lenteur)); } catch (_) { /* rien */ } });
   const curseur = document.getElementById('zDefaut'), val = document.getElementById('zDefautVal');
   const dire = () => { val.textContent = (zDefaut > 0 ? '+' : '') + zDefaut.toFixed(1).replace('.', ','); };
   curseur.value = zDefaut; dire();
@@ -3262,6 +3272,7 @@ window.__essai = {
   fiche: () => fiche && { i: fiche.f.i, ...fiche.ref, rect: fiche.el.getBoundingClientRect().toJSON() },
   appel: () => appel && { i: appel.i, tour: appel.tour, reponses: [...appel.reponses] },
   ballet: () => ({ actif: ballet.actif(), mobiles: [...ballet.indices()] }),
+  lenteur: v => { lenteur = v; },
   regard: () => ({ actif: regard.actif, fov: regard.fov, phases: regard.suivi ? regard.suivi.phases.length : 0 }),
   images: () => S.filter(s => s.imageRecue).map(s => ({ lien: s.lien, t: s.t, photo: !!s.photo, i: s.i })),
   imageFleurPeinte: texte => { const s = S.find(x => x.ecrit && x.texte === texte); return !!(s && images.imageFleur(images.premiereImage(s.texte))); },
