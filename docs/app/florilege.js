@@ -1624,8 +1624,13 @@ function dessinerReperes(yBas, yHaut, pxu) {
   const msParPx = Math.max(1, (tDe(vue.y - demiPas) - tDe(vue.y + demiPas)) / 120);
   const p = PAS_TEMPS.find(q => q.ms / msParPx >= 46) || PAS_TEMPS[PAS_TEMPS.length - 1];
   let d = arrondir(tHaut, p), dernierY = -1e9, compte = 0;
+  // une ligne et sa date seulement si quelque chose tombe dans la période qu'elle ouvre
+  // (Perig, 7 déc. : tracées partout, même dans le vide, elles faisaient un effet massif) ;
+  // toutes les spicae comptent, même hors de l'écran à gauche ou à droite
+  const occupe = (a, b) => apresT(a - 0.5) > apresT(b - 0.5);
   while (d.getTime() <= tBas && compte < 400) {
-    const y = yDe(d.getTime());
+    const y = yDe(d.getTime()), apres = suivant(d, p);
+    if (!occupe(d.getTime(), apres.getTime())) { d = apres; compte++; continue; }
     seg(y, [0.32, 0.34, 0.42]);
     const [xx, yy, zz] = pt(X_GAUCHE, y), e = versEcran(xx, yy, zz);
     if (e.y - dernierY > 28) { if (etiquette(y, libelle(d, p), '') !== false) dernierY = e.y; }
