@@ -39,6 +39,7 @@ import { creerLasso } from './lasso-carte.js?v=20261207-0100';
 import { creerBallet, placesOrganiques } from './ballet.js?v=20261207-0100';
 import { creerFenetre, fournisseur, SANS, LARGEUR as L_FEN, HAUTEUR as H_FEN } from './roulette.js?v=20261207-0700';
 reglerImages(images.adresseLisible);   // dans l'application, les images des fleurs sont gardées
+import { construireTemps, bPourNuit, dureeCourte } from './temps.js?v=1';
 import { plier as plierPoint, deplier, ajouter, ecart, angleDeLEcart, part, ouverture, ANGLE_MAX } from './plis.js?v=6';
 
 // ─── Réglages ────────────────────────────────────────────────────────────
@@ -47,8 +48,6 @@ const JEU = params.get('jeu') || 'riche';
 const UNITES_PAR_HEURE = 4;          // échelle de Y : réglage de vue, l'ordre seul est inviolable
 const L = 0.45, H = 0.8;             // taille d'une spica (vidéo verticale)
 const NETTES_MAX = 50;               // images nettes à la fois
-const PLI_SEUIL = 21 * 86400e3;      // un vide plus long que trois semaines se plisse
-const PLI_GARDE = 1 * 86400e3;       // et n'occupe plus qu'un jour
 const HEURE = 3600e3;
 const FOV = 50;
 
@@ -172,7 +171,7 @@ const prefVue = (() => { try { return JSON.parse(localStorage.getItem(CLE_VUE)) 
 let debout = !!prefVue.debout;
 const versOeil = new THREE.Vector3();
 function garderPrefVue() {
-  try { localStorage.setItem(CLE_VUE, JSON.stringify({ incl: vue.incl, debout, largeurX, zDefaut })); } catch (_) {}
+  try { localStorage.setItem(CLE_VUE, JSON.stringify({ incl: vue.incl, debout, largeurX, zDefaut, hNuit })); } catch (_) {}
 }
 let origine = 0;                                  // origine flottante en Y (précision des grands nombres)
 // Écartement de X : désactivé (30 nov.). Il élargissait X avec la distance pour
@@ -194,29 +193,20 @@ const distLargeur = () => (X_DROITE - X_GAUCHE + 8) / camera.aspect / (2 * TAN);
 
 // ─── Le temps ────────────────────────────────────────────────────────────
 const tMaintenant = Date.now();
-let plisse = false;
-let plis = [];          // [{a, b, retire}] trié par a
-let retireApres = [];   // somme des retraits des plis d'indice ≥ i
-
-function retire(t) {
-  if (!plisse || plis.length === 0) return 0;
-  // premier pli dont la fin dépasse t
-  let lo = 0, hi = plis.length;
-  while (lo < hi) { const m = (lo + hi) >> 1; if (plis[m].b <= t) lo = m + 1; else hi = m; }
-  if (lo >= plis.length) return 0;
-  const p = plis[lo];
-  let r = lo + 1 < plis.length ? retireApres[lo + 1] : 0;
-  if (t <= p.a) r += p.retire;
-  else r += (p.b - t) * p.retire / (p.b - p.a);
-  return r;
-}
+// Le temps resserré (temps.js) : un vide ne garde qu'une hauteur qui croît comme
+// le logarithme de sa durée. Le curseur « Resserrer le temps » règle la hauteur
+// d'une nuit, de celle du temps droit (32 unités) jusqu'à un peu plus d'une carte.
+const R_DROIT = UNITES_PAR_HEURE / HEURE;   // unités par ms
+const NUIT_DROITE = 32, NUIT_SERREE = 1.05, NUIT_DEFAUT = 1.6;   // hauteur d'une nuit, en unités
+let hNuit = Math.min(NUIT_DROITE, Math.max(NUIT_SERREE, +prefVue.hNuit || NUIT_DEFAUT));
+let tempsR = { yDe: t => (tMaintenant - t) * R_DROIT, grandsVides: [] };
 // Trois manières de donner sa hauteur au temps, l'ordre restant toujours le même :
+//  - resserré (par défaut) : les vides, de la nuit aux années, ne gardent qu'un peu de hauteur ;
 //  - droit : chaque heure a la même hauteur ;
-//  - plissé : les longs vides se resserrent ;
 //  - au rythme : chaque spica apporte sa part de hauteur (de quoi tenir
 //    COLONNES par rangée), et le temps vide n'en garde qu'un filet. Les moments
 //    chargés se déplient en mosaïque, les longues absences se resserrent.
-let modeTemps = 'droit';
+let modeTemps = 'resserre';
 const COLONNES = 6, FILET = 0.004;   // FILET : unités par heure vide
 let tsTries = new Float64Array(0);   // dates de toutes les spicae, croissantes
 function apresT(t) {   // nombre de spicae strictement plus récentes que t
@@ -226,7 +216,8 @@ function apresT(t) {   // nombre de spicae strictement plus récentes que t
 }
 const yDe = t => modeTemps === 'rythme'
   ? (tMaintenant - t) / HEURE * FILET + apresT(t) * H * 1.06 / COLONNES
-  : (tMaintenant - t - retire(t)) / HEURE * UNITES_PAR_HEURE;
+  : modeTemps === 'resserre' ? tempsR.yDe(t)
+  : (tMaintenant - t) / HEURE * UNITES_PAR_HEURE;
 function tDe(y) {   // inverse, par dichotomie (rarement appelée)
   let a = tMaintenant - 200 * 365.25 * 86400e3, b = tMaintenant + 50 * 365.25 * 86400e3;
   for (let i = 0; i < 80; i++) { const m = (a + b) / 2; if (yDe(m) > y) a = m; else b = m; }
@@ -606,7 +597,7 @@ function installer(spicae) {
   oublierFenetres();
   if (saisie >= 0) relacher();
   hasard = false; { const b = document.getElementById('hasard'); b.classList.remove('actif'); b.textContent = 'Z au hasard'; }
-  modeTemps = 'droit'; plisse = false; boutons.plisser.classList.remove('actif'); boutons.plisser.textContent = 'Temps droit';
+  modeTemps = 'resserre'; boutons.plisser.classList.remove('actif'); boutons.plisser.textContent = 'Temps resserré';
   posees = spicae.filter(s => !s.ecrit && !s.videoPartagee && !s.imageRecue && !s.conv);
   spicae = posees.concat(lireEcrits(), conversations.spicae());
   S = spicae.map(s => ({ ...s, inf: s.conv ? infosConv(s) : s.ecrit ? infosEcrit(s) : s.photo ? infosPhoto(s) : s.tiktok ? infosTikTok(s) : infos(s.lien) }));
@@ -614,7 +605,6 @@ function installer(spicae) {
   S.forEach((s, i) => { s.i = i; });
   const gardes = lireProfondeurs();
   for (const sp of S) { sp.prof = gardes[sp.lien] || 0; sp.reglee = sp.lien in gardes; }
-  calculerPlis();
   plisMain = lirePlis();
   poser();
   appliquerProfondeurs();
@@ -663,18 +653,10 @@ setInterval(garderCamera, 1000);
 addEventListener('pagehide', garderCamera);
 document.addEventListener('visibilitychange', () => { if (document.hidden) garderCamera(); });
 
-function calculerPlis() {
+function calculerTemps() {   // à chaque pose : tout ce qui est chargé compte
   const ts = S.map(s => s.t).sort((a, b) => a - b);
   tsTries = Float64Array.from(ts);
-  ts.push(tMaintenant);
-  plis = [];
-  for (let i = 0; i + 1 < ts.length; i++) {
-    const vide = ts[i + 1] - ts[i];
-    if (vide > PLI_SEUIL) plis.push({ a: ts[i], b: ts[i + 1], retire: vide - PLI_GARDE });
-  }
-  retireApres = new Array(plis.length);
-  let somme = 0;
-  for (let i = plis.length - 1; i >= 0; i--) { somme += plis[i].retire; retireApres[i] = somme; }
+  tempsR = construireTemps(ts, tMaintenant, R_DROIT, bPourNuit(hNuit, R_DROIT));
 }
 
 // Y exact (l'heure), X par thème avec un léger écartement pour que les
@@ -692,6 +674,7 @@ const sourceDe = () => S.some(x => x.reelle) ? 'export' : S.some(x => x.photo) ?
 let occupation = [];   // pour chaque spica posée, combien de couloirs étaient déjà pris à son moment
 
 function poser() {
+  calculerTemps();
   const PAS = L * 1.12, ESPACE = H * 1.06;
   const K = Math.min(COULOIRS, largeurs[sourceDe()] || COULOIRS);
   const lo = MILIEU - Math.floor(K / 2), hi = lo + K - 1;
@@ -1678,17 +1661,15 @@ function dessinerReperes(yBas, yHaut, pxu) {
     const [xx, yy, zz] = pt(q.ya, q.xc), e = versEcran(xx, yy, zz);
     if (e.devant && e.y > 20 && e.y < innerHeight) poserEtiquette(nEt++, 'pli', e.y, Math.max(6, e.x + 4), `${(q.etire || 1) > 1 ? `étiré ×${q.etire.toFixed(1)}` : 'pli'} : ${couloirs} colonnes`);
   }
-  // les plis du temps plissé
-  if (plisse) {
-    let dernierPli = -1e9;
-    for (const pl of plis) {
-      if (pl.b < tHaut || pl.a > tBas) continue;
-      const y = yDe((pl.a + pl.b) / 2);
-      seg(y, [0.36, 0.6, 1]);
-      const joursP = Math.round((pl.b - pl.a) / 86400e3);
+  // les longs vides du temps resserré : leur durée en marge, avec les dates, sans trait
+  if (modeTemps === 'resserre' && hNuit < NUIT_DROITE - 0.01) {   // tout à fait desserré, le vide se voit
+    let dernierVide = -1e9;
+    for (const v of tempsR.grandsVides) {
+      if (v.b < tHaut || v.a > tBas) continue;
+      const y = yDe((v.a + v.b) / 2);
       const [xx, yy, zz] = pt(X_GAUCHE, y), e = versEcran(xx, yy, zz);
-      if (Math.abs(e.y - dernierPli) < 16) continue;
-      if (etiquette(y, `pli : ${joursP.toLocaleString('fr-CA')} jours`, 'pli') !== false) dernierPli = e.y;
+      if (Math.abs(e.y - dernierVide) < 16) continue;
+      if (etiquette(y, dureeCourte(v.b - v.a), 'vide') !== false) dernierVide = e.y;
     }
   }
   geoLignes.setDrawRange(0, n * 2);
@@ -3133,7 +3114,7 @@ function afficherMesures() {
     txt += `pose ${f1(ch.pose / 1000)} s · première image ${f1((ch.premiereImage || 0) / 1000)} s\n`;
   } else
   txt += `chargement : ${f1(ch.mo)} Mo en ${f1(ch.telechargement / 1000)} s · lecture ${f1(ch.lecture / 1000)} s · pose ${f1(ch.pose / 1000)} s · première image ${f1((ch.premiereImage || 0) / 1000)} s\n`;
-  txt += `écran ${innerWidth}×${innerHeight} × ${DPR} · planches ${TAILLE_PLANCHE} px · ${modeTemps === 'plisse' ? 'temps plissé (' + plis.length + ' plis)' : modeTemps === 'rythme' ? 'temps au rythme' : 'temps droit'}\n`;
+  txt += `écran ${innerWidth}×${innerHeight} × ${DPR} · planches ${TAILLE_PLANCHE} px · ${modeTemps === 'resserre' ? 'temps resserré (nuit ' + (hNuit / H).toFixed(1) + ' cartes, ' + tempsR.grandsVides.length + ' vides de plus d’un jour)' : modeTemps === 'rythme' ? 'temps au rythme' : 'temps droit'}\n`;
   if (mesures.parcours) {
     const st = mesures.parcours.stats;
     const d = (mesures.parcours.fini ? st.duree : performance.now() - st.debut) / 1000;
@@ -3199,6 +3180,30 @@ const boutons = {
   });
   curseur.addEventListener('change', garderPrefVue);
 }
+{
+  // resserrer le temps : la hauteur d'une nuit, du temps droit à un peu plus d'une carte
+  const c = document.getElementById('resserrer'), v = document.getElementById('resserrerVal');
+  const versNuit = p => NUIT_DROITE * Math.pow(NUIT_SERREE / NUIT_DROITE, p / 100);
+  const dire = () => {
+    const k = hNuit / H;
+    v.textContent = hNuit >= NUIT_DROITE - 0.01 ? 'temps droit' : `nuit : ${k < 10 ? k.toFixed(1).replace('.', ',') : Math.round(k)} cartes`;
+  };
+  c.value = Math.round(100 * Math.log(hNuit / NUIT_DROITE) / Math.log(NUIT_SERREE / NUIT_DROITE)); dire();
+  let attente = 0;
+  c.addEventListener('input', () => {
+    hNuit = versNuit(+c.value); dire();
+    if (attente) return;
+    attente = requestAnimationFrame(() => {
+      attente = 0;
+      const tCentre = tDe(vue.y), echelleAvant = vueEnsemble().dist;
+      if (modeTemps !== 'resserre') {
+        modeTemps = 'resserre'; boutons.plisser.textContent = 'Temps resserré'; boutons.plisser.classList.remove('actif');
+      }
+      reposerLeTemps(tCentre, echelleAvant);
+    });
+  });
+  c.addEventListener('change', garderPrefVue);
+}
 boutons.deplier.addEventListener('click', () => {
   if (!plisMain.length) { montrerMessage('Aucun pli. Pour plier : deux doigts posés ensemble sur deux moments, attendre la vibration, puis les rapprocher.', 6000); return; }
   plisMain = []; garderPlis();
@@ -3211,14 +3216,16 @@ boutons.jeu.addEventListener('change', () => {
   params.set('jeu', boutons.jeu.value); location.search = params.toString();
 });
 boutons.tout.addEventListener('click', () => volerVers({ ...vueEnsemble(), incl: vue.incl }));
-const MODES = { droit: ['plisse'], plisse: ['rythme'], rythme: ['droit'] };   // le bouton passe de l'un à l'autre
+const MODES = { resserre: ['droit'], droit: ['rythme'], rythme: ['resserre'] };   // le bouton passe de l'un à l'autre
 boutons.plisser.addEventListener('click', () => {
   const tCentre = tDe(vue.y), echelleAvant = vueEnsemble().dist;
   modeTemps = MODES[modeTemps][0];
-  plisse = modeTemps === 'plisse';
-  boutons.plisser.textContent = { droit: 'Temps droit', plisse: 'Temps plissé', rythme: 'Temps au rythme' }[modeTemps];
-  boutons.plisser.classList.toggle('actif', modeTemps !== 'droit');
-  // Y change, et avec lui l'arrangement en couloirs : on repose tout
+  boutons.plisser.textContent = { droit: 'Temps droit', resserre: 'Temps resserré', rythme: 'Temps au rythme' }[modeTemps];
+  boutons.plisser.classList.toggle('actif', modeTemps !== 'resserre');
+  reposerLeTemps(tCentre, echelleAvant);
+});
+// Y change, et avec lui l'arrangement en couloirs : on repose tout
+function reposerLeTemps(tCentre, echelleAvant) {
   poser(); appliquerProfondeurs();
   vue.y = yDe(tCentre);
   const ens = vueEnsemble();
@@ -3227,7 +3234,7 @@ boutons.plisser.addEventListener('click', () => {
   remplirPositions();
   for (const nt of nettes) { nt.i = -1; nt.maille.visible = false; }
   derniereVue = '';
-});
+}
 const INCLINAISONS = [0, 0.6, 1.25];
 boutons.incliner.addEventListener('click', () => {
   const k = (INCLINAISONS.findIndex(a => Math.abs(a - vue.incl) < 0.05) + 1) % INCLINAISONS.length;
@@ -3245,10 +3252,10 @@ boutons.incliner.classList.toggle('actif', (+prefVue.incl || 0) > 0.01);
 });
 boutons.parcours.addEventListener('click', parcours);
 // Vue normale : revenir à la vue habituelle d'un seul geste, d'où qu'on soit :
-// de face, à plat, panneaux couchés, temps droit, Z à zéro. Les plis faits à la
+// de face, à plat, panneaux couchés, temps resserré, Z à zéro. Les plis faits à la
 // main et la largeur choisie restent (ce sont des choix, pas des égarements).
 document.getElementById('vue-normale').addEventListener('click', () => {
-  while (modeTemps !== 'droit') boutons.plisser.click();
+  while (modeTemps !== 'resserre') boutons.plisser.click();
   if (debout) boutons.debout.click();
   if (hasard) document.getElementById('hasard').click();
   boutons.incliner.classList.remove('actif');

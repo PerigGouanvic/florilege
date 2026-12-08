@@ -16,6 +16,7 @@
     transform: translateY(-100%); white-space: nowrap; }
   .repere.present { color: #ffd678; font-weight: 600; }
   .repere.pli { color: #8fc1ff; left: auto; right: 8px; }
+  .repere.vide { color: rgba(143,193,255,0.62); }
   .repere.gauche { left: 0; right: auto; }
   #page { position: fixed; left: 0; top: 0; pointer-events: none; opacity: 0; transition: opacity 0.22s;
     overflow: hidden; transform-origin: 0 0; box-sizing: border-box; }
@@ -172,6 +173,7 @@
     <button id="largeur">Largeur</button>
     <button id="deplier">Déplier</button>
     <label style="flex-basis:100%;display:flex;align-items:center;gap:8px;font:600 13px system-ui,sans-serif;color:#e8e6df">Largeur de l'espace <input type="range" id="largeurX" min="1" max="8" step="0.1" value="1" style="flex:1"> <span id="largeurXval">×1.0</span></label>
+    <label style="flex-basis:100%;display:flex;align-items:center;gap:8px;font:600 13px system-ui,sans-serif;color:#e8e6df">Resserrer le temps <input type="range" id="resserrer" min="0" max="100" step="1" value="88" style="flex:1"> <span id="resserrerVal">nuit : 2 cartes</span></label>
     <label style="flex-basis:100%;display:flex;align-items:center;gap:8px;font:600 13px system-ui,sans-serif;color:#e8e6df">Lenteur des venues <input type="range" id="lenteur" min="0.25" max="4" step="0.25" value="1" style="flex:1"> <span id="lenteurVal">×1</span></label>
     <label style="flex-basis:100%;display:flex;align-items:center;gap:8px;font:600 13px system-ui,sans-serif;color:#e8e6df">Z par défaut <input type="range" id="zDefaut" min="-4" max="4" step="0.1" value="0" style="flex:1"> <span id="zDefautVal">0,0</span></label>
   </section>
