@@ -37,7 +37,7 @@ import { creerParente } from './parente.js?v=20261204-1';
 import { chercheur, vecteurDuTexte } from './resonance.js?v=20261206-1200';
 import { creerLasso } from './lasso-carte.js?v=20261207-0100';
 import { creerBallet, placesOrganiques } from './ballet.js?v=20261207-0100';
-import { creerFenetre, fournisseur, SANS, LARGEUR as L_FEN, HAUTEUR as H_FEN } from './roulette.js?v=20261207-0700';
+import { creerFenetre, fournisseur, SANS, LARGEUR as L_FEN, HAUTEUR as H_FEN, INTERLIGNE } from './roulette.js?v=20261208-1500';
 reglerImages(images.adresseLisible);   // dans l'application, les images des fleurs sont gardées
 import { construireTemps, bPourNuit, dureeCourte } from './temps.js?v=1';
 import { plier as plierPoint, deplier, ajouter, ecart, angleDeLEcart, part, ouverture, ANGLE_MAX } from './plis.js?v=6';
@@ -397,7 +397,7 @@ function miseEnPage1(s, tours) {
   const cle = s.uuid + (tours ? '|c' : '|r');
   if (misesEnPage.has(cle)) return misesEnPage.get(cle);
   const { f } = paletteConv(s);
-  const W = L_FEN, H = H_FEN, tete = 50, gauche = 16, large = W - 32, bulleMax = large * 0.84, lh = 25.6;
+  const W = L_FEN, H = H_FEN, tete = 50, gauche = 16, large = W - 32, bulleMax = large * 0.84, lh = 16 * INTERLIGNE;
   const corpsP = `16px ${f.police}`, titreP = `600 17px ${f.police}`;
   const items = [];
   let y = tete + 8, marge = 0;
