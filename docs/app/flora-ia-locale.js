@@ -94,10 +94,12 @@ export function priseLocale({ delai = 10 * 60000, surMorceau } = {}) {
 // Essai : Flora regarde une vidéo TikTok (l'application en tire une dizaine
 // d'images du fichier que joue le lecteur TikTok) et le modèle du téléphone dit ce qu'il y voit.
 export const peutRegarder = () => !!pont()?.iaRegarder;
-export const CONSIGNE_REGARD = 'These are frames taken in order from one short TikTok video (no sound). '
-  + 'First, copy every piece of text written on screen, verbatim, in its original language, once each, in order. '
-  + 'Then say in two or three sentences what the video shows and what it is about. '
-  + 'Say only what you can see; if the frames are blank or identical, say so.';
+export const CONSIGNE_REGARD = 'You are given one short TikTok video: frames taken in order wherever the picture changes, '
+  + 'and, if present, its sound in clips of 30 seconds, in order. Answer in three parts, in the language of the video:\n'
+  + '1. Speech: transcribe what is said, verbatim, in its original language. If there is no speech (only music or silence), write "no speech".\n'
+  + '2. On screen: copy every piece of text written on screen, verbatim, once each, in order.\n'
+  + '3. About: two or three sentences on what the video shows and what it is about.\n'
+  + 'Say only what you can hear and see; never guess.';
 export function regarder(numero, { consigne = CONSIGNE_REGARD, delai = 15 * 60000, surEtape, surImages, surMorceau } = {}) {
   const p = pont();
   if (!p?.iaRegarder) return Promise.reject(new ErreurPrise('Cette version de l\'application ne sait pas encore regarder une vidéo.'));

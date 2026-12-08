@@ -60,4 +60,5 @@ assert.deepEqual(etapes, ['Ouverture de la vidéo…']);
 assert.equal(vues.differentes, 9);
 assert.equal(appels.at(-1).numero, '7000000000000000001');
 assert.match(appels.at(-1).consigne, /verbatim/);
+assert.match(appels.at(-1).consigne, /no speech/);
 console.log('ia locale : morceaux, fin, modèle absent, réduction, regard : bon');

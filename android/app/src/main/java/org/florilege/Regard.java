@@ -1,8 +1,6 @@
 package org.florilege;
 
 import android.content.Context;
-import android.graphics.Bitmap;
-import android.media.MediaMetadataRetriever;
 import android.os.Handler;
 import android.os.Looper;
 import android.webkit.CookieManager;
@@ -21,7 +19,6 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 
@@ -38,14 +35,15 @@ import java.util.List;
 // On ouvre donc le lecteur TikTok caché en lecture automatique et on regarde
 // ce qu'il demande au réseau : dès qu'il réclame le fichier vidéo, on note
 // l'adresse, on coupe le lecteur, et on télécharge ce fichier depuis le
-// téléphone avec les mêmes en-têtes et témoins. Android en tire les images
-// (MediaMetadataRetriever). Le fichier reste dans le cache de l'application,
-// le temps de l'essai ; plus tard il servira aussi pour le son.
+// téléphone avec les mêmes en-têtes et témoins. Android en tire les images où
+// l'écran change et le son en tranches de 30 s (Extraits) ; le fichier vidéo
+// est effacé aussitôt. Gemma est libéré de la mémoire après chaque regard.
 //
 // Un essai à la fois. Le capteur est mis en pause pendant ce temps. Les images
 // sont servies à la page par /__regard/<numéro>-<k>.jpg.
 final class Regard {
-    static final int IMAGES = 10;
+    // au plus : la mémoire de Gemma (8 192 jetons) doit tenir images, son et réponse
+    static final int IMAGES = 12, SECONDES_DE_SON = 90;
     // en lecture automatique (muette si le lecteur l'accepte) : sinon il ne va pas chercher la vidéo
     static final String LECTEUR = "https://www.tiktok.com/player/v1/%s?autoplay=1&muted=1&controls=0&progress_bar=0"
             + "&play_button=0&volume_control=0&fullscreen_button=0&timestamp=0&loop=0&music_info=0"
@@ -219,74 +217,58 @@ final class Regard {
         }
         long msTele = System.currentTimeMillis() - t0;
         long poids = video.length();
-        List<File> images = new ArrayList<>();
-        double duree = 0;
-        int differentes = 0;
         long t1 = System.currentTimeMillis();
-        MediaMetadataRetriever m = new MediaMetadataRetriever();
+        Extraits.Images im;
+        Extraits.Son son;
         try {
-            m.setDataSource(video.getPath());
-            String d = m.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION);
-            long dureeMs = d == null ? 0 : Long.parseLong(d);
-            duree = dureeMs / 1000.0;
-            if (dureeMs <= 0) throw new Exception("durée illisible");
-            long prec = 0;
-            for (int k = 0; k < IMAGES; k++) {
-                long t = dureeMs * 1000L * (2 * k + 1) / (2 * IMAGES);   // au milieu de chaque dixième, en µs
-                Bitmap b = m.getScaledFrameAtTime(t, MediaMetadataRetriever.OPTION_CLOSEST_SYNC,
-                        Capteur.LARGEUR_CAPTURE, Capteur.HAUTEUR_CAPTURE);
-                if (b == null) continue;
-                long e = empreinte(b);
-                if (e != prec) differentes++;
-                prec = e;
-                File f = new File(dossier, x + "-" + images.size() + ".jpg");
-                try (FileOutputStream out = new FileOutputStream(f)) { b.compress(Bitmap.CompressFormat.JPEG, 85, out); }
-                b.recycle();
-                images.add(f);
-            }
+            im = Extraits.images(video, dossier, x, IMAGES);
         } catch (Exception e) {
             String msg = e.getMessage() == null ? e.toString() : e.getMessage();
             h.post(() -> echouer("images non tirées de la vidéo : " + msg));
             return;
-        } finally {
-            try { m.release(); } catch (Exception e) { /* rien */ }
         }
-        if (images.isEmpty()) { h.post(() -> echouer("aucune image tirée de la vidéo")); return; }
         long msImages = System.currentTimeMillis() - t1;
-        double dureeF = duree;
-        int diff = differentes;
-        h.post(() -> donner(x, images, dureeF, diff, poids, msTele, msImages));
+        long t2 = System.currentTimeMillis();
+        String erreurSon = "";
+        try {
+            son = Extraits.son(video, dossier, x, SECONDES_DE_SON);
+        } catch (Exception e) {
+            son = new Extraits.Son();   // sans le son, on regarde quand même
+            erreurSon = e.getMessage() == null ? e.toString() : e.getMessage();
+        }
+        long msSon = System.currentTimeMillis() - t2;
+        video.delete();
+        if (im.fichiers.isEmpty()) { h.post(() -> echouer("aucune image tirée de la vidéo")); return; }
+        Extraits.Son sonF = son;
+        String errF = erreurSon;
+        h.post(() -> donner(x, im, sonF, errF, poids, msTele, msImages, msSon));
     }
 
-    // Une empreinte grossière de l'image : pour savoir si les images diffèrent.
-    static long empreinte(Bitmap b) {
-        long s = 1125899906842597L;
-        int w = b.getWidth(), hh = b.getHeight();
-        for (int y = 1; y < 24; y++)
-            for (int x = 1; x < 14; x++) s = 31 * s + (b.getPixel(x * w / 14, y * hh / 24) >> 4 & 0x0f0f0f);
-        return s;
-    }
-
-    void donner(String x, List<File> images, double duree, int differentes, long poids, long msTele, long msImages) {
+    void donner(String x, Extraits.Images im, Extraits.Son son, String erreurSon, long poids, long msTele, long msImages, long msSon) {
         if (!x.equals(id)) return;
         try {
             JSONObject o = new JSONObject();
-            o.put("images", images.size());
-            o.put("differentes", differentes);
-            o.put("duree", duree);
+            o.put("images", im.fichiers.size());
+            o.put("sondees", im.sondees);
+            o.put("duree", im.duree);
+            o.put("son", son.secondes);
+            o.put("tranches", son.tranches.size());
+            if (!erreurSon.isEmpty()) o.put("erreurSon", erreurSon);
             o.put("poids", poids);
             o.put("msTele", msTele);
             o.put("msImages", msImages);
+            o.put("msSon", msSon);
             o.put("msFilm", System.currentTimeMillis() - debut);
             retour.rendre(demande, "images", o.toString());
         } catch (Exception e) { /* rien */ }
-        retour.rendre(demande, "etape", "Gemma regarde les " + images.size() + " images…");
+        retour.rendre(demande, "etape", "Gemma regarde les " + im.fichiers.size() + " images"
+                + (son.tranches.isEmpty() ? "" : String.format(java.util.Locale.FRANCE, " et écoute %.0f s de son", son.secondes)) + "…");
         String d = demande, c = consigne;
         IaLocale.Retour r = retour;
         // la suite (Gemma) n'a plus besoin du lecteur : on libère le regard, on rend la main au capteur
         id = null; demande = null; retour = null;
         capteur.mettreEnPause(false);
-        IaLocale.regarder(ctx, d, c, images, r);
+        IaLocale.regarder(ctx, d, c, im.fichiers, son.tranches, r);
     }
 
     void echouer(String raison) {

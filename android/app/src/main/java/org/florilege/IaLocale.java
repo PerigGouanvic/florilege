@@ -42,7 +42,7 @@ final class IaLocale {
     private static String backendNom = "";
     private static String erreur = "";
     private static long msChargement = 0;
-    private static volatile boolean charge = false, enChargement = false, vision = false;
+    private static volatile boolean charge = false, enChargement = false, vision = false, audio = false;
     private static Object enCours;   // la conversation en cours (LiteRT-LM, par réflexion)
     private static String idEnCours;
     private static final ExecutorService fil = Executors.newSingleThreadExecutor();
@@ -89,6 +89,7 @@ final class IaLocale {
             o.put("enChargement", enChargement);
             o.put("backend", backendNom);
             o.put("vision", vision);
+            o.put("audio", audio);
             o.put("erreur", erreur);
             o.put("msChargement", msChargement);
             o.put("memoire", memoire(c));
@@ -154,22 +155,25 @@ final class IaLocale {
         android.content.SharedPreferences p = c.getSharedPreferences("florilege", Context.MODE_PRIVATE);
         boolean gpuPlante = p.getBoolean("ia-gpu-essai", false) || p.getBoolean("ia-gpu-refuse", false);
         if (p.getBoolean("ia-gpu-essai", false)) p.edit().putBoolean("ia-gpu-refuse", true).remove("ia-gpu-essai").apply();
-        // avec la vision d'abord (pour regarder les images d'une vidéo), sans elle si le moteur la refuse
-        String[] noms = gpuPlante ? new String[]{"CPU", "CPU-"} : new String[]{"GPU", "CPU", "CPU-"};
+        // avec la vision et l'oreille d'abord (pour regarder et écouter une vidéo) ; puis sans l'oreille,
+        // puis sans rien, si le moteur les refuse. « + » : vision et son ; « = » : vision ; « - » : ni l'un ni l'autre
+        String[] noms = gpuPlante ? new String[]{"CPU+", "CPU=", "CPU-"} : new String[]{"GPU+", "GPU=", "CPU+", "CPU=", "CPU-"};
         for (String nom0 : noms) {
-            boolean avecVision = !nom0.endsWith("-");
-            String nom = nom0.replace("-", "");
+            boolean avecVision = !nom0.endsWith("-"), avecSon = nom0.endsWith("+");
+            String nom = nom0.substring(0, 3);
             if (nom.equals("GPU")) p.edit().putBoolean("ia-gpu-essai", true).commit();
             try {
                 Object b = k("Backend$" + nom).getConstructor().newInstance();
                 Object bv = avecVision ? k("Backend$" + nom).getConstructor().newInstance() : null;
+                Object ba = avecSon ? k("Backend$CPU").getConstructor().newInstance() : null;   // l'audio sur le CPU
                 Object config = k("EngineConfig").getConstructor(String.class, k("Backend"), k("Backend"), k("Backend"),
-                        Integer.class, Integer.class, String.class).newInstance(f.getPath(), b, bv, null, 8192, null, cache);
+                        Integer.class, Integer.class, String.class).newInstance(f.getPath(), b, bv, ba, 8192, null, cache);
                 Object e = k("Engine").getConstructor(k("EngineConfig")).newInstance(config);
                 appeler(e, "initialize");
                 moteur = e;
                 backendNom = nom;
                 vision = avecVision;
+                audio = avecSon;
                 charge = true;
                 erreur = "";
                 if (nom.equals("GPU")) p.edit().remove("ia-gpu-essai").commit();
@@ -251,7 +255,7 @@ final class IaLocale {
     }
 
     // Regarder des images (le regard sur une vidéo) : la consigne et les images dans un seul message.
-    static void regarder(Context c, String id, String consigne, List<File> images, Retour r) {
+    static void regarder(Context c, String id, String consigne, List<File> images, List<File> sons, Retour r) {
         fil.execute(() -> {
             long debut = System.currentTimeMillis();
             try {
@@ -259,7 +263,9 @@ final class IaLocale {
                 if (!vision) throw new Exception("le modèle a été chargé sans la vision");
                 List<Object> parts = new ArrayList<>();
                 for (File f : images) parts.add(k("Content$ImageFile").getConstructor(String.class).newInstance(f.getAbsolutePath()));
-                parts.add(k("Content$Text").getConstructor(String.class).newInstance(consigne));
+                if (audio) for (File f : sons) parts.add(k("Content$AudioFile").getConstructor(String.class).newInstance(f.getAbsolutePath()));
+                String q = !audio && !sons.isEmpty() ? consigne + "\n(The sound could not be given to you: images only.)" : consigne;
+                parts.add(k("Content$Text").getConstructor(String.class).newInstance(q));
                 Object contenus = compagnon("Contents").getClass().getMethod("of", List.class).invoke(compagnon("Contents"), parts);
                 Object msg = compagnon("Message").getClass().getMethod("user", k("Contents")).invoke(compagnon("Message"), contenus);
                 lancer(id, "", new ArrayList<>(), msg, 0.2, debut, r);
@@ -267,6 +273,8 @@ final class IaLocale {
                 Throwable c0 = e instanceof java.lang.reflect.InvocationTargetException && e.getCause() != null ? e.getCause() : e;
                 r.rendre(id, "erreur", c0.getMessage() == null ? c0.toString() : c0.getMessage());
             }
+            // le regard prend beaucoup de mémoire : on libère Gemma (le téléphone ne reste pas lent)
+            fermer();
         });
     }
 
@@ -302,7 +310,7 @@ final class IaLocale {
                             try {
                                 JSONObject b = new JSONObject();
                                 b.put("backend", backendNom); b.put("msPremier", premier[0]); b.put("msTotal", duree);
-                                b.put("morceaux", morceaux[0]); b.put("msChargement", msChargement);
+                                b.put("morceaux", morceaux[0]); b.put("msChargement", msChargement); b.put("vision", vision); b.put("audio", audio);
                                 try { b.put("jetons", appeler(conv, "getTokenCount")); } catch (Exception e) { /* rien */ }
                                 try {
                                     Object bi = appeler(conv, "getBenchmarkInfo");

@@ -32,7 +32,7 @@
 
 import { emettre, ecouter, laScene, CLES, MODELE_PAR_DEFAUT } from './flora-contrat.js';
 import { initMenu } from './flora-menu.js?v=20261204-0106';
-import * as iaLocale from './flora-ia-locale.js?v=20261208-1100';
+import * as iaLocale from './flora-ia-locale.js?v=20261208-1200';
 import { rendre, reglerImages } from './texte-riche.js?v=20261203-0400';
 import * as images from './images.js?v=20261203-0400';
 import * as conversations from './conversations.js?v=20261203-0500';
@@ -978,7 +978,7 @@ function brancherIaLocale() {
 }
 
 // Essai : Flora regarde une vidéo TikTok. L'application télécharge le fichier
-// que joue le lecteur TikTok et en tire dix images, le modèle du téléphone dit ce qui y est écrit
+// que joue le lecteur TikTok, en tire les images où l'écran change et le son ; le modèle du téléphone dit ce qui est dit, écrit
 // et de quoi elle parle. Les images sont montrées sous la note, avec les mesures.
 function brancherRegard(rafraichir) {
   const boite = bulle.querySelector('.flora-ia-regard');
@@ -1018,9 +1018,11 @@ function brancherRegard(rafraichir) {
       ajouter({ de: 'flora', texte });
       const s = ms => ((ms || 0) / 1000).toFixed(1) + ' s';
       ajouter({ de: 'note', texte: `Mesures du regard : `
-        + (images ? `${images.images} images (${images.differentes} différentes), vidéo de ${Math.round(images.duree || 0)} s `
-          + `et ${((images.poids || 0) / 1e6).toFixed(1)} Mo, téléchargée en ${s(images.msTele)}, images tirées en ${s(images.msImages)} ; ` : '')
-        + `Gemma sur ${m.backend || '?'} : premier morceau ${s(m.msPremier)}, réponse en ${s(m.msTotal)}`
+        + (images ? `${images.images} images (où l'écran change, sur ${images.sondees} sondées), `
+          + (images.tranches ? `${Math.round(images.son)} s de son en ${images.tranches} tranche${images.tranches > 1 ? 's' : ''}, ` : images.erreurSon ? `son illisible (${images.erreurSon}), ` : 'pas de son, ')
+          + `vidéo de ${Math.round(images.duree || 0)} s et ${((images.poids || 0) / 1e6).toFixed(1)} Mo ; `
+          + `téléchargée en ${s(images.msTele)}, images en ${s(images.msImages)}, son en ${s(images.msSon)} ; ` : '')
+        + `Gemma sur ${m.backend || '?'}${m.audio ? ', il entend' : ', il n\'entend pas'} : chargement ${s(m.msChargement)}, premier morceau ${s(m.msPremier)}, réponse en ${s(m.msTotal)}`
         + (m.lectureSeconde ? `, lecture ${Math.round(m.lectureSeconde)} jetons/s` : '')
         + ` ; en tout ${s(Date.now() - debut)}.` });
     } catch (err) { ajouter({ de: 'note', texte: 'Regard raté : ' + err.message }); }
