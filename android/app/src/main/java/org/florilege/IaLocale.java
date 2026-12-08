@@ -138,30 +138,39 @@ final class IaLocale {
         try { if (enCours != null) appeler(enCours, "close"); } catch (Exception e) { /* rien */ }
         enCours = null;
         try { if (moteur != null) appeler(moteur, "close"); } catch (Exception e) { /* rien */ }
-        moteur = null; charge = false;
+        moteur = null; charge = false; vision = false; audio = false;
     }
 
     // Charger le moteur : le GPU d'abord, le CPU s'il refuse. Sur le fil de l'IA.
-    private static void charger(Context c) throws Exception {
-        if (charge) return;
+    // Charger le moteur. Pour converser (sens = false) : le texte seul, comme avant le regard, sur le GPU
+    // d'abord, le CPU s'il refuse. Pour regarder une vidéo (sens = true) : avec la vision et l'oreille, puis
+    // la vision seule. Un moteur déjà chargé sans ce qu'il faut est refermé et rechargé. Sur le fil de l'IA.
+    private static void charger(Context c) throws Exception { charger(c, false); }
+    private static void charger(Context c, boolean sens) throws Exception {
+        if (charge && (!sens || vision)) return;
+        if (charge) fermer();
         File f = modele(c);
         if (!f.exists()) throw new Exception("modèle absent");
         enChargement = true;
         long debut = System.currentTimeMillis();
         String cache = c.getCacheDir().getPath();
         Throwable derniere = null;
-        // un plantage du pilote graphique tue l'application sans exception : on note l'essai du GPU
-        // avant, on l'efface après ; s'il reste noté au lancement suivant, on passe au CPU
+        // un plantage du pilote graphique tue l'application sans exception : on note la manière essayée
+        // avant, on l'efface après ; si elle reste notée au lancement suivant, cette manière-là est refusée
+        // (et seulement elle : un plantage pendant un regard ne prive plus la conversation du GPU)
         android.content.SharedPreferences p = c.getSharedPreferences("florilege", Context.MODE_PRIVATE);
-        boolean gpuPlante = p.getBoolean("ia-gpu-essai", false) || p.getBoolean("ia-gpu-refuse", false);
-        if (p.getBoolean("ia-gpu-essai", false)) p.edit().putBoolean("ia-gpu-refuse", true).remove("ia-gpu-essai").apply();
-        // avec la vision et l'oreille d'abord (pour regarder et écouter une vidéo) ; puis sans l'oreille,
-        // puis sans rien, si le moteur les refuse. « + » : vision et son ; « = » : vision ; « - » : ni l'un ni l'autre
-        String[] noms = gpuPlante ? new String[]{"CPU+", "CPU=", "CPU-"} : new String[]{"GPU+", "GPU=", "CPU+", "CPU=", "CPU-"};
+        java.util.Set<String> refusees = new java.util.HashSet<>(p.getStringSet("ia-refusees", new java.util.HashSet<>()));
+        String plante = p.getString("ia-essai", null);
+        if (plante != null) { refusees.add(plante); p.edit().putStringSet("ia-refusees", refusees).remove("ia-essai").commit(); }
+        // l'ancienne marque (avant le 8 déc.) refusait tout le GPU : on l'oublie, elle peut venir d'un regard
+        if (p.contains("ia-gpu-refuse") || p.contains("ia-gpu-essai")) p.edit().remove("ia-gpu-refuse").remove("ia-gpu-essai").commit();
+        // « + » : vision et son ; « = » : vision ; « - » : texte seul
+        String[] noms = sens ? new String[]{"GPU+", "GPU=", "CPU+", "CPU="} : new String[]{"GPU-", "CPU-"};
         for (String nom0 : noms) {
+            if (refusees.contains(nom0)) continue;
             boolean avecVision = !nom0.endsWith("-"), avecSon = nom0.endsWith("+");
             String nom = nom0.substring(0, 3);
-            if (nom.equals("GPU")) p.edit().putBoolean("ia-gpu-essai", true).commit();
+            if (nom.equals("GPU")) p.edit().putString("ia-essai", nom0).commit();
             try {
                 Object b = k("Backend$" + nom).getConstructor().newInstance();
                 Object bv = avecVision ? k("Backend$" + nom).getConstructor().newInstance() : null;
@@ -176,10 +185,10 @@ final class IaLocale {
                 audio = avecSon;
                 charge = true;
                 erreur = "";
-                if (nom.equals("GPU")) p.edit().remove("ia-gpu-essai").commit();
+                p.edit().remove("ia-essai").commit();
                 break;
             } catch (Throwable ex) {
-                if (nom.equals("GPU")) p.edit().remove("ia-gpu-essai").commit();
+                p.edit().remove("ia-essai").commit();
                 derniere = ex instanceof java.lang.reflect.InvocationTargetException && ex.getCause() != null ? ex.getCause() : ex;
             }
         }
@@ -259,7 +268,7 @@ final class IaLocale {
         fil.execute(() -> {
             long debut = System.currentTimeMillis();
             try {
-                charger(c);
+                charger(c, true);
                 if (!vision) throw new Exception("le modèle a été chargé sans la vision");
                 List<Object> parts = new ArrayList<>();
                 for (File f : images) parts.add(k("Content$ImageFile").getConstructor(String.class).newInstance(f.getAbsolutePath()));
