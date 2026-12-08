@@ -30,7 +30,8 @@ import { rendre } from './texte-riche.js?v=20261203-0400';
 export const LARGEUR = 360, HAUTEUR = 640;
 // l'écart entre les lignes : serré, pour plus de texte par fenêtre (Perig, 8 déc.,
 // choisi sur aperçus parmi 1,6, 1,45, 1,35 et 1,25)
-export const INTERLIGNE = 1.25;
+// la taille des lettres (Perig, 8 déc., 15 px plutôt que 16, choisi sur aperçus)
+export const TAILLE = 15, INTERLIGNE = 1.25;
 const TETE = 50;                              // hauteur de l'en-tête
 const MAX_RICHE = 150000;                     // au-delà, le texte n'est plus mis en forme (très longues conversations)
 
@@ -62,7 +63,7 @@ const STYLE = `
 .fenetre { contain: layout style size; }
 .fenetre .tour { content-visibility: auto; contain-intrinsic-size: auto 260px; }
 .fenetre .ecran { position: absolute; inset: 0; border-radius: 16px; overflow: hidden; background: var(--b); color: var(--t);
-  font: 16px/${INTERLIGNE} var(--police); box-shadow: 0 0 22px 4px rgba(255,214,120,0.30); }
+  font: ${TAILLE}px/${INTERLIGNE} var(--police); box-shadow: 0 0 22px 4px rgba(255,214,120,0.30); }
 .fenetre.lecture { pointer-events: auto; touch-action: none; }
 .fenetre.lecture .ecran { box-shadow: 0 0 0 2px rgba(255,214,120,0.85), 0 0 26px 6px rgba(255,214,120,0.35); }
 .fenetre.lecture .vue { -webkit-user-select: text; user-select: text; }
