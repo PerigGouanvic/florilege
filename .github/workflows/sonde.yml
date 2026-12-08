@@ -1,0 +1,23 @@
+name: Sonde LiteRT-LM (images)
+
+# Provisoire : lit les signatures de LiteRT-LM qui touchent aux images et au son.
+on:
+  push:
+    branches: [claude/tender-volta-ibbrfq]
+    paths: ['.github/workflows/sonde.yml']
+
+jobs:
+  sonde:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - run: |
+          curl -sSfL -o l.aar https://dl.google.com/android/maven2/com/google/ai/edge/litertlm/litertlm-android/0.20.0/litertlm-android-0.20.0.aar
+          unzip -q l.aar classes.jar
+          jar tf classes.jar | grep -i 'litertlm/' | grep -v '\$\$' | sort
+          for c in Content 'Content$ImageBytes' 'Content$ImageFile' 'Content$AudioBytes' 'Content$AudioFile' 'Content$Text' Contents 'Contents$Companion' Message 'Message$Companion' EngineConfig Conversation ConversationConfig Engine VisionConfig; do
+            echo "=== $c"; javap -cp classes.jar "com.google.ai.edge.litertlm.$c" 2>&1 | head -40
+          done
