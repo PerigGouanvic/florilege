@@ -29,6 +29,7 @@ public class MainActivity extends Activity {
 
     WebView vue;
     Capteur capteur;
+    Regard regard;
     ValueCallback<Uri[]> choix;
 
     @Override
@@ -40,6 +41,7 @@ public class MainActivity extends Activity {
         FrameLayout racine = new FrameLayout(this);
         // le capteur d'abord : la carte, posée par-dessus, le cache
         capteur = new Capteur(this, racine, this::annoncer);
+        regard = new Regard(this, racine, capteur);
 
         vue = new WebView(this);
         WebSettings r = vue.getSettings();
@@ -64,6 +66,10 @@ public class MainActivity extends Activity {
                 String chemin = q.getUrl().getPath();
                 WebResourceResponse image = Images.intercepter(MainActivity.this, q);
                 if (image != null) return image;
+                if (chemin != null && chemin.contains("/__regard/")) {
+                    String nom = q.getUrl().getLastPathSegment();
+                    return regard.reponse(nom == null ? "" : nom.replace(".jpg", ""));
+                }
                 if (chemin != null && chemin.contains("/__capture/")) {
                     String nom = q.getUrl().getLastPathSegment();
                     String id = nom == null ? "" : nom.replace(".jpg", "");
@@ -339,6 +345,8 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void iaEffacer() { IaLocale.effacer(MainActivity.this); }
         @JavascriptInterface public void iaDemander(String id, String json) { IaLocale.demander(MainActivity.this, id, json, IaLocale.vers(vue)); }
         @JavascriptInterface public void iaAnnuler(String id) { IaLocale.annuler(id); }
+        // essai : Flora regarde une vidéo TikTok (une dizaine d'images) et Gemma dit ce qu'il y voit
+        @JavascriptInterface public void iaRegarder(String id, String numero, String consigne) { regard.regarder(id, numero, consigne, IaLocale.vers(vue)); }
 
     }
 

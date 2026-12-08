@@ -14,6 +14,15 @@ globalThis.window = { Florilege: {
     }, 5);
   },
   iaAnnuler() {},
+  iaRegarder(id, numero, consigne) {
+    appels.push({ numero, consigne });
+    setTimeout(() => {
+      window.florilegeIa(id, 'etape', 'Ouverture de la vidéo…');
+      window.florilegeIa(id, 'images', JSON.stringify({ images: 10, differentes: 9, joue: true, duree: 88 }));
+      window.florilegeIa(id, 'morceau', 'Texte à l\'écran : relâche la mâchoire.');
+      window.florilegeIa(id, 'fin', JSON.stringify({ backend: 'GPU', msTotal: 40000 }));
+    }, 5);
+  },
 } };
 const ia = await import('../../docs/app/flora-ia-locale.js');
 assert.ok(ia.disponible());
@@ -40,4 +49,15 @@ assert.equal(r.length, 2);
 assert.ok(r.reduce((n, m) => n + m.content.length, 0) <= 20100);
 assert.match(r[1].content, /\[Message de la personne\]\nRésume la page$/);
 assert.match(r[1].content, /trop longue pour le modèle/);
-console.log('ia locale : morceaux, fin, modèle absent, réduction : bon');
+
+// le regard : les étapes et les images arrivent avant la réponse, sans la couper
+assert.ok(ia.peutRegarder());
+const etapes = [];
+let vues = null;
+const rep = await ia.regarder('7000000000000000001', { surEtape: t => etapes.push(t), surImages: o => { vues = o; } });
+assert.equal(rep, 'Texte à l\'écran : relâche la mâchoire.');
+assert.deepEqual(etapes, ['Ouverture de la vidéo…']);
+assert.equal(vues.differentes, 9);
+assert.equal(appels.at(-1).numero, '7000000000000000001');
+assert.match(appels.at(-1).consigne, /verbatim/);
+console.log('ia locale : morceaux, fin, modèle absent, réduction, regard : bon');

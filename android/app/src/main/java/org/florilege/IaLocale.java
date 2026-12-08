@@ -42,7 +42,7 @@ final class IaLocale {
     private static String backendNom = "";
     private static String erreur = "";
     private static long msChargement = 0;
-    private static volatile boolean charge = false, enChargement = false;
+    private static volatile boolean charge = false, enChargement = false, vision = false;
     private static Object enCours;   // la conversation en cours (LiteRT-LM, par réflexion)
     private static String idEnCours;
     private static final ExecutorService fil = Executors.newSingleThreadExecutor();
@@ -88,6 +88,7 @@ final class IaLocale {
             o.put("charge", charge);
             o.put("enChargement", enChargement);
             o.put("backend", backendNom);
+            o.put("vision", vision);
             o.put("erreur", erreur);
             o.put("msChargement", msChargement);
             o.put("memoire", memoire(c));
@@ -153,16 +154,22 @@ final class IaLocale {
         android.content.SharedPreferences p = c.getSharedPreferences("florilege", Context.MODE_PRIVATE);
         boolean gpuPlante = p.getBoolean("ia-gpu-essai", false) || p.getBoolean("ia-gpu-refuse", false);
         if (p.getBoolean("ia-gpu-essai", false)) p.edit().putBoolean("ia-gpu-refuse", true).remove("ia-gpu-essai").apply();
-        for (String nom : gpuPlante ? new String[]{"CPU"} : new String[]{"GPU", "CPU"}) {
+        // avec la vision d'abord (pour regarder les images d'une vidéo), sans elle si le moteur la refuse
+        String[] noms = gpuPlante ? new String[]{"CPU", "CPU-"} : new String[]{"GPU", "CPU", "CPU-"};
+        for (String nom0 : noms) {
+            boolean avecVision = !nom0.endsWith("-");
+            String nom = nom0.replace("-", "");
             if (nom.equals("GPU")) p.edit().putBoolean("ia-gpu-essai", true).commit();
             try {
                 Object b = k("Backend$" + nom).getConstructor().newInstance();
+                Object bv = avecVision ? k("Backend$" + nom).getConstructor().newInstance() : null;
                 Object config = k("EngineConfig").getConstructor(String.class, k("Backend"), k("Backend"), k("Backend"),
-                        Integer.class, Integer.class, String.class).newInstance(f.getPath(), b, null, null, 8192, null, cache);
+                        Integer.class, Integer.class, String.class).newInstance(f.getPath(), b, bv, null, 8192, null, cache);
                 Object e = k("Engine").getConstructor(k("EngineConfig")).newInstance(config);
                 appeler(e, "initialize");
                 moteur = e;
                 backendNom = nom;
+                vision = avecVision;
                 charge = true;
                 erreur = "";
                 if (nom.equals("GPU")) p.edit().remove("ia-gpu-essai").commit();
@@ -235,8 +242,39 @@ final class IaLocale {
                     if (k == ms.length() - 1 && "user".equals(role)) { derniere = contenu; continue; }
                     avant.add(message("assistant".equals(role) ? "model" : "user", contenu));
                 }
-                double temp = o.optDouble("temperature", 0.4);
-                Object consigne = systeme.length() > 0 ? appeler(compagnon("Contents"), "of", systeme.toString()) : null;
+                lancer(id, systeme.toString(), avant, derniere, o.optDouble("temperature", 0.4), debut, r);
+            } catch (Throwable e) {
+                Throwable c0 = e instanceof java.lang.reflect.InvocationTargetException && e.getCause() != null ? e.getCause() : e;
+                r.rendre(id, "erreur", c0.getMessage() == null ? c0.toString() : c0.getMessage());
+            }
+        }
+    }
+
+    // Regarder des images (le regard sur une vidéo) : la consigne et les images dans un seul message.
+    static void regarder(Context c, String id, String consigne, List<File> images, Retour r) {
+        fil.execute(() -> {
+            long debut = System.currentTimeMillis();
+            try {
+                charger(c);
+                if (!vision) throw new Exception("le modèle a été chargé sans la vision");
+                List<Object> parts = new ArrayList<>();
+                for (File f : images) parts.add(k("Content$ImageFile").getConstructor(String.class).newInstance(f.getAbsolutePath()));
+                parts.add(k("Content$Text").getConstructor(String.class).newInstance(consigne));
+                Object contenus = compagnon("Contents").getClass().getMethod("of", List.class).invoke(compagnon("Contents"), parts);
+                Object msg = compagnon("Message").getClass().getMethod("user", k("Contents")).invoke(compagnon("Message"), contenus);
+                lancer(id, "", new ArrayList<>(), msg, 0.2, debut, r);
+            } catch (Throwable e) {
+                Throwable c0 = e instanceof java.lang.reflect.InvocationTargetException && e.getCause() != null ? e.getCause() : e;
+                r.rendre(id, "erreur", c0.getMessage() == null ? c0.toString() : c0.getMessage());
+            }
+        });
+    }
+
+    // Une conversation, un envoi (texte ou message), les morceaux rendus au fur et à mesure. Sur le fil de l'IA.
+    private static void lancer(String id, String systeme, List<Object> avant, Object envoi, double temp, long debut, Retour r) throws Exception {
+        {
+            {
+                Object consigne = systeme.length() > 0 ? appeler(compagnon("Contents"), "of", systeme) : null;
                 Object echant = k("SamplerConfig").getConstructor(int.class, double.class, double.class, int.class).newInstance(40, 0.95, temp, 0);
                 Object cc = k("ConversationConfig").getConstructor(k("Contents"), List.class, List.class, k("SamplerConfig"))
                         .newInstance(consigne, avant, new ArrayList<>(), echant);
@@ -288,15 +326,13 @@ final class IaLocale {
                         default: return null;
                     }
                 });
-                conv.getClass().getMethod("sendMessageAsync", String.class, kRappel).invoke(conv, derniere, rappel);
+                if (envoi instanceof String) conv.getClass().getMethod("sendMessageAsync", String.class, kRappel).invoke(conv, envoi, rappel);
+                else conv.getClass().getMethod("sendMessageAsync", k("Message"), kRappel).invoke(conv, envoi, rappel);
                 // le fil de l'IA attend la fin : une seule demande à la fois
                 // (dix minutes au plus : une annulation sans réponse ne bloque pas les suivantes)
                 long limite = System.currentTimeMillis() + 10 * 60000;
                 synchronized (fin) { while (!fini[0] && System.currentTimeMillis() < limite) fin.wait(1000); }
                 if (!fini[0]) r.rendre(id, "erreur", "trop long, abandonné");
-            } catch (Throwable e) {
-                Throwable c0 = e instanceof java.lang.reflect.InvocationTargetException && e.getCause() != null ? e.getCause() : e;
-                r.rendre(id, "erreur", c0.getMessage() == null ? c0.toString() : c0.getMessage());
             }
         }
     }

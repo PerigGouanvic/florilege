@@ -32,7 +32,7 @@
 
 import { emettre, ecouter, laScene, CLES, MODELE_PAR_DEFAUT } from './flora-contrat.js';
 import { initMenu } from './flora-menu.js?v=20261204-0106';
-import * as iaLocale from './flora-ia-locale.js?v=20261203-0400';
+import * as iaLocale from './flora-ia-locale.js?v=20261208-0300';
 import { rendre, reglerImages } from './texte-riche.js?v=20261203-0400';
 import * as images from './images.js?v=20261203-0400';
 import * as conversations from './conversations.js?v=20261203-0500';
@@ -971,9 +971,62 @@ function brancherIaLocale() {
     bEss.disabled = false;
     peindre();
   });
+  brancherRegard(() => setTimeout(peindre, 500));
   // l'état se rafraîchit quand on ouvre les commandes
   bulle.querySelector('.flora-bulle-commandes')?.addEventListener('toggle', peindre);
   peindre();
+}
+
+// Essai : Flora regarde une vidéo TikTok. L'application en prend dix images
+// pendant qu'elle joue (muette), le modèle du téléphone dit ce qui y est écrit
+// et de quoi elle parle. Les images sont montrées sous la note, avec les mesures.
+function brancherRegard(rafraichir) {
+  const boite = bulle.querySelector('.flora-ia-regard');
+  const champ = document.getElementById('flora-ia-regard-video');
+  const bouton = document.getElementById('flora-ia-regarder');
+  if (!boite || !iaLocale.peutRegarder()) return;
+  boite.hidden = false;
+  bouton.addEventListener('click', async () => {
+    const numero = (champ.value.match(/(\d{15,21})/) || [])[1];
+    if (!numero) { ajouter({ de: 'note', texte: 'Il faut le numéro de la vidéo (ou son lien complet, avec /video/…).' }); return; }
+    bouton.disabled = true;
+    const debut = Date.now();
+    const note = ajouter({ de: 'note', texte: `Regard sur la vidéo ${numero} : ouverture…` });
+    const li = () => [...fil.children].find(x => x.dataset.id === note.id);
+    // le texte de la note change, la bande d'images (ajoutée après) reste
+    const dire = t => { const el = li(); if (el?.firstChild?.nodeType === 3) el.firstChild.nodeValue = t; };
+    let images = null;
+    try {
+      const texte = await iaLocale.regarder(numero, {
+        surEtape: t => dire(`Regard sur la vidéo ${numero} : ${t}`),
+        surImages: o => {
+          images = o;
+          const el = li();
+          if (!el) return;
+          const bande = document.createElement('div');
+          bande.style.cssText = 'display:flex;gap:3px;overflow-x:auto;margin-top:6px';
+          for (let k = 0; k < o.images; k++) {
+            const img = document.createElement('img');
+            img.src = new URL(`../__regard/${numero}-${k}.jpg?r=${Date.now()}`, location.href).href;
+            img.style.cssText = 'height:96px;border-radius:4px;flex:none';
+            bande.append(img);
+          }
+          el.append(bande);
+        },
+      });
+      const m = iaLocale.derniereMesure || {};
+      ajouter({ de: 'flora', texte });
+      const s = ms => ((ms || 0) / 1000).toFixed(1) + ' s';
+      ajouter({ de: 'note', texte: `Mesures du regard : `
+        + (images ? `${images.images} images (${images.differentes} différentes), vidéo de ${Math.round(images.duree || 0)} s, `
+          + `${images.joue ? 'elle a bien joué' : 'elle n\'a pas semblé avancer'}, prises en ${s(images.msFilm)} ; ` : '')
+        + `Gemma sur ${m.backend || '?'} : premier morceau ${s(m.msPremier)}, réponse en ${s(m.msTotal)}`
+        + (m.lectureSeconde ? `, lecture ${Math.round(m.lectureSeconde)} jetons/s` : '')
+        + ` ; en tout ${s(Date.now() - debut)}.` });
+    } catch (err) { ajouter({ de: 'note', texte: 'Regard raté : ' + err.message }); }
+    bouton.disabled = false;
+    rafraichir();
+  });
 }
 
 // ── La poignée : tirer pour agrandir ou réduire ──────────────────────────────

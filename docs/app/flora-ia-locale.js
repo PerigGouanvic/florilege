@@ -52,6 +52,8 @@ if (typeof window !== 'undefined') {
   window.florilegeIa = (id, sorte, texte) => {
     const a = attentes.get(id);
     if (!a) return;
+    if (sorte === 'etape') { a.surEtape?.(texte); return; }
+    if (sorte === 'images') { try { a.surImages?.(JSON.parse(texte)); } catch (_) { /* rien */ } return; }
     if (sorte === 'morceau') {
       // l'application rend des morceaux ; si un morceau contient déjà tout ce qui précède, il remplace
       a.texte = texte.startsWith(a.texte) && a.texte ? texte : a.texte + texte;
@@ -87,4 +89,23 @@ export function priseLocale({ delai = 10 * 60000, surMorceau } = {}) {
       });
     },
   };
+}
+
+// Essai : Flora regarde une vidéo TikTok (l'application en prend une dizaine
+// d'images pendant qu'elle joue, muette) et le modèle du téléphone dit ce qu'il y voit.
+export const peutRegarder = () => !!pont()?.iaRegarder;
+export const CONSIGNE_REGARD = 'These are frames taken in order from one short TikTok video (no sound). '
+  + 'First, copy every piece of text written on screen, verbatim, in its original language, once each, in order. '
+  + 'Then say in two or three sentences what the video shows and what it is about. '
+  + 'Say only what you can see; if the frames are blank or identical, say so.';
+export function regarder(numero, { consigne = CONSIGNE_REGARD, delai = 15 * 60000, surEtape, surImages, surMorceau } = {}) {
+  const p = pont();
+  if (!p?.iaRegarder) return Promise.reject(new ErreurPrise('Cette version de l\'application ne sait pas encore regarder une vidéo.'));
+  const id = 'rg' + Date.now().toString(36) + (n++).toString(36);
+  return new Promise((resoudre, rejeter) => {
+    const minuteur = setTimeout(() => { attentes.delete(id); p.iaAnnuler?.(id); rejeter(new ErreurPrise('Le regard prend trop de temps.')); }, delai);
+    attentes.set(id, { texte: '', resoudre, rejeter, minuteur, surMorceau, surEtape, surImages });
+    try { p.iaRegarder(id, String(numero), consigne); }
+    catch (err) { attentes.delete(id); clearTimeout(minuteur); rejeter(new ErreurPrise('L\'application refuse : ' + err.message)); }
+  });
 }
