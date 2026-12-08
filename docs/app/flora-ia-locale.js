@@ -65,7 +65,7 @@ if (typeof window !== 'undefined') {
     if (sorte === 'fin') {
       try { derniereMesure = JSON.parse(texte || 'null'); } catch (_) { derniereMesure = null; }
       if (a.texte.trim()) a.resoudre(a.texte); else a.rejeter(new ErreurPrise('Le modèle du téléphone n\'a rien répondu.'));
-    } else a.rejeter(new ErreurPrise('Le modèle du téléphone : ' + (texte || 'erreur')));
+    } else a.rejeter(new ErreurPrise((id.startsWith('rg') ? '' : 'Le modèle du téléphone : ') + (texte || 'erreur')));
   };
 }
 

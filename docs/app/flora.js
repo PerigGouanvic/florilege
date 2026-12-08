@@ -32,7 +32,7 @@
 
 import { emettre, ecouter, laScene, CLES, MODELE_PAR_DEFAUT } from './flora-contrat.js';
 import { initMenu } from './flora-menu.js?v=20261204-0106';
-import * as iaLocale from './flora-ia-locale.js?v=20261208-1000';
+import * as iaLocale from './flora-ia-locale.js?v=20261208-1100';
 import { rendre, reglerImages } from './texte-riche.js?v=20261203-0400';
 import * as images from './images.js?v=20261203-0400';
 import * as conversations from './conversations.js?v=20261203-0500';

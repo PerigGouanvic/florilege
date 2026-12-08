@@ -34,9 +34,11 @@ import java.util.List;
 //
 // Comment : photographier le lecteur pendant qu'il joue ne marche pas (essai du
 // 8 déc. : dix fois la même image, la vidéo n'est pas dans le dessin de la
-// WebView). On ouvre donc le lecteur TikTok caché, on lui demande l'adresse du
-// fichier qu'il joue, on télécharge ce fichier depuis le téléphone (avec ses
-// témoins et sa provenance, comme le lecteur), et Android en tire les images
+// WebView), et la page du lecteur ne montre pas d'élément vidéo (« aucune »).
+// On ouvre donc le lecteur TikTok caché en lecture automatique et on regarde
+// ce qu'il demande au réseau : dès qu'il réclame le fichier vidéo, on note
+// l'adresse, on coupe le lecteur, et on télécharge ce fichier depuis le
+// téléphone avec les mêmes en-têtes et témoins. Android en tire les images
 // (MediaMetadataRetriever). Le fichier reste dans le cache de l'application,
 // le temps de l'essai ; plus tard il servira aussi pour le son.
 //
@@ -44,11 +46,15 @@ import java.util.List;
 // sont servies à la page par /__regard/<numéro>-<k>.jpg.
 final class Regard {
     static final int IMAGES = 10;
-    static final String LECTEUR = "https://www.tiktok.com/player/v1/%s?autoplay=0&controls=0&progress_bar=0"
+    // en lecture automatique (muette si le lecteur l'accepte) : sinon il ne va pas chercher la vidéo
+    static final String LECTEUR = "https://www.tiktok.com/player/v1/%s?autoplay=1&muted=1&controls=0&progress_bar=0"
             + "&play_button=0&volume_control=0&fullscreen_button=0&timestamp=0&loop=0&music_info=0"
             + "&description=0&rel=0&native_context_menu=0&closed_caption=0";
-    // rend la vidéo muette, la lance (pour qu'elle choisisse son fichier) et dit d'où elle vient
-    static final String SONDER = "(function(){var v=document.querySelector('video');if(!v)return 'aucune';"
+    // rend la vidéo muette, la lance et dit d'où elle vient (cherchée aussi dans les ombres et les cadres)
+    static final String SONDER = "(function(){function t(r){if(!r)return null;var v=r.querySelector&&r.querySelector('video');if(v)return v;"
+            + "var a=r.querySelectorAll?r.querySelectorAll('*'):[];for(var i=0;i<a.length;i++){if(a[i].shadowRoot){v=t(a[i].shadowRoot);if(v)return v;}"
+            + "if(a[i].tagName==='IFRAME'){try{v=t(a[i].contentDocument);if(v)return v;}catch(e){}}}return null;}"
+            + "var v=t(document);if(!v)return 'aucune';"
             + "v.muted=true;v.volume=0;if(v.paused){try{v.play()}catch(e){}}"
             + "var s=v.currentSrc||v.src||'';if(!s){var x=v.querySelector('source');if(x)s=x.src||'';}"
             + "return JSON.stringify({s:s,d:v.duration||0});})()";
@@ -64,6 +70,10 @@ final class Regard {
     IaLocale.Retour retour;
     long debut;
     int sondages = 0;
+    // ce que le lecteur a demandé au réseau : l'adresse de la vidéo dès qu'il la réclame
+    volatile String trouvee = null;
+    volatile java.util.Map<String, String> entetes = null;
+    final java.util.LinkedHashSet<String> vues = new java.util.LinkedHashSet<>();
 
     Regard(Context ctx, FrameLayout racine, Capteur capteur) {
         this.ctx = ctx;
@@ -82,6 +92,20 @@ final class Regard {
                 String x = id;
                 if (x != null && url != null && url.contains(x)) h.postDelayed(() -> sonder(x), 2000);
             }
+            // Le lecteur réclame ses fichiers : on reconnaît la vidéo au passage (on la laisse passer).
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView v, android.webkit.WebResourceRequest q) {
+                String x = id;
+                if (x == null || trouvee != null) return null;
+                String u = q.getUrl().toString();
+                synchronized (vues) { if (vues.size() < 40) vues.add(q.getUrl().getHost() + q.getUrl().getPath()); }
+                if (estVideo(u)) {
+                    entetes = q.getRequestHeaders();
+                    trouvee = u;
+                    h.post(() -> saisir(x, u));
+                }
+                return null;
+            }
         });
         racine.addView(wv, 0, new FrameLayout.LayoutParams(Math.round(Capteur.LARGEUR_CSS * d), Math.round(Capteur.HAUTEUR_CSS * d)));
     }
@@ -95,6 +119,8 @@ final class Regard {
             String n = numero.replaceAll("[^0-9]", "");
             if (n.isEmpty()) { r.rendre(demandeId, "erreur", "numéro de vidéo illisible"); return; }
             id = n; demande = demandeId; retour = r; this.consigne = consigne;
+            trouvee = null; entetes = null;
+            synchronized (vues) { vues.clear(); }
             debut = System.currentTimeMillis();
             sondages = 0;
             File[] vieilles = dossier.listFiles();
@@ -106,11 +132,39 @@ final class Regard {
         });
     }
 
+    // Une adresse de fichier vidéo de TikTok (et pas une image, un script, une mesure).
+    static boolean estVideo(String u) {
+        String l = u.toLowerCase(java.util.Locale.ROOT);
+        if (l.contains(".jpeg") || l.contains(".jpg") || l.contains(".webp") || l.contains(".png") || l.contains(".js") || l.contains(".css")) return false;
+        return l.contains("mime_type=video") || l.contains("/video/tos/") || l.contains(".mp4") || l.contains("video_mp4")
+                || (l.contains("tiktokcdn") && l.contains("/video/"));
+    }
+
+    // L'adresse vient du réseau : on coupe le lecteur et on télécharge nous-mêmes.
+    void saisir(String x, String adresse) {
+        if (!x.equals(id)) return;
+        String agent = wv.getSettings().getUserAgentString();
+        String temoins = CookieManager.getInstance().getCookie(adresse);
+        wv.loadUrl("about:blank");
+        retour.rendre(demande, "etape", "téléchargement de la vidéo (" + hote(adresse) + ")…");
+        new Thread(() -> telechargerPuisExtraire(x, adresse, agent, temoins), "regard").start();
+    }
+
+    // Ce que le lecteur a demandé, pour comprendre un échec.
+    String vuesEnBref() {
+        synchronized (vues) {
+            StringBuilder b = new StringBuilder();
+            int k = 0;
+            for (String v : vues) { if (k++ >= 12) break; b.append(k == 1 ? "" : " · ").append(v.length() > 70 ? v.substring(0, 70) : v); }
+            return b.length() == 0 ? "rien" : b.toString();
+        }
+    }
+
     // Demander au lecteur l'adresse du fichier vidéo (il lui faut parfois un moment).
     void sonder(String x) {
         if (!x.equals(id)) return;
         wv.evaluateJavascript(SONDER, v -> {
-            if (!x.equals(id)) return;
+            if (!x.equals(id) || trouvee != null) return;
             sondages++;
             String src = "";
             try {
@@ -118,17 +172,13 @@ final class Regard {
                 if (s.startsWith("{")) src = new JSONObject(s).optString("s", "");
             } catch (Exception e) { /* on réessaie */ }
             if (!src.startsWith("http")) {
-                if (sondages < 12) { h.postDelayed(() -> sonder(x), 800); return; }
-                echouer(src.startsWith("blob:") ? "le lecteur joue la vidéo par morceaux (blob:), sans adresse de fichier"
-                        : "le lecteur ne donne pas l'adresse de la vidéo (« " + (src.isEmpty() ? String.valueOf(v) : src) + " »)");
+                if (sondages < 20) { h.postDelayed(() -> sonder(x), 800); return; }
+                echouer("ni la page du lecteur ni le réseau ne donnent la vidéo (page : " + (src.isEmpty() ? String.valueOf(v) : src)
+                        + ") ; demandé par le lecteur : " + vuesEnBref());
                 return;
             }
-            String adresse = src;
-            String agent = wv.getSettings().getUserAgentString();
-            String temoins = CookieManager.getInstance().getCookie(adresse);
-            wv.loadUrl("about:blank");
-            retour.rendre(demande, "etape", "téléchargement de la vidéo (" + hote(adresse) + ")…");
-            new Thread(() -> telechargerPuisExtraire(x, adresse, agent, temoins), "regard").start();
+            trouvee = src;
+            saisir(x, src);
         });
     }
 
@@ -145,8 +195,11 @@ final class Regard {
             c.setInstanceFollowRedirects(true);
             c.setConnectTimeout(15000);
             c.setReadTimeout(30000);
+            java.util.Map<String, String> e0 = entetes;
+            if (e0 != null) for (java.util.Map.Entry<String, String> e : e0.entrySet())
+                if (!e.getKey().equalsIgnoreCase("Range")) c.setRequestProperty(e.getKey(), e.getValue());
             c.setRequestProperty("User-Agent", agent);
-            c.setRequestProperty("Referer", "https://www.tiktok.com/");
+            if (e0 == null || !e0.containsKey("Referer")) c.setRequestProperty("Referer", "https://www.tiktok.com/");
             if (temoins != null) c.setRequestProperty("Cookie", temoins);
             int code = c.getResponseCode();
             if (code / 100 != 2) { h.post(() -> echouer("TikTok refuse le fichier (HTTP " + code + ")")); return; }
