@@ -32,7 +32,7 @@
 
 import { emettre, ecouter, laScene, CLES, MODELE_PAR_DEFAUT } from './flora-contrat.js';
 import { initMenu } from './flora-menu.js?v=20261204-0106';
-import * as iaLocale from './flora-ia-locale.js?v=20261208-0300';
+import * as iaLocale from './flora-ia-locale.js?v=20261208-1000';
 import { rendre, reglerImages } from './texte-riche.js?v=20261203-0400';
 import * as images from './images.js?v=20261203-0400';
 import * as conversations from './conversations.js?v=20261203-0500';
@@ -977,8 +977,8 @@ function brancherIaLocale() {
   peindre();
 }
 
-// Essai : Flora regarde une vidéo TikTok. L'application en prend dix images
-// pendant qu'elle joue (muette), le modèle du téléphone dit ce qui y est écrit
+// Essai : Flora regarde une vidéo TikTok. L'application télécharge le fichier
+// que joue le lecteur TikTok et en tire dix images, le modèle du téléphone dit ce qui y est écrit
 // et de quoi elle parle. Les images sont montrées sous la note, avec les mesures.
 function brancherRegard(rafraichir) {
   const boite = bulle.querySelector('.flora-ia-regard');
@@ -1018,8 +1018,8 @@ function brancherRegard(rafraichir) {
       ajouter({ de: 'flora', texte });
       const s = ms => ((ms || 0) / 1000).toFixed(1) + ' s';
       ajouter({ de: 'note', texte: `Mesures du regard : `
-        + (images ? `${images.images} images (${images.differentes} différentes), vidéo de ${Math.round(images.duree || 0)} s, `
-          + `${images.joue ? 'elle a bien joué' : 'elle n\'a pas semblé avancer'}, prises en ${s(images.msFilm)} ; ` : '')
+        + (images ? `${images.images} images (${images.differentes} différentes), vidéo de ${Math.round(images.duree || 0)} s `
+          + `et ${((images.poids || 0) / 1e6).toFixed(1)} Mo, téléchargée en ${s(images.msTele)}, images tirées en ${s(images.msImages)} ; ` : '')
         + `Gemma sur ${m.backend || '?'} : premier morceau ${s(m.msPremier)}, réponse en ${s(m.msTotal)}`
         + (m.lectureSeconde ? `, lecture ${Math.round(m.lectureSeconde)} jetons/s` : '')
         + ` ; en tout ${s(Date.now() - debut)}.` });

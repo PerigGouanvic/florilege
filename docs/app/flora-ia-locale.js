@@ -91,8 +91,8 @@ export function priseLocale({ delai = 10 * 60000, surMorceau } = {}) {
   };
 }
 
-// Essai : Flora regarde une vidéo TikTok (l'application en prend une dizaine
-// d'images pendant qu'elle joue, muette) et le modèle du téléphone dit ce qu'il y voit.
+// Essai : Flora regarde une vidéo TikTok (l'application en tire une dizaine
+// d'images du fichier que joue le lecteur TikTok) et le modèle du téléphone dit ce qu'il y voit.
 export const peutRegarder = () => !!pont()?.iaRegarder;
 export const CONSIGNE_REGARD = 'These are frames taken in order from one short TikTok video (no sound). '
   + 'First, copy every piece of text written on screen, verbatim, in its original language, once each, in order. '
