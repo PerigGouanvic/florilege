@@ -281,10 +281,13 @@ final class Regard {
         r.rendre(d, "erreur", raison);
     }
 
+    // une image (<numéro>-<k>) ou une tranche de son (<numéro>-son<k>.wav) du dernier regard
     WebResourceResponse reponse(String nom) {
-        File f = new File(dossier, nom.replaceAll("[^0-9-]", "") + ".jpg");
+        boolean son = nom.endsWith(".wav");
+        String base = nom.replace(".wav", "").replaceAll("[^0-9a-z-]", "");
+        File f = new File(dossier, base + (son ? ".wav" : ".jpg"));
         try {
-            if (f.exists()) return new WebResourceResponse("image/jpeg", null, new FileInputStream(f));
+            if (f.exists()) return new WebResourceResponse(son ? "audio/wav" : "image/jpeg", null, new FileInputStream(f));
         } catch (Exception e) { /* 404 */ }
         return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found",
                 new HashMap<>(), new ByteArrayInputStream(new byte[0]));

@@ -32,7 +32,7 @@
 
 import { emettre, ecouter, laScene, CLES, MODELE_PAR_DEFAUT } from './flora-contrat.js';
 import { initMenu } from './flora-menu.js?v=20261204-0106';
-import * as iaLocale from './flora-ia-locale.js?v=20261208-1200';
+import * as iaLocale from './flora-ia-locale.js?v=20261208-1300';
 import { rendre, reglerImages } from './texte-riche.js?v=20261203-0400';
 import * as images from './images.js?v=20261203-0400';
 import * as conversations from './conversations.js?v=20261203-0500';
@@ -340,7 +340,7 @@ function peindre(m) {
   else if (m.de === 'lasso') peindreLasso(li, m);
   else if (m.de === 'flora') peindreAvecBlocs(li, m.texte);
   else if (m.de === 'personne' || m.de === 'fleur') rendre(li, m.texte);
-  else li.textContent = m.texte;
+  else { li.textContent = m.texte; if (m.regard) bandeRegard(li, m.regard); }
   if (m.quand) li.title = heure.format(m.quand);
   fil.querySelector('li.vide')?.remove();
   fil.append(li);
@@ -992,6 +992,44 @@ function brancherRegard(rafraichir) {
     bouton.disabled = true;
     const debut = Date.now();
     const note = ajouter({ de: 'note', texte: `Regard sur la vidéo ${numero} : ouverture…` });
+    // l'état du regard est gardé dans la note elle-même : il survit au changement de fenêtre
+    const maj = changement => majRegard(note.id, changement);
+    let images = null;
+    try {
+      const texte = await iaLocale.regarder(numero, {
+        surEtape: t => maj({ texte: `Regard sur la vidéo ${numero} : ${t}` }),
+        surImages: o => { images = o; maj({ regard: { numero, images: o.images, tranches: o.tranches || 0, v: Date.now() } }); },
+      });
+      maj({ texte: `Regard sur la vidéo ${numero} : fini.` });
+      const m = iaLocale.derniereMesure || {};
+      ajouter({ de: 'flora', texte });
+      ajouter({ de: 'note', texte: `Mesures : ${m.backend || '?'} ; chargement ${((m.msChargement || 0) / 1000).toFixed(1)} s ; premier morceau ${((m.msPremier || 0) / 1000).toFixed(1)} s ; `
+        + `total ${((Date.now() - debut) / 1000).toFixed(1)} s ; ${texte.length} caractères` + (m.bench ? ` ; ${m.bench}` : '') + '.' });
+    } catch (err) { ajouter({ de: 'note', texte: 'Essai raté : ' + err.message }); }
+    bEss.disabled = false;
+    peindre();
+  });
+  brancherRegard(() => setTimeout(peindre, 500));
+  // l'état se rafraîchit quand on ouvre les commandes
+  bulle.querySelector('.flora-bulle-commandes')?.addEventListener('toggle', peindre);
+  peindre();
+}
+
+// Essai : Flora regarde une vidéo TikTok. L'application télécharge le fichier
+// que joue le lecteur TikTok, en tire les images où l'écran change et le son ; le modèle du téléphone dit ce qui est dit, écrit
+// et de quoi elle parle. Les images sont montrées sous la note, avec les mesures.
+function brancherRegard(rafraichir) {
+  const boite = bulle.querySelector('.flora-ia-regard');
+  const champ = document.getElementById('flora-ia-regard-video');
+  const bouton = document.getElementById('flora-ia-regarder');
+  if (!boite || !iaLocale.peutRegarder()) return;
+  boite.hidden = false;
+  bouton.addEventListener('click', async () => {
+    const numero = (champ.value.match(/(\d{15,21})/) || [])[1];
+    if (!numero) { ajouter({ de: 'note', texte: 'Il faut le numéro de la vidéo (ou son lien complet, avec /video/…).' }); return; }
+    bouton.disabled = true;
+    const debut = Date.now();
+    const note = ajouter({ de: 'note', texte: `Regard sur la vidéo ${numero} : ouverture…` });
     const li = () => [...fil.children].find(x => x.dataset.id === note.id);
     // le texte de la note change, la bande d'images (ajoutée après) reste
     const dire = t => { const el = li(); if (el?.firstChild?.nodeType === 3) el.firstChild.nodeValue = t; };
@@ -1025,10 +1063,46 @@ function brancherRegard(rafraichir) {
         + `Gemma sur ${m.backend || '?'}${m.audio ? ', il entend' : ', il n\'entend pas'} : chargement ${s(m.msChargement)}, premier morceau ${s(m.msPremier)}, réponse en ${s(m.msTotal)}`
         + (m.lectureSeconde ? `, lecture ${Math.round(m.lectureSeconde)} jetons/s` : '')
         + ` ; en tout ${s(Date.now() - debut)}.` });
-    } catch (err) { ajouter({ de: 'note', texte: 'Regard raté : ' + err.message }); }
+    } catch (err) { maj({ texte: `Regard sur la vidéo ${numero} : raté.` }); ajouter({ de: 'note', texte: 'Regard raté : ' + err.message }); }
     bouton.disabled = false;
     rafraichir();
   });
+}
+
+// Changer une note de regard (texte, images) : gardée dans le fil, repeinte à sa place.
+function majRegard(id, changement) {
+  const m = messages.find(x => x.id === id);
+  if (!m) return;
+  Object.assign(m, changement);
+  ecrire(CLE_FIL, messages);
+  const li = [...fil.children].find(x => x.dataset.id === id);
+  if (li) { li.textContent = m.texte; bandeRegard(li, m.regard); }
+}
+
+// Sous la note d'un regard : les images que Gemma a vues, et le son qu'il a entendu
+// (seulement tant qu'ils sont dans le téléphone : le regard suivant les remplace).
+function bandeRegard(li, r) {
+  if (!r?.images) return;
+  const url = nom => new URL(`../__regard/${r.numero}-${nom}?r=${r.v || 0}`, location.href).href;
+  const bande = document.createElement('div');
+  bande.style.cssText = 'display:flex;gap:3px;overflow-x:auto;margin-top:6px';
+  for (let k = 0; k < r.images; k++) {
+    const img = document.createElement('img');
+    img.src = url(`${k}.jpg`);
+    img.style.cssText = 'height:96px;border-radius:4px;flex:none';
+    img.onerror = () => img.remove();
+    bande.append(img);
+  }
+  li.append(bande);
+  for (let k = 0; k < (r.tranches || 0); k++) {
+    const son = document.createElement('audio');
+    son.controls = true;
+    son.preload = 'none';
+    son.src = url(`son${k}.wav`);
+    son.style.cssText = 'display:block;width:100%;margin-top:4px';
+    son.onerror = () => son.remove();
+    li.append(son);
+  }
 }
 
 // ── La poignée : tirer pour agrandir ou réduire ──────────────────────────────
