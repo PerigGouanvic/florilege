@@ -101,6 +101,12 @@ final class Regard {
                     entetes = q.getRequestHeaders();
                     trouvee = u;
                     h.post(() -> saisir(x, u));
+                    return null;
+                }
+                // la fiche de la vidéo (player/api/v1/items) : on la demande nous-mêmes, on y lit l'adresse
+                // du fichier, et on la rend au lecteur telle quelle
+                if ("GET".equals(q.getMethod()) && q.getUrl().getPath() != null && q.getUrl().getPath().contains("/player/api/")) {
+                    try { return fiche(x, q); } catch (Exception e) { apercu = "fiche illisible : " + e; }
                 }
                 return null;
             }
@@ -117,7 +123,7 @@ final class Regard {
             String n = numero.replaceAll("[^0-9]", "");
             if (n.isEmpty()) { r.rendre(demandeId, "erreur", "numéro de vidéo illisible"); return; }
             id = n; demande = demandeId; retour = r; this.consigne = consigne;
-            trouvee = null; entetes = null;
+            trouvee = null; entetes = null; apercu = "";
             synchronized (vues) { vues.clear(); }
             debut = System.currentTimeMillis();
             sondages = 0;
@@ -128,6 +134,48 @@ final class Regard {
             wv.loadUrl(String.format(LECTEUR, n));
             h.postDelayed(() -> { if (n.equals(id) && sondages == 0) echouer("le lecteur TikTok ne s'ouvre pas"); }, 30000);
         });
+    }
+
+    // ce que disait la fiche de la vidéo, pour comprendre un échec
+    volatile String apercu = "";
+
+    // Demander la fiche au nom du lecteur (mêmes en-têtes, mêmes témoins), y chercher le fichier vidéo.
+    WebResourceResponse fiche(String x, android.webkit.WebResourceRequest q) throws Exception {
+        String u = q.getUrl().toString();
+        HttpURLConnection c = (HttpURLConnection) new URL(u).openConnection();
+        c.setConnectTimeout(15000);
+        c.setReadTimeout(20000);
+        java.util.Map<String, String> e0 = q.getRequestHeaders();
+        if (e0 != null) for (java.util.Map.Entry<String, String> e : e0.entrySet())
+            if (!e.getKey().equalsIgnoreCase("Accept-Encoding")) c.setRequestProperty(e.getKey(), e.getValue());   // le corps doit rester lisible
+        String temoins = CookieManager.getInstance().getCookie(u);
+        if (temoins != null) c.setRequestProperty("Cookie", temoins);
+        int code = c.getResponseCode();
+        InputStream in = code / 100 == 2 ? c.getInputStream() : c.getErrorStream();
+        java.io.ByteArrayOutputStream tout = new java.io.ByteArrayOutputStream();
+        if (in != null) try (InputStream i = in) { byte[] buf = new byte[16384]; int k; while ((k = i.read(buf)) > 0) tout.write(buf, 0, k); }
+        byte[] corps = tout.toByteArray();
+        String texte = new String(corps, "UTF-8");
+        String adresse = adresseDans(texte);
+        apercu = "fiche HTTP " + code + " : " + texte.substring(0, Math.min(300, texte.length())).replaceAll("\\s+", " ");
+        if (adresse != null && x.equals(id) && trouvee == null) {
+            trouvee = adresse;
+            entetes = e0;
+            h.post(() -> saisir(x, adresse));
+        }
+        String type = c.getContentType() == null ? "application/json" : c.getContentType().split(";")[0];
+        java.util.Map<String, String> rep = new HashMap<>();
+        rep.put("Access-Control-Allow-Origin", "https://www.tiktok.com");
+        rep.put("Access-Control-Allow-Credentials", "true");
+        return new WebResourceResponse(type, "utf-8", code, code / 100 == 2 ? "OK" : "Erreur", rep, new ByteArrayInputStream(corps));
+    }
+
+    // La première adresse de fichier vidéo dans la fiche (les barres obliques échappées de JSON remises à plat).
+    static String adresseDans(String json) {
+        String t = json.replace("\\u002F", "/").replace("\\/", "/").replace("\\u0026", "&");
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("https?://[^\"\\s]+").matcher(t);
+        while (m.find()) if (estVideo(m.group())) return m.group();
+        return null;
     }
 
     // Une adresse de fichier vidéo de TikTok (et pas une image, un script, une mesure).
@@ -153,7 +201,7 @@ final class Regard {
         synchronized (vues) {
             StringBuilder b = new StringBuilder();
             int k = 0;
-            for (String v : vues) { if (k++ >= 12) break; b.append(k == 1 ? "" : " · ").append(v.length() > 70 ? v.substring(0, 70) : v); }
+            for (String v : vues) { if (k++ >= 25) break; b.append(k == 1 ? "" : " · ").append(v.length() > 70 ? v.substring(0, 70) : v); }
             return b.length() == 0 ? "rien" : b.toString();
         }
     }
@@ -172,7 +220,7 @@ final class Regard {
             if (!src.startsWith("http")) {
                 if (sondages < 20) { h.postDelayed(() -> sonder(x), 800); return; }
                 echouer("ni la page du lecteur ni le réseau ne donnent la vidéo (page : " + (src.isEmpty() ? String.valueOf(v) : src)
-                        + ") ; demandé par le lecteur : " + vuesEnBref());
+                        + ") ; " + (apercu.isEmpty() ? "" : apercu + " ; ") + "demandé par le lecteur : " + vuesEnBref());
                 return;
             }
             trouvee = src;
