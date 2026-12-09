@@ -236,6 +236,12 @@
       <button type="button" id="flora-agenda-sens-lancer">Vectoriser l'agenda</button>
       <button type="button" id="flora-agenda-sens-effacer" class="flora-cle-oublier" hidden>Effacer les vecteurs de l'agenda</button>
     </div>
+    <!-- les vecteurs des notes (écrites, partagées, fleurs), par le même modèle : pour les placer par le sens -->
+    <div class="flora-vecteurs flora-ecrits-sens" hidden>
+      <div class="flora-vecteurs-etat flora-ecrits-sens-etat" aria-live="polite"></div>
+      <button type="button" id="flora-ecrits-sens-lancer">Vectoriser les notes</button>
+      <button type="button" id="flora-ecrits-sens-effacer" class="flora-cle-oublier" hidden>Effacer les vecteurs des notes</button>
+    </div>
     <!-- Flora sur le téléphone : un modèle qui tourne sans réseau (seulement dans l'application) -->
     <div class="flora-ia-locale" hidden>
       <select id="flora-cerveau" aria-label="Cerveau de Flora">
@@ -273,6 +279,6 @@
     d.textContent = 'Erreur : ' + (e.reason && e.reason.message || e.reason);
   });
 </script>
-<script type="module" src="florilege.js?v=20261209-1244"></script>
+<script type="module" src="florilege.js?v=20261209-1647"></script>
 </body>
 </html>

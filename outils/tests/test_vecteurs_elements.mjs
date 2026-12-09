@@ -2,7 +2,7 @@
 // La vectorisation des vidéos (vecteurs-elements.js), sans réseau : un faux
 // OpenRouter, des versos inventés.
 import assert from 'node:assert/strict';
-import { creerVectorisationElements, magasinElementsMemoire, texteVideo, cleVideo, empreinte, texteAgenda, cleAgenda, versosVideosASoi } from '../../docs/app/vecteurs-elements.js';
+import { creerVectorisationElements, magasinElementsMemoire, texteVideo, cleVideo, empreinte, texteAgenda, cleAgenda, versosVideosASoi, texteEcrit, cleEcrit, elementsEcrits } from '../../docs/app/vecteurs-elements.js';
 
 // le texte : la description et les paroles, jamais le résumé (il invente parfois)
 assert.equal(texteVideo({ description: 'Un chat qui saute #chat', texte: 'Regarde-le !', resume: 'Une pièce de théâtre' }), 'Un chat qui saute #chat\nRegarde-le !');
@@ -30,6 +30,24 @@ assert.equal(texteAgenda({ titre: 'Dentiste' }), 'Dentiste');
 assert.equal(cleAgenda('Dentiste'), cleAgenda('Dentiste'), 'les fois d\'un même événement partagent leur vecteur');
 assert.notEqual(cleAgenda('Dentiste'), cleAgenda('Dentiste\nClinique du coin'), 'changé : un vecteur neuf');
 assert.ok(cleAgenda('Dentiste').startsWith('agenda:'));
+
+// les notes : le texte, sans adresses, images ni en-tête de fleur ; le verso de la personne d'abord
+assert.equal(texteEcrit('Penser à rappeler le jardinier https://exemple.org/x'), 'Penser à rappeler le jardinier');
+assert.equal(texteEcrit('https://www.instagram.com/reel/AbC123/?igsh=xyz'), '', 'un lien seul : rien');
+assert.equal(texteEcrit('https://www.instagram.com/reel/AbC123/', 'Une recette de pain'), 'Une recette de pain', 'son verso le place');
+assert.equal(texteEcrit('🌸 Fleur · 2026-12-01 13:40\nUne idée sur le temps\n![](https://exemple.org/i.png)'), 'Une idée sur le temps');
+assert.equal(texteEcrit('Voir [la page](https://exemple.org) demain'), 'Voir la page demain');
+assert.equal(texteEcrit('ok'), '', 'trop court');
+const notes = [
+  { t: 1, texte: 'Une note sur le jardin' },
+  { t: 2, n: 1, texte: 'https://www.instagram.com/p/XyZ/', partage: true },
+  { t: 3, texte: 'https://vt.tiktok.com/ZS1/', partage: true, idv: '123' },   // une vidéo : son genre à elle
+  { t: 4, image: 'img-1.jpg' },
+  { t: 5, texte: 'Une note sur le jardin' },   // le même texte : un seul vecteur
+];
+const en = elementsEcrits(notes, { 'ecrit:2-1': { texte: 'Un chat sur Instagram' } });
+assert.deepEqual(en.map(e => e.texte), ['Une note sur le jardin', 'Un chat sur Instagram']);
+assert.ok(en.every(e => e.cle === cleEcrit(e.texte) && e.cle.startsWith('ecrit:')));
 
 const versos = {};
 for (let i = 0; i < 250; i++) versos[String(1000 + i)] = { description: `vidéo ${i} sur le jardin`, texte: i % 2 ? `paroles ${i}` : '' };

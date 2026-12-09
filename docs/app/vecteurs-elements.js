@@ -51,6 +51,34 @@ export function texteAgenda(e) {
 }
 export const cleAgenda = texte => 'agenda:' + empreinte(texte);
 
+// Les notes (Perig, 9 déc. : « les notes que je dépose en vitesse ») : ce qu'on écrit dans
+// Flora, ce qu'on partage vers Florilège (un texte, une réponse d'IA, une page), les fleurs
+// du développement. Leur texte, sans les adresses (un lien seul ne dit rien du sens :
+// Instagram, une page…), sans les images ni l'en-tête d'une fleur ; précédé du verso écrit
+// au dos de la carte, s'il y en a un. Moins de trois lettres : rien (pas de vecteur).
+export function texteEcrit(texte, aSoi = '') {
+  const net = String(texte || '').replace(/^.*fleur\b.*\d{4}-\d{2}-\d{2}[ T]\d{1,2}[:h]\d{2}.*$/im, ' ')
+    .replace(/!\[[^\]]*\]\([^)\s]*\)/g, ' ').replace(/\[([^\]]*)\]\([^)\s]*\)/g, '$1')
+    .replace(/https?:\/\/\S+|www\.\S+/g, ' ').replace(/[ \t]+/g, ' ').replace(/\s*\n\s*/g, '\n').trim();
+  const t = [String(aSoi || '').trim(), net].filter(x => (x.match(/\p{L}/gu) || []).length >= 3)
+    .filter((x, i, a) => a.indexOf(x) === i).join('\n');
+  return t.slice(0, LONGUEUR);
+}
+export const cleEcrit = texte => 'ecrit:' + empreinte(texte);
+// Les notes gardées par la page (florilege-ecrits-v1) et les versos ({ lien: { texte } }) →
+// [{ cle, texte }], un par texte. Ni les images reçues, ni les vidéos TikTok partagées (idv),
+// qui ont leur genre. Le lien d'une note se forme comme dans florilege.js (lireEcrits).
+export function elementsEcrits(ecrits, versos = {}) {
+  const vus = new Map();
+  for (const e of Array.isArray(ecrits) ? ecrits : []) {
+    if (!e || e.image || e.idv) continue;
+    const lien = 'ecrit:' + e.t + (e.n ? '-' + e.n : '');
+    const t = texteEcrit(e.texte, versos?.[lien]?.texte);
+    if (t) vus.set(cleEcrit(t), t);
+  }
+  return [...vus].map(([cle, texte]) => ({ cle, texte }));
+}
+
 // Une empreinte courte d'un texte (pour savoir s'il a changé).
 export function empreinte(t) {
   let h = 5381;

@@ -265,6 +265,48 @@ async def agenda_par_le_sens(pg, port):
     await pg.click("#flora"); await pg.wait_for_timeout(300)
 
 
+async def notes_par_le_sens(pg, port):
+    """Les notes (écrites, partagées, fleurs) : Flora les vectorise, elles se placent par le sens ;
+    les liens seuls restent par le temps et se comptent par site dans les Mesures ; un verso les place."""
+    base = 1700000000000 + 1800000
+    notes = [{"t": base + k * 9 * 3600000, "recu": base + k * 9 * 3600000, "texte": f"{FAMILLES[k % 5]} : une note rapide {k}"} for k in range(30)]
+    notes[3]["texte"] = f"🌸 Fleur · 2023-11-15 10:00\n{FAMILLES[3]} : une fleur du développement"
+    liens = [{"t": base + 5000 + k * 3600000, "recu": base, "partage": True, "texte": u} for k, u in enumerate([
+        "https://www.instagram.com/reel/AbCdEf1/?igsh=essai", "https://www.instagram.com/p/AbCdEf2/", "https://www.youtube.com/watch?v=essai"])]
+    await pg.evaluate("d => localStorage.setItem('florilege-ecrits-v1', JSON.stringify(d))", notes + liens)
+    await pg.goto(f"http://127.0.0.1:{port}/app/?jeu=petit&conversations=1")
+    await pg.wait_for_timeout(3000)
+    bx = await pg.evaluate("__essai.bilanX()")
+    assert not bx.get("notesSens"), "pas encore de vecteurs : les notes restent où elles étaient"
+    await pg.click("#flora"); await pg.wait_for_timeout(300)
+    await pg.click(".flora-bulle-commandes summary"); await pg.click(".flora-bulle-commandes summary")
+    carte = pg.locator(".flora-bulle-fil li.vecteurs", has_text="Tes notes et partages (30 avec du texte)").last
+    await carte.locator("button[data-choix=continuer]").wait_for(timeout=10000)
+    await carte.locator("button[data-choix=continuer]").click()
+    fini = pg.locator(".flora-bulle-fil li.note", has_text="Notes : les 30 sont vectorisées")
+    await fini.wait_for(timeout=15000)
+    await pg.wait_for_timeout(1500)
+    bx = await pg.evaluate("__essai.bilanX()")
+    assert bx["notesSens"] == 30 and bx["notesTemps"] == 3, bx
+    cartes = await pg.evaluate("__essai.notes()")
+    fam = lambda c: next((f for f in FAMILLES if f in c["texte"]), None)
+    moy = lambda l: sum(l) / len(l)
+    mn = {f: moy([c["x"] for c in cartes if fam(c) == f]) for f in FAMILLES}
+    assert mn["musique"] < mn["jardin"] < mn["voyage"] < mn["lecture"], mn
+    # ce qui reste à part, dans les Mesures : les liens seuls, par site
+    await pg.click("#flora"); await pg.wait_for_timeout(300)
+    await pg.evaluate("document.getElementById('detail').click()"); await pg.wait_for_timeout(800)
+    mesures = await pg.text_content("#mesures")
+    ligne = next(l for l in mesures.split("\n") if l.startswith("pas encore par le sens"))
+    assert "3 liens seuls (instagram.com 2, youtube.com 1)" in ligne, ligne
+    print("notes par le sens :", {f: round(v, 1) for f, v in mn.items()}, ";", ligne)
+    await pg.evaluate("document.getElementById('detail').click()")
+    # un lien Instagram : son verso le place, de lui-même
+    lien = "ecrit:" + str(liens[0]["t"])
+    await pg.evaluate("l => __essai.garderVerso(l, 'musique : un concert filmé')", lien)
+    await pg.wait_for_function("__essai.bilanX().notesSens === 31", timeout=15000)
+
+
 async def essai(port):
     SORTIE.mkdir(exist_ok=True)
     async with async_playwright() as p:
@@ -358,6 +400,7 @@ async def essai(port):
         await deplacer_a_la_main(pg, port)
         await videos_par_le_sens(pg, port)
         await agenda_par_le_sens(pg, port)
+        await notes_par_le_sens(pg, port)
         assert not erreurs, erreurs
         assert not (await pg.text_content("#erreur") or "").strip(), await pg.text_content("#erreur")
         await b.close()

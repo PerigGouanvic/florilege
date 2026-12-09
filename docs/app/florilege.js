@@ -21,7 +21,7 @@ import * as captures from './captures.js?v=15';
 import { reprendreExport, reprendre, garder } from './garde-export.js?v=11';
 import { infos, dessiner, THEMES, hacher } from './vignettes.js?v=11';
 import * as photos from './photos.js?v=12';
-import * as flora from './flora.js?v=20261209-1238';
+import * as flora from './flora.js?v=20261209-1647';
 import './flora-cerveau.js?v=20261208-1400';   // le cerveau de Flora (sans clé, il se tait)
 import * as sauvegarde from './sauvegarde.js?v=20261203-0400';
 import { initPastille } from './pastille.js?v=20261206-0900';
@@ -31,7 +31,7 @@ import * as conversations from './conversations.js?v=20261203-0500';
 import * as agenda from './agenda.js?v=20261209-1210';
 import { lireGroupes, magasinTelephone } from './vecteurs.js?v=20261205-2000';
 import { sensDesConversations, etendue, couloirsParSens, parLeTemps } from './sens-x.js?v=20261209-3';
-import { magasinElements, cleVideo, cleAgenda, texteAgenda, echantillonPassages } from './vecteurs-elements.js?v=20261209-5';
+import { magasinElements, cleVideo, cleAgenda, texteAgenda, cleEcrit, texteEcrit, echantillonPassages } from './vecteurs-elements.js?v=20261209-6';
 import { ecouter as ecouterFlora, emettre as emettreFlora, CLES as CLES_FLORA } from './flora-contrat.js';
 import { reliefs, texteDuPassage } from './relief.js?v=20261206-1000';
 import * as corps from './corps.js?v=20261206-2300';
@@ -681,7 +681,7 @@ const CLE_SENS_X = 'florilege-sens-x-v1';
 const reglageSensX = (() => { try { return JSON.parse(localStorage.getItem(CLE_SENS_X)) || {}; } catch (_) { return {}; } })();
 let densiteX = Math.min(2, Math.max(-2, +reglageSensX.densite || 0));
 const garderSensX = () => { try { localStorage.setItem(CLE_SENS_X, JSON.stringify({ base: reglageSensX.base, densite: densiteX,
-  avecVideos: !!reglageSensX.avecVideos, avecAgenda: !!reglageSensX.avecAgenda })); } catch (_) { /* rien */ } };
+  avecVideos: !!reglageSensX.avecVideos, avecAgenda: !!reglageSensX.avecAgenda, avecEcrits: !!reglageSensX.avecEcrits })); } catch (_) { /* rien */ } };
 const CLE_LARGEUR = 'florilege-largeur-v1';
 const largeurs = (() => { try { return JSON.parse(localStorage.getItem(CLE_LARGEUR)) || {}; } catch (_) { return {}; } })();
 const sourceDe = () => S.some(x => x.reelle) ? 'export' : S.some(x => x.photo) ? 'photos' : 'jeu-' + JEU;
@@ -697,9 +697,11 @@ const garderMainsX = () => { try { localStorage.setItem(CLE_X_MAIN, JSON.stringi
 // certains de leur genre sont vectorisés : la position par le sens (sens-x.js) devient
 // un couloir ; ceux sans vecteur se posent près de ce qui les entoure dans le temps.
 // Rend Map indice → couloir de prédilection, et le bilan pour les Mesures.
+// (une note : son texte et son verso, qui peut changer ; pas gardée sur la carte)
 const cleSens = s => s.conv ? s.uuid : s.tiktok ? cleVideo(s.idv || captures.idDe(s.lien))
-  : s.agenda ? (s.cleSens ??= cleAgenda(texteAgenda(s))) : null;
-const GENRES_SENS = [['tiktok', s => s.tiktok, 'avecVideos'], ['agenda', s => s.agenda, 'avecAgenda']];
+  : s.agenda ? (s.cleSens ??= cleAgenda(texteAgenda(s))) : s.ecrit ? cleEcrit(texteEcrit(s.texte, versoDe(s.lien))) : null;
+const estNote = s => s.ecrit && !s.agenda;   // écrite dans Flora, partagée vers Florilège, une fleur
+const GENRES_SENS = [['tiktok', s => s.tiktok, 'avecVideos'], ['agenda', s => s.agenda, 'avecAgenda'], ['ecrit', estNote, 'avecEcrits']];
 function couloirsDesConversations() {
   const centres = new Map();
   // un genre quitte sa place d'avant (faux thèmes, milieu) seulement quand certains des siens ont un vecteur
@@ -720,9 +722,9 @@ function couloirsDesConversations() {
   const milieu = (Math.min(...sensX.places.map(p => p.position)) + Math.max(...sensX.places.map(p => p.position))) / 2;
   const versCouloir = x => Math.max(0, Math.min(COULOIRS - 1, MILIEU + Math.round((x - milieu) * parUnite)));
   const connues = parSens.map((s, k) => ({ t: s.t, x: xs[k] })).sort((a, b) => a.t - b.t);
-  const compte = { conv: [0, 0], tiktok: [0, 0], agenda: [0, 0] };   // [par le sens, par le temps]
+  const compte = { conv: [0, 0], tiktok: [0, 0], agenda: [0, 0], ecrit: [0, 0] };   // [par le sens, par le temps]
   for (const s of tous) {
-    const g = s.conv ? 'conv' : s.tiktok ? 'tiktok' : 'agenda';
+    const g = s.conv ? 'conv' : s.tiktok ? 'tiktok' : s.agenda ? 'agenda' : 'ecrit';
     let x = sensX.x.get(cleSens(s));
     if (x === undefined) { x = parLeTemps(connues, s.t); compte[g][1]++; } else compte[g][0]++;
     centres.set(s.i, x === null ? MILIEU : versCouloir(x));
@@ -731,7 +733,36 @@ function couloirsDesConversations() {
   return { centres, bilan: { n: compte.conv[0] + compte.conv[1], parSens: compte.conv[0], parTemps: compte.conv[1], parUnite, places: sensX.places.length,
     ecarts: sensX.ecarts, douceur: sensX.douceur,
     videosSens: compte.tiktok[0], videosTemps: compte.tiktok[1], douceurVideos: f.tiktok?.douceur ?? null, loin: f.tiktok ? f.tiktok.loin : null,
-    agendaSens: compte.agenda[0], agendaTemps: compte.agenda[1], douceurAgenda: f.agenda?.douceur ?? null, loinAgenda: f.agenda ? f.agenda.loin : null } };
+    agendaSens: compte.agenda[0], agendaTemps: compte.agenda[1], douceurAgenda: f.agenda?.douceur ?? null, loinAgenda: f.agenda ? f.agenda.loin : null,
+    notesSens: compte.ecrit[0], notesTemps: compte.ecrit[1], douceurNotes: f.ecrit?.douceur ?? null, loinNotes: f.ecrit ? f.ecrit.loin : null } };
+}
+
+// Ce qui n'est pas placé par le sens, par sorte, pour les Mesures (Perig, 9 déc. : « les autres
+// contenus qui ne sont pas traités… je ne sais trop quoi que j'ai mis récemment ») ; les liens
+// seuls (une note qui n'est qu'une adresse) comptés par site.
+function pasParLeSens() {
+  const n = { notes: 0, images: 0, photos: 0, videos: 0, agenda: 0 }, sites = new Map();
+  for (const s of S) {
+    if (s.conv || (sensX && sensX.x.has(cleSens(s)))) continue;
+    if (s.imageRecue) n.images++;
+    else if (s.photo) n.photos++;
+    else if (s.tiktok) n.videos++;
+    else if (s.agenda) n.agenda++;
+    else if (s.ecrit && texteEcrit(s.texte, versoDe(s.lien))) n.notes++;
+    else if (s.ecrit) {
+      let h = 'sans adresse';
+      try { if (s.adresse) h = new URL(s.adresse).hostname.replace(/^(www|m)\./, ''); } catch (_) { /* adresse illisible */ }
+      sites.set(h, (sites.get(h) || 0) + 1);
+    }
+  }
+  const l = [];
+  if (n.notes) l.push(`${f0(n.notes)} notes avec du texte`);
+  if (sites.size) l.push(`${f0([...sites.values()].reduce((a, b) => a + b, 0))} liens seuls (${[...sites].sort((a, b) => b[1] - a[1]).map(([h, k]) => `${h} ${f0(k)}`).join(', ')})`);
+  if (n.images) l.push(`${f0(n.images)} images reçues`);
+  if (n.photos) l.push(`${f0(n.photos)} photos`);
+  if (n.videos) l.push(`${f0(n.videos)} vidéos`);
+  if (n.agenda) l.push(`${f0(n.agenda)} événements`);
+  return l.join(' · ');
 }
 
 function poser() {
@@ -3310,10 +3341,12 @@ function afficherMesures() {
     txt += b.parSens
       ? `X par le sens : ${b.places} places · écarts ${b.ecarts.length ? f3(Math.min(...b.ecarts)) + ' à ' + f3(Math.max(...b.ecarts)) : '—'} · douceur ${f3(b.douceur)} · ${f0(b.parUnite)} couloirs par unité (densité ×${f1(Math.pow(2, densiteX))}) · conversations : ${f0(b.parSens)} par le sens, ${f0(b.parTemps)} par le temps, sur ${f0(b.largeurConv)} couloirs${b.largeurTikTok ? ` (TikTok ${f0(b.largeurTikTok)})` : ''}`
         + (b.videosSens || b.videosTemps ? ` · vidéos : ${f0(b.videosSens)} par le sens (douceur ${f3(b.douceurVideos || 0)}), ${f0(b.videosTemps)} par le temps${b.loin != null ? `, ${f0(b.loin)} loin de tous les groupes` : ''}` : '')
-        + (b.agendaSens || b.agendaTemps ? ` · agenda : ${f0(b.agendaSens)} par le sens (douceur ${f3(b.douceurAgenda || 0)}), ${f0(b.agendaTemps)} par le temps${b.loinAgenda != null ? `, ${f0(b.loinAgenda)} vecteurs loin de tous les groupes` : ''}` : '') + '\n'
+        + (b.agendaSens || b.agendaTemps ? ` · agenda : ${f0(b.agendaSens)} par le sens (douceur ${f3(b.douceurAgenda || 0)}), ${f0(b.agendaTemps)} par le temps${b.loinAgenda != null ? `, ${f0(b.loinAgenda)} vecteurs loin de tous les groupes` : ''}` : '')
+        + (b.notesSens || b.notesTemps ? ` · notes : ${f0(b.notesSens)} par le sens (douceur ${f3(b.douceurNotes || 0)}), ${f0(b.notesTemps)} par le temps${b.loinNotes != null ? `, ${f0(b.loinNotes)} vecteurs loin de tous les groupes` : ''}` : '') + '\n'
       : `X : ${f0(b.n)} conversations, pas encore d'ordre de groupes (entrevue de Flora)\n`;
   }
   { const n = S.filter(s => s.lien in mainsX).length; if (n) txt += `X à la main : ${f0(n)} carte${n > 1 ? 's' : ''} déplacée${n > 1 ? 's' : ''}\n`; }
+  { const p = pasParLeSens(); if (p) txt += `pas encore par le sens : ${p}\n`; }
   txt += `écran ${innerWidth}×${innerHeight} × ${DPR} · planches ${TAILLE_PLANCHE} px · ${modeTemps === 'resserre' ? 'temps resserré (nuit ' + (hNuit / H).toFixed(1) + ' cartes, ' + tempsR.grandsVides.length + ' vides de plus d’un jour)' : modeTemps === 'rythme' ? 'temps au rythme' : 'temps droit'}\n`;
   if (mesures.parcours) {
     const st = mesures.parcours.stats;
@@ -3764,6 +3797,7 @@ function ajouterEcrits(nouveaux) {
   try { localStorage.setItem(CLE_ECRITS, JSON.stringify(liste)); }
   catch (err) { montrerMessage('Impossible de le garder dans le téléphone : ' + err.message); return false; }
   ecritsVus = localStorage.getItem(CLE_ECRITS);
+  emettreFlora('flora:ecrits', {});   // une note nouvelle se place par le sens (flora.js)
   const dernier = nouveaux[nouveaux.length - 1];
   const incl = vue.incl;
   installer(posees);
@@ -3781,6 +3815,7 @@ function relireEcrits() {
   const s = localStorage.getItem(CLE_ECRITS);
   if (ecritsVus === null || s === ecritsVus) { ecritsVus = s; return; }
   ecritsVus = s;
+  emettreFlora('flora:ecrits', {});
   if (!N) return;
   const incl = vue.incl;
   installer(posees);
@@ -4024,6 +4059,8 @@ window.__essai = {
   videos: () => S.filter(s => s.tiktok).map(s => ({ i: s.i, id: s.idv || captures.idDe(s.lien), lien: s.lien, t: s.t, x: s.x, z: s.zBase })),
   bilanX: () => bilanX, mainsX: () => ({ ...mainsX }), glisseX: () => dernierGlisseX, saisie: () => saisie,
   agenda: () => S.filter(s => s.agenda).map(s => ({ i: s.i, lien: s.lien, titre: s.titre, texte: s.texte, t: s.t, x: s.x, y: s.y, z: s.z })),
+  notes: () => S.filter(s => s.ecrit && !s.agenda).map(s => ({ i: s.i, lien: s.lien, texte: s.texte, t: s.t, x: s.x, z: s.z })),
+  garderVerso: (lien, texte) => garderVerso(lien, texte),
   fenetres: () => [...fenetres.entries()].map(([i, f]) => ({ i, uuid: S[i].uuid, visee: f.visee(), defilement: f.defilement(), tours: f.tours() ? f.tours().length : -1, rect: f.el.getBoundingClientRect().toJSON() })),
   appeler: (i, k) => lancerAppel(i, k), finirAppel: () => finirAppel(),
   lacher: () => dernierLacher,
@@ -4082,11 +4119,12 @@ async function calculerSensX(g) {
   const m = await magasinTelephone().meta().catch(() => null);
   const me = await magasinElements().meta().catch(() => null);   // les vidéos (vecteurs-elements.js)
   const ma = await magasinElements('agenda').meta().catch(() => null);   // l'agenda
-  const cle = JSON.stringify(g.ordre) + '|' + g.quand + '|' + (m?.n || 0) + '|' + (me?.quand || 0) + '|' + (ma?.quand || 0);
+  const mn = await magasinElements('ecrit').meta().catch(() => null);    // les notes
+  const cle = JSON.stringify(g.ordre) + '|' + g.quand + '|' + (m?.n || 0) + '|' + (me?.quand || 0) + '|' + (ma?.quand || 0) + '|' + (mn?.quand || 0);
   const garde = await reprendre('sens-x').catch(() => null);
   if (garde && garde.cle === cle) return { ...garde, x: new Map(Object.entries(garde.x)) };
   const vecteurs = await magasinTelephone().tous();
-  const autres = me || ma ? await magasinElements().tous().catch(() => new Map()) : new Map();
+  const autres = me || ma || mn ? await magasinElements().tous().catch(() => new Map()) : new Map();
   const reference = autres.size ? await echantillonPassages().catch(() => []) : null;
   const r = sensDesConversations({ vecteurs, membres: g.membres, ordre: g.ordre, autres, reference });
   if (!r) return null;

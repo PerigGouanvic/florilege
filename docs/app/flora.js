@@ -41,7 +41,7 @@ import { debroussailler } from './groupes.js?v=20261205-1800';
 import { passages as decouper, GRAIN } from './passages.js?v=20261205-2000';
 import * as corps from './corps.js?v=20261206-2300';
 import { reprendre } from './garde-export.js?v=11';
-import { creerVectorisationElements, magasinElements, texteVideo, cleVideo, texteAgenda, cleAgenda, versosVideosASoi } from './vecteurs-elements.js?v=20261209-5';
+import { creerVectorisationElements, magasinElements, texteVideo, cleVideo, texteAgenda, cleAgenda, versosVideosASoi, elementsEcrits } from './vecteurs-elements.js?v=20261209-6';
 import * as agenda from './agenda.js?v=20261209-1210';
 reglerImages(images.adresseLisible);
 
@@ -806,6 +806,7 @@ function brancherCle() {
   brancherVecteurs();
   brancherElements('videos');
   brancherElements('agenda');
+  brancherElements('ecrits');
 }
 
 // ── Les vecteurs des conversations (Outils) : pour le placement en X ──────────
@@ -929,7 +930,7 @@ const GENRES_ELEMENTS = {
         .map(id => ({ cle: cleVideo(id), texte: texteVideo(machine[id], aSoi.get(id)) })).filter(e => e.texte);
     },
     // après le premier oui, quelques versos changés (le tien, écrit au dos d'une carte) se font d'eux-mêmes
-    auto: e => e.restants <= 20, quand: 'flora:verso',
+    auto: e => e.restants <= 20, quand: ['flora:verso'],
     premier: e => `Vidéos : ${n0(e.total)} ont un verso (description, paroles). Les vectoriser les place par le sens, près des conversations qui leur ressemblent. Le premier toucher fait un paquet et dit le prix du reste.`,
     bouton: 'Vectoriser les vidéos',
     proposer: e => e.faits
@@ -944,7 +945,7 @@ const GENRES_ELEMENTS = {
   // vectorisés d'eux-mêmes (quelques-uns à la fois, une fraction de cent).
   agenda: {
     genre: 'agenda', nom: 'Agenda', boite: '.flora-agenda-sens', etat: '.flora-agenda-sens-etat', lancer: 'flora-agenda-sens-lancer', effacer: 'flora-agenda-sens-effacer',
-    auto: () => true, quand: 'flora:agenda',
+    auto: () => true, quand: ['flora:agenda'],
     elements: async () => {
       const vus = new Map();
       for (const s of agenda.spicae()) { const t = texteAgenda(s); if (t) vus.set(cleAgenda(t), t); }
@@ -956,6 +957,23 @@ const GENRES_ELEMENTS = {
     fini: e => `Agenda : les ${n0(e.total)} événements sont vectorisés (${dollars(e.cout)}). Ils se placent maintenant par le sens ; ceux qui arrivent dans l'agenda aussi, d'eux-mêmes.`,
     refuses: r => `Agenda : OpenRouter n'a pas accepté le texte de ${n0(r)} événement${r > 1 ? 's' : ''} ; laissé${r > 1 ? 's' : ''} de côté, réessayé${r > 1 ? 's' : ''} la prochaine fois.`,
     efface: 'Vecteurs de l\'agenda effacés du téléphone.',
+  },
+  // les notes : ce que tu écris dans Flora, ce que tu partages vers Florilège, les fleurs. Leur
+  // texte sans les adresses ; un lien seul (Instagram…) n'a pas de texte : il reste près de ses
+  // voisins dans le temps, jusqu'à ce qu'on écrive son verso. Après le premier oui, d'elles-mêmes.
+  ecrits: {
+    genre: 'ecrit', nom: 'Notes', boite: '.flora-ecrits-sens', etat: '.flora-ecrits-sens-etat', lancer: 'flora-ecrits-sens-lancer', effacer: 'flora-ecrits-sens-effacer',
+    auto: () => true, quand: ['flora:ecrits', 'flora:verso'],
+    elements: async () => {
+      const lire = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (_) { return null; } };
+      return elementsEcrits(lire('florilege-ecrits-v1') || [], lire('florilege-versos-v1') || {});   // gardés par florilege.js
+    },
+    premier: e => `Notes : ${n0(e.total)} notes et partages ont du texte. Les vectoriser les place par le sens, près des conversations qui leur ressemblent ; un lien seul (Instagram…) attend que tu écrives son verso. Le premier toucher fait un paquet et dit le prix du reste.`,
+    bouton: 'Vectoriser les notes',
+    proposer: e => `Tes notes et partages (${n0(e.total)} avec du texte) peuvent se placer par le sens, comme les vidéos. Je les vectorise ? Ensuite, ce que tu notes ou partages se placera de lui-même. Un lien seul (Instagram…) n'a pas de texte : il reste près de ses voisins dans le temps, jusqu'à ce que tu écrives son verso.`,
+    fini: e => `Notes : les ${n0(e.total)} sont vectorisées (${dollars(e.cout)}). Elles se placent par le sens ; ce que tu notes ensuite aussi, de lui-même. Outils › Mesures dit ce qui reste à part.`,
+    refuses: r => `Notes : OpenRouter n'a pas accepté ${n0(r)} texte${r > 1 ? 's' : ''} ; laissé${r > 1 ? 's' : ''} de côté, réessayé${r > 1 ? 's' : ''} la prochaine fois.`,
+    efface: 'Vecteurs des notes effacés du téléphone.',
   },
 };
 const continuerElements = {};   // quoi → lancer, pour les cartes du fil
@@ -1023,7 +1041,7 @@ function brancherElements(quoi) {
   bulle.querySelector('.flora-bulle-commandes')?.addEventListener('toggle', () => { if (!enCours) peindre(); });
   // un changement (l'agenda relu, un verso écrit) : on attend que ça se pose, puis on regarde
   let attente = 0;
-  ecouter(G.quand, () => { clearTimeout(attente); attente = setTimeout(() => { if (!enCours) peindre(); }, 3000); });
+  for (const q of G.quand) ecouter(q, () => { clearTimeout(attente); attente = setTimeout(() => { if (!enCours) peindre(); }, 3000); });
   peindre();
 }
 
