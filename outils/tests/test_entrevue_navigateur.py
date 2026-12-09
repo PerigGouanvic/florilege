@@ -36,6 +36,80 @@ def vecteur(texte):
     return [x + (rnd.random() - 0.5) * 0.3 for x in AXES[f]]
 
 
+PAS = 0.45 * 1.12   # un couloir, dans l'espace
+
+
+async def deplacer_a_la_main(pg, port):
+    """Le déplacement en X à la main : appui long, glisser de côté, l'aimant."""
+    cdp = await pg.context.new_cdp_session(pg)
+    uuid = "u150"
+    ind = lambda: pg.evaluate("u => __essai.conversations().find(c => c.uuid === u).i", uuid)
+    i = await ind()
+
+    async def cadrer():
+        await pg.evaluate("i => __essai.cadrer(i, 0.05)", i)
+        await pg.wait_for_timeout(900)
+        r = await pg.evaluate("i => __essai.rect(i)", i)
+        return r["x"] + r["w"] / 2, r["y"] + r["h"] / 2, r["w"] * 1.12   # pixels par couloir
+
+    async def glisser(x0, y0, dx, appui=0, pas=12, tenir=None):
+        await cdp.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": x0, "y": y0, "id": 7}]})
+        await pg.wait_for_timeout(appui or 30)
+        for k in range(1, pas + 1):
+            await cdp.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": [{"x": x0 + dx * k / pas, "y": y0 + 3 * k / pas, "id": 7}]})
+            await pg.wait_for_timeout(30)
+        pendant = await pg.evaluate("i => __essai.spica(i)", i)
+        if tenir: await tenir()
+        await cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+        await pg.wait_for_timeout(400)
+        return pendant
+
+    s0 = await pg.evaluate("i => __essai.spica(i)", i)
+    assert s0["x"] == s0["xMaison"], s0
+    cx, cy, pc = await cadrer()
+    # un appui long la saisit ; deux couloirs de côté : l'aimant la retient, elle avance moins que le doigt
+    pendant = await glisser(cx, cy, 2 * pc, appui=650)
+    assert await pg.evaluate("__essai.saisie()") == i
+    assert 0.3 * PAS < pendant["x"] - s0["x"] < 1.2 * PAS, (pendant["x"] - s0["x"]) / PAS
+    assert pendant["y"] == s0["y"], "son heure ne bouge pas"
+    s1 = await pg.evaluate("i => __essai.spica(i)", i)
+    assert s1["x"] == s0["x"] and await pg.evaluate("__essai.mainsX()") == {}, "lâchée près de sa place : elle y revient"
+    # reprise sous le doigt (encore saisie), six couloirs à gauche : elle se détache et reste
+    cx, cy, pc = await cadrer()
+    await pg.wait_for_timeout(200)
+    await glisser(cx, cy, -6 * pc)
+    g = await pg.evaluate("__essai.glisseX()")
+    assert g and not g["attachee"] and abs(g["couloirs"] + 6) < 1, g
+    m = await pg.evaluate("__essai.mainsX()")
+    assert len(m) == 1 and abs(list(m.values())[0]["c"] + 6) <= 1 and "s" in list(m.values())[0], m
+    s2 = await pg.evaluate("i => __essai.spica(i)", i)
+    assert abs((s2["x"] - s2["xMaison"]) / PAS + 6) <= 1.5, (s2["x"] - s2["xMaison"]) / PAS
+    await pg.screenshot(path=str(SORTIE / "4-deplacee.png"))
+    # la densité change : elle bouge avec le reste (son écart, en unités de sens, se resserre aussi)
+    regler = "v => { const c = document.getElementById('densiteX'); c.value = v; c.dispatchEvent(new Event('input')); c.dispatchEvent(new Event('change')); }"
+    await pg.evaluate(regler, 1)
+    await pg.wait_for_timeout(500)
+    s3 = await pg.evaluate("i => __essai.spica(i)", i)
+    assert abs((s3["x"] - s3["xMaison"]) / PAS + 3) <= 1.5, (s3["x"] - s3["xMaison"]) / PAS
+    await pg.evaluate(regler, 0)
+    await pg.wait_for_timeout(500)
+    # gardée dans le téléphone : à la réouverture, elle est où on l'a laissée
+    await pg.goto(f"http://127.0.0.1:{port}/app/?jeu=petit&conversations=1")
+    await pg.wait_for_timeout(3000)
+    i = await ind()
+    s4 = await pg.evaluate("i => __essai.spica(i)", i)
+    assert abs(s4["x"] - s2["x"]) < 1e-9, (s4, s2)
+    # ramenée près de sa place : elle s'y recolle et redevient placée par le sens
+    cx, cy, pc = await cadrer()
+    await glisser(cx, cy, 6 * pc, appui=650)
+    g = await pg.evaluate("__essai.glisseX()")
+    assert g["attachee"], g
+    assert await pg.evaluate("__essai.mainsX()") == {}
+    s5 = await pg.evaluate("i => __essai.spica(i)", i)
+    assert s5["x"] == s0["x"] == s5["xMaison"], (s5, s0)
+    print("déplacement à la main : retenue", round((pendant["x"] - s0["x"]) / PAS, 2), "couloir ; détachée à", round(g["couloirs"], 1) if g else None)
+
+
 async def essai(port):
     SORTIE.mkdir(exist_ok=True)
     async with async_playwright() as p:
@@ -126,6 +200,7 @@ async def essai(port):
         assert g[0] and len(g[0]) == 4 and isinstance(g[0][1], list), g
         await pg.click("#flora"); await pg.wait_for_timeout(400)
         await pg.screenshot(path=str(SORTIE / "3-places.png"))
+        await deplacer_a_la_main(pg, port)
         assert not erreurs, erreurs
         assert not (await pg.text_content("#erreur") or "").strip(), await pg.text_content("#erreur")
         await b.close()

@@ -683,6 +683,12 @@ const CLE_LARGEUR = 'florilege-largeur-v1';
 const largeurs = (() => { try { return JSON.parse(localStorage.getItem(CLE_LARGEUR)) || {}; } catch (_) { return {}; } })();
 const sourceDe = () => S.some(x => x.reelle) ? 'export' : S.some(x => x.photo) ? 'photos' : 'jeu-' + JEU;
 let occupation = [];   // pour chaque spica posée, combien de couloirs étaient déjà pris à son moment
+// Les cartes déplacées à la main en X (Perig, 9 déc.) : un décalage par rapport à
+// leur place par le sens, en couloirs (c) et, pour une conversation, en unités de
+// sens (s), pour qu'elle suive le reste quand la densité ou l'ordre change.
+const CLE_X_MAIN = 'florilege-x-main-v1';
+const mainsX = (() => { try { return JSON.parse(localStorage.getItem(CLE_X_MAIN)) || {}; } catch (_) { return {}; } })();
+const garderMainsX = () => { try { localStorage.setItem(CLE_X_MAIN, JSON.stringify(mainsX)); } catch (_) { /* rien */ } };
 
 // Les conversations : la position par le sens (sens-x.js) devient un couloir ;
 // celles sans vecteur se posent près de ce qui les entoure dans le temps. Rend
@@ -724,6 +730,18 @@ function poser() {
   const cv = couloirsDesConversations();
   const parTemps = S.map((_, i) => i).sort((a, b) => S[a].t - S[b].t);
   const bas = new Float64Array(COULOIRS).fill(Infinity);   // bas de la dernière spica posée dans chaque couloir
+  // le couloir libre le plus proche du centre, à ce moment-là
+  const chercher = (centre, a, b, y) => {
+    let choisi = -1, meilleur = -Infinity;
+    for (let k = 0; k < COULOIRS * 2; k++) {
+      const c = centre + (k % 2 ? (k + 1) / 2 : -k / 2);    // du centre vers les bords
+      if (c < a || c > b) continue;
+      if (y + ESPACE / 2 <= bas[c]) return c;
+      if (bas[c] > meilleur) { meilleur = bas[c]; choisi = c; }
+    }
+    return choisi;
+  };
+  const parUniteX = cv.bilan && cv.bilan.parUnite;
   let xMin = Infinity, xMax = -Infinity;
   occupation = new Uint16Array(N);
   for (const i of parTemps) {
@@ -732,15 +750,14 @@ function poser() {
     const th = indiceTheme.get(s.inf.theme.nom);              // les photos n'ont pas de thème : au milieu
     const centre = s.conv ? cv.centres.get(i) : th === undefined ? MILIEU : centres[th];
     const a = s.conv ? 0 : lo, b = s.conv ? COULOIRS - 1 : hi;   // les conversations ne sont pas tenues dans la largeur des thèmes
-    let choisi = -1, meilleur = -Infinity, pris = 0;
+    let pris = 0;
     for (let c = lo; c <= hi; c++) if (s.y + ESPACE / 2 > bas[c]) pris++;
     occupation[i] = pris;
-    for (let k = 0; k < COULOIRS * 2; k++) {
-      const c = centre + (k % 2 ? (k + 1) / 2 : -k / 2);    // du centre vers les bords
-      if (c < a || c > b) continue;
-      if (s.y + ESPACE / 2 <= bas[c]) { choisi = c; break; }
-      if (bas[c] > meilleur) { meilleur = bas[c]; choisi = c; }
-    }
+    // sa place par le sens ; déplacée à la main, elle garde son écart à cette place
+    const maison = chercher(centre, a, b, s.y), m = mainsX[s.lien];
+    const decal = !m ? 0 : s.conv && m.s !== undefined && parUniteX ? Math.round(m.s * parUniteX) : m.c || 0;
+    const choisi = decal ? chercher(Math.max(0, Math.min(COULOIRS - 1, centre + decal)), 0, COULOIRS - 1, s.y) : maison;
+    s.centreX = centre; s.xMaison = (maison - MILIEU) * PAS;
     bas[choisi] = Math.min(bas[choisi], s.y - ESPACE / 2);
     s.x = (choisi - MILIEU) * PAS;
     s.zBase = s.z = th === undefined ? 0 : -(th % 3) * 1.5;
@@ -786,15 +803,16 @@ const plisEnX = () => plisMain.filter(p => p.axe === 'x').map(p => ({ ya: p.xa, 
   .filter(q => q.yb > q.ya).sort((a, b) => a.ya - b.ya);
 // remplace les plis d'un axe par une nouvelle liste (venue d'ajouter)
 const remplacerPlis = (axe, liste) => { plisMain = plisMain.filter(p => (p.axe === 'x') !== (axe === 'x')).concat(liste.map(z => z.p)); };
+function plierUne(s, plisY, plisX, o = { y: 0, dz: 0, incl: 0 }, ox = { y: 0, dz: 0, incl: 0 }) {
+  if (s.xDroit === undefined) s.xDroit = s.x;
+  plierPoint(plisY, s.xDroit, s.yDroit, o);
+  plierPoint(plisX, s.yDroit, s.xDroit, ox);
+  s.y = o.y; s.x = ox.y; s.dzPli = o.dz + ox.dz; s.incl = o.incl; s.inclX = ox.incl;
+  if (s.zBase !== undefined) s.z = s.zBase + profVue(s) * AVANCE + s.dzPli;
+}
 function plierTout() {
   const plisY = plisEnY(), plisX = plisEnX(), o = { y: 0, dz: 0, incl: 0 }, ox = { y: 0, dz: 0, incl: 0 };
-  for (const s of S) {
-    if (s.xDroit === undefined) s.xDroit = s.x;
-    plierPoint(plisY, s.xDroit, s.yDroit, o);
-    plierPoint(plisX, s.yDroit, s.xDroit, ox);
-    s.y = o.y; s.x = ox.y; s.dzPli = o.dz + ox.dz; s.incl = o.incl; s.inclX = ox.incl;
-    if (s.zBase !== undefined) s.z = s.zBase + profVue(s) * AVANCE + s.dzPli;
-  }
+  for (const s of S) plierUne(s, plisY, plisX, o, ox);
   ordreY.sort((a, b) => S[a].y - S[b].y);
   for (let k = 0; k < N; k++) ys[k] = S[ordreY[k]].y;
 }
@@ -1981,11 +1999,67 @@ function zoomerAutour(px, py, facteur) {
 let saisie = -1, appuiLong = null;
 const elSaisie = document.getElementById('saisie');
 const elConsigne = document.getElementById('consigne');
+const CONSIGNE_SAISIE = 'Glisse de côté pour la déplacer (son heure ne bouge pas). Pose un second doigt : sa distance fixe le cercle des voisines. Écarte pour avancer, rapproche pour reculer. Touche l\'écran pour relâcher.';
 function saisir(i) {
   saisie = i;
   if (navigator.vibrate) navigator.vibrate(18);
-  elConsigne.textContent = 'Pose un second doigt : sa distance fixe le cercle des voisines. Écarte pour avancer, rapproche pour reculer. Touche l\'écran pour relâcher.';
+  elConsigne.textContent = CONSIGNE_SAISIE;
   elConsigne.style.display = 'block';
+}
+
+// ─── Déplacer une carte en X, à la main (Perig, 9 déc.) ──────────────────
+// Saisie (appui long), elle suit le doigt de côté ; son heure ne bouge pas.
+// Un aimant la tient près de sa place par le sens : en deçà de 3 couloirs elle
+// résiste (elle avance moins vite que le doigt) et, lâchée là, elle y revient.
+// Plus loin elle se détache et reste où on la lâche (gardée dans le téléphone,
+// en écart à sa place, pour qu'elle suive le reste). Ramenée à moins d'un
+// couloir et demi de sa place, elle s'y recolle et redevient placée par le sens.
+const AIMANT = 3, RECOLLE = 1.5, FREIN = 0.35;   // en couloirs ; la part du doigt que suit la carte retenue
+let dernierGlisseX = null;   // pour les essais
+function debutGlisseX(i) {
+  const s = S[i], libre = !(s.lien in mainsX);
+  return { i, maison: libre ? s.xDroit : s.xMaison, x0: s.xDroit, brut: s.xDroit, aff: s.x, attachee: libre };
+}
+function placerX(i, xd) {   // la carte à cet x (avant les plis), sur son heure
+  const s = S[i];
+  s.xDroit = xd;
+  plierUne(s, plisEnY(), plisEnX());
+  poserMobile(i, s.x, s.y, s.z, s.echelle);
+  aIncl.array[i] = s.incl || 0; aInclX.array[i] = s.inclX || 0;
+  aIncl.addUpdateRange(i, 1); aInclX.addUpdateRange(i, 1); aIncl.needsUpdate = aInclX.needsUpdate = true;
+  derniereVue = '';
+}
+function suivreGlisseX(g, dxp, dyp) {
+  const s = S[g.i], PAS = L * 1.12, w = ecranVersEspace(g.i, dxp, dyp);
+  if (!w) return;
+  g.aff += w.x;   // le doigt, à l'écran (après les plis) ; seul X compte
+  g.brut = deplier(plisEnX(), s.yDroit, g.aff);
+  const d = Math.abs(g.brut - g.maison) / PAS;
+  const avant = g.attachee;
+  if (g.attachee && d > AIMANT) g.attachee = false;
+  else if (!g.attachee && d < RECOLLE) g.attachee = true;
+  if (g.attachee !== avant) {
+    if (navigator.vibrate) navigator.vibrate(g.attachee ? [12, 40, 12] : 14);
+    elConsigne.textContent = g.attachee ? 'Recollée : lâchée ici, elle revient à sa place.' : 'Détachée : elle restera où tu la lâches.';
+  }
+  placerX(g.i, g.attachee ? g.maison + (g.brut - g.maison) * FREIN : g.brut);
+}
+function finirGlisseX(g) {
+  const s = S[g.i], PAS = L * 1.12, avant = mainsX[s.lien];
+  if (g.brut === g.x0) return;   // elle n'a pas bougé
+  dernierGlisseX = { i: g.i, attachee: g.attachee, couloirs: (g.brut - g.maison) / PAS };
+  if (g.attachee) {
+    if (!avant) { placerX(g.i, g.maison); return; }   // revenue à sa place : rien d'autre ne change
+    delete mainsX[s.lien];
+    montrerMessage(s.conv ? 'Recollée : placée de nouveau par le sens.' : 'Recollée à sa place.', 2200);
+  } else {
+    const decal = Math.round(s.xDroit / PAS) + MILIEU - s.centreX;
+    const m = { c: decal };
+    if (s.conv && bilanX && bilanX.parUnite) m.s = +(decal / bilanX.parUnite).toFixed(4);
+    mainsX[s.lien] = m;
+  }
+  garderMainsX();
+  reposerX();   // posée comme elle le sera à la prochaine ouverture ; ses voisines s'écartent s'il le faut
 }
 function relacher() {
   saisie = -1;
@@ -2074,9 +2148,15 @@ el.addEventListener('pointerdown', e => {
     if (saisie < 0 && N && !f) appuiLong = setTimeout(() => {
       if (!geste || geste.bouge > 10 || doigts.size !== 1) return;
       const i = sousLeDoigt(geste.x, geste.y);
-      if (i >= 0) { saisir(i); geste = null; }
+      if (i >= 0) { saisir(i); geste.glisseX = debutGlisseX(i); }   // sans lever le doigt : glisser de côté
     }, 450);
-  } else { if (geste && geste.fenetre) geste.fenetre.finGlisse(); geste = null; }
+    // la carte déjà saisie, reprise sous le doigt : elle glisse de nouveau
+    if (saisie >= 0 && !f && sousLeDoigt(e.clientX, e.clientY) === saisie) geste.glisseX = debutGlisseX(saisie);
+  } else {
+    if (geste && geste.fenetre) geste.fenetre.finGlisse();
+    if (geste && geste.glisseX) { finirGlisseX(geste.glisseX); elConsigne.textContent = CONSIGNE_SAISIE; }
+    geste = null;
+  }
   // deux doigts posés ensemble, immobiles un instant : on saisit le tissu pour plier
   clearTimeout(appuiDeux); pliPose = null;
   if (doigts.size === 2 && saisie < 0 && N) {
@@ -2206,6 +2286,12 @@ el.addEventListener('pointermove', e => {
     d.x = e.clientX; d.y = e.clientY;
     return;
   }
+  if (doigts.size === 1 && geste && geste.glisseX) {
+    suivreGlisseX(geste.glisseX, e.clientX - d.x, e.clientY - d.y);
+    geste.bouge += Math.hypot(e.clientX - d.x, e.clientY - d.y); geste.dernier = maintenant;
+    d.x = e.clientX; d.y = e.clientY;
+    return;
+  }
   if (doigts.size === 1 && geste && geste.fenetre) {
     geste.fenetre.glisse(e.clientY);
     geste.bouge += Math.hypot(e.clientX - d.x, e.clientY - d.y); geste.dernier = maintenant;
@@ -2285,6 +2371,16 @@ function finDoigt(e) {
       if (g.bouge < 10 && performance.now() - g.debut < 350) { if (!toucherFenetre(g.x, g.y)) toucher(g.x, g.y); }
       else { if (performance.now() - g.dernier > 120) t.vx = t.vy = 0; lacherSoeur(t); }
     }
+    return;
+  }
+  if (geste && geste.glisseX) {
+    const g = geste;
+    geste = null; vitesse.x = vitesse.y = 0;
+    finirGlisseX(g.glisseX);
+    // un toucher bref sur la carte saisie la relâche, comme ailleurs
+    if (g.bouge < 10 && performance.now() - g.debut < 350) { relacher(); return; }
+    elConsigne.textContent = CONSIGNE_SAISIE;
+    if (doigts.size === 0 && saisie >= 0) garderProfondeurs();
     return;
   }
   if (geste && geste.fenetre) geste.fenetre.finGlisse();
@@ -3158,6 +3254,7 @@ function afficherMesures() {
       ? `X par le sens : ${b.places} places · écarts ${b.ecarts.length ? f3(Math.min(...b.ecarts)) + ' à ' + f3(Math.max(...b.ecarts)) : '—'} · douceur ${f3(b.douceur)} · ${f0(b.parUnite)} couloirs par unité (densité ×${f1(Math.pow(2, densiteX))}) · conversations : ${f0(b.parSens)} par le sens, ${f0(b.parTemps)} par le temps, sur ${f0(b.largeurConv)} couloirs${b.largeurTikTok ? ` (TikTok ${f0(b.largeurTikTok)})` : ''}\n`
       : `X : ${f0(b.n)} conversations, pas encore d'ordre de groupes (entrevue de Flora)\n`;
   }
+  { const n = S.filter(s => s.lien in mainsX).length; if (n) txt += `X à la main : ${f0(n)} carte${n > 1 ? 's' : ''} déplacée${n > 1 ? 's' : ''}\n`; }
   txt += `écran ${innerWidth}×${innerHeight} × ${DPR} · planches ${TAILLE_PLANCHE} px · ${modeTemps === 'resserre' ? 'temps resserré (nuit ' + (hNuit / H).toFixed(1) + ' cartes, ' + tempsR.grandsVides.length + ' vides de plus d’un jour)' : modeTemps === 'rythme' ? 'temps au rythme' : 'temps droit'}\n`;
   if (mesures.parcours) {
     const st = mesures.parcours.stats;
@@ -3864,7 +3961,7 @@ window.__essai = {
   occ: () => { const o = Array.from(occupation).sort((a, b) => a - b); return [0.5, 0.9, 0.95, 0.97, 0.99, 1].map(q => o[Math.min(o.length - 1, Math.floor(o.length * q))]); },
   partagees: () => S.filter(s => s.videoPartagee).map(s => ({ idv: s.idv, tiktok: !!s.tiktok, ecrit: !!s.ecrit, t: s.t })),
   conversations: () => S.filter(s => s.conv).map(s => ({ i: s.i, uuid: s.uuid, t: s.t, x: s.x, y: s.y })),
-  bilanX: () => bilanX,
+  bilanX: () => bilanX, mainsX: () => ({ ...mainsX }), glisseX: () => dernierGlisseX, saisie: () => saisie,
   agenda: () => S.filter(s => s.agenda).map(s => ({ i: s.i, lien: s.lien, titre: s.titre, texte: s.texte, t: s.t, x: s.x, y: s.y })),
   fenetres: () => [...fenetres.entries()].map(([i, f]) => ({ i, uuid: S[i].uuid, visee: f.visee(), defilement: f.defilement(), tours: f.tours() ? f.tours().length : -1, rect: f.el.getBoundingClientRect().toJSON() })),
   appeler: (i, k) => lancerAppel(i, k), finirAppel: () => finirAppel(),
@@ -3895,7 +3992,8 @@ window.__essai = {
     return [p.ta, p.tb].map(t => versEcran(p.xc, plierPoint(plisEnY(), p.xc, yDe(t), o).y, 0).y);
   }),
   regarder: (incl, tour = 0) => { vue.incl = incl; vue.tour = tour; placerCamera(); derniereVue = ''; },
-  spica: i => { const s = S[i]; return { t: s.t, x: s.x, y: s.y, yDroit: s.yDroit, z: s.z, incl: s.incl }; },
+  spica: i => { const s = S[i]; return { t: s.t, x: s.x, y: s.y, yDroit: s.yDroit, z: s.z, incl: s.incl, xMaison: s.xMaison }; },
+  rect: i => rectEcran(i), cadrer: (i, part) => volerVers(cadrerSpica(i, part), 300),
   procheDe: t => { let m = 0, e = Infinity; for (let i = 0; i < N; i++) { const d = Math.abs(S[i].t - t); if (d < e) { e = d; m = i; } } return m; },
 };
 
