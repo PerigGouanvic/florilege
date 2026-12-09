@@ -79,6 +79,18 @@ assert.equal(r4.loin - r5.loin, 5, `les cinq sujets sans rapport sont loin de to
 assert.ok(r5.loin <= 0.15 * sansChats.size, `peu de vidéos de jardin ou de lecture le sont (${r5.loin})`);
 assert.equal(sensDesConversations({ vecteurs, membres, ordre: [3, 1, 2, 4], autres }).loin, null, 'sans passages pour comparer : on ne sait pas');
 assert.equal(r.douceurAutres, null);
+// deux genres (le mot avant « : ») : chacun sa douceur et son compte loin ; les mêmes positions
+// pour un genre seul ou avec un autre
+const genres = new Map([...[...sansChats].map(([k, v]) => ['tiktok:' + k, v]),
+  ...[...autres].filter(([k]) => k.startsWith('video-chat')).map(([k, v]) => ['agenda:' + k, v])]);
+const r6 = sensDesConversations({ vecteurs, membres, ordre: [3, 1, 2, 4], autres: genres, reference });
+assert.deepEqual(Object.keys(r6.familles).sort(), ['agenda', 'tiktok']);
+assert.equal(r6.familles.tiktok.n, sansChats.size);
+assert.equal(r6.familles.agenda.loin, 5, 'les sujets sans rapport, tous loin');
+assert.equal(r6.familles.tiktok.loin, r5.loin);
+assert.equal(r6.loin, r5.loin + 5);
+assert.equal(r6.douceurAutres, r6.familles.tiktok.douceur);
+assert.equal(r6.x.get('tiktok:video-jardin-3'), r5.x.get('video-jardin-3'), 'les vidéos ne bougent pas quand l\'agenda arrive');
 // rien à placer
 assert.equal(sensDesConversations({ vecteurs, membres, ordre: null }), null);
 assert.equal(sensDesConversations({ vecteurs: new Map(), membres, ordre: [1] }), null);

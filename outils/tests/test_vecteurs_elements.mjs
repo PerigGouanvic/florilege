@@ -2,7 +2,7 @@
 // La vectorisation des vidéos (vecteurs-elements.js), sans réseau : un faux
 // OpenRouter, des versos inventés.
 import assert from 'node:assert/strict';
-import { creerVectorisationElements, magasinElementsMemoire, texteVideo, cleVideo, empreinte } from '../../docs/app/vecteurs-elements.js';
+import { creerVectorisationElements, magasinElementsMemoire, texteVideo, cleVideo, empreinte, texteAgenda, cleAgenda } from '../../docs/app/vecteurs-elements.js';
 
 // le texte : la description et les paroles, jamais le résumé (il invente parfois)
 assert.equal(texteVideo({ description: 'Un chat qui saute #chat', texte: 'Regarde-le !', resume: 'Une pièce de théâtre' }), 'Un chat qui saute #chat\nRegarde-le !');
@@ -11,6 +11,17 @@ assert.equal(texteVideo({ erreur: 'bloquée' }), '');
 assert.equal(texteVideo(null), '');
 assert.equal(cleVideo('123'), 'tiktok:123');
 assert.notEqual(empreinte('abc'), empreinte('abd'));
+
+// l'agenda : le titre, le lieu, la description ; ni invités, ni adresses web ou de courriel, ni balises
+const ev = { titre: 'Atelier de reliure', lieu: 'Atelier du Vieux-Port', invites: ['Alex Martin'],
+  description: '<p>Apporter du fil.<br>Inscription : https://exemple.org/atelier ou quelquun@exemple.org</p>' };
+assert.equal(texteAgenda(ev), 'Atelier de reliure\nAtelier du Vieux-Port\nApporter du fil. Inscription : ou');
+assert.ok(!texteAgenda(ev).includes('Alex'), 'pas les invités');
+assert.equal(texteAgenda({ titre: '(sans titre)', lieu: '', description: '' }), '', 'rien à dire : pas de vecteur');
+assert.equal(texteAgenda({ titre: 'Dentiste' }), 'Dentiste');
+assert.equal(cleAgenda('Dentiste'), cleAgenda('Dentiste'), 'les fois d\'un même événement partagent leur vecteur');
+assert.notEqual(cleAgenda('Dentiste'), cleAgenda('Dentiste\nClinique du coin'), 'changé : un vecteur neuf');
+assert.ok(cleAgenda('Dentiste').startsWith('agenda:'));
 
 const versos = {};
 for (let i = 0; i < 250; i++) versos[String(1000 + i)] = { description: `vidéo ${i} sur le jardin`, texte: i % 2 ? `paroles ${i}` : '' };

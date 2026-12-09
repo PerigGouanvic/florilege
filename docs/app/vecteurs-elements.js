@@ -1,15 +1,20 @@
 // Les vecteurs des autres éléments que les conversations, pour les placer en X
 // par le sens (sens-x.js), dans le même espace que les conversations.
 //
-// D'abord les vidéos TikTok (Perig, 9 déc.) : leur texte réel, la description de
+// Les vidéos TikTok (Perig, 9 déc.) : leur texte réel, la description de
 // l'auteur et la transcription des paroles, pas le résumé (fait sur la seule
 // description, il invente parfois). Un vecteur par élément, par le même modèle
 // que les conversations (sinon les ressemblances ne se comparent pas), tronqué
 // aux mêmes dimensions. Chaque vecteur garde l'empreinte de son texte : un texte
 // qui change (une transcription arrivée après) est revectorisé.
 //
+// Puis les événements de l'agenda (Perig, 9 déc.) : le titre, le lieu et la
+// description, sans les invités (des noms de tiers, qui ne disent rien du sens) ;
+// sans les adresses web ni de courriel. Un vecteur par texte : les fois d'un
+// événement qui se répète partagent le leur, et un événement changé en reçoit un neuf.
+//
 // Rangés dans le téléphone, dans une base à part (les groupes de l'entrevue
-// restent ceux des conversations).
+// restent ceux des conversations) ; chaque genre (tiktok, agenda) y a son compte.
 
 import { vectoriserPaquet, normaliserA, depense, desserrer, DIM, ErreurVecteurs } from './vecteurs.js?v=20261205-2000';
 
@@ -23,6 +28,17 @@ export function texteVideo(m) {
     .filter((s, i, a) => a.indexOf(s) === i).join('\n').slice(0, LONGUEUR);
 }
 export const cleVideo = id => 'tiktok:' + id;
+
+// Le texte d'un événement d'agenda (ou de sa carte, qui garde les mêmes champs).
+export function texteAgenda(e) {
+  if (!e) return '';
+  const net = t => String(t || '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/https?:\/\/\S+|www\.\S+/g, ' ')
+    .replace(/\S+@\S+\.\S+/g, ' ').replace(/[ \t]+/g, ' ').replace(/\s*\n\s*/g, '\n').trim();
+  const titre = net(e.titre) === '(sans titre)' ? '' : net(e.titre);
+  return [titre, net(e.lieu), net(e.description)].filter(Boolean)
+    .filter((t, i, a) => a.indexOf(t) === i).join('\n').slice(0, LONGUEUR);
+}
+export const cleAgenda = texte => 'agenda:' + empreinte(texte);
 
 // Une empreinte courte d'un texte (pour savoir s'il a changé).
 export function empreinte(t) {
@@ -49,9 +65,11 @@ function op(nom, mode, faire) {
     tr.onerror = () => { db.close(); ko(tr.error); };
   }));
 }
-// Un magasin : { meta(), ecrireMeta(m), empreintes() → Map clé → empreinte,
-//   ecrire([[clé, vecteur, empreinte]]), tous() → Map clé → vecteur, vider() }.
-export function magasinElements() {
+// Un magasin, pour un genre (tiktok par défaut, agenda) : { meta(), ecrireMeta(m),
+//   empreintes() → Map clé → empreinte, ecrire([[clé, vecteur, empreinte]]),
+//   tous() → Map clé → vecteur (de tous les genres), vider() (ce genre seulement) }.
+export function magasinElements(genre = 'tiktok') {
+  const cleMeta = genre === 'tiktok' ? 'meta' : 'meta:' + genre;   // les vidéos gardent leur compte d'avant
   const lire = () => ouvrir().then(db => new Promise((ok, ko) => {
     const res = new Map(), tr = db.transaction('vecteurs', 'readonly');
     tr.objectStore('vecteurs').openCursor().onsuccess = e => { const c = e.target.result; if (c) { res.set(c.key, c.value); c.continue(); } };
@@ -59,8 +77,8 @@ export function magasinElements() {
     tr.onerror = () => { db.close(); ko(tr.error); };
   }));
   return {
-    meta: () => op('meta', 'readonly', m => m.get('meta')),
-    ecrireMeta: m => op('meta', 'readwrite', s => s.put(m, 'meta')),
+    meta: () => op('meta', 'readonly', m => m.get(cleMeta)),
+    ecrireMeta: m => op('meta', 'readwrite', s => s.put(m, cleMeta)),
     empreintes: async () => new Map([...(await lire())].map(([k, x]) => [k, x.h])),
     ecrire: l => ouvrir().then(db => new Promise((ok, ko) => {
       const tr = db.transaction('vecteurs', 'readwrite');
@@ -69,7 +87,7 @@ export function magasinElements() {
       tr.onerror = () => { db.close(); ko(tr.error); };
     })),
     tous: async () => new Map([...(await lire())].map(([k, x]) => [k, x.v])),
-    vider: async () => { for (const n of ['vecteurs', 'meta']) await op(n, 'readwrite', m => m.clear()); },
+    vider: async () => { await op('vecteurs', 'readwrite', m => m.delete(IDBKeyRange.bound(genre + ':', genre + ':\uffff'))); await op('meta', 'readwrite', m => m.delete(cleMeta)); },
   };
 }
 export function magasinElementsMemoire() {
@@ -131,7 +149,7 @@ export function creerVectorisationElements({ elements, modele, cle, magasin, fet
     const k = cle();
     if (!k) throw new ErreurVecteurs('Il faut d\'abord la clé OpenRouter (⋯ › Outils).');
     const mod = await modele();
-    if (!mod) throw new ErreurVecteurs('Il faut d\'abord vectoriser les conversations : les vidéos prennent le même modèle.');
+    if (!mod) throw new ErreurVecteurs('Il faut d\'abord vectoriser les conversations : le reste prend le même modèle.');
     let e = await etat();
     if (e._meta && e._meta.modele && e._meta.modele !== mod) { await magasin.vider(); e = await etat(); }   // un autre modèle : tout est refait
     if (!e._restants.length) return e;

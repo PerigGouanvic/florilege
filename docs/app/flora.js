@@ -41,7 +41,8 @@ import { debroussailler } from './groupes.js?v=20261205-1800';
 import { passages as decouper, GRAIN } from './passages.js?v=20261205-2000';
 import * as corps from './corps.js?v=20261206-2300';
 import { reprendre } from './garde-export.js?v=11';
-import { creerVectorisationElements, magasinElements, texteVideo, cleVideo } from './vecteurs-elements.js?v=20261209-2';
+import { creerVectorisationElements, magasinElements, texteVideo, cleVideo, texteAgenda, cleAgenda } from './vecteurs-elements.js?v=20261209-3';
+import * as agenda from './agenda.js?v=20261209-1210';
 reglerImages(images.adresseLisible);
 
 const CLE_POS = 'florilege-flora-pos';
@@ -674,7 +675,7 @@ function traiterLasso(id, quoi) {
 
 // Les vecteurs, après le premier paquet : le prix du reste, et de quoi
 // continuer d'un toucher, ici dans le fil (le bouton d'Outils est tout en bas).
-let continuerVecteurs = null, continuerVideos = null;   // branchés par brancherVecteurs et brancherVideos
+let continuerVecteurs = null;   // branché par brancherVecteurs (les vidéos et l'agenda : continuerElements)
 function peindreVecteurs(li, m) {
   li.replaceChildren();
   li.classList.add('flora');
@@ -702,7 +703,7 @@ function traiterVecteurs(id, quoi) {
   ecrire(CLE_FIL, messages);
   const li = [...fil.children].find(x => x.dataset.id === id);
   if (li) peindreVecteurs(li, m);
-  if (quoi === 'continuer') (m.quoi === 'videos' ? continuerVideos : continuerVecteurs)?.();
+  if (quoi === 'continuer') (m.quoi ? continuerElements[m.quoi] : continuerVecteurs)?.();
 }
 function traiterAdresse(id, quoi) {
   const m = messages.find(x => x.de === 'adresse' && x.id === id);
@@ -803,7 +804,8 @@ function brancherCle() {
   peindreCle();
   brancherIaLocale();
   brancherVecteurs();
-  brancherVideos();
+  brancherElements('videos');
+  brancherElements('agenda');
 }
 
 // ── Les vecteurs des conversations (Outils) : pour le placement en X ──────────
@@ -910,77 +912,111 @@ function brancherVecteurs() {
   peindre();
 }
 
-// ── Les vecteurs des vidéos TikTok (Outils) : pour les placer en X par le sens ──
-// Leur texte réel (description et transcription des versos), le même modèle que les
-// conversations ; un premier paquet, puis le prix du reste, comme pour les conversations.
-// Les vidéos se placent ensuite par les groupes de l'entrevue (sens-x.js).
-function brancherVideos() {
-  const boite = bulle.querySelector('.flora-videos');
+// ── Les vecteurs des vidéos TikTok et de l'agenda (Outils) : pour les placer en X par le sens ──
+// Leur texte réel (vecteurs-elements.js), le même modèle que les conversations ; un
+// premier paquet, puis le prix du reste, comme pour les conversations. Ils se placent
+// ensuite par les groupes de l'entrevue (sens-x.js).
+const n0 = x => x.toLocaleString('fr-CA');
+const GENRES_ELEMENTS = {
+  // les vidéos : description et transcription des versos
+  videos: {
+    genre: 'tiktok', nom: 'Vidéos', boite: '.flora-videos', etat: '.flora-videos-etat', lancer: 'flora-videos-lancer', effacer: 'flora-videos-effacer',
+    elements: async () => {
+      const v = await reprendre('versos-tiktok').catch(() => null);
+      return Object.entries((v && v.donnees) || {}).map(([id, m]) => ({ cle: cleVideo(id), texte: texteVideo(m) })).filter(e => e.texte);
+    },
+    premier: e => `Vidéos : ${n0(e.total)} ont un verso (description, paroles). Les vectoriser les place par le sens, près des conversations qui leur ressemblent. Le premier toucher fait un paquet et dit le prix du reste.`,
+    bouton: 'Vectoriser les vidéos',
+    proposer: e => e.faits
+      ? `Vidéos : ${n0(e.restants)} versos nouveaux ou changés. Je les vectorise pour les placer par le sens ? Environ ${dollars(e.estimeReste)}.`
+      : `Tes vidéos TikTok ont ${n0(e.total)} versos. Je les vectorise pour que chacune se place près des conversations qui lui ressemblent ? Je te dirai le prix après un premier paquet.`,
+    fini: e => `Vidéos : les ${n0(e.total)} sont vectorisées (${dollars(e.cout)}). Elles se placent maintenant par le sens ; Outils › Mesures dit combien ne ressemblent à aucun groupe.`,
+    refuses: r => `Vidéos : OpenRouter n'a pas accepté le texte de ${n0(r)} vidéo${r > 1 ? 's' : ''} ; laissée${r > 1 ? 's' : ''} de côté, réessayée${r > 1 ? 's' : ''} la prochaine fois.`,
+    efface: 'Vecteurs des vidéos effacés du téléphone.',
+  },
+  // l'agenda : titre, lieu, description (un vecteur par texte ; les fois d'un événement qui se
+  // répète partagent le leur). Après le premier oui, les événements nouveaux ou changés sont
+  // vectorisés d'eux-mêmes (quelques-uns à la fois, une fraction de cent).
+  agenda: {
+    genre: 'agenda', nom: 'Agenda', boite: '.flora-agenda-sens', etat: '.flora-agenda-sens-etat', lancer: 'flora-agenda-sens-lancer', effacer: 'flora-agenda-sens-effacer',
+    auto: true,
+    elements: async () => {
+      const vus = new Map();
+      for (const s of agenda.spicae()) { const t = texteAgenda(s); if (t) vus.set(cleAgenda(t), t); }
+      return [...vus].map(([cle, texte]) => ({ cle, texte }));
+    },
+    premier: e => `Agenda : ${n0(e.total)} événements différents (les répétitions comptent une fois). Les vectoriser (titre, lieu, description ; pas les invités) les place par le sens, près des conversations qui leur ressemblent. Le premier toucher fait un paquet et dit le prix du reste.`,
+    bouton: 'Vectoriser l\'agenda',
+    proposer: e => `Ton agenda a ${n0(e.total)} événements différents. Je les vectorise pour que chacun se place près des conversations qui lui ressemblent ? Seulement le titre, le lieu et la description, pas les invités. Je te dirai le prix après un premier paquet ; ensuite, ce qui arrive dans l'agenda se placera de lui-même.`,
+    fini: e => `Agenda : les ${n0(e.total)} événements sont vectorisés (${dollars(e.cout)}). Ils se placent maintenant par le sens ; ceux qui arrivent dans l'agenda aussi, d'eux-mêmes.`,
+    refuses: r => `Agenda : OpenRouter n'a pas accepté le texte de ${n0(r)} événement${r > 1 ? 's' : ''} ; laissé${r > 1 ? 's' : ''} de côté, réessayé${r > 1 ? 's' : ''} la prochaine fois.`,
+    efface: 'Vecteurs de l\'agenda effacés du téléphone.',
+  },
+};
+const continuerElements = {};   // quoi → lancer, pour les cartes du fil
+function brancherElements(quoi) {
+  const G = GENRES_ELEMENTS[quoi];
+  const boite = bulle.querySelector(G.boite);
   if (!boite) return;
-  const elEtat = boite.querySelector('.flora-videos-etat');
-  const bLancer = document.getElementById('flora-videos-lancer');
-  const bEff = document.getElementById('flora-videos-effacer');
-  const elements = async () => {
-    const v = await reprendre('versos-tiktok').catch(() => null);
-    return Object.entries((v && v.donnees) || {}).map(([id, m]) => ({ cle: cleVideo(id), texte: texteVideo(m) })).filter(e => e.texte);
-  };
-  const v = creerVectorisationElements({ elements, modele: async () => (await magasinTelephone().meta().catch(() => null))?.modele || null,
-    cle: () => lireBrut(CLES.cleIA), magasin: magasinElements() });
+  const elEtat = boite.querySelector(G.etat);
+  const bLancer = document.getElementById(G.lancer);
+  const bEff = document.getElementById(G.effacer);
+  const v = creerVectorisationElements({ elements: G.elements, modele: async () => (await magasinTelephone().meta().catch(() => null))?.modele || null,
+    cle: () => lireBrut(CLES.cleIA), magasin: magasinElements(G.genre) });
   let enCours = false, propose = false;
-  const n = x => x.toLocaleString('fr-CA');
   function dire(e) {
     boite.hidden = !e.total;
     bLancer.hidden = enCours || !e.restants;
     bEff.hidden = enCours || !e.faits;
-    if (!e.faits) {
-      elEtat.textContent = `Vidéos : ${n(e.total)} ont un verso (description, paroles). Les vectoriser les place par le sens, près des conversations qui leur ressemblent. Le premier toucher fait un paquet et dit le prix du reste.`;
-      bLancer.textContent = 'Vectoriser les vidéos'; return;
-    }
-    elEtat.textContent = `Vidéos : ${n(e.faits)} sur ${n(e.total)} vectorisées (${e.modele}), dépensé ${dollars(e.cout)}.`
-      + (e.restants ? ` Reste ${n(e.restants)}, environ ${dollars(e.estimeReste)}.` : ' Tout est fait.');
+    if (!e.faits) { elEtat.textContent = G.premier(e); bLancer.textContent = G.bouton; return; }
+    elEtat.textContent = `${G.nom} : ${n0(e.faits)} sur ${n0(e.total)} vectorisés (${e.modele}), dépensé ${dollars(e.cout)}.`
+      + (e.restants ? ` Reste ${n0(e.restants)}, environ ${dollars(e.estimeReste)}.` : ' Tout est fait.');
     bLancer.textContent = `Continuer (environ ${dollars(e.estimeReste)})`;
   }
+  const attend = () => messages.some(x => x.de === 'vecteurs' && x.quoi === quoi && x.etat === 'attente');
   async function peindre() {
     try {
       const e = await v.etat();
       dire(e);
-      // des versos arrivés, des vecteurs de conversations et l'ordre des groupes : on le propose (une fois par ouverture)
+      if (enCours || !e.restants) return;
       const g = await lireGroupes();
-      if (!propose && !enCours && e.restants && g && g.ordre && !messages.some(x => x.de === 'vecteurs' && x.quoi === 'videos' && x.etat === 'attente')) {
-        propose = true;
-        ajouter({ de: 'vecteurs', quoi: 'videos', etat: 'attente', texte: e.faits
-          ? `Vidéos : ${n(e.restants)} versos nouveaux ou changés. Je les vectorise pour les placer par le sens ? Environ ${dollars(e.estimeReste)}.`
-          : `Tes vidéos TikTok ont ${n(e.total)} versos. Je les vectorise pour que chacune se place près des conversations qui lui ressemblent ? Je te dirai le prix après un premier paquet.` });
-      }
-    } catch (err) { elEtat.textContent = 'Vidéos : ' + err.message; }
+      if (!g || !g.ordre) return;   // il faut d'abord l'ordre des groupes (l'entrevue)
+      // l'agenda, après le premier oui : ce qui arrive se vectorise de lui-même
+      if (G.auto && e.faits) { if (lireBrut(CLES.cleIA)) lancer({ discret: true }); return; }
+      // sinon on le propose dans le fil (une fois par ouverture)
+      if (!propose && !attend()) { propose = true; ajouter({ de: 'vecteurs', quoi, etat: 'attente', texte: G.proposer(e) }); }
+    } catch (err) { elEtat.textContent = `${G.nom} : ${err.message}`; }
   }
-  async function lancer() {
+  async function lancer({ discret = false } = {}) {
     if (enCours) return;
     propose = true; enCours = true; bLancer.hidden = true; bEff.hidden = true;
     let e0 = null;
     try { e0 = await v.etat(); } catch (_) { /* rien */ }
     const toutes = !!(e0 && e0.faits);
-    elEtat.textContent = toutes ? 'Vidéos : en cours…' : 'Vidéos : un premier paquet…';
+    elEtat.textContent = toutes ? `${G.nom} : en cours…` : `${G.nom} : un premier paquet…`;
     try {
       const e = await v.avancer({ toutes, rapporter: dire });
-      emettre('flora:vecteurs-elements', {});   // l'espace replace les vidéos
+      emettre('flora:vecteurs-elements', {});   // l'espace les replace
       enCours = false; dire(e);
-      if (e.refuses) ajouter({ de: 'note', texte: `Vidéos : OpenRouter n'a pas accepté le texte de ${n(e.refuses)} vidéo${e.refuses > 1 ? 's' : ''} ; laissée${e.refuses > 1 ? 's' : ''} de côté, réessayée${e.refuses > 1 ? 's' : ''} la prochaine fois.` });
-      if (e.restants > e.refuses) ajouter({ de: 'vecteurs', quoi: 'videos', etat: 'attente', texte: `Vidéos : ${n(e.faits)} sur ${n(e.total)} vectorisées avec ${e.modele}, pour ${dollars(e.cout)}. Le reste (${n(e.restants)}) coûterait environ ${dollars(e.estimeReste)}. Je continue ?` });
-      else ajouter({ de: 'note', texte: `Vidéos : les ${n(e.total)} sont vectorisées (${dollars(e.cout)}). Elles se placent maintenant par le sens ; Outils › Mesures dit combien ne ressemblent à aucun groupe.` });
+      if (e.refuses && !discret) ajouter({ de: 'note', texte: G.refuses(e.refuses) });
+      if (discret) return;
+      if (e.restants > e.refuses) ajouter({ de: 'vecteurs', quoi, etat: 'attente', texte: `${G.nom} : ${n0(e.faits)} sur ${n0(e.total)} vectorisés avec ${e.modele}, pour ${dollars(e.cout)}. Le reste (${n0(e.restants)}) coûterait environ ${dollars(e.estimeReste)}. Je continue ?` });
+      else ajouter({ de: 'note', texte: G.fini(e) });
     } catch (err) {
       enCours = false;
-      ajouter({ de: 'vecteurs', quoi: 'videos', etat: 'attente', texte: 'Vidéos : ' + err.message + ' Je réessaie ?' });
+      if (discret) { elEtat.textContent = `${G.nom} : ${err.message}`; return; }   // ça réessaiera au prochain changement
+      ajouter({ de: 'vecteurs', quoi, etat: 'attente', texte: `${G.nom} : ${err.message} Je réessaie ?` });
       await peindre();
     }
   }
-  continuerVideos = lancer;
-  bLancer.addEventListener('click', lancer);
+  continuerElements[quoi] = () => lancer();
+  bLancer.addEventListener('click', () => lancer());
   bEff.addEventListener('click', async () => {
-    try { await v.effacer(); emettre('flora:vecteurs-elements', {}); ajouter({ de: 'note', texte: 'Vecteurs des vidéos effacés du téléphone.' }); } catch (err) { ajouter({ de: 'note', texte: 'Vidéos : ' + err.message }); }
+    try { await v.effacer(); emettre('flora:vecteurs-elements', {}); ajouter({ de: 'note', texte: G.efface }); } catch (err) { ajouter({ de: 'note', texte: `${G.nom} : ${err.message}` }); }
     peindre();
   });
   bulle.querySelector('.flora-bulle-commandes')?.addEventListener('toggle', () => { if (!enCours) peindre(); });
+  if (G.auto) ecouter('flora:agenda', () => { if (!enCours) peindre(); });
   peindre();
 }
 

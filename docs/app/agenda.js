@@ -72,7 +72,7 @@ export function enSpica(e, maintenant = Date.now()) {
   return {
     ecrit: true, agenda: true, lien: 'agenda:' + e.id, t: e.debut, tPlantation: e.debut, fundus: false,
     texte: texteDe(e, maintenant), titre: e.titre, fin: e.fin, journee: e.journee, lieu: e.lieu,
-    invites: e.invites, nomAgenda: e.agenda, adresse: '',
+    invites: e.invites, nomAgenda: e.agenda, adresse: '', description: e.description,   // la description : pour le sens (vecteurs-elements.js)
   };
 }
 

@@ -37,9 +37,10 @@ const mediane = l => { if (!l.length) return 0; const t = Float64Array.from(l).s
 // autres (facultatif) : Map clé → vecteur d'autres éléments (vidéos…), placés par les
 // mêmes places sans les changer (les groupes restent ceux des conversations).
 // Rend { x: Map uuid ou clé → position, places: [{ groupes, position, taille }], ecarts,
-// douceur, douceurAutres, loin } ou null si rien n'est placé ; loin : les autres
+// douceur, douceurAutres, loin, familles } ou null si rien n'est placé ; loin : les autres
 // éléments qui ne ressemblent à aucun groupe, comparés à reference (des vecteurs de
-// passages de conversations ; sans eux, loin est null).
+// passages de conversations ; sans eux, loin est null) ; familles : par genre
+// (tiktok, agenda…), { n, douceur, loin }.
 export function sensDesConversations({ vecteurs, membres, ordre, autres = null, reference = null }) {
   if (!ordre || !membres || !vecteurs || !vecteurs.size) return null;
   // les places, dans l'ordre ; un groupe n'est compté qu'une fois
@@ -76,21 +77,33 @@ export function sensDesConversations({ vecteurs, membres, ordre, autres = null, 
   // pas aux groupes comme une conversation entière)
   const conv = tirer([...vecteurs], centres, positions, d);
   const x = conv.x;
+  // chaque genre d'éléments (le mot avant « : » dans la clé : tiktok, agenda) a sa douceur
+  const familles = {};
   let douceurAutres = null, loin = 0;
   if (autres && autres.size) {
-    const a = tirer([...autres], centres, positions, d);
-    for (const [k, v] of a.x) x.set(k, v);
-    douceurAutres = a.douceur;
+    const parGenre = new Map();
+    for (const [k, v] of autres) {
+      const i = String(k).indexOf(':'), g = i < 0 ? '' : String(k).slice(0, i);
+      if (!parGenre.has(g)) parGenre.set(g, []);
+      parGenre.get(g).push([k, v]);
+    }
     // loin de tous les groupes : moins ressemblante à sa place la plus proche que 95 % des
     // passages de conversations (des textes de même longueur, pas des conversations
     // entières, qui ressemblent plus) à la leur
-    if (reference && reference.length) {
-      const seuil = quantile(tirer(reference.map((v, i) => [i, v]), centres, positions, d).meilleures, 0.05);
-      for (const m of a.meilleures) if (m < seuil) loin++;
-    } else loin = null;
+    const seuil = reference && reference.length
+      ? quantile(tirer(reference.map((v, i) => [i, v]), centres, positions, d).meilleures, 0.05) : null;
+    for (const [g, liste] of parGenre) {
+      const a = tirer(liste, centres, positions, d);
+      for (const [k, v] of a.x) x.set(k, v);
+      let n = 0;
+      if (seuil !== null) for (const m of a.meilleures) if (m < seuil) n++;
+      familles[g] = { n: liste.length, douceur: a.douceur, loin: seuil === null ? null : n };
+      if (douceurAutres === null || g === 'tiktok') douceurAutres = a.douceur;
+      loin = seuil === null ? null : loin + n;
+    }
   }
   return { x, places: places.map((p, i) => ({ groupes: p.groupes, position: positions[i], taille: p.taille })), ecarts,
-    douceur: conv.douceur, douceurAutres, loin };
+    douceur: conv.douceur, douceurAutres, loin, familles };
 }
 
 // Des éléments [[clé, vecteur]] tirés vers les places : poids exp(ressemblance / douceur),

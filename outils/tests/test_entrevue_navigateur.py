@@ -184,6 +184,78 @@ async def videos_par_le_sens(pg, port):
     await pg.screenshot(path=str(SORTIE / "6-videos.png"))
 
 
+def evenements(debut, fin):
+    """Un agenda inventé, par famille : des répétitions, des sans titre, une description en HTML."""
+    l = []
+    for k in range(debut, fin):
+        f = FAMILLES[k % 5]
+        e = {"id": f"e{k}", "titre": f"{f} : rendez-vous {k}", "debut": 1700000000000 + k * 4 * 3600000 + 1800000,
+             "lieu": f"salle {k}" if k % 2 else "", "description": "", "invites": ["Alex Martin"], "journee": False, "agenda": "Perso", "agendaId": "4"}
+        if k % 7 == 0:
+            e["description"] = "<p>Apporter le cahier.<br>https://exemple.org/inscription quelquun@exemple.org</p>"
+        e["fin"] = e["debut"] + 3600000
+        l.append(e)
+    return l
+
+
+async def agenda_par_le_sens(pg, port):
+    """L'agenda : Flora le vectorise (titre, lieu, description), puis il se place par le sens ;
+    un événement qui arrive ensuite se vectorise de lui-même."""
+    ev = evenements(0, 64)
+    rep = [dict(ev[3], id=f"r{j}", debut=ev[3]["debut"] + (j + 1) * 86400000) for j in range(2)]   # il se répète
+    for e in rep:
+        e["fin"] = e["debut"] + 3600000
+    vides = [dict(ev[10], id=f"v{j}", titre="(sans titre)", lieu="", description="", debut=ev[10]["debut"] + j * 600000) for j in range(2)]
+    tous = ev + rep + vides
+    tous.sort(key=lambda e: e["debut"])
+    await pg.evaluate("d => localStorage.setItem('florilege-agenda-v1', JSON.stringify({ evenements: d, choisis: ['4'], ecartes: [], lu: Date.now() }))", tous)
+    await pg.goto(f"http://127.0.0.1:{port}/app/?jeu=petit&conversations=1")
+    await pg.wait_for_timeout(3000)
+    assert len(await pg.evaluate("__essai.agenda()")) == len(tous)
+    bx = await pg.evaluate("__essai.bilanX()")
+    assert not bx.get("agendaSens") and not bx.get("agendaTemps"), "pas encore de vecteurs : l'agenda reste où il était"
+    await pg.click("#flora"); await pg.wait_for_timeout(300)
+    await pg.click(".flora-bulle-commandes summary"); await pg.click(".flora-bulle-commandes summary")
+    carte = pg.locator(".flora-bulle-fil li.vecteurs", has_text="Ton agenda a 64 événements différents").last
+    await carte.locator("button[data-choix=continuer]").wait_for(timeout=10000)
+    assert "pas les invités" in await carte.text_content()
+    await carte.locator("button[data-choix=continuer]").click()
+    fini = pg.locator(".flora-bulle-fil li.note", has_text="événements sont vectorisés")
+    suite = pg.locator(".flora-bulle-fil li.vecteurs", has_text="Agenda :").filter(has_text="Je continue").last
+    for _ in range(100):
+        if await fini.count():
+            break
+        if await suite.count() and await suite.locator("button[data-choix=continuer]").count():
+            await suite.locator("button[data-choix=continuer]").click()
+        await pg.wait_for_timeout(200)
+    assert await fini.count(), await pg.text_content(".flora-bulle-fil")
+    await pg.wait_for_timeout(1500)
+    etat = "".join(c for c in await pg.text_content(".flora-agenda-sens-etat") if c not in " \u00a0\u202f")
+    assert "64sur64" in etat, etat
+    bx = await pg.evaluate("__essai.bilanX()")
+    assert bx["agendaSens"] == 66 and bx["agendaTemps"] == 2, bx   # les répétitions par le sens ; les sans titre par le temps
+    assert bx["videosSens"] > 0, "les vidéos restent par le sens"
+    cartes = await pg.evaluate("__essai.agenda()")
+    fam = lambda c: c["titre"].split(" ")[0]
+    moy = lambda l: sum(l) / len(l)
+    ma = {f: moy([c["x"] for c in cartes if fam(c) == f]) for f in FAMILLES}
+    assert ma["musique"] < ma["jardin"] < ma["voyage"] < ma["lecture"], ma
+    assert all(c["z"] == 0 for c in cartes), "à plat"
+    assert bx["loinAgenda"] is not None and bx["loinAgenda"] < 0.15 * 64, bx["loinAgenda"]
+    print("agenda par le sens :", {f: round(v, 1) for f, v in ma.items()}, "; par le temps :", bx["agendaTemps"], "; loin :", bx["loinAgenda"])
+    await pg.click("#flora"); await pg.wait_for_timeout(300)
+    await pg.screenshot(path=str(SORTIE / "7-agenda.png"))
+    # un événement arrive dans l'agenda : il se vectorise de lui-même, sans rien demander
+    neuf = evenements(64, 65)[0]
+    await pg.evaluate("e => { const g = JSON.parse(localStorage.getItem('florilege-agenda-v1')); g.evenements.push(e); localStorage.setItem('florilege-agenda-v1', JSON.stringify(g)); }", neuf)
+    await pg.goto(f"http://127.0.0.1:{port}/app/?jeu=petit&conversations=1")
+    await pg.wait_for_function("__essai.bilanX() && __essai.bilanX().agendaSens === 67", timeout=10000)
+    await pg.click("#flora"); await pg.wait_for_timeout(300)
+    fil = await pg.text_content(".flora-bulle-fil")
+    assert fil.count("Ton agenda a") == 1, "rien demandé la seconde fois"
+    await pg.click("#flora"); await pg.wait_for_timeout(300)
+
+
 async def essai(port):
     SORTIE.mkdir(exist_ok=True)
     async with async_playwright() as p:
@@ -276,6 +348,7 @@ async def essai(port):
         await pg.screenshot(path=str(SORTIE / "3-places.png"))
         await deplacer_a_la_main(pg, port)
         await videos_par_le_sens(pg, port)
+        await agenda_par_le_sens(pg, port)
         assert not erreurs, erreurs
         assert not (await pg.text_content("#erreur") or "").strip(), await pg.text_content("#erreur")
         await b.close()
