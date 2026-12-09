@@ -5,7 +5,7 @@
 <meta name="color-scheme" content="dark">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Florilège</title>
-<link rel="stylesheet" href="flora.css?v=20261207-0100">
+<link rel="stylesheet" href="flora.css?v=20261209-1132">
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: #0d0f14; color: #e8e6df;
     font-family: system-ui, sans-serif; -webkit-user-select: none; user-select: none; }
@@ -222,6 +222,12 @@
       <button type="button" id="flora-vecteurs-lancer">Vectoriser les conversations</button>
       <button type="button" id="flora-vecteurs-effacer" class="flora-cle-oublier" hidden>Effacer les vecteurs</button>
     </div>
+    <!-- les vecteurs des vidéos TikTok (leurs versos), par le même modèle : pour les placer par le sens -->
+    <div class="flora-vecteurs flora-videos" hidden>
+      <div class="flora-videos-etat" aria-live="polite"></div>
+      <button type="button" id="flora-videos-lancer">Vectoriser les vidéos</button>
+      <button type="button" id="flora-videos-effacer" class="flora-cle-oublier" hidden>Effacer les vecteurs des vidéos</button>
+    </div>
     <!-- Flora sur le téléphone : un modèle qui tourne sans réseau (seulement dans l'application) -->
     <div class="flora-ia-locale" hidden>
       <select id="flora-cerveau" aria-label="Cerveau de Flora">
@@ -259,6 +265,6 @@
     d.textContent = 'Erreur : ' + (e.reason && e.reason.message || e.reason);
   });
 </script>
-<script type="module" src="florilege.js?v=20261208-2303"></script>
+<script type="module" src="florilege.js?v=20261209-1132"></script>
 </body>
 </html>

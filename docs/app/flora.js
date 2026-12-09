@@ -40,6 +40,8 @@ import { creerVectorisation, magasinTelephone, dollars, lireGroupes, ecrireGroup
 import { debroussailler } from './groupes.js?v=20261205-1800';
 import { passages as decouper, GRAIN } from './passages.js?v=20261205-2000';
 import * as corps from './corps.js?v=20261206-2300';
+import { reprendre } from './garde-export.js?v=11';
+import { creerVectorisationElements, magasinElements, texteVideo, cleVideo } from './vecteurs-elements.js?v=20261209-1';
 reglerImages(images.adresseLisible);
 
 const CLE_POS = 'florilege-flora-pos';
@@ -672,7 +674,7 @@ function traiterLasso(id, quoi) {
 
 // Les vecteurs, après le premier paquet : le prix du reste, et de quoi
 // continuer d'un toucher, ici dans le fil (le bouton d'Outils est tout en bas).
-let continuerVecteurs = null;   // branché par brancherVecteurs
+let continuerVecteurs = null, continuerVideos = null;   // branchés par brancherVecteurs et brancherVideos
 function peindreVecteurs(li, m) {
   li.replaceChildren();
   li.classList.add('flora');
@@ -700,7 +702,7 @@ function traiterVecteurs(id, quoi) {
   ecrire(CLE_FIL, messages);
   const li = [...fil.children].find(x => x.dataset.id === id);
   if (li) peindreVecteurs(li, m);
-  if (quoi === 'continuer') continuerVecteurs?.();
+  if (quoi === 'continuer') (m.quoi === 'videos' ? continuerVideos : continuerVecteurs)?.();
 }
 function traiterAdresse(id, quoi) {
   const m = messages.find(x => x.de === 'adresse' && x.id === id);
@@ -801,6 +803,7 @@ function brancherCle() {
   peindreCle();
   brancherIaLocale();
   brancherVecteurs();
+  brancherVideos();
 }
 
 // ── Les vecteurs des conversations (Outils) : pour le placement en X ──────────
@@ -833,7 +836,7 @@ function brancherVecteurs() {
   // l'avancée se voit aussi sur la carte du fil qu'on a touchée
   function direAussiDansLeFil(e) {
     dire(e);
-    const m = [...messages].reverse().find(x => x.de === 'vecteurs' && x.etat === 'lancee');
+    const m = [...messages].reverse().find(x => x.de === 'vecteurs' && !x.quoi && x.etat === 'lancee');
     const li = m && [...fil.children].find(x => x.dataset.id === m.id);
     const suite = li?.querySelector('.suite');
     if (suite) suite.textContent = `En cours : ${n(e.faits)} conversations sur ${n(e.total)} (${n(e.passages)} passages), ${dollars(e.cout)} dépensés. Garde Florilège ouvert ; si c'est coupé, ça reprend.`;
@@ -847,7 +850,7 @@ function brancherVecteurs() {
       // tout est fait, et pas encore de groupes : l'entrevue d'accueil commence (une fois)
       if (!e.restantes && e.faits && !enCours && !(await lireGroupes())) debroussaillerEtOuvrir();
       // commencé mais pas fini, ou fait à l'ancienne, et rien dans le fil pour continuer : on le propose (une fois par ouverture)
-      if (!propose && !enCours && (e.faits && e.restantes || e.ancien) && !messages.some(x => x.de === 'vecteurs' && x.etat === 'attente')) {
+      if (!propose && !enCours && (e.faits && e.restantes || e.ancien) && !messages.some(x => x.de === 'vecteurs' && !x.quoi && x.etat === 'attente')) {
         propose = true;
         ajouter({ de: 'vecteurs', etat: 'attente', texte: e.ancien
           ? `Tes vecteurs ne couvrent que le début de chaque conversation : une conversation qui explore y est réduite à son point de départ. Je les refais sur les conversations entières, passage par passage ? Je te dirai le prix après un premier paquet.`
@@ -901,6 +904,79 @@ function brancherVecteurs() {
   bLancer.addEventListener('click', lancer);
   bEff.addEventListener('click', async () => {
     try { await v.effacer(); ajouter({ de: 'note', texte: 'Vecteurs effacés du téléphone.' }); } catch (err) { ajouter({ de: 'note', texte: 'Vecteurs : ' + err.message }); }
+    peindre();
+  });
+  bulle.querySelector('.flora-bulle-commandes')?.addEventListener('toggle', () => { if (!enCours) peindre(); });
+  peindre();
+}
+
+// ── Les vecteurs des vidéos TikTok (Outils) : pour les placer en X par le sens ──
+// Leur texte réel (description et transcription des versos), le même modèle que les
+// conversations ; un premier paquet, puis le prix du reste, comme pour les conversations.
+// Les vidéos se placent ensuite par les groupes de l'entrevue (sens-x.js).
+function brancherVideos() {
+  const boite = bulle.querySelector('.flora-videos');
+  if (!boite) return;
+  const elEtat = boite.querySelector('.flora-videos-etat');
+  const bLancer = document.getElementById('flora-videos-lancer');
+  const bEff = document.getElementById('flora-videos-effacer');
+  const elements = async () => {
+    const v = await reprendre('versos-tiktok').catch(() => null);
+    return Object.entries((v && v.donnees) || {}).map(([id, m]) => ({ cle: cleVideo(id), texte: texteVideo(m) })).filter(e => e.texte);
+  };
+  const v = creerVectorisationElements({ elements, modele: async () => (await magasinTelephone().meta().catch(() => null))?.modele || null,
+    cle: () => lireBrut(CLES.cleIA), magasin: magasinElements() });
+  let enCours = false, propose = false;
+  const n = x => x.toLocaleString('fr-CA');
+  function dire(e) {
+    boite.hidden = !e.total;
+    bLancer.hidden = enCours || !e.restants;
+    bEff.hidden = enCours || !e.faits;
+    if (!e.faits) {
+      elEtat.textContent = `Vidéos : ${n(e.total)} ont un verso (description, paroles). Les vectoriser les place par le sens, près des conversations qui leur ressemblent. Le premier toucher fait un paquet et dit le prix du reste.`;
+      bLancer.textContent = 'Vectoriser les vidéos'; return;
+    }
+    elEtat.textContent = `Vidéos : ${n(e.faits)} sur ${n(e.total)} vectorisées (${e.modele}), dépensé ${dollars(e.cout)}.`
+      + (e.restants ? ` Reste ${n(e.restants)}, environ ${dollars(e.estimeReste)}.` : ' Tout est fait.');
+    bLancer.textContent = `Continuer (environ ${dollars(e.estimeReste)})`;
+  }
+  async function peindre() {
+    try {
+      const e = await v.etat();
+      dire(e);
+      // des versos arrivés, des vecteurs de conversations et l'ordre des groupes : on le propose (une fois par ouverture)
+      const g = await lireGroupes();
+      if (!propose && !enCours && e.restants && g && g.ordre && !messages.some(x => x.de === 'vecteurs' && x.quoi === 'videos' && x.etat === 'attente')) {
+        propose = true;
+        ajouter({ de: 'vecteurs', quoi: 'videos', etat: 'attente', texte: e.faits
+          ? `Vidéos : ${n(e.restants)} versos nouveaux ou changés. Je les vectorise pour les placer par le sens ? Environ ${dollars(e.estimeReste)}.`
+          : `Tes vidéos TikTok ont ${n(e.total)} versos. Je les vectorise pour que chacune se place près des conversations qui lui ressemblent ? Je te dirai le prix après un premier paquet.` });
+      }
+    } catch (err) { elEtat.textContent = 'Vidéos : ' + err.message; }
+  }
+  async function lancer() {
+    if (enCours) return;
+    propose = true; enCours = true; bLancer.hidden = true; bEff.hidden = true;
+    let e0 = null;
+    try { e0 = await v.etat(); } catch (_) { /* rien */ }
+    const toutes = !!(e0 && e0.faits);
+    elEtat.textContent = toutes ? 'Vidéos : en cours…' : 'Vidéos : un premier paquet…';
+    try {
+      const e = await v.avancer({ toutes, rapporter: dire });
+      emettre('flora:vecteurs-elements', {});   // l'espace replace les vidéos
+      enCours = false; dire(e);
+      if (e.restants) ajouter({ de: 'vecteurs', quoi: 'videos', etat: 'attente', texte: `Vidéos : ${n(e.faits)} sur ${n(e.total)} vectorisées avec ${e.modele}, pour ${dollars(e.cout)}. Le reste (${n(e.restants)}) coûterait environ ${dollars(e.estimeReste)}. Je continue ?` });
+      else ajouter({ de: 'note', texte: `Vidéos : les ${n(e.total)} sont vectorisées (${dollars(e.cout)}). Elles se placent maintenant par le sens ; Outils › Mesures dit combien ne ressemblent à aucun groupe.` });
+    } catch (err) {
+      enCours = false;
+      ajouter({ de: 'note', texte: 'Vidéos : ' + err.message });
+      await peindre();
+    }
+  }
+  continuerVideos = lancer;
+  bLancer.addEventListener('click', lancer);
+  bEff.addEventListener('click', async () => {
+    try { await v.effacer(); emettre('flora:vecteurs-elements', {}); ajouter({ de: 'note', texte: 'Vecteurs des vidéos effacés du téléphone.' }); } catch (err) { ajouter({ de: 'note', texte: 'Vidéos : ' + err.message }); }
     peindre();
   });
   bulle.querySelector('.flora-bulle-commandes')?.addEventListener('toggle', () => { if (!enCours) peindre(); });

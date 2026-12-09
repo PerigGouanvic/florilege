@@ -21,7 +21,7 @@ import * as captures from './captures.js?v=14';
 import { reprendreExport, reprendre, garder } from './garde-export.js?v=11';
 import { infos, dessiner, THEMES, hacher } from './vignettes.js?v=11';
 import * as photos from './photos.js?v=12';
-import * as flora from './flora.js?v=20261208-1400';
+import * as flora from './flora.js?v=20261209-1132';
 import './flora-cerveau.js?v=20261208-1400';   // le cerveau de Flora (sans clé, il se tait)
 import * as sauvegarde from './sauvegarde.js?v=20261203-0400';
 import { initPastille } from './pastille.js?v=20261206-0900';
@@ -30,7 +30,8 @@ import * as images from './images.js?v=20261203-0400';
 import * as conversations from './conversations.js?v=20261203-0500';
 import * as agenda from './agenda.js?v=20261209-1500';
 import { lireGroupes, magasinTelephone } from './vecteurs.js?v=20261205-2000';
-import { sensDesConversations, etendue, couloirsParSens, parLeTemps } from './sens-x.js?v=20261209-1';
+import { sensDesConversations, etendue, couloirsParSens, parLeTemps } from './sens-x.js?v=20261209-2';
+import { magasinElements, cleVideo, echantillonPassages } from './vecteurs-elements.js?v=20261209-1';
 import { ecouter as ecouterFlora, emettre as emettreFlora, CLES as CLES_FLORA } from './flora-contrat.js';
 import { reliefs, texteDuPassage } from './relief.js?v=20261206-1000';
 import * as corps from './corps.js?v=20261206-2300';
@@ -690,29 +691,41 @@ const CLE_X_MAIN = 'florilege-x-main-v1';
 const mainsX = (() => { try { return JSON.parse(localStorage.getItem(CLE_X_MAIN)) || {}; } catch (_) { return {}; } })();
 const garderMainsX = () => { try { localStorage.setItem(CLE_X_MAIN, JSON.stringify(mainsX)); } catch (_) { /* rien */ } };
 
-// Les conversations : la position par le sens (sens-x.js) devient un couloir ;
-// celles sans vecteur se posent près de ce qui les entoure dans le temps. Rend
-// Map indice → couloir de prédilection, et le bilan pour les Mesures.
+// Les conversations, et les vidéos TikTok dès qu'il y a des vidéos vectorisées : la
+// position par le sens (sens-x.js) devient un couloir ; celles sans vecteur se posent
+// près de ce qui les entoure dans le temps. Rend Map indice → couloir de prédilection,
+// et le bilan pour les Mesures.
+const cleSens = s => s.conv ? s.uuid : s.tiktok ? cleVideo(s.idv || captures.idDe(s.lien)) : null;
 function couloirsDesConversations() {
-  const convs = S.filter(s => s.conv), centres = new Map();
-  if (!convs.length) return { centres, bilan: null };
-  const parSens = sensX ? convs.filter(s => sensX.x.has(s.uuid)) : [];
-  if (!parSens.length) { for (const s of convs) centres.set(s.i, MILIEU); return { centres, bilan: { n: convs.length, parSens: 0 } }; }
-  const xs = parSens.map(s => sensX.x.get(s.uuid));
-  // les couloirs par unité de sens : calculés une fois sur la vie d'alors, puis fixes
-  if (!(reglageSensX.base > 0)) { reglageSensX.base = couloirsParSens(parSens.length, etendue(xs)); garderSensX(); }
+  const centres = new Map();
+  const videosParSens = !!(sensX && S.some(s => s.tiktok && sensX.x.has(cleSens(s))));
+  // les vidéos quittent leurs faux thèmes seulement quand certaines ont un vecteur
+  const tous = S.filter(s => s.conv || (videosParSens && s.tiktok));
+  if (!tous.length) return { centres, bilan: null };
+  const parSens = sensX ? tous.filter(s => sensX.x.has(cleSens(s))) : [];
+  if (!parSens.length) { for (const s of tous) centres.set(s.i, MILIEU); return { centres, bilan: { n: tous.length, parSens: 0 } }; }
+  const xs = parSens.map(s => sensX.x.get(cleSens(s)));
+  // les couloirs par unité de sens : calculés une fois sur la vie d'alors (environ 45 cartes
+  // par couloir), puis fixes ; refaits une fois quand les vidéos entrent
+  if (!(reglageSensX.base > 0) || (videosParSens && !reglageSensX.avecVideos)) {
+    reglageSensX.base = couloirsParSens(tous.length, etendue(xs));
+    reglageSensX.avecVideos = videosParSens;
+    garderSensX();
+  }
   const parUnite = reglageSensX.base / Math.pow(2, densiteX);
   const milieu = (Math.min(...sensX.places.map(p => p.position)) + Math.max(...sensX.places.map(p => p.position))) / 2;
   const versCouloir = x => Math.max(0, Math.min(COULOIRS - 1, MILIEU + Math.round((x - milieu) * parUnite)));
   const connues = parSens.map((s, k) => ({ t: s.t, x: xs[k] })).sort((a, b) => a.t - b.t);
-  let parTemps = 0;
-  for (const s of convs) {
-    let x = sensX.x.get(s.uuid);
-    if (x === undefined) { x = parLeTemps(connues, s.t); parTemps++; }
+  let parTemps = 0, videosSens = 0, videosTemps = 0;
+  for (const s of tous) {
+    let x = sensX.x.get(cleSens(s));
+    if (x === undefined) { x = parLeTemps(connues, s.t); if (s.tiktok) videosTemps++; else parTemps++; }
+    else if (s.tiktok) videosSens++;
     centres.set(s.i, x === null ? MILIEU : versCouloir(x));
   }
-  return { centres, bilan: { n: convs.length, parSens: parSens.length, parTemps, parUnite, places: sensX.places.length,
-    ecarts: sensX.ecarts, douceur: sensX.douceur } };
+  const nConv = tous.length - videosSens - videosTemps;
+  return { centres, bilan: { n: nConv, parSens: nConv - parTemps, parTemps, parUnite, places: sensX.places.length,
+    ecarts: sensX.ecarts, douceur: sensX.douceur, videosSens, videosTemps, douceurVideos: sensX.douceurAutres, loin: sensX.loin ?? null } };
 }
 
 function poser() {
@@ -748,8 +761,9 @@ function poser() {
     const s = S[i];
     s.y = yDe(s.t);
     const th = indiceTheme.get(s.inf.theme.nom);              // les photos n'ont pas de thème : au milieu
-    const centre = s.conv ? cv.centres.get(i) : th === undefined ? MILIEU : centres[th];
-    const a = s.conv ? 0 : lo, b = s.conv ? COULOIRS - 1 : hi;   // les conversations ne sont pas tenues dans la largeur des thèmes
+    const parSens = cv.centres.has(i);
+    const centre = parSens ? cv.centres.get(i) : th === undefined ? MILIEU : centres[th];
+    const a = parSens ? 0 : lo, b = parSens ? COULOIRS - 1 : hi;   // placées par le sens : pas tenues dans la largeur des thèmes
     let pris = 0;
     for (let c = lo; c <= hi; c++) if (s.y + ESPACE / 2 > bas[c]) pris++;
     occupation[i] = pris;
@@ -760,7 +774,7 @@ function poser() {
     s.centreX = centre; s.xMaison = (maison - MILIEU) * PAS;
     bas[choisi] = Math.min(bas[choisi], s.y - ESPACE / 2);
     s.x = (choisi - MILIEU) * PAS;
-    s.zBase = s.z = th === undefined ? 0 : -(th % 3) * 1.5;
+    s.zBase = s.z = th === undefined || parSens ? 0 : -(th % 3) * 1.5;   // les faux thèmes seulement
     if (s.x < xMin) xMin = s.x; if (s.x > xMax) xMax = s.x;
   }
   X_GAUCHE = Math.min(-8, xMin - 2); X_DROITE = Math.max(8, xMax + 2);
@@ -3278,7 +3292,8 @@ function afficherMesures() {
   if (bilanX) {
     const b = bilanX, f3 = v => v.toLocaleString('fr-CA', { maximumFractionDigits: 3 });
     txt += b.parSens
-      ? `X par le sens : ${b.places} places · écarts ${b.ecarts.length ? f3(Math.min(...b.ecarts)) + ' à ' + f3(Math.max(...b.ecarts)) : '—'} · douceur ${f3(b.douceur)} · ${f0(b.parUnite)} couloirs par unité (densité ×${f1(Math.pow(2, densiteX))}) · conversations : ${f0(b.parSens)} par le sens, ${f0(b.parTemps)} par le temps, sur ${f0(b.largeurConv)} couloirs${b.largeurTikTok ? ` (TikTok ${f0(b.largeurTikTok)})` : ''}\n`
+      ? `X par le sens : ${b.places} places · écarts ${b.ecarts.length ? f3(Math.min(...b.ecarts)) + ' à ' + f3(Math.max(...b.ecarts)) : '—'} · douceur ${f3(b.douceur)} · ${f0(b.parUnite)} couloirs par unité (densité ×${f1(Math.pow(2, densiteX))}) · conversations : ${f0(b.parSens)} par le sens, ${f0(b.parTemps)} par le temps, sur ${f0(b.largeurConv)} couloirs${b.largeurTikTok ? ` (TikTok ${f0(b.largeurTikTok)})` : ''}`
+        + (b.videosSens || b.videosTemps ? ` · vidéos : ${f0(b.videosSens)} par le sens (douceur ${f3(b.douceurVideos || 0)}), ${f0(b.videosTemps)} par le temps${b.loin != null ? `, ${f0(b.loin)} loin de tous les groupes` : ''}` : '') + '\n'
       : `X : ${f0(b.n)} conversations, pas encore d'ordre de groupes (entrevue de Flora)\n`;
   }
   { const n = S.filter(s => s.lien in mainsX).length; if (n) txt += `X à la main : ${f0(n)} carte${n > 1 ? 's' : ''} déplacée${n > 1 ? 's' : ''}\n`; }
@@ -3988,6 +4003,7 @@ window.__essai = {
   occ: () => { const o = Array.from(occupation).sort((a, b) => a - b); return [0.5, 0.9, 0.95, 0.97, 0.99, 1].map(q => o[Math.min(o.length - 1, Math.floor(o.length * q))]); },
   partagees: () => S.filter(s => s.videoPartagee).map(s => ({ idv: s.idv, tiktok: !!s.tiktok, ecrit: !!s.ecrit, t: s.t })),
   conversations: () => S.filter(s => s.conv).map(s => ({ i: s.i, uuid: s.uuid, t: s.t, x: s.x, y: s.y })),
+  videos: () => S.filter(s => s.tiktok).map(s => ({ i: s.i, id: s.idv || captures.idDe(s.lien), t: s.t, x: s.x, z: s.zBase })),
   bilanX: () => bilanX, mainsX: () => ({ ...mainsX }), glisseX: () => dernierGlisseX, saisie: () => saisie,
   agenda: () => S.filter(s => s.agenda).map(s => ({ i: s.i, lien: s.lien, titre: s.titre, texte: s.texte, t: s.t, x: s.x, y: s.y })),
   fenetres: () => [...fenetres.entries()].map(([i, f]) => ({ i, uuid: S[i].uuid, visee: f.visee(), defilement: f.defilement(), tours: f.tours() ? f.tours().length : -1, rect: f.el.getBoundingClientRect().toJSON() })),
@@ -4046,14 +4062,17 @@ requestAnimationFrame(boucle);
 async function calculerSensX(g) {
   if (!g || !g.ordre) return null;
   const m = await magasinTelephone().meta().catch(() => null);
-  const cle = JSON.stringify(g.ordre) + '|' + g.quand + '|' + (m?.n || 0);
+  const me = await magasinElements().meta().catch(() => null);   // les vidéos (vecteurs-elements.js)
+  const cle = JSON.stringify(g.ordre) + '|' + g.quand + '|' + (m?.n || 0) + '|' + (me?.quand || 0);
   const garde = await reprendre('sens-x').catch(() => null);
   if (garde && garde.cle === cle) return { ...garde, x: new Map(Object.entries(garde.x)) };
   const vecteurs = await magasinTelephone().tous();
-  const r = sensDesConversations({ vecteurs, membres: g.membres, ordre: g.ordre });
+  const autres = me ? await magasinElements().tous().catch(() => new Map()) : new Map();
+  const reference = autres.size ? await echantillonPassages().catch(() => []) : null;
+  const r = sensDesConversations({ vecteurs, membres: g.membres, ordre: g.ordre, autres, reference });
   if (!r) return null;
   const x = {}; for (const [u, v] of r.x) x[u] = Math.round(v * 1e5) / 1e5;
-  garder('sens-x', { cle, places: r.places, ecarts: r.ecarts, douceur: r.douceur, x }).catch(() => null);
+  garder('sens-x', { cle, places: r.places, ecarts: r.ecarts, douceur: r.douceur, douceurAutres: r.douceurAutres, loin: r.loin, x }).catch(() => null);
   return r;
 }
 const groupesPret = lireGroupes().then(async g => {
@@ -4065,6 +4084,10 @@ ecouterFlora('flora:groupes', async ({ groupes } = {}) => {
   sensX = await calculerSensX(groupesX).catch(() => null);
   if (!N) return;
   reposerX();
+});
+ecouterFlora('flora:vecteurs-elements', async () => {
+  sensX = await calculerSensX(groupesX).catch(() => null);
+  if (N) reposerX();
 });
 // reposer toute la vie (le temps au centre de l'écran reste en place)
 function reposerX() {

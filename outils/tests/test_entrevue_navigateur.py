@@ -129,6 +129,61 @@ async def deplacer_a_la_main(pg, port):
     print("déplacement à la main : retenue", round((pendant["x"] - s0["x"]) / PAS, 2), "couloir ; détachée à", round(g["couloirs"], 1) if g else None)
 
 
+async def videos_par_le_sens(pg, port):
+    """Les vidéos TikTok : leurs versos vectorisés par Flora, puis placées par le sens."""
+    videos = await pg.evaluate("__essai.videos()")
+    assert videos, "des vidéos dans le jeu"
+    # des versos inventés : deux vidéos sur trois en ont un, par famille ; une en erreur
+    versos, famille = {}, {}
+    for k, v in enumerate(videos):
+        if k % 3 == 2:
+            continue
+        f = FAMILLES[k % 5]
+        famille[v["id"]] = f
+        versos[v["id"]] = {"description": f"{f} : vidéo {k}", "texte": f"{f} paroles {k}" if k % 2 else "", "resume": "inventé"}
+    versos["0"] = {"erreur": "Your IP address is blocked from accessing this post"}
+    await pg.evaluate("""async d => { const g = await import('./garde-export.js?v=11'); await g.garder('versos-tiktok', { donnees: d }); }""", versos)
+    await pg.goto(f"http://127.0.0.1:{port}/app/?jeu=petit&conversations=1")
+    await pg.wait_for_timeout(3000)
+    bx = await pg.evaluate("__essai.bilanX()")
+    assert not bx.get("videosSens"), "pas encore de vecteurs : les vidéos restent où elles étaient"
+    # Flora le propose dans le fil ; on accepte, une fois pour le premier paquet, une fois pour le reste
+    await pg.click("#flora"); await pg.wait_for_timeout(300)
+    await pg.click(".flora-bulle-commandes summary"); await pg.click(".flora-bulle-commandes summary")
+    carte = pg.locator(".flora-bulle-fil li.vecteurs", has_text="Tes vidéos TikTok").last
+    await carte.locator("button[data-choix=continuer]").wait_for(timeout=10000)
+    await carte.locator("button[data-choix=continuer]").click()
+    fini = pg.locator(".flora-bulle-fil li.note", has_text="sont vectorisées")
+    suite = pg.locator(".flora-bulle-fil li.vecteurs", has_text="Je continue").last
+    for _ in range(100):
+        if await fini.count():
+            break
+        if await suite.count() and await suite.locator("button[data-choix=continuer]").count():
+            await suite.locator("button[data-choix=continuer]").click()
+        await pg.wait_for_timeout(200)
+    assert await fini.count(), await pg.text_content(".flora-bulle-fil")
+    await pg.wait_for_timeout(1500)
+    etat = "".join(c for c in await pg.text_content(".flora-videos-etat") if c not in " \u00a0\u202f")
+    assert f"{len(famille)}sur{len(famille)}" in etat, etat
+    bx = await pg.evaluate("__essai.bilanX()")
+    assert bx["videosSens"] == len(famille) and bx["videosTemps"] == len(videos) - len(famille), bx
+    apres = {v["id"]: v for v in await pg.evaluate("__essai.videos()")}
+    conv = await pg.evaluate("__essai.conversations()")
+    fam_conv = {c["uuid"]: json.loads(FICHIER)["conversations"][int(c["uuid"][1:])]["titre"].split(" ")[0] for c in conv}
+    moy = lambda l: sum(l) / len(l)
+    mv = {f: moy([apres[i]["x"] for i, ff in famille.items() if ff == f]) for f in FAMILLES}
+    mc = {f: moy([c["x"] for c in conv if fam_conv[c["uuid"]] == f]) for f in FAMILLES}
+    assert mv["musique"] < mv["jardin"] < mv["voyage"] < mv["lecture"], mv
+    for f in FAMILLES:   # chaque famille de vidéos avec les conversations qui lui ressemblent
+        proche = min(FAMILLES, key=lambda g: abs(mv[f] - mc[g]))
+        assert proche == f or {proche, f} == {"jardin", "cuisine"}, (f, proche, mv, mc)
+    assert all(apres[i]["z"] == 0 for i in famille), "plus de Z par faux thème"
+    assert bx["loin"] is not None and bx["loin"] < 0.15 * len(famille), bx["loin"]   # des vidéos qui ressemblent : peu loin de tout
+    print("vidéos par le sens :", {f: round(v, 1) for f, v in mv.items()}, "; par le temps :", bx["videosTemps"], "; loin :", bx["loin"])
+    await pg.click("#flora"); await pg.wait_for_timeout(300)
+    await pg.screenshot(path=str(SORTIE / "6-videos.png"))
+
+
 async def essai(port):
     SORTIE.mkdir(exist_ok=True)
     async with async_playwright() as p:
@@ -220,6 +275,7 @@ async def essai(port):
         await pg.click("#flora"); await pg.wait_for_timeout(400)
         await pg.screenshot(path=str(SORTIE / "3-places.png"))
         await deplacer_a_la_main(pg, port)
+        await videos_par_le_sens(pg, port)
         assert not erreurs, erreurs
         assert not (await pg.text_content("#erreur") or "").strip(), await pg.text_content("#erreur")
         await b.close()

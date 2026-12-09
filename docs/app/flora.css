@@ -257,7 +257,8 @@ html.seule, html.seule body { margin: 0; height: 100%; background: #181b23; colo
 /* Flora sur le téléphone (Outils) */
 #bulle .flora-vecteurs { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; }
 #bulle .flora-vecteurs-etat { flex-basis: 100%; font: 12.5px/1.4 system-ui, sans-serif; color: rgba(232,230,223,0.7); }
-#bulle .flora-vecteurs button[hidden] { display: none; }
+#bulle .flora-vecteurs button[hidden], #bulle .flora-vecteurs[hidden] { display: none; }
+#bulle .flora-videos-etat { flex-basis: 100%; font: 12.5px/1.4 system-ui, sans-serif; color: rgba(232,230,223,0.7); }
 #bulle .flora-ia-locale { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; }
 #bulle .flora-ia-locale[hidden] { display: none; }
 #bulle .flora-ia-locale select { flex-basis: 100%; }

@@ -33,10 +33,14 @@ function unitaire(v) {
 const mediane = l => { if (!l.length) return 0; const t = Float64Array.from(l).sort(); return t[Math.floor((t.length - 1) / 2)]; };
 
 // vecteurs : Map uuid → vecteur (longueur 1) ; membres : { uuid: [g1, g2, s1, s2] } ;
-// ordre : de gauche à droite, chaque place un numéro de groupe ou une liste de numéros.
-// Rend { x: Map uuid → position, places: [{ groupes, position, taille }], ecarts, douceur }
-// ou null si rien n'est placé.
-export function sensDesConversations({ vecteurs, membres, ordre }) {
+// ordre : de gauche à droite, chaque place un numéro de groupe ou une liste de numéros ;
+// autres (facultatif) : Map clé → vecteur d'autres éléments (vidéos…), placés par les
+// mêmes places sans les changer (les groupes restent ceux des conversations).
+// Rend { x: Map uuid ou clé → position, places: [{ groupes, position, taille }], ecarts,
+// douceur, douceurAutres, loin } ou null si rien n'est placé ; loin : les autres
+// éléments qui ne ressemblent à aucun groupe, comparés à reference (des vecteurs de
+// passages de conversations ; sans eux, loin est null).
+export function sensDesConversations({ vecteurs, membres, ordre, autres = null, reference = null }) {
   if (!ordre || !membres || !vecteurs || !vecteurs.size) return null;
   // les places, dans l'ordre ; un groupe n'est compté qu'une fois
   const placeDuGroupe = new Map(), lesPlaces = [];
@@ -67,30 +71,53 @@ export function sensDesConversations({ vecteurs, membres, ordre }) {
     const e = Math.max(0, 1 - scal(centres[i - 1], centres[i], d));
     ecarts.push(e); positions.push(positions[i - 1] + e);
   }
-  // 3. la douceur, puis chaque conversation tirée vers toutes les places
-  const uuids = [...vecteurs.keys()], P = places.length;
-  const ress = new Float32Array(uuids.length * P), marges = [];
-  uuids.forEach((u, k) => {
-    const v = vecteurs.get(u);
+  // 3. chaque conversation tirée vers toutes les places ; les autres éléments
+  // (vidéos…) de même, avec leur propre douceur (un texte court ne ressemble
+  // pas aux groupes comme une conversation entière)
+  const conv = tirer([...vecteurs], centres, positions, d);
+  const x = conv.x;
+  let douceurAutres = null, loin = 0;
+  if (autres && autres.size) {
+    const a = tirer([...autres], centres, positions, d);
+    for (const [k, v] of a.x) x.set(k, v);
+    douceurAutres = a.douceur;
+    // loin de tous les groupes : moins ressemblante à sa place la plus proche que 95 % des
+    // passages de conversations (des textes de même longueur, pas des conversations
+    // entières, qui ressemblent plus) à la leur
+    if (reference && reference.length) {
+      const seuil = quantile(tirer(reference.map((v, i) => [i, v]), centres, positions, d).meilleures, 0.05);
+      for (const m of a.meilleures) if (m < seuil) loin++;
+    } else loin = null;
+  }
+  return { x, places: places.map((p, i) => ({ groupes: p.groupes, position: positions[i], taille: p.taille })), ecarts,
+    douceur: conv.douceur, douceurAutres, loin };
+}
+
+// Des éléments [[clé, vecteur]] tirés vers les places : poids exp(ressemblance / douceur),
+// la douceur étant la moitié de l'écart médian entre la place la plus ressemblante et la suivante.
+function tirer(liste, centres, positions, d) {
+  const P = centres.length, ress = new Float32Array(liste.length * P), marges = [], meilleures = new Float32Array(liste.length);
+  liste.forEach(([, v], k) => {
     let a = -Infinity, b = -Infinity;
     for (let p = 0; p < P; p++) {
       const s = scal(v, centres[p], d);
       ress[k * P + p] = s;
       if (s > a) { b = a; a = s; } else if (s > b) b = s;
     }
+    meilleures[k] = a;
     if (P > 1) marges.push(a - b);
   });
   const douceur = Math.max(1e-4, mediane(marges) / 2);
   const x = new Map();
-  uuids.forEach((u, k) => {
-    let m = -Infinity;
-    for (let p = 0; p < P; p++) m = Math.max(m, ress[k * P + p]);
+  liste.forEach(([u], k) => {
+    const m = meilleures[k];
     let somme = 0, pos = 0;
     for (let p = 0; p < P; p++) { const w = Math.exp((ress[k * P + p] - m) / douceur); somme += w; pos += w * positions[p]; }
     x.set(u, pos / somme);
   });
-  return { x, places: places.map((p, i) => ({ groupes: p.groupes, position: positions[i], taille: p.taille })), ecarts, douceur };
+  return { x, douceur, meilleures };
 }
+const quantile = (l, q) => { if (!l.length) return -Infinity; const t = Float64Array.from(l).sort(); return t[Math.floor(q * (t.length - 1))]; };
 
 // La largeur de ce qui est posé : entre le 5e et le 95e centile (les égarés ne comptent pas).
 export function etendue(valeurs) {

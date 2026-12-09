@@ -57,6 +57,28 @@ const r3 = sensDesConversations({ vecteurs, membres, ordre: [3, 1, 4] });
 assert.ok(r3.x.has('chant-0'), 'le chant, sans place, est placé quand même');
 const mc = [...r3.x].filter(([u]) => famille[u] === 'chant').map(([, x]) => x);
 assert.ok(Math.abs(mc.reduce((s, x) => s + x, 0) / mc.length - r3.places[1].position) < 0.02, 'le chant va près de la musique');
+// les autres éléments (vidéos) : tirés vers les mêmes places, sans les changer ; une
+// vidéo qui ne ressemble à aucun groupe est comptée « loin »
+const autres = new Map();
+for (let i = 0; i < 20; i++) autres.set(`video-jardin-${i}`, unit(jardin.map(x => x + (a() - 0.5) * 0.6)));   // un texte court : plus bruité
+for (let i = 0; i < 20; i++) autres.set(`video-lecture-${i}`, unit(lecture.map(x => x + (a() - 0.5) * 0.6)));
+for (let i = 0; i < 5; i++) autres.set(`video-chat-${i}`, unit(base()));   // des sujets sans rapport
+// des passages de conversations, de la longueur d'un texte de vidéo (aussi bruités)
+const reference = [];
+for (const [f, n] of Object.entries(tailles)) for (let i = 0; i < n; i++) reference.push(unit(axes[f].map(x => x + (a() - 0.5) * 0.6)));
+const r4 = sensDesConversations({ vecteurs, membres, ordre: [3, 1, 2, 4], autres, reference });
+assert.deepEqual(r4.places, r.places, 'les places ne bougent pas');
+assert.equal(r4.x.get('musique-0'), r.x.get('musique-0'), 'les conversations non plus');
+const mv = p => { const l = [...r4.x].filter(([u]) => u.startsWith(p)).map(([, x]) => x); return l.reduce((s, x) => s + x, 0) / l.length; };
+assert.ok(Math.abs(mv('video-jardin') - m.jardin) < Math.abs(mv('video-jardin') - m.lecture), `vidéos de jardin près du jardin (${mv('video-jardin')})`);
+assert.ok(Math.abs(mv('video-lecture') - m.lecture) < Math.abs(mv('video-lecture') - m.musique), `vidéos de lecture près de la lecture (${mv('video-lecture')})`);
+assert.ok(r4.douceurAutres > 0, 'leur propre douceur');
+const sansChats = new Map([...autres].filter(([k]) => !k.startsWith('video-chat')));
+const r5 = sensDesConversations({ vecteurs, membres, ordre: [3, 1, 2, 4], autres: sansChats, reference });
+assert.equal(r4.loin - r5.loin, 5, `les cinq sujets sans rapport sont loin de tous les groupes (${r4.loin}, ${r5.loin})`);
+assert.ok(r5.loin <= 0.15 * sansChats.size, `peu de vidéos de jardin ou de lecture le sont (${r5.loin})`);
+assert.equal(sensDesConversations({ vecteurs, membres, ordre: [3, 1, 2, 4], autres }).loin, null, 'sans passages pour comparer : on ne sait pas');
+assert.equal(r.douceurAutres, null);
 // rien à placer
 assert.equal(sensDesConversations({ vecteurs, membres, ordre: null }), null);
 assert.equal(sensDesConversations({ vecteurs: new Map(), membres, ordre: [1] }), null);
