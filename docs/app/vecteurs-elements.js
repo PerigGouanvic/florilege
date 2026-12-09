@@ -21,13 +21,24 @@ import { vectoriserPaquet, normaliserA, depense, desserrer, DIM, ErreurVecteurs 
 const LONGUEUR = 1200;   // caractères envoyés par élément, au plus (comme le texte léger d'une conversation)
 export const PAQUET_ELEMENTS = 50;
 
-// Le texte d'une vidéo, d'après son verso de machine (dépôt transcriptions).
-export function texteVideo(m) {
-  if (!m || m.erreur) return '';
-  return [m.description, m.texte].map(s => String(s || '').trim()).filter(Boolean)
+// Le texte d'une vidéo : ce que la personne a écrit au dos de sa carte (son verso à
+// elle, d'abord : ce sont ses mots), puis son verso de machine (dépôt transcriptions).
+// Une vidéo que TikTok a refusée (erreur) se vectorise par le verso de la personne seul.
+export function texteVideo(m, aSoi = '') {
+  const machine = !m || m.erreur ? [] : [m.description, m.texte];
+  return [aSoi, ...machine].map(s => String(s || '').trim()).filter(Boolean)
     .filter((s, i, a) => a.indexOf(s) === i).join('\n').slice(0, LONGUEUR);
 }
 export const cleVideo = id => 'tiktok:' + id;
+// Les versos écrits par la personne ({ lien: { texte } }, florilege.js) → Map numéro de vidéo → texte.
+export function versosVideosASoi(versos) {
+  const res = new Map();
+  for (const [lien, v] of Object.entries(versos || {})) {
+    const id = /tiktok/i.test(lien) && (String(lien).match(/\/video\/(\d+)/) || [])[1], t = String(v?.texte || '').trim();
+    if (id && t) res.set(id, t);
+  }
+  return res;
+}
 
 // Le texte d'un événement d'agenda (ou de sa carte, qui garde les mêmes champs).
 export function texteAgenda(e) {

@@ -141,7 +141,7 @@ async def videos_par_le_sens(pg, port):
         f = FAMILLES[k % 5]
         famille[v["id"]] = f
         versos[v["id"]] = {"description": f"{f} : vidéo {k}", "texte": f"{f} paroles {k}" if k % 2 else "", "resume": "inventé"}
-    versos["0"] = {"erreur": "Your IP address is blocked from accessing this post"}
+    versos[videos[2]["id"]] = {"erreur": "Your IP address is blocked from accessing this post"}   # sans famille (k % 3 == 2)
     await pg.evaluate("""async d => { const g = await import('./garde-export.js?v=11'); await g.garder('versos-tiktok', { donnees: d }); }""", versos)
     await pg.goto(f"http://127.0.0.1:{port}/app/?jeu=petit&conversations=1")
     await pg.wait_for_timeout(3000)
@@ -180,6 +180,15 @@ async def videos_par_le_sens(pg, port):
     assert all(apres[i]["z"] == 0 for i in famille), "plus de Z par faux thème"
     assert bx["loin"] is not None and bx["loin"] < 0.15 * len(famille), bx["loin"]   # des vidéos qui ressemblent : peu loin de tout
     print("vidéos par le sens :", {f: round(v, 1) for f, v in mv.items()}, "; par le temps :", bx["videosTemps"], "; loin :", bx["loin"])
+    # une vidéo refusée par TikTok : ton verso, écrit au dos de sa carte, la place par le sens, sans rien demander
+    refusee = videos[2]
+    assert refusee["lien"] and f"/video/{refusee['id']}" in refusee["lien"], refusee
+    await pg.evaluate("""async l => { const v = JSON.parse(localStorage.getItem('florilege-versos-v1') || '{}'); v[l] = { texte: 'lecture : un livre que j\\'aime', t: Date.now() };
+      localStorage.setItem('florilege-versos-v1', JSON.stringify(v)); (await import('./flora-contrat.js')).emettre('flora:verso', { lien: l }); }""", refusee["lien"])
+    await pg.wait_for_function(f"__essai.bilanX().videosSens === {len(famille) + 1}", timeout=15000)
+    x0 = next(v for v in await pg.evaluate("__essai.videos()") if v["id"] == refusee["id"])["x"]
+    assert abs(x0 - mc["lecture"]) < abs(x0 - mc["musique"]), (x0, mc)
+    print("vidéo refusée, placée par ton verso :", round(x0, 1))
     await pg.click("#flora"); await pg.wait_for_timeout(300)
     await pg.screenshot(path=str(SORTIE / "6-videos.png"))
 

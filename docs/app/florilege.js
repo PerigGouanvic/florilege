@@ -21,7 +21,7 @@ import * as captures from './captures.js?v=14';
 import { reprendreExport, reprendre, garder } from './garde-export.js?v=11';
 import { infos, dessiner, THEMES, hacher } from './vignettes.js?v=11';
 import * as photos from './photos.js?v=12';
-import * as flora from './flora.js?v=20261209-1208';
+import * as flora from './flora.js?v=20261209-1238';
 import './flora-cerveau.js?v=20261208-1400';   // le cerveau de Flora (sans clé, il se tait)
 import * as sauvegarde from './sauvegarde.js?v=20261203-0400';
 import { initPastille } from './pastille.js?v=20261206-0900';
@@ -31,7 +31,7 @@ import * as conversations from './conversations.js?v=20261203-0500';
 import * as agenda from './agenda.js?v=20261209-1210';
 import { lireGroupes, magasinTelephone } from './vecteurs.js?v=20261205-2000';
 import { sensDesConversations, etendue, couloirsParSens, parLeTemps } from './sens-x.js?v=20261209-3';
-import { magasinElements, cleVideo, cleAgenda, texteAgenda, echantillonPassages } from './vecteurs-elements.js?v=20261209-3';
+import { magasinElements, cleVideo, cleAgenda, texteAgenda, echantillonPassages } from './vecteurs-elements.js?v=20261209-5';
 import { ecouter as ecouterFlora, emettre as emettreFlora, CLES as CLES_FLORA } from './flora-contrat.js';
 import { reliefs, texteDuPassage } from './relief.js?v=20261206-1000';
 import * as corps from './corps.js?v=20261206-2300';
@@ -1362,6 +1362,7 @@ function garderVerso(lien, texte) {
   oublierIndex();
   if (texte.trim()) versos[lien] = { texte, t: Date.now() }; else delete versos[lien];
   try { localStorage.setItem(CLE_VERSOS, JSON.stringify(versos)); } catch (_) { /* plein : on garde en mémoire */ }
+  emettreFlora('flora:verso', { lien });   // le verso d'une vidéo compte pour son sens (vecteurs-elements.js)
   if (coteDos) {   // le dos de cette carte, dans l'espace, est repeint
     const i = S.findIndex(x => x.lien === lien);
     for (const pl of planches) {
@@ -4011,7 +4012,7 @@ window.__essai = {
   occ: () => { const o = Array.from(occupation).sort((a, b) => a - b); return [0.5, 0.9, 0.95, 0.97, 0.99, 1].map(q => o[Math.min(o.length - 1, Math.floor(o.length * q))]); },
   partagees: () => S.filter(s => s.videoPartagee).map(s => ({ idv: s.idv, tiktok: !!s.tiktok, ecrit: !!s.ecrit, t: s.t })),
   conversations: () => S.filter(s => s.conv).map(s => ({ i: s.i, uuid: s.uuid, t: s.t, x: s.x, y: s.y })),
-  videos: () => S.filter(s => s.tiktok).map(s => ({ i: s.i, id: s.idv || captures.idDe(s.lien), t: s.t, x: s.x, z: s.zBase })),
+  videos: () => S.filter(s => s.tiktok).map(s => ({ i: s.i, id: s.idv || captures.idDe(s.lien), lien: s.lien, t: s.t, x: s.x, z: s.zBase })),
   bilanX: () => bilanX, mainsX: () => ({ ...mainsX }), glisseX: () => dernierGlisseX, saisie: () => saisie,
   agenda: () => S.filter(s => s.agenda).map(s => ({ i: s.i, lien: s.lien, titre: s.titre, texte: s.texte, t: s.t, x: s.x, y: s.y, z: s.z })),
   fenetres: () => [...fenetres.entries()].map(([i, f]) => ({ i, uuid: S[i].uuid, visee: f.visee(), defilement: f.defilement(), tours: f.tours() ? f.tours().length : -1, rect: f.el.getBoundingClientRect().toJSON() })),

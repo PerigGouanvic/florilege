@@ -41,7 +41,7 @@ import { debroussailler } from './groupes.js?v=20261205-1800';
 import { passages as decouper, GRAIN } from './passages.js?v=20261205-2000';
 import * as corps from './corps.js?v=20261206-2300';
 import { reprendre } from './garde-export.js?v=11';
-import { creerVectorisationElements, magasinElements, texteVideo, cleVideo, texteAgenda, cleAgenda } from './vecteurs-elements.js?v=20261209-3';
+import { creerVectorisationElements, magasinElements, texteVideo, cleVideo, texteAgenda, cleAgenda, versosVideosASoi } from './vecteurs-elements.js?v=20261209-5';
 import * as agenda from './agenda.js?v=20261209-1210';
 reglerImages(images.adresseLisible);
 
@@ -922,9 +922,14 @@ const GENRES_ELEMENTS = {
   videos: {
     genre: 'tiktok', nom: 'Vidéos', boite: '.flora-videos', etat: '.flora-videos-etat', lancer: 'flora-videos-lancer', effacer: 'flora-videos-effacer',
     elements: async () => {
-      const v = await reprendre('versos-tiktok').catch(() => null);
-      return Object.entries((v && v.donnees) || {}).map(([id, m]) => ({ cle: cleVideo(id), texte: texteVideo(m) })).filter(e => e.texte);
+      const v = await reprendre('versos-tiktok').catch(() => null), machine = (v && v.donnees) || {};
+      let aSoi = new Map();   // les versos écrits par la personne au dos des cartes (florilege.js)
+      try { aSoi = versosVideosASoi(JSON.parse(localStorage.getItem('florilege-versos-v1'))); } catch (_) { /* rien */ }
+      return [...new Set([...Object.keys(machine), ...aSoi.keys()])]
+        .map(id => ({ cle: cleVideo(id), texte: texteVideo(machine[id], aSoi.get(id)) })).filter(e => e.texte);
     },
+    // après le premier oui, quelques versos changés (le tien, écrit au dos d'une carte) se font d'eux-mêmes
+    auto: e => e.restants <= 20, quand: 'flora:verso',
     premier: e => `Vidéos : ${n0(e.total)} ont un verso (description, paroles). Les vectoriser les place par le sens, près des conversations qui leur ressemblent. Le premier toucher fait un paquet et dit le prix du reste.`,
     bouton: 'Vectoriser les vidéos',
     proposer: e => e.faits
@@ -939,7 +944,7 @@ const GENRES_ELEMENTS = {
   // vectorisés d'eux-mêmes (quelques-uns à la fois, une fraction de cent).
   agenda: {
     genre: 'agenda', nom: 'Agenda', boite: '.flora-agenda-sens', etat: '.flora-agenda-sens-etat', lancer: 'flora-agenda-sens-lancer', effacer: 'flora-agenda-sens-effacer',
-    auto: true,
+    auto: () => true, quand: 'flora:agenda',
     elements: async () => {
       const vus = new Map();
       for (const s of agenda.spicae()) { const t = texteAgenda(s); if (t) vus.set(cleAgenda(t), t); }
@@ -981,8 +986,8 @@ function brancherElements(quoi) {
       if (enCours || !e.restants) return;
       const g = await lireGroupes();
       if (!g || !g.ordre) return;   // il faut d'abord l'ordre des groupes (l'entrevue)
-      // l'agenda, après le premier oui : ce qui arrive se vectorise de lui-même
-      if (G.auto && e.faits) { if (lireBrut(CLES.cleIA)) lancer({ discret: true }); return; }
+      // après le premier oui : ce qui arrive se vectorise de lui-même (l'agenda ; quelques versos de vidéos)
+      if (G.auto && e.faits && G.auto(e)) { if (lireBrut(CLES.cleIA)) lancer({ discret: true }); return; }
       // sinon on le propose dans le fil (une fois par ouverture)
       if (!propose && !attend()) { propose = true; ajouter({ de: 'vecteurs', quoi, etat: 'attente', texte: G.proposer(e) }); }
     } catch (err) { elEtat.textContent = `${G.nom} : ${err.message}`; }
@@ -996,7 +1001,7 @@ function brancherElements(quoi) {
     elEtat.textContent = toutes ? `${G.nom} : en cours…` : `${G.nom} : un premier paquet…`;
     try {
       const e = await v.avancer({ toutes, rapporter: dire });
-      emettre('flora:vecteurs-elements', {});   // l'espace les replace
+      if (!e0 || e.faits !== e0.faits) emettre('flora:vecteurs-elements', {});   // l'espace les replace (s'il y a du neuf)
       enCours = false; dire(e);
       if (e.refuses && !discret) ajouter({ de: 'note', texte: G.refuses(e.refuses) });
       if (discret) return;
@@ -1016,7 +1021,9 @@ function brancherElements(quoi) {
     peindre();
   });
   bulle.querySelector('.flora-bulle-commandes')?.addEventListener('toggle', () => { if (!enCours) peindre(); });
-  if (G.auto) ecouter('flora:agenda', () => { if (!enCours) peindre(); });
+  // un changement (l'agenda relu, un verso écrit) : on attend que ça se pose, puis on regarde
+  let attente = 0;
+  ecouter(G.quand, () => { clearTimeout(attente); attente = setTimeout(() => { if (!enCours) peindre(); }, 3000); });
   peindre();
 }
 

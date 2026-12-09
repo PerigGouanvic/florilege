@@ -2,7 +2,7 @@
 // La vectorisation des vidéos (vecteurs-elements.js), sans réseau : un faux
 // OpenRouter, des versos inventés.
 import assert from 'node:assert/strict';
-import { creerVectorisationElements, magasinElementsMemoire, texteVideo, cleVideo, empreinte, texteAgenda, cleAgenda } from '../../docs/app/vecteurs-elements.js';
+import { creerVectorisationElements, magasinElementsMemoire, texteVideo, cleVideo, empreinte, texteAgenda, cleAgenda, versosVideosASoi } from '../../docs/app/vecteurs-elements.js';
 
 // le texte : la description et les paroles, jamais le résumé (il invente parfois)
 assert.equal(texteVideo({ description: 'Un chat qui saute #chat', texte: 'Regarde-le !', resume: 'Une pièce de théâtre' }), 'Un chat qui saute #chat\nRegarde-le !');
@@ -10,6 +10,14 @@ assert.equal(texteVideo({ description: 'Seulement la description', texte: '' }),
 assert.equal(texteVideo({ erreur: 'bloquée' }), '');
 assert.equal(texteVideo(null), '');
 assert.equal(cleVideo('123'), 'tiktok:123');
+// le verso écrit par la personne au dos de la carte : d'abord ses mots ; seul s'il n'y a rien d'autre
+assert.equal(texteVideo({ description: 'Un chat qui saute', texte: '' }, 'Mon chat, petit'), 'Mon chat, petit\nUn chat qui saute');
+assert.equal(texteVideo({ erreur: 'bloquée' }, 'Une recette de pain'), 'Une recette de pain', 'refusée par TikTok : ton verso suffit');
+assert.equal(texteVideo(undefined, 'Sans verso de machine'), 'Sans verso de machine');
+const aSoi = versosVideosASoi({ 'https://www.tiktok.com/@quelquun/video/123': { texte: ' Du pain ' }, 'https://www.tiktok.com/@x/video/456': { texte: '  ' },
+  'https://www.tiktokv.com/share/video/789/': { texte: 'le lien de l\'export' },
+  'photo:abc': { texte: 'une photo' }, 'conversation:u1': { texte: 'une conversation' } });
+assert.deepEqual([...aSoi], [['123', 'Du pain'], ['789', 'le lien de l\'export']], 'seulement les vidéos TikTok, et pas les versos vides');
 assert.notEqual(empreinte('abc'), empreinte('abd'));
 
 // l'agenda : le titre, le lieu, la description ; ni invités, ni adresses web ou de courriel, ni balises
