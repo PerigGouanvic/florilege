@@ -117,6 +117,11 @@ async def essai(port):
         moy = {f: sum(v) / len(v) for f, v in x.items()}
         assert moy["musique"] < moy["jardin"] < moy["voyage"] < moy["lecture"], moy
         assert abs(moy["jardin"] - moy["cuisine"]) < 3, ("réunis : même place", moy)
+        # par le sens (sens-x.js) : quatre places, aucune conversation laissée de côté, rien de tassé
+        bx = await pg.evaluate("__essai.bilanX()")
+        assert bx["places"] == 4 and bx["parSens"] == 300 and bx["parTemps"] == 0, bx
+        assert bx["largeurConv"] > 20, bx
+        print("bilan X :", {k: bx[k] for k in ("places", "douceur", "parUnite", "largeurConv")})
         g = await pg.evaluate("""async () => { const v = await import('./vecteurs.js?v=20261205-2000'); const g = await v.lireGroupes(); return [g.ordre, g.groupes.map(x => x.nom)]; }""")
         assert g[0] and len(g[0]) == 4 and isinstance(g[0][1], list), g
         await pg.click("#flora"); await pg.wait_for_timeout(400)

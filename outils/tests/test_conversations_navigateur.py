@@ -65,9 +65,9 @@ async def essai(port):
         convs = await pg.evaluate("__essai.conversations()")
         assert len(convs) == 4, convs
         assert sorted(c["t"] for c in convs) == sorted(c["t"] for c in FICHIER["conversations"]), convs
-        # leur propre couloir : à gauche de tout le reste
+        # plus de couloir à part (Perig, 9 déc. : « une absurdité ») : sans ordre de groupes, au milieu du reste
         xs_autres = await pg.evaluate("(() => { const ids = new Set(__essai.conversations().map(c => c.i)); const r = []; for (let i = 0; i < __essai.n(); i++) if (!ids.has(i)) r.push(__essai.spica(i).x); return r; })()")
-        assert max(c["x"] for c in convs) < min(xs_autres), (max(c["x"] for c in convs), min(xs_autres))
+        assert min(xs_autres) < min(c["x"] for c in convs) and max(c["x"] for c in convs) < max(xs_autres), ([c["x"] for c in convs], min(xs_autres), max(xs_autres))
 
         # la recherche : par le titre, la question, la réponse
         for q, uuid in (("tomates", "c1"), ("caresse", "c2"), ("cocotte", "c3")):

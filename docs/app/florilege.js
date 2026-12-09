@@ -18,7 +18,7 @@ import * as THREE from './lib/three.module.min.js';
 import { importerExportTikTok, lireFichierExport, GESTES } from './importeur-tiktok.js?v=11';
 import { enVideo, aResoudre } from './partages.js?v=1';
 import * as captures from './captures.js?v=14';
-import { reprendreExport, reprendre } from './garde-export.js?v=11';
+import { reprendreExport, reprendre, garder } from './garde-export.js?v=11';
 import { infos, dessiner, THEMES, hacher } from './vignettes.js?v=11';
 import * as photos from './photos.js?v=12';
 import * as flora from './flora.js?v=20261208-1400';
@@ -30,7 +30,7 @@ import * as images from './images.js?v=20261203-0400';
 import * as conversations from './conversations.js?v=20261203-0500';
 import * as agenda from './agenda.js?v=20261209-1500';
 import { lireGroupes, magasinTelephone } from './vecteurs.js?v=20261205-2000';
-import { places, placeDe } from './groupes.js?v=20261205-1800';
+import { sensDesConversations, etendue, couloirsParSens, parLeTemps } from './sens-x.js?v=20261209-1';
 import { ecouter as ecouterFlora, emettre as emettreFlora, CLES as CLES_FLORA } from './flora-contrat.js';
 import { reliefs, texteDuPassage } from './relief.js?v=20261206-1000';
 import * as corps from './corps.js?v=20261206-2300';
@@ -666,36 +666,62 @@ function calculerTemps() {   // à chaque pose : tout ce qui est chargé compte
 // largeur d'après la densité de ce qui est posé ; acceptée, elle reste fixée
 // (une par source : l'export, les photos, chaque jeu), jusqu'à ce qu'on en
 // redemande une à Flora. Sans largeur fixée : tous les couloirs.
-const COULOIRS = 161, MILIEU = 80;
-const ECART_GROUPES = 7;   // couloirs entre deux places de groupes
+// Les conversations se placent par le sens (sens-x.js) et n'ont pas de limite
+// de largeur : de nouveaux thèmes peuvent aller plus loin que tout ce qui existe.
+// Les faux thèmes TikTok et la largeur proposée (lot 6) gardent leur étendue d'avant.
+const COULOIRS = 1201, MILIEU = 600, COULOIRS_THEMES = 161;
 let groupesX = null;      // les grands groupes et l'ordre choisi (vecteurs.js, lireGroupes)
+let sensX = null;         // leur traduction en positions par le sens (sens-x.js), quand l'ordre est choisi
+let bilanX = null;        // pour les Mesures : ce que le placement en X a donné
+// Les couloirs par unité de sens (calculés une fois, sens-x.js) et le curseur
+// « Densité en X » (log2 du resserrement : 1 = deux fois plus serré)
+const CLE_SENS_X = 'florilege-sens-x-v1';
+const reglageSensX = (() => { try { return JSON.parse(localStorage.getItem(CLE_SENS_X)) || {}; } catch (_) { return {}; } })();
+let densiteX = Math.min(2, Math.max(-2, +reglageSensX.densite || 0));
+const garderSensX = () => { try { localStorage.setItem(CLE_SENS_X, JSON.stringify({ base: reglageSensX.base, densite: densiteX })); } catch (_) { /* rien */ } };
 const CLE_LARGEUR = 'florilege-largeur-v1';
 const largeurs = (() => { try { return JSON.parse(localStorage.getItem(CLE_LARGEUR)) || {}; } catch (_) { return {}; } })();
 const sourceDe = () => S.some(x => x.reelle) ? 'export' : S.some(x => x.photo) ? 'photos' : 'jeu-' + JEU;
 let occupation = [];   // pour chaque spica posée, combien de couloirs étaient déjà pris à son moment
 
+// Les conversations : la position par le sens (sens-x.js) devient un couloir ;
+// celles sans vecteur se posent près de ce qui les entoure dans le temps. Rend
+// Map indice → couloir de prédilection, et le bilan pour les Mesures.
+function couloirsDesConversations() {
+  const convs = S.filter(s => s.conv), centres = new Map();
+  if (!convs.length) return { centres, bilan: null };
+  const parSens = sensX ? convs.filter(s => sensX.x.has(s.uuid)) : [];
+  if (!parSens.length) { for (const s of convs) centres.set(s.i, MILIEU); return { centres, bilan: { n: convs.length, parSens: 0 } }; }
+  const xs = parSens.map(s => sensX.x.get(s.uuid));
+  // les couloirs par unité de sens : calculés une fois sur la vie d'alors, puis fixes
+  if (!(reglageSensX.base > 0)) { reglageSensX.base = couloirsParSens(parSens.length, etendue(xs)); garderSensX(); }
+  const parUnite = reglageSensX.base / Math.pow(2, densiteX);
+  const milieu = (Math.min(...sensX.places.map(p => p.position)) + Math.max(...sensX.places.map(p => p.position))) / 2;
+  const versCouloir = x => Math.max(0, Math.min(COULOIRS - 1, MILIEU + Math.round((x - milieu) * parUnite)));
+  const connues = parSens.map((s, k) => ({ t: s.t, x: xs[k] })).sort((a, b) => a.t - b.t);
+  let parTemps = 0;
+  for (const s of convs) {
+    let x = sensX.x.get(s.uuid);
+    if (x === undefined) { x = parLeTemps(connues, s.t); parTemps++; }
+    centres.set(s.i, x === null ? MILIEU : versCouloir(x));
+  }
+  return { centres, bilan: { n: convs.length, parSens: parSens.length, parTemps, parUnite, places: sensX.places.length,
+    ecarts: sensX.ecarts, douceur: sensX.douceur } };
+}
+
 function poser() {
   calculerTemps();
   const PAS = L * 1.12, ESPACE = H * 1.06;
-  const K = Math.min(COULOIRS, largeurs[sourceDe()] || COULOIRS);
+  const K = Math.min(COULOIRS_THEMES, largeurs[sourceDe()] || COULOIRS_THEMES);
   const lo = MILIEU - Math.floor(K / 2), hi = lo + K - 1;
   // chaque thème a son couloir de prédilection ; s'il est pris, la spica
   // va au couloir libre le plus proche (les couloirs sont communs à tous)
-  const centres = THEMES.map((_, i) => K >= COULOIRS
+  const centres = THEMES.map((_, i) => K >= COULOIRS_THEMES
     ? MILIEU + Math.round((i - (THEMES.length - 1) / 2) * 5)
     : lo + Math.round(i / Math.max(1, THEMES.length - 1) * (K - 1)));
   const indiceTheme = new Map(THEMES.map((th, i) => [th.nom, i]));
-  // les conversations importées : leur propre couloir, à gauche des thèmes ;
-  // une fois les grands groupes placés par la personne (l'entrevue de Flora),
-  // chacune va à la place de son groupe, de gauche à droite
-  const centreConv = K >= COULOIRS ? MILIEU - Math.round((THEMES.length + 1) / 2 * 5) - 6 : lo;
-  const pl = groupesX && groupesX.ordre ? places(groupesX.ordre) : null;
-  const centreGroupe = s => {
-    const p = pl && pl.n ? placeDe(groupesX.membres[s.uuid], pl) : null;
-    if (p === null) return centreConv;
-    return K >= COULOIRS ? MILIEU + Math.round((p - (pl.n - 1) / 2) * ECART_GROUPES)
-      : lo + Math.round(pl.n > 1 ? p / (pl.n - 1) * (K - 1) : (K - 1) / 2);
-  };
+  // les conversations : par le sens, sans couloir à part ni limite de largeur (sens-x.js)
+  const cv = couloirsDesConversations();
   const parTemps = S.map((_, i) => i).sort((a, b) => S[a].t - S[b].t);
   const bas = new Float64Array(COULOIRS).fill(Infinity);   // bas de la dernière spica posée dans chaque couloir
   let xMin = Infinity, xMax = -Infinity;
@@ -704,13 +730,14 @@ function poser() {
     const s = S[i];
     s.y = yDe(s.t);
     const th = indiceTheme.get(s.inf.theme.nom);              // les photos n'ont pas de thème : au milieu
-    const centre = s.conv ? centreGroupe(s) : th === undefined ? MILIEU : centres[th];
+    const centre = s.conv ? cv.centres.get(i) : th === undefined ? MILIEU : centres[th];
+    const a = s.conv ? 0 : lo, b = s.conv ? COULOIRS - 1 : hi;   // les conversations ne sont pas tenues dans la largeur des thèmes
     let choisi = -1, meilleur = -Infinity, pris = 0;
     for (let c = lo; c <= hi; c++) if (s.y + ESPACE / 2 > bas[c]) pris++;
     occupation[i] = pris;
     for (let k = 0; k < COULOIRS * 2; k++) {
       const c = centre + (k % 2 ? (k + 1) / 2 : -k / 2);    // du centre vers les bords
-      if (c < lo || c > hi) continue;
+      if (c < a || c > b) continue;
       if (s.y + ESPACE / 2 <= bas[c]) { choisi = c; break; }
       if (bas[c] > meilleur) { meilleur = bas[c]; choisi = c; }
     }
@@ -720,6 +747,11 @@ function poser() {
     if (s.x < xMin) xMin = s.x; if (s.x > xMax) xMax = s.x;
   }
   X_GAUCHE = Math.min(-8, xMin - 2); X_DROITE = Math.max(8, xMax + 2);
+  bilanX = cv.bilan && {
+    ...cv.bilan,
+    largeurConv: Math.round(etendue(S.filter(s => s.conv).map(s => s.x)) / PAS) + 1,
+    largeurTikTok: S.some(s => s.tiktok) ? Math.round(etendue(S.filter(s => s.tiktok).map(s => s.x)) / PAS) + 1 : null,
+  };
   for (const s of S) { s.yDroit = s.y; s.xDroit = s.x; }
   ordreY = S.map((_, i) => i);
   ys = new Float64Array(N);
@@ -772,9 +804,9 @@ function plierTout() {
 // tous les couloirs. Aujourd'hui la largeur vient surtout de l'écart entre
 // thèmes, qui pour un vrai export ne sont pas encore de vrais thèmes.
 function largeurProposee() {
-  if (!N) return COULOIRS;
+  if (!N) return COULOIRS_THEMES;
   const occ = Array.from(occupation).sort((a, b) => a - b);
-  return Math.max(6, Math.min(COULOIRS, occ[Math.min(occ.length - 1, Math.floor(occ.length * 0.99))] + 1));
+  return Math.max(6, Math.min(COULOIRS_THEMES, occ[Math.min(occ.length - 1, Math.floor(occ.length * 0.99))] + 1));
 }
 const largeurFixee = () => largeurs[sourceDe()] || null;
 function fixerLargeur(k) {
@@ -799,16 +831,16 @@ function proposerLargeur(toujours = false) {
   const k = largeurProposee();
   if (fixe) { poser(); appliquerProfondeurs(); remplirPositions(); }
   let utilises = 0;
-  { const vus = new Set(S.map(x => x.xDroit ?? x.x)); utilises = vus.size; }
+  { const vus = new Set(S.filter(x => !x.conv).map(x => x.xDroit ?? x.x)); utilises = vus.size; }   // les conversations n'ont pas de largeur fixée
   if (!toujours && (fixe || k >= utilises - 2)) return;   // rien à gagner, ou déjà choisi
-  el.querySelector('.texte').textContent = fixe && fixe < COULOIRS
+  el.querySelector('.texte').textContent = fixe && fixe < COULOIRS_THEMES
     ? `Largeur fixée : ${fixe} couloirs. D'après la densité, Florilège proposerait ${k}.`
     : `Ta vie occupe ${utilises} couloirs côte à côte. D'après sa densité, Florilège propose ${k} : les instants les plus chargés se chevaucheront un peu, tout le reste se verra plus grand.`;
   el.querySelector('.accepter').textContent = `${k} couloirs`;
   el.querySelector('.accepter').onclick = () => { el.classList.remove('visible'); fixerLargeur(k); };
-  const toute = !fixe || fixe >= COULOIRS;
+  const toute = !fixe || fixe >= COULOIRS_THEMES;
   el.querySelector('.garder').textContent = toute ? 'Garder la largeur' : 'Toute la largeur';
-  el.querySelector('.garder').onclick = () => { el.classList.remove('visible'); fixerLargeur(COULOIRS); };
+  el.querySelector('.garder').onclick = () => { el.classList.remove('visible'); fixerLargeur(COULOIRS_THEMES); };
   el.classList.add('visible');
 }
 
@@ -3120,6 +3152,12 @@ function afficherMesures() {
     txt += `pose ${f1(ch.pose / 1000)} s · première image ${f1((ch.premiereImage || 0) / 1000)} s\n`;
   } else
   txt += `chargement : ${f1(ch.mo)} Mo en ${f1(ch.telechargement / 1000)} s · lecture ${f1(ch.lecture / 1000)} s · pose ${f1(ch.pose / 1000)} s · première image ${f1((ch.premiereImage || 0) / 1000)} s\n`;
+  if (bilanX) {
+    const b = bilanX, f3 = v => v.toLocaleString('fr-CA', { maximumFractionDigits: 3 });
+    txt += b.parSens
+      ? `X par le sens : ${b.places} places · écarts ${b.ecarts.length ? f3(Math.min(...b.ecarts)) + ' à ' + f3(Math.max(...b.ecarts)) : '—'} · douceur ${f3(b.douceur)} · ${f0(b.parUnite)} couloirs par unité (densité ×${f1(Math.pow(2, densiteX))}) · conversations : ${f0(b.parSens)} par le sens, ${f0(b.parTemps)} par le temps, sur ${f0(b.largeurConv)} couloirs${b.largeurTikTok ? ` (TikTok ${f0(b.largeurTikTok)})` : ''}\n`
+      : `X : ${f0(b.n)} conversations, pas encore d'ordre de groupes (entrevue de Flora)\n`;
+  }
   txt += `écran ${innerWidth}×${innerHeight} × ${DPR} · planches ${TAILLE_PLANCHE} px · ${modeTemps === 'resserre' ? 'temps resserré (nuit ' + (hNuit / H).toFixed(1) + ' cartes, ' + tempsR.grandsVides.length + ' vides de plus d’un jour)' : modeTemps === 'rythme' ? 'temps au rythme' : 'temps droit'}\n`;
   if (mesures.parcours) {
     const st = mesures.parcours.stats;
@@ -3168,6 +3206,19 @@ const boutons = {
     for (const nt of nettes) { nt.i = -1; nt.maille.visible = false; }
   });
   curseur.addEventListener('change', garderPrefVue);
+}
+{
+  // la densité en X des conversations (sens-x.js) : ×2, deux fois plus serrées
+  const c = document.getElementById('densiteX'), v = document.getElementById('densiteXval');
+  const dire = () => { v.textContent = '×' + Math.pow(2, densiteX).toFixed(2).replace('.', ',').replace(/,?0+$/, ''); };
+  c.value = densiteX; dire();
+  let attente = 0;
+  c.addEventListener('input', () => {
+    densiteX = +c.value; dire();
+    if (attente || !N) return;
+    attente = requestAnimationFrame(() => { attente = 0; reposerX(); });
+  });
+  c.addEventListener('change', garderSensX);
 }
 {
   // la lenteur des venues de l'appel (×1 : les durées de base)
@@ -3813,6 +3864,7 @@ window.__essai = {
   occ: () => { const o = Array.from(occupation).sort((a, b) => a - b); return [0.5, 0.9, 0.95, 0.97, 0.99, 1].map(q => o[Math.min(o.length - 1, Math.floor(o.length * q))]); },
   partagees: () => S.filter(s => s.videoPartagee).map(s => ({ idv: s.idv, tiktok: !!s.tiktok, ecrit: !!s.ecrit, t: s.t })),
   conversations: () => S.filter(s => s.conv).map(s => ({ i: s.i, uuid: s.uuid, t: s.t, x: s.x, y: s.y })),
+  bilanX: () => bilanX,
   agenda: () => S.filter(s => s.agenda).map(s => ({ i: s.i, lien: s.lien, titre: s.titre, texte: s.texte, t: s.t, x: s.x, y: s.y })),
   fenetres: () => [...fenetres.entries()].map(([i, f]) => ({ i, uuid: S[i].uuid, visee: f.visee(), defilement: f.defilement(), tours: f.tours() ? f.tours().length : -1, rect: f.el.getBoundingClientRect().toJSON() })),
   appeler: (i, k) => lancerAppel(i, k), finirAppel: () => finirAppel(),
@@ -3863,10 +3915,34 @@ for (const pl of planches) renderer.initTexture(pl.tex);
 requestAnimationFrame(boucle);
 // les conversations rangées dans le téléphone : lues avant de poser la vie
 // les grands groupes, s'ils sont placés ; un nouvel ordre accepté repose la vie
-const groupesPret = lireGroupes().then(g => { groupesX = g || null; }).catch(() => {});
-ecouterFlora('flora:groupes', ({ groupes } = {}) => {
+// La traduction des groupes en positions par le sens (sens-x.js), gardée dans
+// le téléphone pour ne pas relire tous les vecteurs à chaque ouverture ; refaite
+// quand l'ordre, les groupes ou le nombre de conversations vectorisées changent.
+async function calculerSensX(g) {
+  if (!g || !g.ordre) return null;
+  const m = await magasinTelephone().meta().catch(() => null);
+  const cle = JSON.stringify(g.ordre) + '|' + g.quand + '|' + (m?.n || 0);
+  const garde = await reprendre('sens-x').catch(() => null);
+  if (garde && garde.cle === cle) return { ...garde, x: new Map(Object.entries(garde.x)) };
+  const vecteurs = await magasinTelephone().tous();
+  const r = sensDesConversations({ vecteurs, membres: g.membres, ordre: g.ordre });
+  if (!r) return null;
+  const x = {}; for (const [u, v] of r.x) x[u] = Math.round(v * 1e5) / 1e5;
+  garder('sens-x', { cle, places: r.places, ecarts: r.ecarts, douceur: r.douceur, x }).catch(() => null);
+  return r;
+}
+const groupesPret = lireGroupes().then(async g => {
+  groupesX = g || null;
+  sensX = await calculerSensX(groupesX).catch(() => null);
+}).catch(() => {});
+ecouterFlora('flora:groupes', async ({ groupes } = {}) => {
   groupesX = groupes || null;
+  sensX = await calculerSensX(groupesX).catch(() => null);
   if (!N) return;
+  reposerX();
+});
+// reposer toute la vie (le temps au centre de l'écran reste en place)
+function reposerX() {
   const tCentre = tDe(vue.y);
   poser(); appliquerProfondeurs();
   vue.y = yDe(tCentre);
@@ -3875,7 +3951,7 @@ ecouterFlora('flora:groupes', ({ groupes } = {}) => {
   for (const nt of nettes) { nt.i = -1; nt.maille.visible = false; }
   derniereVue = '';
   oublierIndex();
-});
+}
 const convPret = Promise.all([groupesPret, conversations.charger()]).then(([, n]) => {
   if (params.get('conversations') === '1') montrerMessage(n ? `${f0(n)} conversations rangées dans le téléphone` : 'Aucune conversation dans ce fichier', 3500);
 }).catch(() => { /* rien de rangé */ });
