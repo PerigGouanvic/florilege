@@ -30,6 +30,7 @@ public class MainActivity extends Activity {
     WebView vue;
     Capteur capteur;
     Regard regard;
+    Reparation reparation;
     ValueCallback<Uri[]> choix;
 
     @Override
@@ -99,6 +100,8 @@ public class MainActivity extends Activity {
         });
         racine.addView(vue, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        // la réparation d'une capture, posée par-dessus la carte quand on la demande
+        reparation = new Reparation(this, racine, capteur);
         setContentView(racine);
 
         // toujours la dernière version publiée : l'adresse change à chaque
@@ -175,7 +178,8 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        if (vue.canGoBack()) vue.goBack();
+        if (reparation != null && reparation.ouverte()) reparation.retour();
+        else if (vue.canGoBack()) vue.goBack();
         else super.onBackPressed();
     }
 
@@ -198,7 +202,7 @@ public class MainActivity extends Activity {
             Pastille.lancer(this);
             vue.evaluateJavascript("window.florilegePastille && window.florilegePastille('lancee')", null);
         }
-        capteur.mettreEnPause(false);
+        capteur.mettreEnPause(reparation != null && reparation.ouverte());   // en réparation, le capteur attend
         surveillerAgenda();
         signalerAgenda();   // ce qui a changé dans l'agenda pendant qu'on était ailleurs
     }
@@ -361,6 +365,8 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void ecrireSauvegarde(String json) { new Thread(() -> Dossier.ecrireSauvegarde(MainActivity.this, json)).start(); }
         @JavascriptInterface public String lireSauvegarde() { return Dossier.lireSauvegarde(MainActivity.this); }
         @JavascriptInterface public void resoudre(String lien) { resoudreTikTok(lien); }
+        // réparer la capture d'une vidéo (« Visiter TikTok… ») : la vraie page, par-dessus la carte
+        @JavascriptInterface public void reparer(String id, String auteur) { runOnUiThread(() -> reparation.ouvrir(id, auteur)); }
         // Flora sur le téléphone (IaLocale) : l'état, le téléchargement, une demande, l'annulation
         @JavascriptInterface public String iaEtat() { return IaLocale.etat(MainActivity.this); }
         @JavascriptInterface public String iaTelecharger(boolean wifi) { return IaLocale.telecharger(MainActivity.this, wifi); }

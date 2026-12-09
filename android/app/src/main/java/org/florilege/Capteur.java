@@ -240,9 +240,22 @@ class Capteur {
             finir(id, false);
             return;
         }
+        boolean garde = garder(id, b);
+        b.recycle();
+        if (!garde) { echouer(id); return; }
+        synchronized (this) {
+            seance++;
+            videsDeSuite = 0;
+        }
+        finir(id, true);
+    }
+
+    // Une image (en 9:16, de n'importe quelle taille) rangée comme capture de cette vidéo :
+    // la grande et la petite, la copie dans le dossier de sauvegarde, la page prévenue.
+    // Aussi pour une capture réparée à la main (Reparation). Sur le fil principal.
+    boolean garder(String id, Bitmap b) {
         Bitmap grande = Bitmap.createScaledBitmap(b, LARGEUR_CAPTURE, HAUTEUR_CAPTURE, true);
         Bitmap petite = Bitmap.createScaledBitmap(b, LARGEUR_PETITE, HAUTEUR_PETITE, true);
-        b.recycle();
         // la petite d'abord : une grande sans petite serait prise pour une ancienne
         File fp = new File(dossier, id + "-p.jpg"), fg = new File(dossier, id + ".jpg");
         File tmp = new File(dossier, id + ".tmp");
@@ -251,22 +264,21 @@ class Capteur {
             try (FileOutputStream out = new FileOutputStream(tmp)) { grande.compress(Bitmap.CompressFormat.JPEG, 82, out); }
             if (!tmp.renameTo(fg)) throw new Exception("renommage");
         } catch (Exception e) {
-            grande.recycle(); petite.recycle();
+            if (grande != b) grande.recycle();
+            if (petite != b) petite.recycle();
             tmp.delete();
-            echouer(id);
-            return;
+            return false;
         }
-        grande.recycle(); petite.recycle();
+        if (grande != b) grande.recycle();
+        if (petite != b) petite.recycle();
         synchronized (this) {
             anciennes.remove(id);
             faites.add(id);
-            seance++;
-            videsDeSuite = 0;
         }
         // une copie dans le dossier de sauvegarde, s'il y en a un
         copies.execute(() -> { Dossier.copierCapture(ctx, fp); Dossier.copierCapture(ctx, fg); });
         annonce.accept(id);
-        finir(id, true);
+        return true;
     }
 
     // Une image presque d'une seule couleur : le lecteur n'a encore rien dessiné.

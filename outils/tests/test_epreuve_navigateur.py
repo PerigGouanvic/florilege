@@ -156,7 +156,9 @@ FAUSSE_APPLI = """
       { t: Date.now() - 12 * 3600e3, recu: Date.now() - 12 * 3600e3, texte: 'https://vt.tiktok.com/ZSancien1/', partage: true }]));
   let envoyes = false;
   window.__priorisees = [];
+  window.__reparees = [];
   window.Florilege = {
+    reparer: (id, auteur) => { window.__reparees.push([id, auteur]); },
     capturees: () => '[]', demander: () => {}, prioriser: ids => { window.__priorisees.push(...JSON.parse(ids)); },
     etat: () => '{}', cadence: () => {}, version: () => 'essai',
     partages: () => { if (envoyes) return '[]'; envoyes = true;
@@ -183,6 +185,21 @@ async def essai_partages(port):
         videos = await pg.evaluate("__essai.partagees()")
         priorisees = await pg.evaluate("window.__priorisees")
         trouve = await pg.evaluate("__essai.chercher('quelquun').length")
+        # réparer l'image : au dos d'une vidéo, le bouton demande à l'application de la revoir ;
+        # l'image gardée revient comme une capture et la carte se repeint
+        v = next(x for x in videos if x["idv"] == "7300000000000000002")
+        await pg.evaluate(f"__essai.allerA({v['i']})")
+        await pg.wait_for_timeout(2500)
+        await pg.evaluate("document.querySelector('#page .retourner').click()")   # (la proposition de largeur couvre le bas)
+        await pg.wait_for_timeout(2500)
+        await pg.evaluate(f"__essai.allerA({v['i']})")
+        await pg.wait_for_timeout(2500)
+        assert await pg.locator("#page .verso .reparer").count() == 1, "le bouton, au dos d'une vidéo, dans l'application"
+        await pg.evaluate("document.querySelector('#page .verso .reparer').click()")
+        reparees = await pg.evaluate("window.__reparees")
+        await pg.evaluate("window.florilegeCapture('7300000000000000002')")
+        await pg.wait_for_timeout(300)
+        apres = next(x for x in await pg.evaluate("__essai.partagees()") if x["idv"] == "7300000000000000002")
         visible = await pg.evaluate("document.getElementById('erreur').textContent")
         await b.close()
     assert not erreurs, erreurs
@@ -191,6 +208,9 @@ async def essai_partages(port):
     assert len(videos) == 2 and all(v["tiktok"] and not v["ecrit"] for v in videos), videos
     assert "7300000000000000002" in priorisees, priorisees
     assert trouve == 2, trouve
+    assert reparees == [["7300000000000000002", "quelquun"]], reparees
+    assert apres["capturee"] and "__capture/7300000000000000002.jpg" in apres["url"], apres
+    print("réparer l'image : le dos de la vidéo appelle l'application, l'image gardée revient comme une capture")
     print("partages TikTok : deux liens courts suivis jusqu'au numéro, devenus cartes vidéo, "
           "photographiées en tête de file, retrouvées par l'auteur")
 

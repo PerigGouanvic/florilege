@@ -35,6 +35,13 @@ export function etat() {
 // L'application appelle window.florilegeCapture(id) après chaque capture.
 export function quandCapturee(f) { if (typeof window !== 'undefined') window.florilegeCapture = f; }
 
+// Réparer la capture d'une vidéo que le lecteur intégré de TikTok refuse (« Visiter
+// TikTok pour voir la vidéo ») : l'application ouvre la vraie page de la vidéo par-dessus
+// l'espace (Reparation.java) ; la personne garde l'image qu'elle veut, qui revient par
+// window.florilegeCapture comme une capture ordinaire.
+export const peutReparer = () => !!(pont && typeof pont.reparer === 'function');
+export const reparer = (id, auteur = '') => appeler('reparer', String(id), String(auteur || ''));
+
 // La date de construction de l'application (AAAAMMJJ-HHMM), ou rien si elle
 // est trop ancienne pour la dire.
 export const versionAppli = () => appeler('version');

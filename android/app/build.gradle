@@ -42,4 +42,6 @@ android {
 // Version fixée : la bibliothèque change vite.
 dependencies {
     implementation 'com.google.ai.edge.litertlm:litertlm-android:0.20.0'
+    // la réparation d'une capture (Reparation.java) : une connexion à TikTok dans un profil à part
+    implementation 'androidx.webkit:webkit:1.12.1'
 }

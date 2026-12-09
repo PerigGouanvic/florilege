@@ -17,7 +17,7 @@
 import * as THREE from './lib/three.module.min.js';
 import { importerExportTikTok, lireFichierExport, GESTES } from './importeur-tiktok.js?v=11';
 import { enVideo, aResoudre } from './partages.js?v=1';
-import * as captures from './captures.js?v=14';
+import * as captures from './captures.js?v=15';
 import { reprendreExport, reprendre, garder } from './garde-export.js?v=11';
 import { infos, dessiner, THEMES, hacher } from './vignettes.js?v=11';
 import * as photos from './photos.js?v=12';
@@ -1465,6 +1465,15 @@ function construireVerso(s) {
     v.addEventListener(ev, e => e.stopPropagation(), { passive: true });
   v.prepend(dl);
   v.append(zone);
+  // une vidéo dont la capture est ratée (« Visiter TikTok… ») : la revoir dans la vraie
+  // page TikTok et garder soi-même l'image (dans l'application seulement)
+  const idv = s.tiktok && (s.idv || captures.idDe(s.lien));
+  if (idv && captures.peutReparer()) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'reparer'; b.textContent = 'Réparer l\'image';
+    b.addEventListener('click', e => { e.stopPropagation(); captures.reparer(idv, machineDe(s)?.auteur || s.auteur || ''); });
+    v.append(b);
+  }
   return v;
 }
 // La vue est passée de l'autre côté : toutes les tuiles et images nettes
@@ -4010,7 +4019,7 @@ initPastille();
 // pour les essais automatiques : aller à une spica, changer son importance
 window.__essai = {
   occ: () => { const o = Array.from(occupation).sort((a, b) => a - b); return [0.5, 0.9, 0.95, 0.97, 0.99, 1].map(q => o[Math.min(o.length - 1, Math.floor(o.length * q))]); },
-  partagees: () => S.filter(s => s.videoPartagee).map(s => ({ idv: s.idv, tiktok: !!s.tiktok, ecrit: !!s.ecrit, t: s.t })),
+  partagees: () => S.filter(s => s.videoPartagee).map(s => ({ i: s.i, idv: s.idv, tiktok: !!s.tiktok, ecrit: !!s.ecrit, t: s.t, capturee: !!s.capturee, url: s.url || '' })),
   conversations: () => S.filter(s => s.conv).map(s => ({ i: s.i, uuid: s.uuid, t: s.t, x: s.x, y: s.y })),
   videos: () => S.filter(s => s.tiktok).map(s => ({ i: s.i, id: s.idv || captures.idDe(s.lien), lien: s.lien, t: s.t, x: s.x, z: s.zBase })),
   bilanX: () => bilanX, mainsX: () => ({ ...mainsX }), glisseX: () => dernierGlisseX, saisie: () => saisie,
