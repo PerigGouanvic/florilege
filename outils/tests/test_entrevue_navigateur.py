@@ -107,6 +107,25 @@ async def deplacer_a_la_main(pg, port):
     assert await pg.evaluate("__essai.mainsX()") == {}
     s5 = await pg.evaluate("i => __essai.spica(i)", i)
     assert s5["x"] == s0["x"] == s5["xMaison"], (s5, s0)
+    # de près, une fenêtre : appui long sur son en-tête, puis le doigt tenu au bord droit,
+    # la vue défile et l'emporte au-delà de l'écran
+    await pg.evaluate("i => __essai.allerA(i)", i)
+    await pg.wait_for_timeout(2500)
+    f = next(x for x in await pg.evaluate("__essai.fenetres()") if x["i"] == i)["rect"]
+    v0 = await pg.evaluate("__essai.vue()")
+    s6 = await pg.evaluate("i => __essai.spica(i)", i)
+    hx, hy = f["x"] + f["width"] / 2, f["y"] + 25 * f["height"] / 640
+    await glisser(hx, hy, 400 - hx, appui=650, tenir=lambda: pg.wait_for_timeout(2500))
+    assert await pg.evaluate("__essai.saisie()") == i
+    assert await pg.evaluate("document.querySelectorAll('.fenetre.lecture').length") == 0
+    g2 = await pg.evaluate("__essai.glisseX()")
+    assert g2 and not g2["attachee"] and g2["couloirs"] > 3, g2
+    s7 = await pg.evaluate("i => __essai.spica(i)", i)
+    v1 = await pg.evaluate("__essai.vue()")
+    assert s7["y"] == s6["y"], "son heure ne bouge pas"
+    assert v1["x"] - v0["x"] > 2 * PAS, (v0["x"], v1["x"])   # la vue a suivi
+    assert len(await pg.evaluate("__essai.mainsX()")) == 1
+    await pg.screenshot(path=str(SORTIE / "5-fenetre-emportee.png"))
     print("déplacement à la main : retenue", round((pendant["x"] - s0["x"]) / PAS, 2), "couloir ; détachée à", round(g["couloirs"], 1) if g else None)
 
 

@@ -2025,6 +2025,7 @@ function placerX(i, xd) {   // la carte à cet x (avant les plis), sur son heure
   s.xDroit = xd;
   plierUne(s, plisEnY(), plisEnX());
   poserMobile(i, s.x, s.y, s.z, s.echelle);
+  X_GAUCHE = Math.min(X_GAUCHE, s.x - 2); X_DROITE = Math.max(X_DROITE, s.x + 2);
   aIncl.array[i] = s.incl || 0; aInclX.array[i] = s.inclX || 0;
   aIncl.addUpdateRange(i, 1); aInclX.addUpdateRange(i, 1); aIncl.needsUpdate = aInclX.needsUpdate = true;
   derniereVue = '';
@@ -2043,6 +2044,21 @@ function suivreGlisseX(g, dxp, dyp) {
     elConsigne.textContent = g.attachee ? 'Recollée : lâchée ici, elle revient à sa place.' : 'Détachée : elle restera où tu la lâches.';
   }
   placerX(g.i, g.attachee ? g.maison + (g.brut - g.maison) * FREIN : g.brut);
+}
+// Le doigt tenu au bord de l'écran : la vue défile et la carte avec elle, pour
+// l'emmener plus loin que l'écran (de près, un couloir peut faire tout l'écran).
+const BORD_GLISSE = 56;   // pixels
+function defilerBord(dt) {
+  if (!geste || !geste.glisseX || doigts.size !== 1) return;
+  const d = doigts.values().next().value;
+  const k = d.x < BORD_GLISSE ? -(BORD_GLISSE - d.x) / BORD_GLISSE : d.x > innerWidth - BORD_GLISSE ? (d.x - innerWidth + BORD_GLISSE) / BORD_GLISSE : 0;
+  if (!k) return;
+  const g = geste.glisseX, avant = S[g.i].x, r = rectEcran(g.i);
+  // au plus vite : 600 pixels ou deux couloirs et demi par seconde (de près, un couloir est grand)
+  const vite = Math.max(600, r ? 2.5 * r.w * 1.12 * ex : 0);
+  suivreGlisseX(g, Math.max(-1, Math.min(1, k)) * vite * dt, 0);
+  vue.x += S[g.i].x - avant;   // la carte reste sous le doigt
+  vitesse.x = vitesse.y = 0;
 }
 function finirGlisseX(g) {
   const s = S[g.i], PAS = L * 1.12, avant = mainsX[s.lien];
@@ -2142,6 +2158,13 @@ el.addEventListener('pointerdown', e => {
     // un appui long sur une fenêtre : la lecture (elle prend les doigts, le texte se sélectionne)
     if (f && !tire) appuiLong = setTimeout(() => {
       if (!geste || geste.bouge > 10 || doigts.size !== 1 || geste.fenetre !== f) return;
+      // par son en-tête, comme une sœur en visite (pratique de l'éphémère) : chez elle,
+      // on la saisit pour la déplacer en X (son heure ne bouge pas)
+      if (saisie < 0 && !ballet.bouge(f.i) && f.teteSous(geste.x, geste.y)) {
+        f.finGlisse(); geste.fenetre = null;
+        saisir(f.i); geste.glisseX = debutGlisseX(f.i);
+        return;
+      }
       f.finGlisse(); f.lire(true); geste = null;
       montrerMessage('Lecture : appui long sur le texte pour le sélectionner. Toucher hors de la fenêtre pour revenir.', 3500);
     }, 450);
@@ -2151,7 +2174,10 @@ el.addEventListener('pointerdown', e => {
       if (i >= 0) { saisir(i); geste.glisseX = debutGlisseX(i); }   // sans lever le doigt : glisser de côté
     }, 450);
     // la carte déjà saisie, reprise sous le doigt : elle glisse de nouveau
-    if (saisie >= 0 && !f && sousLeDoigt(e.clientX, e.clientY) === saisie) geste.glisseX = debutGlisseX(saisie);
+    if (saisie >= 0 && (f ? f.i === saisie && f.teteSous(e.clientX, e.clientY) : sousLeDoigt(e.clientX, e.clientY) === saisie)) {
+      if (f) { f.finGlisse(); geste.fenetre = null; }
+      geste.glisseX = debutGlisseX(saisie);
+    }
   } else {
     if (geste && geste.fenetre) geste.fenetre.finGlisse();
     if (geste && geste.glisseX) { finirGlisseX(geste.glisseX); elConsigne.textContent = CONSIGNE_SAISIE; }
@@ -3159,6 +3185,7 @@ function boucle(maintenant) {
   // mouvement
   compter('vol', () => avancerVol(maintenant));
   if (ballet.actif()) { compter('ballet', () => ballet.pas(dt, maintenant / 1000, poserMobile)); derniereVue = ''; }
+  defilerBord(dt);
   if (!vol && doigts.size === 0 && (vitesse.x || vitesse.y)) {
     vue.x += vitesse.x * dt; vue.y += vitesse.y * dt;
     const f = Math.exp(-dt * 4.5);
