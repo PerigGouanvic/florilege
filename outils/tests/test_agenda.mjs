@@ -2,7 +2,7 @@
 // L'agenda du téléphone dans l'espace : événements inventés, lus, mis en cartes,
 // et ceux qui arrivent dans l'avenir.
 import assert from 'node:assert/strict';
-import { lireEvenements, enSpica, arrives, phraseArrivee, quand, heure, texteDe, JOUR } from '../../docs/app/agenda.js';
+import { lireAgendas, lireEvenements, enSpica, arrives, phraseArrivee, quand, heure, texteDe, JOUR } from '../../docs/app/agenda.js';
 
 const t = (j, h, m = 0) => new Date(2026, 11, j, h, m).getTime();
 const maintenant = t(9, 12);
@@ -44,5 +44,12 @@ assert.deepEqual(neufs.map(e => e.titre), ['Vacances']);   // le 2 déc. est pas
 assert.match(phraseArrivee(neufs, maintenant), /^Planté dimanche 20 décembre, 3 jours : « Vacances »\.$/);
 assert.match(phraseArrivee(liste, maintenant), /^3 événements plantés/);
 assert.equal(phraseArrivee([], maintenant), '');
+
+// les agendas du téléphone, pour choisir
+const ag = lireAgendas(JSON.stringify([{ id: 4, nom: 'Perso', compte: 'quelquun@exemple.org', couleur: '#33AA55', choisi: true },
+  { id: 9, nom: '', couleur: 'rouge' }, { nom: 'sans id' }]));
+assert.deepEqual(ag.map(a => [a.id, a.nom, a.couleur, a.choisi]), [['4', 'Perso', '#33AA55', true], ['9', '(sans nom)', '#888888', false]]);
+assert.deepEqual(lireAgendas('???'), []);
+assert.equal(lireEvenements([{ id: 1, debut: 5, agendaId: 4 }])[0].agendaId, '4');
 
 console.log('agenda : ok');

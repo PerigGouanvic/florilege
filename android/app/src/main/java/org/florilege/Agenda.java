@@ -42,13 +42,16 @@ final class Agenda {
                 CalendarContract.Instances.EVENT_ID, CalendarContract.Instances.BEGIN, CalendarContract.Instances.END,
                 CalendarContract.Instances.TITLE, CalendarContract.Instances.ALL_DAY, CalendarContract.Instances.EVENT_LOCATION,
                 CalendarContract.Instances.DESCRIPTION, CalendarContract.Instances.CALENDAR_DISPLAY_NAME,
-                CalendarContract.Instances.STATUS,
+                CalendarContract.Instances.STATUS, CalendarContract.Instances.CALENDAR_ID,
         };
+        java.util.Set<Long> choisis = choisis(c);
+        if (choisis == null || choisis.isEmpty()) return a.toString();   // aucun agenda choisi : rien
         ContentResolver r = c.getContentResolver();
         try (Cursor k = r.query(b.build(), champs, null, null, CalendarContract.Instances.BEGIN + " ASC")) {
             if (k == null) return a.toString();
             while (k.moveToNext()) {
                 if (k.getInt(8) == CalendarContract.Instances.STATUS_CANCELED) continue;
+                if (!choisis.contains(k.getLong(9))) continue;
                 long id = k.getLong(0), d = k.getLong(1), f = k.getLong(2);
                 boolean journee = k.getInt(4) == 1;
                 JSONObject o = new JSONObject();
@@ -61,11 +64,54 @@ final class Agenda {
                 o.put("lieu", texte(k, 5));
                 o.put("description", texte(k, 6));
                 o.put("agenda", texte(k, 7));
+                o.put("agendaId", k.getLong(9));
                 o.put("invites", invites(r, id));
                 a.put(o);
             }
         } catch (Exception e) { /* agenda illisible : ce qu'on a */ }
         return a.toString();
+    }
+
+    // Les agendas du téléphone (tous les comptes synchronisés), pour choisir
+    // lesquels entrent dans l'espace : { id, nom, compte, couleur, choisi }.
+    static String agendas(Context c) {
+        JSONArray a = new JSONArray();
+        if (!permis(c)) return a.toString();
+        java.util.Set<Long> choisis = choisis(c);
+        String[] champs = { CalendarContract.Calendars._ID, CalendarContract.Calendars.CALENDAR_DISPLAY_NAME,
+                CalendarContract.Calendars.ACCOUNT_NAME, CalendarContract.Calendars.CALENDAR_COLOR };
+        try (Cursor k = c.getContentResolver().query(CalendarContract.Calendars.CONTENT_URI, champs, null, null,
+                CalendarContract.Calendars.ACCOUNT_NAME + " ASC")) {
+            while (k != null && k.moveToNext()) {
+                JSONObject o = new JSONObject();
+                o.put("id", k.getLong(0));
+                o.put("nom", texte(k, 1));
+                o.put("compte", texte(k, 2));
+                o.put("couleur", String.format("#%06X", 0xFFFFFF & k.getInt(3)));
+                o.put("choisi", choisis != null && choisis.contains(k.getLong(0)));
+                a.put(o);
+            }
+        } catch (Exception e) { /* rien */ }
+        return a.toString();
+    }
+
+    // Le choix de la personne, gardé ici pour que la pastille le suive aussi.
+    static void choisir(Context c, String json) {
+        try {
+            JSONArray a = new JSONArray(json);
+            StringBuilder b = new StringBuilder();
+            for (int k = 0; k < a.length(); k++) b.append(k > 0 ? "," : "").append(a.getLong(k));
+            c.getSharedPreferences("agenda", Context.MODE_PRIVATE).edit().putString("choisis", b.toString()).apply();
+        } catch (Exception e) { /* rien */ }
+    }
+
+    // null : jamais choisi
+    static java.util.Set<Long> choisis(Context c) {
+        String s = c.getSharedPreferences("agenda", Context.MODE_PRIVATE).getString("choisis", null);
+        if (s == null) return null;
+        java.util.Set<Long> r = new java.util.HashSet<>();
+        for (String x : s.split(",")) try { if (!x.isEmpty()) r.add(Long.parseLong(x)); } catch (Exception e) { }
+        return r;
     }
 
     static String texte(Cursor k, int i) { String s = k.getString(i); return s == null ? "" : s; }
@@ -120,7 +166,8 @@ final class Agenda {
         if (!permis(c)) return a;
         SharedPreferences p = c.getSharedPreferences("agenda", Context.MODE_PRIVATE);
         long dernier = p.getLong("dernier", -1), plusGrand = dernier, maintenant = System.currentTimeMillis();
-        String[] champs = { CalendarContract.Events._ID, CalendarContract.Events.TITLE, CalendarContract.Events.DTSTART, CalendarContract.Events.ALL_DAY };
+        String[] champs = { CalendarContract.Events._ID, CalendarContract.Events.TITLE, CalendarContract.Events.DTSTART, CalendarContract.Events.ALL_DAY, CalendarContract.Events.CALENDAR_ID };
+        java.util.Set<Long> choisis = choisis(c);
         try (Cursor k = c.getContentResolver().query(CalendarContract.Events.CONTENT_URI, champs,
                 CalendarContract.Events._ID + " > ? AND " + CalendarContract.Events.DELETED + " = 0",
                 new String[]{ Long.toString(Math.max(dernier, 0)) }, CalendarContract.Events._ID + " ASC")) {
@@ -128,6 +175,7 @@ final class Agenda {
                 long id = k.getLong(0);
                 plusGrand = Math.max(plusGrand, id);
                 if (dernier < 0) continue;
+                if (choisis == null || !choisis.contains(k.getLong(4))) continue;   // un agenda qu'on n'a pas choisi
                 long d = k.getLong(2);
                 if (d < maintenant - 864e5) continue;   // un événement passé (ou une synchronisation ancienne)
                 JSONObject o = new JSONObject();

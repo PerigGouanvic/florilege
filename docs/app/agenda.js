@@ -36,6 +36,7 @@ export function lireEvenements(texte) {
     description: String(e.description || '').trim(),
     invites: Array.isArray(e.invites) ? e.invites.map(x => String(x).trim()).filter(Boolean) : [],
     agenda: String(e.agenda || '').trim(),
+    agendaId: e.agendaId == null ? '' : String(e.agendaId),
   })).sort((a, b) => a.debut - b.debut);
 }
 
@@ -75,6 +76,17 @@ export function enSpica(e, maintenant = Date.now()) {
   };
 }
 
+// Les agendas du téléphone, tels que l'application les rend → une liste propre,
+// rangée par compte : { id, nom, compte, couleur, choisi }.
+export function lireAgendas(texte) {
+  let d;
+  try { d = typeof texte === 'string' ? JSON.parse(texte) : texte; } catch (_) { return []; }
+  return (Array.isArray(d) ? d : []).filter(a => a && a.id != null).map(a => ({
+    id: String(a.id), nom: String(a.nom || '').trim() || '(sans nom)', compte: String(a.compte || '').trim(),
+    couleur: /^#[0-9a-f]{6}$/i.test(a.couleur || '') ? a.couleur : '#888888', choisi: !!a.choisi,
+  }));
+}
+
 // Ce qui vient d'arriver dans l'agenda, à venir : ni connu à la lecture
 // précédente, ni déjà passé. Rien à la toute première lecture (tout serait nouveau).
 export function arrives(connus, liste, maintenant = Date.now()) {
@@ -106,11 +118,29 @@ let garde = typeof localStorage === 'undefined' ? {} : lireGarde();
 
 // Les cartes, sans celles qu'on a écartées de l'espace.
 export function spicae(maintenant = Date.now()) {
+  if (!Array.isArray(garde.choisis)) return [];   // rien tant qu'on n'a pas choisi ses agendas
   const ecartes = new Set(garde.ecartes || []);
   return (garde.evenements || []).filter(e => !ecartes.has(e.id)).map(e => enSpica(e, maintenant));
 }
 export const nombre = () => (garde.evenements || []).length;
 export const actif = () => !!garde.lu;
+// La personne a-t-elle déjà choisi ses agendas ?
+export const choisi = () => Array.isArray(garde.choisis);
+
+// Les agendas du téléphone, pour choisir ceux qui entrent dans l'espace.
+export function agendas() {
+  const p = pont();
+  if (!p || !permis() || typeof p.agendaListe !== 'function') return [];
+  try { return lireAgendas(p.agendaListe()); } catch (_) { return []; }
+}
+// Garder le choix (l'application le garde aussi, pour la pastille). La lecture
+// qui suit n'annonce rien : ce qui entre par un nouvel agenda n'est pas « arrivé ».
+export function choisir(ids) {
+  const p = pont();
+  try { p && typeof p.agendaChoisir === 'function' && p.agendaChoisir(JSON.stringify(ids.map(Number))); } catch (_) { /* rien */ }
+  garde = { ...garde, choisis: ids.map(String), lu: null };
+  garder(garde);
+}
 
 // Relit l'agenda du téléphone. Rend { change, arrives } : change si la liste
 // n'est plus la même, arrives les événements à venir apparus depuis la fois d'avant.
@@ -120,6 +150,8 @@ export function relire(maintenant = Date.now()) {
   let liste;
   try { liste = lireEvenements(p.agendaLire(maintenant - FENETRE.passe, maintenant + FENETRE.avenir)); }
   catch (_) { return { change: false, arrives: [] }; }
+  const pris = new Set(garde.choisis || []);
+  liste = liste.filter(e => pris.has(e.agendaId));   // seulement les agendas choisis
   const avant = garde.evenements || [];
   const neufs = arrives(garde.lu ? avant.map(e => e.id) : null, liste, maintenant);
   const change = JSON.stringify(avant) !== JSON.stringify(liste);

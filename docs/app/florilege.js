@@ -28,7 +28,7 @@ import { initPastille } from './pastille.js?v=20261206-0900';
 import { rendre, brut, reglerImages } from './texte-riche.js?v=20261203-0400';
 import * as images from './images.js?v=20261203-0400';
 import * as conversations from './conversations.js?v=20261203-0500';
-import * as agenda from './agenda.js?v=20261209-1300';
+import * as agenda from './agenda.js?v=20261209-1500';
 import { lireGroupes, magasinTelephone } from './vecteurs.js?v=20261205-2000';
 import { places, placeDe } from './groupes.js?v=20261205-1800';
 import { ecouter as ecouterFlora, emettre as emettreFlora, CLES as CLES_FLORA } from './flora-contrat.js';
@@ -3312,8 +3312,35 @@ ecouterFlora('flora:reponse', ({ id, choix } = {}) => {
   reposerAgenda('');
   emettreFlora('flora:fait', { id, ok: true, message: 'Écarté de l\'espace ; il reste dans l\'agenda.' });
 });
+// Choisir ses agendas : la liste de ceux du téléphone, cochés ou non.
+const elAgendas = document.getElementById('choix-agendas');
+function choisirAgendas() {
+  const liste = agenda.agendas();
+  const ul = elAgendas.querySelector('ul');
+  ul.replaceChildren();
+  if (!liste.length) { montrerMessage('Aucun agenda sur ce téléphone.'); return; }
+  const deja = agenda.choisi();
+  for (const a of liste) {
+    const li = document.createElement('li'), l = document.createElement('label');
+    const c = document.createElement('input'); c.type = 'checkbox'; c.value = a.id; c.checked = deja && a.choisi;
+    const p = document.createElement('span'); p.className = 'pastille-agenda'; p.style.background = a.couleur;
+    const t = document.createElement('span'); t.textContent = a.nom;
+    if (a.compte && a.compte !== a.nom) { const k = document.createElement('span'); k.className = 'compte'; k.textContent = a.compte; t.append(k); }
+    l.append(c, p, t); li.append(l); ul.append(li);
+  }
+  elAgendas.classList.add('visible');
+}
+elAgendas.querySelector('.annuler').addEventListener('click', () => elAgendas.classList.remove('visible'));
+elAgendas.querySelector('.garder').addEventListener('click', () => {
+  const ids = [...elAgendas.querySelectorAll('input:checked')].map(c => c.value);
+  elAgendas.classList.remove('visible');
+  agenda.choisir(ids);
+  relireAgenda({ annoncer: false });
+  montrerMessage(ids.length ? `${f0(agenda.spicae().length)} événements de ${ids.length > 1 ? ids.length + ' agendas' : '1 agenda'} dans l'espace, d'il y a un an à dans un an.` : 'Aucun agenda dans l\'espace.', 3500);
+});
 window.florilegeAgenda = () => {
   if (!agenda.permis()) return;
+  if (!agenda.choisi()) { choisirAgendas(); return; }   // la première fois (ou avant le choix) : choisir d'abord
   const premiere = !agenda.actif();
   relireAgenda({ annoncer: !premiere });
   if (premiere) montrerMessage(`${f0(agenda.nombre())} événements de l'agenda dans l'espace, d'il y a un an à dans un an.`, 3500);
@@ -3321,8 +3348,7 @@ window.florilegeAgenda = () => {
 document.getElementById('agenda').addEventListener('click', () => {
   if (!agenda.possible()) { montrerMessage('L\'agenda du téléphone se lit dans l\'application Florilège (APK), pas dans le navigateur.'); return; }
   if (!agenda.permis()) { agenda.demander(); return; }   // la réponse revient par window.florilegeAgenda
-  relireAgenda({ annoncer: false });
-  montrerMessage(`${f0(agenda.nombre())} événements de l'agenda dans l'espace, d'il y a un an à dans un an.`, 3500);
+  choisirAgendas();
 });
 
 // ─── Mes photos : lues sur place, rien n'est envoyé ──────────────────────

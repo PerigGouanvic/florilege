@@ -24,14 +24,20 @@ PONT = """
 (() => {
   const H = 3600e3, J = 24 * H, m = Date.now();
   window.__agenda = [
-    { id: '1-a', titre: 'Atelier de reliure', debut: m - 3 * J, fin: m - 3 * J + 2 * H, lieu: 'Atelier du Vieux-Port', invites: ['Alex'], agenda: 'Perso' },
-    { id: '2-a', titre: 'Cours de chant', debut: m + 2 * J, fin: m + 2 * J + H, agenda: 'Perso' },
+    { id: '1-a', titre: 'Atelier de reliure', debut: m - 3 * J, fin: m - 3 * J + 2 * H, lieu: 'Atelier du Vieux-Port', invites: ['Alex'], agenda: 'Perso', agendaId: 4 },
+    { id: '2-a', titre: 'Cours de chant', debut: m + 2 * J, fin: m + 2 * J + H, agenda: 'Perso', agendaId: 4 },
+    { id: '5-a', titre: 'Fête nationale', debut: m + 9 * J, fin: m + 10 * J, journee: true, agenda: 'Jours fériés', agendaId: 7 },
   ];
+  window.__agendas = [{ id: 4, nom: 'Perso', compte: 'quelquun@exemple.org', couleur: '#33AA55' },
+                      { id: 7, nom: 'Jours fériés', compte: 'quelquun@exemple.org', couleur: '#AA3333' }];
+  window.__choisis = null;
   window.__permis = false;
   window.Florilege = {
     agendaPermis: () => window.__permis,
     agendaDemander: () => { window.__permis = true; setTimeout(() => window.florilegeAgenda && window.florilegeAgenda(), 50); },
-    agendaLire: (d, f) => JSON.stringify(window.__agenda.filter(e => e.fin >= d && e.debut <= f)),
+    agendaLire: (d, f) => JSON.stringify(window.__agenda.filter(e => e.fin >= d && e.debut <= f && (window.__choisis || []).includes(e.agendaId))),
+    agendaListe: () => JSON.stringify(window.__agendas.map(a => ({ ...a, choisi: (window.__choisis || []).includes(a.id) }))),
+    agendaChoisir: j => { window.__choisis = JSON.parse(j); },
     agendaAjouter: () => {},
     capturees: () => '[]', demander: () => {}, prioriser: () => {}, etat: () => '{}', cadence: () => {},
     version: () => 'essai', pastille: () => '', pastilleActive: () => false, partages: () => '[]',
@@ -56,7 +62,16 @@ async def essai(port):
         cartes = "__essai.agenda()"
         assert await pg.evaluate(cartes) == [], "rien avant la permission"
         await pg.evaluate("document.getElementById('agenda').click()")
+        await pg.wait_for_timeout(1000)
+        # la permission donnée : d'abord choisir ses agendas ; rien n'entre avant
+        assert await pg.locator("#choix-agendas.visible").count() == 1
+        assert await pg.evaluate(cartes) == []
+        assert await pg.locator("#choix-agendas input").count() == 2
+        await pg.screenshot(path="/tmp/florilege-agenda-choix.png")
+        await pg.locator("#choix-agendas label", has_text="Perso").click()
+        await pg.click("#choix-agendas .garder")
         await pg.wait_for_timeout(1500)
+        assert await pg.evaluate("window.__choisis") == [4], "le choix passe à l'application (pour la pastille)"
         c = await pg.evaluate(cartes)
         assert sorted(x["titre"] for x in c) == ["Atelier de reliure", "Cours de chant"], c
         avenir = next(x for x in c if x["titre"] == "Cours de chant")
@@ -65,7 +80,7 @@ async def essai(port):
         assert "Atelier du Vieux-Port" in passe["texte"] and "Avec Alex" in passe["texte"]
 
         # un événement à venir arrive dans l'agenda : Flora en accuse réception
-        await pg.evaluate("window.__agenda.push({ id: '3-a', titre: 'Dentiste', debut: Date.now() + 5 * 864e5, fin: Date.now() + 5 * 864e5 + 3600e3 }); window.florilegeAgenda()")
+        await pg.evaluate("window.__agenda.push({ id: '3-a', titre: 'Dentiste', debut: Date.now() + 5 * 864e5, fin: Date.now() + 5 * 864e5 + 3600e3, agendaId: 4 }); window.florilegeAgenda()")
         await pg.wait_for_timeout(1500)
         assert "Dentiste" in [x["titre"] for x in await pg.evaluate(cartes)]
         await pg.click("#flora")
@@ -90,6 +105,18 @@ async def essai(port):
         await pg.goto(f"http://127.0.0.1:{port}/app/index.html?jeu=petit")
         await pg.wait_for_timeout(4000)
         assert [x["titre"] for x in await pg.evaluate(cartes)] == ["Cours de chant"]
+
+        # changer d'avis : les jours fériés entrent, sans rien annoncer ; le choix est coché d'avance
+        await pg.evaluate("window.__permis = true; window.__choisis = [4]")   # l'application les garde, elle
+        n_fil = await pg.locator(".flora-bulle-fil li").count()
+        await pg.evaluate("document.getElementById('agenda').click()")
+        await pg.wait_for_timeout(800)
+        assert await pg.locator("#choix-agendas label", has_text="Perso").locator("input").is_checked()
+        await pg.locator("#choix-agendas label", has_text="Jours fériés").click()
+        await pg.click("#choix-agendas .garder")
+        await pg.wait_for_timeout(1500)
+        t = sorted(x["titre"] for x in await pg.evaluate(cartes)); assert t == ["Atelier de reliure", "Cours de chant", "Fête nationale"], t   # le faux agenda, rechargé, a retrouvé l'atelier
+        assert await pg.locator(".flora-bulle-fil li").count() == n_fil, "rien d'annoncé"
 
         assert not erreurs, erreurs
         await b.close()

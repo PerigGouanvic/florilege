@@ -379,6 +379,8 @@ public class MainActivity extends Activity {
         }
         @JavascriptInterface public String agendaLire(double debut, double fin) { return Agenda.lire(MainActivity.this, (long) debut, (long) fin); }
         @JavascriptInterface public void agendaAjouter(String json) { runOnUiThread(() -> Agenda.ajouter(MainActivity.this, json)); }
+        @JavascriptInterface public String agendaListe() { return Agenda.agendas(MainActivity.this); }
+        @JavascriptInterface public void agendaChoisir(String json) { Agenda.choisir(MainActivity.this, json); }
 
     }
 

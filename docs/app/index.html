@@ -70,6 +70,20 @@
   #choix-photos p { margin: 0 0 4px; font-size: 13px; color: #c9c6bd; }
   #choix-photos button { font: 600 15px system-ui, sans-serif; color: #e8e6df; background: #232733;
     border: 1px solid #3a4050; border-radius: 10px; padding: 12px; text-align: left; }
+  #choix-agendas { position: fixed; left: 6%; right: 6%; bottom: calc(120px + env(safe-area-inset-bottom)); max-height: 70vh; display: none;
+    background: #1b1e27; border: 1px solid #3a4050; border-radius: 12px; padding: 12px; z-index: 20; }
+  #choix-agendas.visible { display: flex; flex-direction: column; gap: 8px; }
+  #choix-agendas p { margin: 0 0 4px; font-size: 13px; color: #c9c6bd; }
+  #choix-agendas ul { list-style: none; margin: 0; padding: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+  #choix-agendas label { display: flex; align-items: center; gap: 10px; padding: 10px; border: 1px solid #3a4050; border-radius: 10px;
+    background: #232733; color: #e8e6df; font: 600 15px system-ui, sans-serif; }
+  #choix-agendas label input { width: 20px; height: 20px; flex: none; }
+  #choix-agendas .pastille-agenda { width: 12px; height: 12px; border-radius: 50%; flex: none; }
+  #choix-agendas .compte { display: block; font-weight: 400; font-size: 12px; color: #a9a69d; overflow-wrap: anywhere; }
+  #choix-agendas .boutons { display: flex; gap: 8px; }
+  #choix-agendas button { flex: 1; font: 600 15px system-ui, sans-serif; color: #e8e6df; background: #232733;
+    border: 1px solid #3a4050; border-radius: 10px; padding: 12px; }
+  #choix-agendas button.garder { border-color: rgba(255,214,120,0.6); color: #ffd678; }
   #page.photo .legende { top: 85%; font-weight: 400; opacity: 0.8; }
   /* le verso : un bouton dans le coin, et le dos de la carte */
   #page .retourner { position: absolute; left: 4%; top: 3%; width: 2.4em; height: 2.4em; border-radius: 50%;
@@ -134,6 +148,11 @@
   <button id="fermer-choix">Annuler</button>
   <input type="file" id="f-dossier" webkitdirectory multiple hidden>
   <input type="file" id="f-photos" accept="image/*" multiple hidden>
+</div>
+<div id="choix-agendas">
+  <p>Quels agendas du téléphone entrent dans l'espace ? Les autres restent dehors ; on peut changer d'avis en touchant de nouveau Agenda.</p>
+  <ul></ul>
+  <div class="boutons"><button class="annuler">Annuler</button><button class="garder">Garder ce choix</button></div>
 </div>
 <!-- Flora : la pastille, et sa bulle où passent toutes les commandes -->
 <div id="flora" role="button" aria-label="Flora"></div>
@@ -239,6 +258,6 @@
     d.textContent = 'Erreur : ' + (e.reason && e.reason.message || e.reason);
   });
 </script>
-<script type="module" src="florilege.js?v=20261209-1300"></script>
+<script type="module" src="florilege.js?v=20261209-1500"></script>
 </body>
 </html>
