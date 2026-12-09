@@ -215,8 +215,90 @@ async def essai_partages(port):
           "photographiées en tête de file, retrouvées par l'auteur")
 
 
+FAUSSE_APPLI_APERCUS = """
+(() => {
+  // une fausse application : trois notes avec un lien (un article, une publication
+  // Instagram, une fleur du développement) ; l'application lit les pages (inventées)
+  const maintenant = Date.now();
+  if (!localStorage.getItem('florilege-ecrits-v1'))
+    localStorage.setItem('florilege-ecrits-v1', JSON.stringify([
+      { t: maintenant - 5 * 3600e3, recu: maintenant - 5 * 3600e3, texte: 'à lire https://www.example.org/article/jardins' },
+      { t: maintenant - 4 * 3600e3, recu: maintenant - 4 * 3600e3, texte: 'https://www.instagram.com/p/AbC1/?igsh=1', partage: true },
+      { t: maintenant - 3 * 3600e3, recu: maintenant - 3 * 3600e3, texte: '🌸 Fleur · 2026-12-01 13:40\\nLe code : https://github.com/exemple/depot' }]));
+  window.__pages = []; window.__images = []; window.__revus = [];
+  const PAGES = {
+    'https://www.example.org/article/jardins': '<meta property="og:site_name" content="Le Journal"><meta property="og:title" content="Les jardins &amp; la pluie">'
+      + '<meta property="og:description" content="Comment les jardins gardent l\\'eau."><meta property="og:image" content="/img/jardin.jpg">',
+    'https://www.instagram.com/p/AbC1/embed/captioned/': '<title>Instagram</title><meta property="og:description" content="Create an account or log in to Instagram">',
+  };
+  window.Florilege = {
+    capturees: () => '[]', demander: () => {}, prioriser: () => {}, etat: () => '{}', cadence: () => {}, version: () => 'essai',
+    partages: () => '[]',
+    apercu: (adresse, page) => { window.__pages.push(page); setTimeout(() => window.florilegeApercu(adresse,
+      { statut: 200, url: page, type: 'text/html; charset=utf-8', html: PAGES[page] || '' }), 100); },
+    apercuImage: (adresse, image) => { window.__images.push(image); setTimeout(() => window.florilegeApercuImage(adresse, 'f00dfeed00000000000000000000beef.jpg'), 100); },
+    revoir: adresse => { window.__revus.push(adresse); },
+  };
+})();
+"""
+
+
+async def essai_apercus(port):
+    """Les liens notés ont leur aperçu ; celui qu'Instagram ne laisse pas lire se revoit à la main."""
+    async with async_playwright() as p:
+        b = await p.chromium.launch(executable_path=CHROME, args=[
+            "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
+        pg = await b.new_page(viewport={"width": 412, "height": 860}, device_scale_factor=2, has_touch=True)
+        erreurs = []
+        pg.on("pageerror", lambda e: erreurs.append(str(e)))
+        await pg.add_init_script(FAUSSE_APPLI_APERCUS)
+        await pg.goto(f"http://127.0.0.1:{port}/app/?jeu=petit")
+        await pg.wait_for_timeout(9000)
+        pages = await pg.evaluate("window.__pages")
+        imgs = await pg.evaluate("window.__images")
+        ecrits = await pg.evaluate("JSON.parse(localStorage.getItem('florilege-ecrits-v1'))")
+        notes = await pg.evaluate("__essai.notes()")
+        article = next(n for n in notes if "example.org" in n["texte"])
+        insta = next(n for n in notes if "instagram.com" in n["texte"])
+        # au dos de la carte Instagram : « Revoir le lien »
+        await pg.evaluate(f"__essai.allerA({insta['i']})")
+        await pg.wait_for_timeout(2500)
+        await pg.evaluate("document.querySelector('#page .retourner').click()")
+        await pg.wait_for_timeout(2500)
+        await pg.evaluate(f"__essai.allerA({insta['i']})")
+        await pg.wait_for_timeout(2500)
+        dos = await pg.evaluate("document.querySelector('#page .verso').textContent")
+        assert await pg.locator("#page .verso .revoir").count() == 1, "le bouton, au dos d'une note avec un lien"
+        await pg.evaluate("document.querySelector('#page .verso .revoir').click()")
+        revus = await pg.evaluate("window.__revus")
+        # ce que la personne garde dans la vraie page revient à la carte
+        await pg.evaluate("""window.florilegeApercuGarde('https://www.instagram.com/p/AbC1/?igsh=1', { titre: 'Instagram',
+          description: '12 likes, 3 comments - une.jardiniere on December 1, 2026: "Les semis"', texte: 'Les semis de tomates sont levés',
+          site: 'Instagram', url: 'https://www.instagram.com/p/AbC1/', image: 'abcdabcdabcdabcdabcdabcdabcdabcd.jpg' })""")
+        await pg.wait_for_timeout(300)
+        insta2 = next(n for n in await pg.evaluate("__essai.notes()") if "instagram.com" in n["texte"])
+        ecrits2 = await pg.evaluate("JSON.parse(localStorage.getItem('florilege-ecrits-v1'))")
+        await b.close()
+    assert not erreurs, erreurs
+    assert pages == ["https://www.instagram.com/p/AbC1/embed/captioned/", "https://www.example.org/article/jardins"], pages   # les plus récents d'abord, pas la fleur
+    assert imgs == ["https://www.example.org/img/jardin.jpg"], imgs
+    ea = next(e for e in ecrits if "example.org" in e["texte"])
+    assert ea["apercu"]["titre"] == "Les jardins & la pluie" and ea["apercu"]["image"] == "f00dfeed00000000000000000000beef.jpg", ea
+    assert ea["texte"] == "à lire https://www.example.org/article/jardins", "la note elle-même ne change pas"
+    assert "**Les jardins & la pluie**" in article["texte"] and "/__image/f00dfeed" in article["texte"], article
+    assert next(e for e in ecrits if "instagram" in e["texte"])["apercu"]["vide"] is True
+    assert not any("apercu" in e for e in ecrits if "Fleur" in e["texte"])
+    assert "pas laissé lire" in dos, dos
+    assert revus == ["https://www.instagram.com/p/AbC1/?igsh=1"], revus
+    ei = next(e for e in ecrits2 if "instagram" in e["texte"])
+    assert ei["apercu"].get("main") and ei["apercu"]["titre"] == "@une.jardiniere", ei
+    assert "Les semis de tomates sont levés" in insta2["texte"] and "**@une.jardiniere**" in insta2["texte"], insta2
+    print("aperçus : un article lu (titre, description, image gardée), Instagram vide puis revu à la main ; la fleur laissée")
+
+
 if __name__ == "__main__":
     s = servir()
+    asyncio.run(essai_apercus(s.server_address[1]))
     asyncio.run(essai_partages(s.server_address[1]))
     asyncio.run(essai(s.server_address[1]))
     asyncio.run(essai_photos(s.server_address[1]))

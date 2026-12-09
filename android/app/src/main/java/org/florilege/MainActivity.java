@@ -101,7 +101,7 @@ public class MainActivity extends Activity {
         racine.addView(vue, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         // la réparation d'une capture, posée par-dessus la carte quand on la demande
-        reparation = new Reparation(this, racine, capteur);
+        reparation = new Reparation(this, racine, capteur, js -> vue.evaluateJavascript(js, null));
         setContentView(racine);
 
         // toujours la dernière version publiée : l'adresse change à chaque
@@ -367,6 +367,10 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void resoudre(String lien) { resoudreTikTok(lien); }
         // réparer la capture d'une vidéo (« Visiter TikTok… ») : la vraie page, par-dessus la carte
         @JavascriptInterface public void reparer(String id, String auteur) { runOnUiThread(() -> reparation.ouvrir(id, auteur)); }
+        // l'aperçu d'un lien noté (Apercu.java) ; revoir à la main ceux qu'il ne lit pas (Instagram)
+        @JavascriptInterface public void apercu(String adresse, String page) { Apercu.lire(MainActivity.this, adresse, page); }
+        @JavascriptInterface public void apercuImage(String adresse, String image) { Apercu.image(MainActivity.this, adresse, image); }
+        @JavascriptInterface public void revoir(String adresse) { runOnUiThread(() -> reparation.ouvrirLien(adresse)); }
         // Flora sur le téléphone (IaLocale) : l'état, le téléchargement, une demande, l'annulation
         @JavascriptInterface public String iaEtat() { return IaLocale.etat(MainActivity.this); }
         @JavascriptInterface public String iaTelecharger(boolean wifi) { return IaLocale.telecharger(MainActivity.this, wifi); }

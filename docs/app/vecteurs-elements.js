@@ -17,6 +17,7 @@
 // restent ceux des conversations) ; chaque genre (tiktok, agenda) y a son compte.
 
 import { vectoriserPaquet, normaliserA, depense, desserrer, DIM, ErreurVecteurs } from './vecteurs.js?v=20261205-2000';
+import { avecApercu } from './apercus.js?v=1';
 
 const LONGUEUR = 1200;   // caractères envoyés par élément, au plus (comme le texte léger d'une conversation)
 export const PAQUET_ELEMENTS = 50;
@@ -67,13 +68,14 @@ export function texteEcrit(texte, aSoi = '') {
 export const cleEcrit = texte => 'ecrit:' + empreinte(texte);
 // Les notes gardées par la page (florilege-ecrits-v1) et les versos ({ lien: { texte } }) →
 // [{ cle, texte }], un par texte. Ni les images reçues, ni les vidéos TikTok partagées (idv),
-// qui ont leur genre. Le lien d'une note se forme comme dans florilege.js (lireEcrits).
+// qui ont leur genre. Le lien d'une note, et son texte avec l'aperçu, se forment comme dans
+// florilege.js (lireEcrits).
 export function elementsEcrits(ecrits, versos = {}) {
   const vus = new Map();
   for (const e of Array.isArray(ecrits) ? ecrits : []) {
     if (!e || e.image || e.idv) continue;
     const lien = 'ecrit:' + e.t + (e.n ? '-' + e.n : '');
-    const t = texteEcrit(e.texte, versos?.[lien]?.texte);
+    const t = texteEcrit(avecApercu(e), versos?.[lien]?.texte);   // avec l'aperçu de son lien (apercus.js)
     if (t) vus.set(cleEcrit(t), t);
   }
   return [...vus].map(([cle, texte]) => ({ cle, texte }));

@@ -42,6 +42,22 @@ export function quandCapturee(f) { if (typeof window !== 'undefined') window.flo
 export const peutReparer = () => !!(pont && typeof pont.reparer === 'function');
 export const reparer = (id, auteur = '') => appeler('reparer', String(id), String(auteur || ''));
 
+// L'aperçu d'un lien noté (apercus.js) : l'application lit la page `page` (pour
+// `adresse`) et répond par window.florilegeApercu(adresse, { statut, url, type, html?,
+// image? }) ; elle garde ensuite l'image voulue et répond par
+// window.florilegeApercuImage(adresse, nom). Un lien qu'elle ne peut pas lire se revoit
+// à la main (Reparation.java) : window.florilegeApercuGarde(adresse, { titre,
+// description, texte, site, url, image? }).
+export const peutApercu = () => !!(pont && typeof pont.apercu === 'function');
+export const apercu = (adresse, page) => appeler('apercu', String(adresse), String(page || adresse));
+export const apercuImage = (adresse, image) => appeler('apercuImage', String(adresse), String(image));
+export const peutRevoir = () => !!(pont && typeof pont.revoir === 'function');
+export const revoir = adresse => appeler('revoir', String(adresse));
+export function quandApercu(lu, image, garde) {
+  if (typeof window === 'undefined') return;
+  window.florilegeApercu = lu; window.florilegeApercuImage = image; window.florilegeApercuGarde = garde;
+}
+
 // La date de construction de l'application (AAAAMMJJ-HHMM), ou rien si elle
 // est trop ancienne pour la dire.
 export const versionAppli = () => appeler('version');

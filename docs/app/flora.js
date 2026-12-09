@@ -41,7 +41,7 @@ import { debroussailler } from './groupes.js?v=20261205-1800';
 import { passages as decouper, GRAIN } from './passages.js?v=20261205-2000';
 import * as corps from './corps.js?v=20261206-2300';
 import { reprendre } from './garde-export.js?v=11';
-import { creerVectorisationElements, magasinElements, texteVideo, cleVideo, texteAgenda, cleAgenda, versosVideosASoi, elementsEcrits } from './vecteurs-elements.js?v=20261209-6';
+import { creerVectorisationElements, magasinElements, texteVideo, cleVideo, texteAgenda, cleAgenda, versosVideosASoi, elementsEcrits } from './vecteurs-elements.js?v=20261209-7';
 import * as agenda from './agenda.js?v=20261209-1210';
 reglerImages(images.adresseLisible);
 

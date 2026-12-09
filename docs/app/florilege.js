@@ -17,11 +17,12 @@
 import * as THREE from './lib/three.module.min.js';
 import { importerExportTikTok, lireFichierExport, GESTES } from './importeur-tiktok.js?v=11';
 import { enVideo, aResoudre } from './partages.js?v=1';
-import * as captures from './captures.js?v=15';
+import * as captures from './captures.js?v=16';
+import { aApercevoir, pageALire, lireApercu, depuisMain, avecApercu } from './apercus.js?v=1';
 import { reprendreExport, reprendre, garder } from './garde-export.js?v=11';
 import { infos, dessiner, THEMES, hacher } from './vignettes.js?v=11';
 import * as photos from './photos.js?v=12';
-import * as flora from './flora.js?v=20261209-1647';
+import * as flora from './flora.js?v=20261209-1738';
 import './flora-cerveau.js?v=20261208-1400';   // le cerveau de Flora (sans clé, il se tait)
 import * as sauvegarde from './sauvegarde.js?v=20261203-0400';
 import { initPastille } from './pastille.js?v=20261206-0900';
@@ -31,7 +32,7 @@ import * as conversations from './conversations.js?v=20261203-0500';
 import * as agenda from './agenda.js?v=20261209-1210';
 import { lireGroupes, magasinTelephone } from './vecteurs.js?v=20261205-2000';
 import { sensDesConversations, etendue, couloirsParSens, parLeTemps } from './sens-x.js?v=20261209-3';
-import { magasinElements, cleVideo, cleAgenda, texteAgenda, cleEcrit, texteEcrit, echantillonPassages } from './vecteurs-elements.js?v=20261209-6';
+import { magasinElements, cleVideo, cleAgenda, texteAgenda, cleEcrit, texteEcrit, echantillonPassages } from './vecteurs-elements.js?v=20261209-7';
 import { ecouter as ecouterFlora, emettre as emettreFlora, CLES as CLES_FLORA } from './flora-contrat.js';
 import { reliefs, texteDuPassage } from './relief.js?v=20261206-1000';
 import * as corps from './corps.js?v=20261206-2300';
@@ -1503,6 +1504,15 @@ function construireVerso(s) {
     const b = document.createElement('button');
     b.type = 'button'; b.className = 'reparer'; b.textContent = 'Réparer l\'image';
     b.addEventListener('click', e => { e.stopPropagation(); captures.reparer(idv, machineDe(s)?.auteur || s.auteur || ''); });
+    v.append(b);
+  }
+  // une note avec un lien : la revoir dans la vraie page (Instagram, qui ne laisse pas lire
+  // l'aperçu sans se connecter) et en garder le texte et l'image (dans l'application seulement)
+  if (s.ecrit && !s.agenda && s.adresse && !/tiktok\.com/i.test(s.adresse) && captures.peutRevoir()) {
+    if (s.apercu?.vide) { const p = document.createElement('p'); p.className = 'description'; p.textContent = 'Le site n\'a pas laissé lire l\'aperçu de ce lien.'; v.append(p); }
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'reparer revoir'; b.textContent = 'Revoir le lien';
+    b.addEventListener('click', e => { e.stopPropagation(); captures.revoir(s.adresse); });
     v.append(b);
   }
   return v;
@@ -3779,7 +3789,7 @@ function lireEcrits() {
   try {
     return (JSON.parse(localStorage.getItem(CLE_ECRITS)) || []).map(e => ({
       ...e, ecrit: true, lien: 'ecrit:' + e.t + (e.n ? '-' + e.n : ''), tPlantation: e.recu || e.t, fundus: false,
-      adresse: premierLien(e.texte),
+      adresse: premierLien(e.texte), texte: avecApercu(e, images.urlImage), note: e.texte,   // avec l'aperçu de son lien (apercus.js)
     })).map(enVideo).map(images.enImage);   // une vidéo TikTok partagée : une carte vidéo ; une image reçue : une photo
   } catch (_) { return []; }
 }
@@ -3798,12 +3808,13 @@ function ajouterEcrits(nouveaux) {
   catch (err) { montrerMessage('Impossible de le garder dans le téléphone : ' + err.message); return false; }
   ecritsVus = localStorage.getItem(CLE_ECRITS);
   emettreFlora('flora:ecrits', {});   // une note nouvelle se place par le sens (flora.js)
+  apercevoirLiens();   // et son lien, s'il y en a un, a son aperçu
   const dernier = nouveaux[nouveaux.length - 1];
   const incl = vue.incl;
   installer(posees);
   if (S.some(x => x.reelle)) brancherCaptures();
   const i = dernier.image ? S.findIndex(x => x.lien === 'image:' + dernier.image)
-    : S.findIndex(x => (x.ecrit || x.videoPartagee) && x.t === dernier.t && x.texte === dernier.texte);
+    : S.findIndex(x => (x.ecrit || x.videoPartagee) && x.t === dernier.t && (x.note ?? x.texte) === dernier.texte);
   vue.incl = incl;
   if (i >= 0) volerVers(cadrerSpica(i), 900);
   return true;
@@ -3816,6 +3827,7 @@ function relireEcrits() {
   if (ecritsVus === null || s === ecritsVus) { ecritsVus = s; return; }
   ecritsVus = s;
   emettreFlora('flora:ecrits', {});
+  apercevoirLiens();
   if (!N) return;
   const incl = vue.incl;
   installer(posees);
@@ -3832,7 +3844,7 @@ addEventListener('florilege-ecrits', e => {
   let liste = [];
   try { liste = JSON.parse(localStorage.getItem(CLE_ECRITS)) || []; } catch (_) { return; }
   const d = liste[liste.length - 1];
-  const i = d ? S.findIndex(x => x.ecrit && x.t === d.t && x.texte === d.texte) : -1;
+  const i = d ? S.findIndex(x => x.ecrit && x.t === d.t && (x.note ?? x.texte) === d.texte) : -1;
   if (i >= 0) volerVers(cadrerSpica(i), 900);
 });
 function montrerMessage(texte, ms = 4000) {
@@ -3851,6 +3863,7 @@ document.getElementById('poser').addEventListener('click', () => {
 // l'application en annonce un
 function recevoirPartages() {
   if (!N) return;   // rien n'est encore posé : on les prendra après
+  apercevoirLiens(3000);   // l'aperçu des liens notés, une fois la vie posée
   const tous = captures.partages();
   if (!tous.length) { resoudrePartages(); return; }   // les partages d'avant, s'il en reste à suivre
   // les images : décrites (date de prise de vue) avant d'être posées
@@ -3911,6 +3924,85 @@ captures.quandResolu((lien, id, auteur) => {
     if (i >= 0 && Date.now() - (cible.recu || cible.t) < 10 * 60e3) volerVers(cadrerSpica(i), 900);   // un partage récent : on y va
   }, 400);
 });
+
+// ─── L'aperçu des liens notés (apercus.js, Apercu.java) ──────────────────
+// Comme une messagerie : l'application lit la page d'un lien noté ou partagé, un à
+// la fois, les plus récents d'abord ; la note y gagne un titre, une description et
+// une image, sur sa carte et pour son sens. Pas de réponse (hors ligne) : on
+// réessaiera à la prochaine ouverture. Une page qui ne dit rien (Instagram sans
+// connexion) se revoit à la main, au dos de la carte (« Revoir le lien »).
+const apercusEssayes = new Set(), apercusImages = new Map();
+let apercuEnCours = null, minuteurApercus = 0, minuteurApercuPerdu = 0;
+function apercevoirLiens(delai = 1500) {
+  if (!captures.peutApercu()) return;
+  clearTimeout(minuteurApercus);
+  minuteurApercus = setTimeout(apercuSuivant, delai);
+}
+function apercuSuivant() {
+  if (apercuEnCours) return;
+  let liste = [];
+  try { liste = JSON.parse(localStorage.getItem(CLE_ECRITS)) || []; } catch (_) { return; }
+  for (let k = liste.length - 1; k >= 0; k--) {
+    const e = liste[k], adresse = premierLien(e.texte);
+    if (!aApercevoir(e, adresse) || apercusEssayes.has(adresse)) continue;
+    apercusEssayes.add(adresse);
+    apercuEnCours = adresse;
+    clearTimeout(minuteurApercuPerdu);   // une réponse perdue ne bloque pas la file
+    minuteurApercuPerdu = setTimeout(() => { if (apercuEnCours === adresse) { apercuEnCours = null; apercevoirLiens(); } }, 90e3);
+    captures.apercu(adresse, pageALire(adresse));
+    return;
+  }
+}
+function apercuFini(adresse) {
+  if (apercuEnCours !== adresse) return;
+  apercuEnCours = null;
+  apercevoirLiens(1200);
+}
+// Garder l'aperçu avec chaque note de ce lien, et repeindre leurs cartes. À la main,
+// il remplace celui d'avant ; sinon il ne vient que là où il n'y en a pas.
+function garderApercu(adresse, a, main = false) {
+  let liste = [];
+  try { liste = JSON.parse(localStorage.getItem(CLE_ECRITS)) || []; } catch (_) { return; }
+  const touchees = [];
+  for (const e of liste) {
+    if (e.image || e.idv || premierLien(e.texte) !== adresse) continue;
+    if (e.apercu && !main) continue;
+    if (a.vide && e.apercu && !e.apercu.vide) continue;   // jamais un aperçu vide à la place d'un plein
+    e.apercu = { ...a, quand: Date.now() };
+    touchees.push(e);
+  }
+  if (!touchees.length) return;
+  try { localStorage.setItem(CLE_ECRITS, JSON.stringify(liste)); } catch (_) { return; }
+  ecritsVus = localStorage.getItem(CLE_ECRITS);
+  for (const e of touchees) {
+    const lien = 'ecrit:' + e.t + (e.n ? '-' + e.n : '');
+    const s = S && S.find(x => x.lien === lien);
+    if (!s) continue;
+    s.apercu = e.apercu; s.texte = avecApercu(e, images.urlImage);
+    repeindreSpica(s);
+    if (pageI === s.i) remplirPage(s.i);   // la page ouverte se repeint avec l'aperçu
+  }
+  if (!a.vide) emettreFlora('flora:ecrits', {});   // son texte nouveau se place par le sens (flora.js)
+}
+captures.quandApercu(
+  (adresse, rep) => {
+    if (!rep || !rep.statut) { apercuFini(adresse); return; }   // hors ligne : à la prochaine ouverture
+    const a = lireApercu(rep, adresse);
+    if (a.imageAdresse) { apercusImages.set(adresse, a); captures.apercuImage(adresse, a.imageAdresse); return; }
+    garderApercu(adresse, a);
+    apercuFini(adresse);
+  },
+  (adresse, nom) => {
+    const a = apercusImages.get(adresse);
+    if (!a) return;
+    apercusImages.delete(adresse);
+    delete a.imageAdresse;
+    if (nom) a.image = nom;
+    garderApercu(adresse, a);
+    apercuFini(adresse);
+  },
+  (adresse, info) => garderApercu(adresse, depuisMain(info, adresse), true),
+);
 
 // ─── Chercher (lot 5) ────────────────────────────────────────────────────
 // Dans Flora : quelques mots, cherchés dans tout ce qu'on sait des éléments
