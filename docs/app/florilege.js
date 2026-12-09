@@ -21,7 +21,7 @@ import * as captures from './captures.js?v=14';
 import { reprendreExport, reprendre, garder } from './garde-export.js?v=11';
 import { infos, dessiner, THEMES, hacher } from './vignettes.js?v=11';
 import * as photos from './photos.js?v=12';
-import * as flora from './flora.js?v=20261209-1132';
+import * as flora from './flora.js?v=20261209-1152';
 import './flora-cerveau.js?v=20261208-1400';   // le cerveau de Flora (sans clé, il se tait)
 import * as sauvegarde from './sauvegarde.js?v=20261203-0400';
 import { initPastille } from './pastille.js?v=20261206-0900';
@@ -31,7 +31,7 @@ import * as conversations from './conversations.js?v=20261203-0500';
 import * as agenda from './agenda.js?v=20261209-1500';
 import { lireGroupes, magasinTelephone } from './vecteurs.js?v=20261205-2000';
 import { sensDesConversations, etendue, couloirsParSens, parLeTemps } from './sens-x.js?v=20261209-2';
-import { magasinElements, cleVideo, echantillonPassages } from './vecteurs-elements.js?v=20261209-1';
+import { magasinElements, cleVideo, echantillonPassages } from './vecteurs-elements.js?v=20261209-2';
 import { ecouter as ecouterFlora, emettre as emettreFlora, CLES as CLES_FLORA } from './flora-contrat.js';
 import { reliefs, texteDuPassage } from './relief.js?v=20261206-1000';
 import * as corps from './corps.js?v=20261206-2300';

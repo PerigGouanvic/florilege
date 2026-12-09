@@ -29,14 +29,14 @@ const faux = async (url, opts) => {
 };
 const magasin = magasinElementsMemoire();
 let modele = 'qwen/qwen3-embedding-8b';
-const v = creerVectorisationElements({ elements, modele: async () => modele, cle: () => 'sk-or-essai', magasin, fetch: faux });
+const v = creerVectorisationElements({ elements, modele: async () => modele, cle: () => 'sk-or-essai', magasin, fetch: faux, pauses: [0] });
 
 let e = await v.etat();
 assert.deepEqual([e.total, e.faits, e.restants], [250, 0, 250]);
 // premier toucher : un paquet, puis le prix du reste
 e = await v.avancer();
 assert.equal(appels, 1);
-assert.deepEqual([e.faits, e.restants], [100, 150]);
+assert.deepEqual([e.faits, e.restants], [50, 200], 'un paquet de 50');
 assert.ok(e.estimeReste > 0, 'le prix du reste');
 assert.deepEqual([...modeles], ['qwen/qwen3-embedding-8b'], 'le modèle des conversations');
 // second toucher : tout le reste
@@ -58,11 +58,27 @@ assert.equal(e.restants, 0);
 // un autre modèle pour les conversations : tout est refait
 modele = 'openai/text-embedding-3-large';
 e = await v.avancer();
-assert.equal(e.faits, 100, 'refaits depuis le début');
+assert.equal(e.faits, 50, 'refaits depuis le début');
 assert.equal(e.modele, 'openai/text-embedding-3-large');
 // sans vecteurs de conversations : on ne commence pas
 const sans = creerVectorisationElements({ elements, modele: async () => null, cle: () => 'sk', magasin: magasinElementsMemoire(), fetch: faux });
 await assert.rejects(sans.avancer(), /conversations/);
 const sansCle = creerVectorisationElements({ elements, modele: async () => modele, cle: () => '', magasin: magasinElementsMemoire(), fetch: faux });
 await assert.rejects(sansCle.avancer(), /clé/);
+
+// le réseau qui lâche une fois : on réessaie, sans rien dire
+let coupures = 1;
+const instable = async (url, opts) => { if (!url.endsWith('/key') && coupures-- > 0) throw new TypeError('Failed to fetch'); return faux(url, opts); };
+const v2 = creerVectorisationElements({ elements, modele: async () => modele, cle: () => 'sk', magasin: magasinElementsMemoire(), fetch: instable, pauses: [0, 0] });
+e = await v2.avancer({ toutes: true });
+assert.deepEqual([e.faits, e.refuses], [250, 0], 'repris après une coupure');
+// un texte qu'OpenRouter n'accepte jamais (sans réponse lisible) : le paquet est coupé en deux jusqu'à lui ; les autres passent
+const capricieux = async (url, opts) => { if (!url.endsWith('/key') && JSON.parse(opts.body).input.some(x => x.includes('vidéo 7 '))) throw new TypeError('Failed to fetch'); return faux(url, opts); };
+const v3 = creerVectorisationElements({ elements, modele: async () => modele, cle: () => 'sk', magasin: magasinElementsMemoire(), fetch: capricieux, pauses: [0] });
+e = await v3.avancer({ toutes: true });
+assert.deepEqual([e.faits, e.restants, e.refuses], [249, 1, 1], 'un seul texte laissé de côté');
+// plus de réseau du tout : on s'arrête, en disant que même un tout petit essai échoue
+const coupe = async url => { if (url.endsWith('/key')) return { ok: false }; throw new TypeError('Failed to fetch'); };
+const v4 = creerVectorisationElements({ elements, modele: async () => modele, cle: () => 'sk', magasin: magasinElementsMemoire(), fetch: coupe, pauses: [0] });
+await assert.rejects(v4.avancer(), /petit essai échoue aussi/);
 console.log('vecteurs des éléments : bon');

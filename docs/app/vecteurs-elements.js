@@ -11,9 +11,10 @@
 // Rangés dans le téléphone, dans une base à part (les groupes de l'entrevue
 // restent ceux des conversations).
 
-import { vectoriserPaquet, normaliserA, depense, desserrer, DIM, ErreurVecteurs, PAQUET } from './vecteurs.js?v=20261205-2000';
+import { vectoriserPaquet, normaliserA, depense, desserrer, DIM, ErreurVecteurs } from './vecteurs.js?v=20261205-2000';
 
-const LONGUEUR = 1500;   // caractères envoyés par élément, au plus
+const LONGUEUR = 1200;   // caractères envoyés par élément, au plus (comme le texte léger d'une conversation)
+export const PAQUET_ELEMENTS = 50;
 
 // Le texte d'une vidéo, d'après son verso de machine (dépôt transcriptions).
 export function texteVideo(m) {
@@ -107,7 +108,13 @@ export function echantillonPassages(n = 400, max = 4000) {
 // creerVectorisationElements({ elements: async () => [{ cle, texte }], modele: async () => modèle des conversations,
 //   cle: () => clé OpenRouter, magasin, fetch }) → { etat(), avancer({ toutes, rapporter }), effacer() }.
 // Comme pour les conversations : sans `toutes`, un seul paquet (pour le prix), puis on s'arrête.
-export function creerVectorisationElements({ elements, modele, cle, magasin, fetch: f = globalThis.fetch?.bind(globalThis), paquet = PAQUET, enVol = 3 }) {
+// Un paquet qui échoue sans réponse d'OpenRouter (« Failed to fetch ») : on réessaie deux
+// fois ; puis un tout petit essai dit si c'est le réseau (on s'arrête, en le disant) ou
+// ce paquet (on le coupe en deux, jusqu'au texte refusé, qui est laissé de côté et
+// réessayé la fois suivante).
+export function creerVectorisationElements({ elements, modele, cle, magasin, fetch: f = globalThis.fetch?.bind(globalThis), paquet = PAQUET_ELEMENTS, enVol = 3,
+  pauses = [0, 2000, 5000] }) {
+  const attendre = ms => new Promise(r => setTimeout(r, ms));
   async function etat() {
     const liste = (await elements()).filter(e => e && e.cle && e.texte);
     const faites = await magasin.empreintes();
@@ -132,13 +139,32 @@ export function creerVectorisationElements({ elements, modele, cle, magasin, fet
     const coutAvant = meta.cout, depart = await depense({ cle: k, fetch: f });
     let coutDirect = 0, coutDirectVu = false;
     const reste = [...e._restants];
+    let refuses = 0;
+    async function envoyer(lot, essais = pauses, sonder = true) {
+      let derniere = null;
+      for (const pause of essais) {
+        if (pause) await attendre(pause);
+        try { return await vectoriserPaquet({ cle: k, modele: mod, textes: lot.map(x => x.texte), fetch: f }); }
+        catch (err) { if (err.statut) throw err; derniere = err; }
+      }
+      if (sonder) {
+        try { await vectoriserPaquet({ cle: k, modele: mod, textes: ['essai'], fetch: f }); }
+        catch (err) { if (err.statut) throw err; throw new ErreurVecteurs(`${derniere.message} Un tout petit essai échoue aussi : sans doute le réseau (ou OpenRouter en panne).`); }
+      }
+      if (lot.length === 1) return { vecteurs: [null], cout: 0, jetons: 0 };   // ce texte-là est refusé
+      const m = lot.length >> 1;
+      const a = await envoyer(lot.slice(0, m), [0, 1000], false), b = await envoyer(lot.slice(m), [0, 1000], false);
+      return { vecteurs: [...a.vecteurs, ...b.vecteurs], cout: a.cout == null || b.cout == null ? null : a.cout + b.cout, jetons: (a.jetons || 0) + (b.jetons || 0) };
+    }
     async function un(lot) {
-      const r = await vectoriserPaquet({ cle: k, modele: mod, textes: lot.map(x => x.texte), fetch: f });
-      if (r.vecteurs[0].length < DIM) throw new ErreurVecteurs(`Le modèle rend ${r.vecteurs[0].length} dimensions, il en faut au moins ${DIM}.`);
-      await magasin.ecrire(lot.map((x, j) => [x.cle, normaliserA(r.vecteurs[j], DIM), empreinte(x.texte)]));
+      const r = await envoyer(lot);
+      const bons = lot.map((x, j) => [x, r.vecteurs[j]]).filter(([, v]) => v);
+      refuses += lot.length - bons.length;
+      if (bons.length && bons[0][1].length < DIM) throw new ErreurVecteurs(`Le modèle rend ${bons[0][1].length} dimensions, il en faut au moins ${DIM}.`);
+      await magasin.ecrire(bons.map(([x, v]) => [x.cle, normaliserA(v, DIM), empreinte(x.texte)]));
       if (r.cout != null) { coutDirect += r.cout; coutDirectVu = true; }
-      meta.n += lot.length; meta.jetons = (meta.jetons || 0) + (r.jetons || 0);
-      meta.caracteres += lot.reduce((s, x) => s + x.texte.length, 0);
+      meta.n += bons.length; meta.jetons = (meta.jetons || 0) + (r.jetons || 0);
+      meta.caracteres += bons.reduce((s, [x]) => s + x.texte.length, 0);
       let cout = null;
       if (coutDirectVu) cout = coutDirect;
       else { const apres = await depense({ cle: k, fetch: f }); if (depart != null && apres != null) cout = Math.max(0, apres - depart); }
@@ -158,7 +184,7 @@ export function creerVectorisationElements({ elements, modele, cle, magasin, fet
       }));
       if (erreur) throw erreur;
     }
-    return etat();
+    return { ...(await etat()), refuses };
   }
   return { etat, avancer, effacer: () => magasin.vider() };
 }

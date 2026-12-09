@@ -41,7 +41,7 @@ import { debroussailler } from './groupes.js?v=20261205-1800';
 import { passages as decouper, GRAIN } from './passages.js?v=20261205-2000';
 import * as corps from './corps.js?v=20261206-2300';
 import { reprendre } from './garde-export.js?v=11';
-import { creerVectorisationElements, magasinElements, texteVideo, cleVideo } from './vecteurs-elements.js?v=20261209-1';
+import { creerVectorisationElements, magasinElements, texteVideo, cleVideo } from './vecteurs-elements.js?v=20261209-2';
 reglerImages(images.adresseLisible);
 
 const CLE_POS = 'florilege-flora-pos';
@@ -965,11 +965,12 @@ function brancherVideos() {
       const e = await v.avancer({ toutes, rapporter: dire });
       emettre('flora:vecteurs-elements', {});   // l'espace replace les vidéos
       enCours = false; dire(e);
-      if (e.restants) ajouter({ de: 'vecteurs', quoi: 'videos', etat: 'attente', texte: `Vidéos : ${n(e.faits)} sur ${n(e.total)} vectorisées avec ${e.modele}, pour ${dollars(e.cout)}. Le reste (${n(e.restants)}) coûterait environ ${dollars(e.estimeReste)}. Je continue ?` });
+      if (e.refuses) ajouter({ de: 'note', texte: `Vidéos : OpenRouter n'a pas accepté le texte de ${n(e.refuses)} vidéo${e.refuses > 1 ? 's' : ''} ; laissée${e.refuses > 1 ? 's' : ''} de côté, réessayée${e.refuses > 1 ? 's' : ''} la prochaine fois.` });
+      if (e.restants > e.refuses) ajouter({ de: 'vecteurs', quoi: 'videos', etat: 'attente', texte: `Vidéos : ${n(e.faits)} sur ${n(e.total)} vectorisées avec ${e.modele}, pour ${dollars(e.cout)}. Le reste (${n(e.restants)}) coûterait environ ${dollars(e.estimeReste)}. Je continue ?` });
       else ajouter({ de: 'note', texte: `Vidéos : les ${n(e.total)} sont vectorisées (${dollars(e.cout)}). Elles se placent maintenant par le sens ; Outils › Mesures dit combien ne ressemblent à aucun groupe.` });
     } catch (err) {
       enCours = false;
-      ajouter({ de: 'note', texte: 'Vidéos : ' + err.message });
+      ajouter({ de: 'vecteurs', quoi: 'videos', etat: 'attente', texte: 'Vidéos : ' + err.message + ' Je réessaie ?' });
       await peindre();
     }
   }
