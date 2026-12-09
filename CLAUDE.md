@@ -12,4 +12,5 @@ Rien de privé n'entre ici : ni données personnelles (exports, photos, liens de
 
 - Développement et essais sur téléphone : pas de console, retour visible dans la page.
 - Code petit, avec des tests qu'on lance soi-même (`outils/tests/`).
+- Le manuel (`docs/app/manuel.md`) liste chaque fonction, ses instructions et sa couleur (🟢 essayé, ça marche ; 🟡 en partie ; 🟠 fait, pas encore essayé ; 🔴 en pause ou en panne). Tout changement de fonction le met à jour dans le même commit ; `outils/tests/test_manuel.mjs` vérifie sa forme.
 - Pousser après chaque changement validé.
