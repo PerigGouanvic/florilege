@@ -8,6 +8,8 @@
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <!-- lire l'agenda du téléphone (Agenda.java), au choix de la personne : Flora › Ouvrir › Agenda -->
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
 
     <!-- voir le nom des applications qu'on lance (pour dire « Tu regardais Brave ») -->
     <queries>

@@ -120,12 +120,14 @@ public class MainActivity extends Activity {
     String adresse() { return PAGE + "?r=" + Long.toString(System.currentTimeMillis(), 36); }
 
     static final int DEMANDE_NOTIFS = 2;
+    static final int DEMANDE_AGENDA = 3;
     static volatile boolean devant;   // la carte est à l'écran (la pastille se cache)
 
     @Override
     public void onRequestPermissionsResult(int code, String[] permissions, int[] resultats) {
         super.onRequestPermissionsResult(code, permissions, resultats);
         if (code == DEMANDE_NOTIFS) lancerPastille();
+        if (code == DEMANDE_AGENDA) { surveillerAgenda(); signalerAgenda(); }
     }
 
     // en quittant la carte : la pastille de Flora reste par-dessus l'écran, d'elle-même
@@ -197,6 +199,26 @@ public class MainActivity extends Activity {
             vue.evaluateJavascript("window.florilegePastille && window.florilegePastille('lancee')", null);
         }
         capteur.mettreEnPause(false);
+        surveillerAgenda();
+        signalerAgenda();   // ce qui a changé dans l'agenda pendant qu'on était ailleurs
+    }
+
+    // ─── L'agenda du téléphone (Agenda.java, agenda.js) ──────────────────
+    // Tant que la carte est ouverte, un changement dans l'agenda est signalé
+    // à la page, qui relit et repose les cartes.
+    android.database.ContentObserver observateurAgenda;
+    void surveillerAgenda() {
+        if (observateurAgenda != null || !Agenda.permis(this)) return;
+        observateurAgenda = Agenda.observer(this, this::signalerAgenda);
+    }
+    void signalerAgenda() {
+        if (Agenda.permis(this)) vue.evaluateJavascript("window.florilegeAgenda && window.florilegeAgenda()", null);
+    }
+    @Override
+    protected void onDestroy() {
+        Agenda.oublier(this, observateurAgenda);
+        observateurAgenda = null;
+        super.onDestroy();
     }
 
     // Prévenir la page qu'une capture est prête.
@@ -347,6 +369,16 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void iaAnnuler(String id) { IaLocale.annuler(id); }
         // essai : Flora regarde une vidéo TikTok (une dizaine d'images) et Gemma dit ce qu'il y voit
         @JavascriptInterface public void iaRegarder(String id, String numero, String consigne) { regard.regarder(id, numero, consigne, IaLocale.vers(vue)); }
+        // l'agenda du téléphone : la permission, la lecture, une fleur vers l'agenda
+        @JavascriptInterface public boolean agendaPermis() { return Agenda.permis(MainActivity.this); }
+        @JavascriptInterface public void agendaDemander() {
+            runOnUiThread(() -> {
+                if (Agenda.permis(MainActivity.this)) { surveillerAgenda(); signalerAgenda(); }
+                else requestPermissions(new String[]{ Agenda.PERMISSION }, DEMANDE_AGENDA);
+            });
+        }
+        @JavascriptInterface public String agendaLire(double debut, double fin) { return Agenda.lire(MainActivity.this, (long) debut, (long) fin); }
+        @JavascriptInterface public void agendaAjouter(String json) { runOnUiThread(() -> Agenda.ajouter(MainActivity.this, json)); }
 
     }
 

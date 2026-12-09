@@ -144,6 +144,11 @@ public final class Pastille extends Service {
         active = true;
         ici = this;
         if (MainActivity.devant) montrer(false);
+        // l'agenda du téléphone : un événement à venir ajouté, Flora le dit
+        if (Agenda.permis(this)) {
+            Agenda.arrives(this);   // retenir où l'on en est
+            observateurAgenda = Agenda.observer(this, this::agendaChange);
+        }
         Bulle.retirer(this);   // l'ancienne bulle système, si une version d'avant l'a laissée
     }
 
@@ -157,6 +162,8 @@ public final class Pastille extends Service {
         if (anim != null) anim.cancel();
         fermerTout(false);
         viderResultats();
+        Agenda.oublier(this, observateurAgenda);
+        retirerVue(phylactere);
         retirerVue(croix); retirerVue(fleur); retirerVue(trait); retirerVue(rond);
         super.onDestroy();
     }
@@ -184,6 +191,50 @@ public final class Pastille extends Service {
     }
 
     int px(float d) { return Math.round(d * dp); }
+
+    // ─── L'agenda : une bulle brève à côté de Flora ──────────────────────
+    // Quand on ajoute un événement à venir dans l'agenda du téléphone, Flora,
+    // qui flotte déjà à l'écran, le dit en une seule bulle. La toucher ouvre
+    // Florilège, où la carte est posée (et où l'on peut l'écarter).
+    android.database.ContentObserver observateurAgenda;
+    android.widget.TextView phylactere;
+    final Runnable effacerPhylactere = () -> retirerVue(phylactere);
+
+    void agendaChange() {
+        new Thread(() -> {
+            String dire = Agenda.phrase(Agenda.arrives(this));
+            if (dire != null && rond != null) rond.post(() -> direBref(dire));
+        }).start();
+    }
+
+    void direBref(String texte) {
+        if (MainActivity.devant || rond == null || rond.getVisibility() != View.VISIBLE) return;   // la carte s'en charge
+        if (phylactere == null) {
+            phylactere = new android.widget.TextView(this);
+            phylactere.setTextColor(Color.rgb(43, 42, 38));
+            phylactere.setTextSize(14);
+            phylactere.setMaxWidth(largeurEcran - taille - px(40));
+            phylactere.setPadding(px(12), px(8), px(12), px(8));
+            android.graphics.drawable.GradientDrawable fond = new android.graphics.drawable.GradientDrawable();
+            fond.setColor(Color.rgb(239, 233, 218));
+            fond.setCornerRadius(px(14));
+            phylactere.setBackground(fond);
+            phylactere.setElevation(px(4));
+            phylactere.setOnClickListener(v -> { retirerVue(phylactere); ouvrirFlorilege(); });
+        }
+        phylactere.setText(texte);
+        retirerVue(phylactere);
+        WindowManager.LayoutParams lp = parametres(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT, true);
+        boolean aDroite = lpRond.x < largeurEcran / 2;
+        lp.gravity = Gravity.TOP | (aDroite ? Gravity.LEFT : Gravity.RIGHT);
+        lp.x = aDroite ? lpRond.x + taille + px(8) : largeurEcran - lpRond.x + px(8);
+        lp.y = lpRond.y + px(6);
+        try { wm.addView(phylactere, lp); } catch (Exception e) { return; }
+        phylactere.setAlpha(0f);
+        phylactere.animate().alpha(1f).setDuration(220).start();
+        phylactere.removeCallbacks(effacerPhylactere);
+        phylactere.postDelayed(effacerPhylactere, 7000);
+    }
 
     WindowManager.LayoutParams parametres(int l, int h, boolean touchable) {
         int drapeaux = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE

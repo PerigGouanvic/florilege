@@ -28,6 +28,7 @@ import { initPastille } from './pastille.js?v=20261206-0900';
 import { rendre, brut, reglerImages } from './texte-riche.js?v=20261203-0400';
 import * as images from './images.js?v=20261203-0400';
 import * as conversations from './conversations.js?v=20261203-0500';
+import * as agenda from './agenda.js?v=20261209-1300';
 import { lireGroupes, magasinTelephone } from './vecteurs.js?v=20261205-2000';
 import { places, placeDe } from './groupes.js?v=20261205-1800';
 import { ecouter as ecouterFlora, emettre as emettreFlora, CLES as CLES_FLORA } from './flora-contrat.js';
@@ -264,10 +265,10 @@ async function charger() {
 // jusqu'à ce que sa petite image soit décodée.
 // Un texte écrit dans Florilège : une carte claire, sans thème (au milieu).
 function infosEcrit(s) {
-  return { h: hacher(s.lien), h2: hacher(s.lien + '#'), theme: { nom: 'écrit' }, legende: '', moyenne: s.partage ? [0.88, 0.91, 0.93] : [0.92, 0.89, 0.8] };
+  return { h: hacher(s.lien), h2: hacher(s.lien + '#'), theme: { nom: 'écrit' }, legende: '', moyenne: s.agenda ? [0.89, 0.93, 0.88] : s.partage ? [0.88, 0.91, 0.93] : [0.92, 0.89, 0.8] };
 }
 function dessinerEcrit(ctx, w, h, s, { date = '', papier = false } = {}) {
-  ctx.fillStyle = s.partage ? '#e6ecef' : '#efe9da'; ctx.fillRect(0, 0, w, h);   // partagé : un papier un peu bleuté
+  ctx.fillStyle = s.agenda ? '#e3ece0' : s.partage ? '#e6ecef' : '#efe9da'; ctx.fillRect(0, 0, w, h);   // partagé : un papier un peu bleuté ; agenda : un peu vert
   if (papier) {   // la page vivante écrit le texte elle-même
     if (date) { ctx.fillStyle = 'rgba(43,42,38,0.55)'; ctx.font = `400 ${Math.round(w * 0.04)}px system-ui, sans-serif`; ctx.textBaseline = 'top'; ctx.fillText(date, w * 0.07, h * 0.94); ctx.textBaseline = 'alphabetic'; }
     return;
@@ -598,8 +599,8 @@ function installer(spicae) {
   if (saisie >= 0) relacher();
   hasard = false; { const b = document.getElementById('hasard'); b.classList.remove('actif'); b.textContent = 'Z au hasard'; }
   modeTemps = 'resserre'; boutons.plisser.classList.remove('actif'); boutons.plisser.textContent = 'Temps resserré';
-  posees = spicae.filter(s => !s.ecrit && !s.videoPartagee && !s.imageRecue && !s.conv);
-  spicae = posees.concat(lireEcrits(), conversations.spicae());
+  posees = spicae.filter(s => !s.ecrit && !s.videoPartagee && !s.imageRecue && !s.conv && !s.agenda);
+  spicae = posees.concat(lireEcrits(), conversations.spicae(), agenda.spicae());
   S = spicae.map(s => ({ ...s, inf: s.conv ? infosConv(s) : s.ecrit ? infosEcrit(s) : s.photo ? infosPhoto(s) : s.tiktok ? infosTikTok(s) : infos(s.lien) }));
   N = S.length;
   S.forEach((s, i) => { s.i = i; });
@@ -1324,7 +1325,12 @@ const SOURCES_DATE = { exif: 'date de la prise de vue', nom: 'date lue dans le n
 function faitsDe(s) {
   const f = [];
   const quand = dateFr.format(s.t);
-  if (s.ecrit) {
+  if (s.agenda) {
+    f.push(['Agenda', s.nomAgenda || 'du téléphone']);
+    f.push(['Quand', quand]);
+    if (s.lieu) f.push(['Lieu', s.lieu]);
+    if (s.invites && s.invites.length) f.push(['Avec', s.invites.join(', ')]);
+  } else if (s.ecrit) {
     f.push([s.partage ? 'Partagé vers Florilège' : 'Écrit dans Florilège', quand]);
     if (s.recu && Math.abs(s.recu - s.t) > 60e3) f.push(['Reçu', dateFr.format(s.recu)]);
     if (s.adresse) f.push(['Lien', s.adresse]);
@@ -1410,7 +1416,7 @@ function changerCote(force = false) {
 // la nature et la date, puis ce qu'on en retient (s'il y a quelque chose),
 // sinon quelques faits. De loin, une carte qui porte un texte se reconnaît.
 function signeDe(s) {
-  return s.conv ? '◈' : s.ecrit ? (s.partage ? '↪' : '✎') : s.photo ? '◻' : s.tiktok ? s.gestes.map(g => GESTES[g].signe).join('') : '•';
+  return s.conv ? '◈' : s.agenda ? '▦' : s.ecrit ? (s.partage ? '↪' : '✎') : s.photo ? '◻' : s.tiktok ? s.gestes.map(g => GESTES[g].signe).join('') : '•';
 }
 function dessinerVerso(ctx, w, h, s, { grand = false } = {}) {
   const note = versoDe(s.lien);
@@ -3271,6 +3277,54 @@ document.getElementById('hasard').addEventListener('click', e => {
   e.currentTarget.textContent = hasard ? 'Z à zéro' : 'Z au hasard';
 });
 
+// ─── L'agenda du téléphone (agenda.js) ───────────────────────────────────
+// Flora › Ouvrir › Agenda : la permission demandée une fois, puis chaque
+// événement, passé ou à venir, posé à son heure. Ensuite l'application
+// prévient à chaque changement de l'agenda (window.florilegeAgenda) : les
+// cartes suivent l'agenda, et pour un événement à venir qui vient d'arriver,
+// Flora accuse réception ; « Non » l'écarte de l'espace (il reste dans l'agenda).
+function reposerAgenda(versLien) {
+  if (!N) return;
+  const incl = vue.incl;
+  installer(posees);
+  if (S.some(x => x.reelle)) brancherCaptures();
+  vue.incl = incl;
+  const i = versLien ? S.findIndex(x => x.lien === versLien) : -1;
+  if (i >= 0) volerVers(cadrerSpica(i), 900);
+}
+const arrivesAgenda = new Map();   // id de la proposition → ids des événements
+function relireAgenda({ annoncer = true } = {}) {
+  const r = agenda.relire();
+  if (r.change) reposerAgenda(r.arrives.length === 1 ? 'agenda:' + r.arrives[0].id : '');
+  if (annoncer && r.arrives.length) {
+    const id = 'agenda-' + Date.now().toString(36);
+    arrivesAgenda.set(id, r.arrives.map(e => e.id));
+    emettreFlora('flora:proposition', { id, resume: agenda.phraseArrivee(r.arrives) + (r.arrives.length > 1 ? ' Les garder dans l\'espace ?' : ' Le garder dans l\'espace ?') });
+  }
+  return r;
+}
+ecouterFlora('flora:reponse', ({ id, choix } = {}) => {
+  const ids = arrivesAgenda.get(id);
+  if (!ids) return;
+  arrivesAgenda.delete(id);
+  if (choix === 'accepte') { emettreFlora('flora:fait', { id, ok: true, message: 'Gardé, à son heure.' }); return; }
+  for (const x of ids) agenda.ecarter(x);
+  reposerAgenda('');
+  emettreFlora('flora:fait', { id, ok: true, message: 'Écarté de l\'espace ; il reste dans l\'agenda.' });
+});
+window.florilegeAgenda = () => {
+  if (!agenda.permis()) return;
+  const premiere = !agenda.actif();
+  relireAgenda({ annoncer: !premiere });
+  if (premiere) montrerMessage(`${f0(agenda.nombre())} événements de l'agenda dans l'espace, d'il y a un an à dans un an.`, 3500);
+};
+document.getElementById('agenda').addEventListener('click', () => {
+  if (!agenda.possible()) { montrerMessage('L\'agenda du téléphone se lit dans l\'application Florilège (APK), pas dans le navigateur.'); return; }
+  if (!agenda.permis()) { agenda.demander(); return; }   // la réponse revient par window.florilegeAgenda
+  relireAgenda({ annoncer: false });
+  montrerMessage(`${f0(agenda.nombre())} événements de l'agenda dans l'espace, d'il y a un an à dans un an.`, 3500);
+});
+
 // ─── Mes photos : lues sur place, rien n'est envoyé ──────────────────────
 const elChoix = document.getElementById('choix-photos');
 document.getElementById('photos').addEventListener('click', () => elChoix.classList.toggle('visible'));
@@ -3733,6 +3787,7 @@ window.__essai = {
   occ: () => { const o = Array.from(occupation).sort((a, b) => a - b); return [0.5, 0.9, 0.95, 0.97, 0.99, 1].map(q => o[Math.min(o.length - 1, Math.floor(o.length * q))]); },
   partagees: () => S.filter(s => s.videoPartagee).map(s => ({ idv: s.idv, tiktok: !!s.tiktok, ecrit: !!s.ecrit, t: s.t })),
   conversations: () => S.filter(s => s.conv).map(s => ({ i: s.i, uuid: s.uuid, t: s.t, x: s.x, y: s.y })),
+  agenda: () => S.filter(s => s.agenda).map(s => ({ i: s.i, lien: s.lien, titre: s.titre, texte: s.texte, t: s.t, x: s.x, y: s.y })),
   fenetres: () => [...fenetres.entries()].map(([i, f]) => ({ i, uuid: S[i].uuid, visee: f.visee(), defilement: f.defilement(), tours: f.tours() ? f.tours().length : -1, rect: f.el.getBoundingClientRect().toJSON() })),
   appeler: (i, k) => lancerAppel(i, k), finirAppel: () => finirAppel(),
   lacher: () => dernierLacher,
