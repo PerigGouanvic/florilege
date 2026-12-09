@@ -138,14 +138,15 @@ try {
 } catch (_) { /* pas d'API : on garde nos chronos */ }
 const elMesures = document.getElementById('mesures');
 elMesures.classList.add('replie');
-// Les mesures sont cachées : un appui long sur Flora les montre ou les cache.
-// Pendant le chargement (rien n'est encore posé), l'état reste visible.
-const CLE_MESURES = 'florilege-mesures-visibles';
-let mesuresVisibles = (() => { try { return localStorage.getItem(CLE_MESURES) === '1'; } catch (_) { return false; } })();
+// Les mesures sont cachées ; Outils › Mesures les montre, un second toucher les cache.
+// Rien ne reste en haut de l'écran d'une ouverture à l'autre (Perig, 9 déc. : la ligne
+// des images par seconde n'est plus d'actualité). Pendant le chargement (rien n'est
+// encore posé), l'état reste visible.
+try { localStorage.removeItem('florilege-mesures-visibles'); } catch (_) { /* rien */ }   // l'ancien choix, gardé
+let mesuresVisibles = false;
 function appliquerMesures() { elMesures.classList.toggle('cachees', !mesuresVisibles && N > 0); }
 function montrerMesures(oui = !mesuresVisibles) {
   mesuresVisibles = oui;
-  try { localStorage.setItem(CLE_MESURES, oui ? '1' : '0'); } catch (_) { /* rien */ }
   appliquerMesures();
 }
 const t0 = performance.now();
@@ -3705,9 +3706,10 @@ document.getElementById('copier').addEventListener('click', async () => {
   b.textContent = 'Copié'; setTimeout(() => { b.textContent = 'Copier'; }, 1500);
 });
 boutons.detail.addEventListener('click', () => {
-  if (!mesuresVisibles) { montrerMesures(true); elMesures.classList.add('replie'); }
-  elMesures.classList.toggle('replie');
-  boutons.detail.classList.toggle('actif', !elMesures.classList.contains('replie'));
+  const ouvrir = !mesuresVisibles || elMesures.classList.contains('replie');
+  elMesures.classList.toggle('replie', !ouvrir);
+  montrerMesures(ouvrir);
+  boutons.detail.classList.toggle('actif', ouvrir);
   if (N) afficherMesures();
 });
 
