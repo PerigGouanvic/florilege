@@ -1,0 +1,310 @@
+# Manuel de Florilège
+
+Ce que Florilège sait faire aujourd'hui, et où en est chaque chose. Chaque fonction porte une couleur :
+
+- 🟢 **vert** : essayée sur le téléphone, elle marche ;
+- 🟡 **jaune** : essayée, elle marche en partie, ou elle est à reprendre ;
+- 🟠 **orange** : faite et vérifiée par les essais automatiques, pas encore essayée sur le téléphone ;
+- 🔴 **rouge** : essai en cours, en pause ou en panne.
+
+Les commandes sont dans Flora : toucher la pastille, puis **⋯** (les dernières utilisées), puis **tout** (toutes, rangées par groupes). Plus bas, « Flora › tout › Voir » veut dire : la pastille, ⋯, tout, puis le groupe Voir.
+
+Ce manuel est tenu à jour à chaque changement. Une couleur fausse se corrige en le disant (« le lasso est vert »).
+
+## Premiers pas
+
+### 🟢 Installer l'application
+L'application Android porte la page et fait ce qu'une page seule ne peut pas : photographier les vidéos TikTok, recevoir les partages, lire l'agenda, la pastille par-dessus l'écran.
+
+- Télécharger `florilege.apk` dans la pré-version « apk » du dépôt public (le même fichier existe sous le nom `florilege-appli-<date>.apk`).
+- L'ouvrir, accepter l'installation d'une source inconnue.
+- Une nouvelle version s'installe par-dessus l'ancienne : rien n'est perdu.
+
+*État : en usage depuis le 30 nov.*
+
+### 🟢 Une page toujours à jour
+L'application charge la dernière version publiée de la page à chaque ouverture. **Flora › tout › Outils › Recharger** la reprend sans fermer l'application. Les dates de la page et de l'application sont écrites au pied des commandes (« tout »).
+
+*État : en usage.*
+
+### 🟢 Flora, la pastille et sa bulle
+La pastille de Flora flotte sur l'espace ; on la déplace en la faisant glisser. La toucher ouvre sa bulle : le fil de la conversation, le champ pour écrire, et **⋯** pour les commandes. ⋯ montre le manuel et les quatre dernières commandes utilisées ; **tout** les montre toutes ; **×** referme. Toucher l'espace referme la bulle.
+
+*État : en usage depuis le 2 déc.*
+
+## Se déplacer dans l'espace
+
+### 🟢 Glisser et pincer
+Le temps descend : le passé en haut, le présent en bas. Un doigt fait glisser l'espace ; deux doigts qui s'écartent ou se rapprochent approchent ou éloignent la vue. Les dates apparaissent pendant qu'on bouge et s'effacent à l'arrêt.
+
+*État : en usage.*
+
+### 🟢 Incliner la vue
+Deux doigts côte à côte, glissés ensemble vers le haut : la vue s'incline jusqu'à raser le plan, le passé file vers l'horizon. Vers le bas, elle se redresse. **Flora › tout › Voir › Incliner** passe de à plat à incliné puis très incliné.
+
+*État : essayée le 30 nov.*
+
+### 🟠 Vue normale et Tout voir
+**Flora › tout › Voir › Vue normale** revient à la vue habituelle d'un seul geste : de face, à plat, temps resserré, profondeur à zéro. Les plis faits à la main et la largeur choisie restent. **Tout voir** recule jusqu'à voir tout ce qui est chargé.
+
+*État : faite le 4 déc.*
+
+### 🟠 Le temps resserré
+Par défaut, un vide de plus d'un quart d'heure est raccourci : une nuit prend la place de deux cartes, une semaine un peu plus. La durée des vides de plus d'un jour est écrite en marge gauche. **Flora › tout › Voir** : le bouton du temps passe de resserré à droit (le temps réel) puis au rythme ; le curseur **Resserrer le temps** règle la hauteur d'une nuit.
+
+*État : fait le 8 déc.*
+
+### 🟡 De dos
+Chaque carte a un verso. **Flora › tout › Voir › De dos**, ou ↩ sur une carte vue de près : la vue tourne derrière l'espace, et chaque carte montre son dos (ce qu'on en a écrit, sinon quelques faits). **De face** revient.
+
+*État : essayé ; la vue de dos désoriente encore.*
+
+### 🟠 Debout
+**Flora › tout › Voir › Debout** redresse les cartes face à la vue quand elle est inclinée. Un second toucher les recouche.
+
+*État : fait le 30 nov.*
+
+### 🟠 Plier le temps à la main
+Deux doigts posés ensemble sur deux moments, immobiles jusqu'à la vibration, puis rapprochés : le temps entre eux se plie. **Flora › tout › Voir › Déplier** défait tous les plis.
+
+*État : fait ; peu essayé.*
+
+### 🟠 Les curseurs de Voir
+Dans **Flora › tout › Voir**, gardés dans le téléphone :
+
+- **Largeur de l'espace** : écarte tout en largeur ;
+- **Densité en X** : combien de cartes par couloir quand elles sont placées par le sens ;
+- **Resserrer le temps** : voir plus haut ;
+- **Lenteur des venues** : la vitesse des fenêtres qui accourent ;
+- **Z par défaut** : la profondeur de départ.
+
+Le bouton **Largeur** propose une largeur d'après la densité des cartes.
+
+*État : faits du 1er au 9 déc.*
+
+### 🟡 Z au hasard
+**Flora › tout › Outils › Hasard** (Z au hasard) donne à chaque carte une profondeur au hasard, pour voir l'effet de la profondeur ; un second toucher remet tout à zéro.
+
+*État : essayé ; la vue a des hoquets en profondeur.*
+
+## Ce qui entre dans l'espace
+
+### 🟢 L'export TikTok
+Demander à TikTok ses données (format JSON), recevoir le .zip, puis **Flora › tout › Ouvrir › Export TikTok** et le choisir. Les vidéos aimées, partagées, mises en favori se posent à leur heure. Le fichier reste dans le téléphone ; il est relu à chaque ouverture.
+
+*État : en usage depuis le 30 nov.*
+
+### 🟢 Les images des vidéos TikTok
+TikTok ne donne plus d'image d'aperçu : l'application photographie elle-même chaque vidéo, lentement, dans un lecteur caché, celles à l'écran d'abord. Le nombre de vidéos qui ont déjà leur image s'affiche pendant l'arrivée.
+
+*État : en usage ; plus de mille captures faites.*
+
+### 🟠 Réparer l'image d'une vidéo
+Certaines vidéos refusent le lecteur caché, et leur image montre « Visiter TikTok pour voir la vidéo ». Au dos de la carte : **Réparer l'image** ouvre la vraie page TikTok par-dessus l'espace.
+
+- **Autre façon** essaie une autre adresse de la même vidéo (il y en a trois).
+- Arrêter la vidéo sur l'image voulue, puis **Garder cette image** : le milieu clair de l'écran remplace la capture.
+- Si TikTok demande de se connecter, on peut le faire là ; cette connexion reste à part, le capteur ne s'en sert pas.
+
+*État : fait le 9 déc. (nouvelle application).*
+
+### 🟡 Les versos TikTok
+Un fichier de versos (résumé, description, paroles de chaque vidéo), préparé à part, se charge par **Flora › tout › Ouvrir › Versos TikTok**. Ils s'affichent au dos des cartes et servent à la recherche et au sens.
+
+*État : marche ; le fichier n'arrive pas encore tout seul.*
+
+### 🟡 Les photos du téléphone
+**Flora › tout › Ouvrir › Photos** : choisir un dossier ou des photos. Chacune se pose à l'heure où elle a été prise (ses données, sinon son nom de fichier, WhatsApp compris).
+
+*État : marche ; il faut les choisir de nouveau à chaque ouverture.*
+
+### 🟢 Les conversations Perplexity
+**Flora › tout › Ouvrir › Perplexity** : choisir le fichier des conversations. Chacune se pose à son heure, avec l'apparence de sa fenêtre ; son texte entier est lu quand on s'en approche.
+
+*État : en usage depuis le 4 déc.*
+
+### 🟡 L'agenda du téléphone
+**Flora › tout › Ouvrir › Agenda** : la permission une fois, puis la liste des agendas du téléphone, à cocher ; seuls ceux-là entrent. Chaque événement, d'il y a un an à dans un an, se pose à son heure (papier vert pâle) et suit l'agenda à chaque changement. Un événement ajouté pendant que Florilège est ouvert : la vue y va et Flora demande s'il reste dans l'espace. Toucher de nouveau Agenda change le choix des agendas.
+
+*État : essayé ; le choix des agendas, ajouté ensuite, ne l'est pas.*
+
+### 🟢 Écrire au présent
+Dans la bulle, le bouton à gauche du champ passe de 💬 (parler à Flora) à ✎ (poser un texte). En ✎, ce qu'on écrit se pose dans l'espace, maintenant, et la vue y va. Une fleur dont la première ligne porte une heure (« Fleur · 2026-12-01 13:40 ») se pose à cette heure-là.
+
+*État : en usage depuis le 1er déc.*
+
+### 🟢 Partager vers Florilège
+Depuis n'importe quelle application : **Partager › Florilège**. Un texte ou un lien devient une note à l'heure du partage ; une image devient une photo, à l'heure où elle a été prise. Dans la bulle seule, une image copiée se pose aussi.
+
+*État : en usage.*
+
+### 🟠 Les vidéos TikTok partagées
+Une vidéo partagée depuis TikTok n'arrive qu'avec un lien court : l'application le suit jusqu'au numéro de la vidéo, et la note devient une vraie carte vidéo, photographiée en premier.
+
+*État : fait le 2 déc.*
+
+### 🟠 L'aperçu des liens
+Comme une messagerie : l'application lit la page de chaque lien noté ou partagé, un à la fois, les plus récents d'abord, et la carte reçoit le titre, la description et l'image. Ce texte compte aussi pour placer la note par le sens. Pas pour les fleurs, ni les vidéos TikTok. Hors ligne, c'est réessayé à l'ouverture suivante.
+
+*État : fait le 9 déc. (nouvelle application) ; Instagram n'est pas sûr.*
+
+### 🟠 Revoir un lien
+Quand un site ne laisse pas lire l'aperçu (Instagram demande souvent de se connecter), le dos de la carte le dit. **Revoir le lien** ouvre la vraie page par-dessus l'espace ; on peut s'y connecter (connexion à part, comme pour TikTok).
+
+- Faire venir l'image voulue dans le milieu clair.
+- **Garder le texte et l'image** : le titre, la légende visible et cette image deviennent l'aperçu de la note.
+
+*État : fait le 9 déc. (nouvelle application).*
+
+### 🟢 Les démonstrations
+**Flora › tout › Ouvrir › Démonstrations** : des vies inventées, de 5 000 à 150 000 éléments, pour essayer sans ses propres données.
+
+*État : en usage depuis le 29 nov.*
+
+## Lire
+
+### 🟢 S'approcher d'une carte
+De près, une carte devient une page vivante : le texte se sélectionne, le lien s'ouvre (**ouvrir le lien**), une note se lit en entier.
+
+*État : en usage.*
+
+### 🟡 Écrire au dos d'une carte
+↩ sur une carte vue de près la retourne : ce qu'on sait d'elle, et un champ « Ce que tu en retiens… », gardé dans le téléphone. Ce texte compte pour la recherche, et pour le sens d'une vidéo ou d'une note.
+
+*État : le verso est essayé ; son rôle pour le sens date du 9 déc.*
+
+### 🟢 Les fenêtres à roulette
+De près, une conversation devient sa fenêtre : on fait défiler son texte, qui rebondit aux bouts. Un appui long sur le texte passe en lecture (le texte se sélectionne) ; toucher hors de la fenêtre en sort.
+
+*État : en usage depuis le 4 déc.*
+
+### 🟢 Le relief
+Dans une fenêtre appelée, le passage qui résonne est teinté, et ses mots qui résonnent le plus sont en or.
+
+*État : essayé le 5 déc.*
+
+### 🟡 Appeler les sœurs
+Appui long sur Flora, puis l'emmener autour de quelques mots d'une fenêtre : les mots restent en or, et Flora propose **Appeler les sœurs**, **Planter** (l'extrait, à l'heure de la conversation) ou **Demander à Flora**. Appelées, les conversations parentes accourent, chacune tournée jusqu'au passage qui résonne, et la vue va les chercher.
+
+- Tirer une sœur par son en-tête la déplace.
+- La lancer vers le haut ou le bas la renvoie chez elle.
+- Toucher deux fois le vide les renvoie toutes.
+
+*État : appel essayé et mesuré ; tirer et lancer, faits le 7 déc., pas confirmés.*
+
+### 🟠 Chercher
+**Flora › tout › Chercher** : quelques mots, cherchés dans tout ce qu'on sait des cartes (versos, résumés, descriptions, auteurs, notes, conversations). Toucher un résultat : la vue y vole.
+
+*État : fait le 1er déc.*
+
+## Placer
+
+### 🟢 Vectoriser les conversations
+Il faut une clé OpenRouter (voir « Parler à Flora »). **Flora › tout › Outils › Vectoriser les conversations** : un premier paquet, le prix du reste, puis **Continuer**. Les vecteurs restent dans le téléphone.
+
+*État : fait sur le téléphone le 5 déc.*
+
+### 🟢 L'entrevue
+Une fois les conversations vectorisées, Flora propose les grands groupes de ta vie et demande comment tu les ordonnes, de gauche (ce qui fonde) à droite (ce qui ouvre) ; on répond dans le fil, elle propose l'ordre, on accepte.
+
+*État : faite le 7 déc.*
+
+### 🟠 La largeur par le sens
+Chaque conversation se pose entre les places des groupes qui lui ressemblent ; deux groupes proches de sens sont proches dans l'espace. La densité se règle par **Densité en X** (Voir). **Flora › tout › Outils › Mesures**, ligne « X par le sens », dit combien de cartes sont placées par le sens et par le temps.
+
+*État : fait le 8 déc.*
+
+### 🟠 Déplacer une carte à la main
+Appui long sur une carte, puis glisser de côté sans lever le doigt : elle suit, son heure ne bouge pas.
+
+- Près de sa place, un aimant la retient ; lâchée là, elle y revient.
+- Plus loin, elle se détache (vibration) et reste où on la lâche.
+- Ramenée près de sa place, elle s'y recolle.
+- Une fenêtre se prend par son en-tête ; le doigt tenu au bord de l'écran fait défiler.
+
+*État : fait le 8 déc.*
+
+### 🟠 La profondeur d'une carte
+Appui long pour la saisir, puis deux doigts : écartés, elle avance ; rapprochés, elle recule. Toucher l'écran la relâche.
+
+*État : fait le 30 nov.*
+
+### 🟡 Les vidéos par le sens
+**Flora › tout › Outils › Vectoriser les vidéos** (ou la carte que Flora propose dans le fil) : chaque vidéo qui a un verso se place par son texte (description, paroles, ce qu'on a écrit au dos) ; sans verso, près de ses voisines dans le temps.
+
+*État : premier essai coupé par le réseau ; un paquet qui échoue est maintenant réessayé.*
+
+### 🟠 L'agenda par le sens
+**Flora › tout › Outils › Vectoriser l'agenda** (ou la carte de Flora) : titre, lieu et description de chaque événement. Après ce premier oui, ce qui arrive dans l'agenda se place de lui-même.
+
+*État : fait le 9 déc.*
+
+### 🟠 Les notes par le sens
+**Flora › tout › Outils › Vectoriser les notes** (ou la carte de Flora) : ce qu'on écrit, partage ou plante. Ensuite, chaque note nouvelle se place d'elle-même. Un lien seul attend son aperçu, ou ce qu'on écrit au dos. **Mesures**, ligne « pas encore par le sens », dit ce qui reste à part.
+
+*État : fait le 9 déc.*
+
+## Flora
+
+### 🟢 Parler à Flora
+**Flora › tout › Outils** : coller sa clé OpenRouter (elle n'est jamais réaffichée), choisir le modèle et la confidentialité (Stricte : aucun fournisseur qui garde les messages). Puis écrire dans la bulle, en 💬.
+
+*État : en usage depuis le 2 déc.*
+
+### 🟠 Planter un message de Flora
+Toucher un message de Flora fait paraître ⧉ (copier) et ✿ (le planter dans l'espace, maintenant). Après un résumé, Flora propose elle-même de le planter.
+
+*État : copier est essayé ; planter est fait le 6 déc.*
+
+### 🟡 Flora sur le téléphone
+**Flora › tout › Outils › Cerveau : sur le téléphone** : télécharger le modèle (2,6 Go, en Wi-Fi), puis Flora répond sans réseau.
+
+*État : essayée ; crédible, à voir à la longue.*
+
+### 🔴 Flora regarde une vidéo
+**Flora › tout › Outils**, sous Flora sur le téléphone : **Regarder la vidéo (essai)**, avec un numéro ou un lien de vidéo TikTok.
+
+*État : essai en pause ; TikTok refuse souvent de donner le fichier.*
+
+### 🟢 La pastille par-dessus l'écran
+En quittant Florilège, la pastille de Flora reste par-dessus les autres applications (permission « par-dessus les autres applis », une fois, par **Flora › tout › Outils › Pastille**).
+
+- La toucher : elle monte en haut à gauche et le fil s'ouvre dessous ; la toucher de nouveau referme.
+- L'emporter en bas sur le × la retire (elle revient au prochain départ) ; en haut sur la fleur, elle ramène dans l'espace.
+- Lâchée sur un côté, elle s'y range.
+
+*État : en usage depuis le 5 déc.*
+
+### 🟢 Le lasso hors de Florilège
+Appui long sur la pastille, puis l'emmener autour d'un passage, dans n'importe quelle application : Flora lit ce qu'il y a dedans, et les conversations qui résonnent paraissent en petites pastilles à côté d'elle. En toucher une ouvre l'espace par-dessus l'écran, sur cette conversation. Il faut activer « Flora (lasso) » une fois, dans Réglages › Accessibilité.
+
+*État : essayé le 5 déc.*
+
+### 🟠 « Qu'est-ce que tu vois ? »
+Toucher deux fois la pastille, hors de Florilège : Flora lit tout l'écran (toute la page, dans un navigateur), le résume et cherche ce qui y résonne.
+
+*État : fait le 5 déc.*
+
+### 🟡 L'assistant du téléphone
+Choisir Florilège comme application d'assistance (Réglages du téléphone). Le geste de l'assistant ouvre Flora avec l'adresse, le titre et le texte de l'écran ; on peut lui demander un résumé, puis le planter.
+
+*État : essayé en partie.*
+
+## Garder
+
+### 🟠 La sauvegarde
+**Flora › tout › Outils › Sauvegarde** : choisir un dossier du téléphone. Les captures et les images y sont copiées au fil de l'eau, la page y est gardée à chaque sortie, et tout revient après une réinstallation.
+
+*État : faite le 2 déc. ; pas encore essayée jusqu'à la réinstallation.*
+
+## Outils
+
+### 🟢 Mesures
+**Flora › tout › Outils › Mesures** ouvre la ligne de mesure en haut de l'écran ; le toucher de nouveau la referme. Elle dit ce qui est chargé, ce qui est placé par le sens, ce qui ne l'est pas encore, et ce qui a ralenti l'image ; **Copier** la recopie.
+
+*État : en usage.*
+
+### 🟡 Parcours
+**Flora › tout › Outils › Parcours** : une visite automatique (tout, la semaine la plus dense, une soirée, une carte, puis retour), pour mesurer la fluidité. Toucher l'écran l'arrête.
+
+*État : outil d'essai.*

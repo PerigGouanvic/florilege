@@ -11,6 +11,7 @@
 const CLE = 'florilege-flora-recentes';
 const COMBIEN = 4;   // une seule ligne (Perig, 4 déc.)
 const PAR_DEFAUT = ['vue-normale', 'tout', 'recharger', 'cote'];
+const PREMIERE = 'manuel';   // le manuel, toujours en tête (Perig, 9 déc.), en plus des dernières
 
 const lire = (cle, d) => { try { return JSON.parse(localStorage.getItem(cle)) ?? d; } catch (_) { return d; } };
 
@@ -27,13 +28,13 @@ export function initMenu(details, touches) {
 
   const connues = new Set(tuiles.map(t => t.id));
   function frequentes() {
-    const ids = (lire(CLE, []) || []).filter(id => connues.has(id));
+    const ids = (lire(CLE, []) || []).filter(id => connues.has(id) && id !== PREMIERE);
     for (const id of PAR_DEFAUT) if (ids.length < COMBIEN && !ids.includes(id) && connues.has(id)) ids.push(id);
     return ids.slice(0, COMBIEN);
   }
   // chaque usage remonte la commande en tête, aussitôt
   function utilisee(id) {
-    if (!connues.has(id)) return;
+    if (!connues.has(id) || id === PREMIERE) return;
     const ids = [id, ...(lire(CLE, []) || []).filter(x => x !== id && connues.has(x))].slice(0, COMBIEN);
     try { localStorage.setItem(CLE, JSON.stringify(ids)); } catch (_) { /* rien */ }
   }
@@ -45,6 +46,8 @@ export function initMenu(details, touches) {
   }
   function montrerFrequentes() {
     rendre();
+    const premiere = tuiles.find(x => x.id === PREMIERE);
+    if (premiere) rangee.append(premiere);
     for (const id of frequentes()) { const t = tuiles.find(x => x.id === id); if (t) rangee.append(t); }
   }
 
