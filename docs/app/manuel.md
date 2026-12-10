@@ -32,6 +32,15 @@ La pastille de Flora flotte sur l'espace ; on la déplace en la faisant glisser.
 
 *État : en usage depuis le 2 déc.*
 
+### 🟠 Le guide de Flora
+Flora montre elle-même ce qu'elle sait faire, une chose à la fois : **Flora › tout › Guide** (à côté du manuel), ou lui demander « qu'est-ce que tu sais faire ? ». Chaque fonction de ce manuel y a sa fiche, dite par Flora (`guide.md`) ; **Suivant** passe à la suivante, **Plus tard** arrête.
+
+- Une fiche nouvelle ou changée : Flora l'annonce d'elle-même, une fois, à l'ouverture ; la toute première fois, elle se présente.
+- Sans clé, une question comme « comment je plie le temps ? » reçoit la fiche qui en parle ; avec la clé, Flora relit son guide et répond dans ses mots.
+- La bulle seule a le guide aussi.
+
+*État : fait le 11 déc.*
+
 ## Se déplacer dans l'espace
 
 ### 🟢 Glisser et pincer
@@ -361,3 +370,8 @@ Choisir Florilège comme application d'assistance (Réglages du téléphone). Le
 **Flora › tout › Outils › Parcours** : une visite automatique (tout, la semaine la plus dense, une soirée, une carte, puis retour), pour mesurer la fluidité. Toucher l'écran l'arrête.
 
 *État : outil d'essai.*
+
+### 🟠 Les essais
+Pour le développement, et à retirer un jour : **Flora › tout › Outils › Essais**, ou dire « mode essais » à Flora. Le guide montre alors ce qui n'est pas encore vert, avec **✓ Ça marche**, **½ En partie**, **✗ Non** ou **… Plus tard**, et un mot si on veut. Remis à plus tard, c'est proposé de nouveau à l'ouverture suivante. **Bilan**, dans le guide, se copie et se colle dans la séance de développement, qui change les couleurs de ce manuel. « mode essais : non » l'éteint ; les résultats restent.
+
+*État : fait le 11 déc.*

@@ -5,7 +5,7 @@
 <meta name="color-scheme" content="dark">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Florilège</title>
-<link rel="stylesheet" href="flora.css?v=20261210-1800">
+<link rel="stylesheet" href="flora.css?v=20261211-0100">
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: #0d0f14; color: #e8e6df;
     font-family: system-ui, sans-serif; -webkit-user-select: none; user-select: none; }
@@ -166,6 +166,7 @@
   <!-- le manuel, toujours en premier (Perig, 9 déc.) -->
   <section class="manuel">
     <button id="manuel">Manuel</button>
+    <button id="guide">Guide</button>
   </section>
   <section class="chercher">
     <h3>Chercher</h3>
@@ -212,6 +213,7 @@
     <button id="parcours">Parcours</button>
     <button id="hasard">Hasard</button>
     <button id="detail">Mesures</button>
+    <button id="essais">Essais : non</button>
     <!-- la clé de Flora (OpenRouter) et son modèle : gardés dans le téléphone, la clé jamais réaffichée -->
     <div class="flora-cle">
       <input id="flora-cle" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Clé OpenRouter (sk-or-…)" aria-label="Clé OpenRouter">
@@ -283,6 +285,6 @@
     d.textContent = 'Erreur : ' + (e.reason && e.reason.message || e.reason);
   });
 </script>
-<script type="module" src="florilege.js?v=20261210-2230"></script>
+<script type="module" src="florilege.js?v=20261211-0100"></script>
 </body>
 </html>

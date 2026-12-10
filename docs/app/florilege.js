@@ -22,8 +22,8 @@ import { aApercevoir, pageALire, lireApercu, depuisMain, avecApercu } from './ap
 import { reprendreExport, reprendre, garder } from './garde-export.js?v=11';
 import { infos, dessiner, THEMES, hacher } from './vignettes.js?v=11';
 import * as photos from './photos.js?v=12';
-import * as flora from './flora.js?v=20261210-2230';
-import './flora-cerveau.js?v=20261210-2230';   // le cerveau de Flora (sans clé, il se tait)
+import * as flora from './flora.js?v=20261211-0100';
+import './flora-cerveau.js?v=20261211-0100';   // le cerveau de Flora (sans clé, il se tait)
 import { brancherScene, sorteDe } from './flora-scene.js?v=20261210-2230';   // l'espace prêté à Flora
 import * as sauvegarde from './sauvegarde.js?v=20261203-0400';
 import { initPastille } from './pastille.js?v=20261206-0900';
@@ -4112,7 +4112,7 @@ elCherche.addEventListener('keydown', e => { if (e.key === 'Enter') { clearTimeo
 // Recharger : la dernière version publiée, sans passer par la mémoire du
 // navigateur (le paramètre r change l'adresse, donc rien n'est resservi).
 // le manuel (manuel.js, manuel.md) : ce que Florilège sait faire, où en est chaque chose
-document.getElementById('manuel').addEventListener('click', () => { import('./manuel.js?v=1').then(m => m.ouvrir()).catch(err => montrerMessage('Le manuel n\'a pas pu s\'ouvrir : ' + err.message)); });
+document.getElementById('manuel').addEventListener('click', () => { import('./manuel.js?v=2').then(m => m.ouvrir()).catch(err => montrerMessage('Le manuel n\'a pas pu s\'ouvrir : ' + err.message)); });
 document.getElementById('recharger').addEventListener('click', () => {
   const p = new URLSearchParams(location.search);
   p.set('r', Date.now().toString(36));

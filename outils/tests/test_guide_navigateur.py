@@ -1,0 +1,199 @@
+#!/usr/bin/env python3
+"""Le guide de Flora, dans la page (11 déc.), sans réseau ni IA.
+
+- La première fois, Flora se présente d'elle-même (un non-lu) ; « Par le début »
+  montre les fiches une à une, « Suivant » passe à la suivante.
+- ⋯ › tout › Guide : les groupes ; un groupe, sa première fiche.
+- « qu'est-ce que tu sais faire ? » ouvre le guide ; sans IA, « comment je plie
+  le temps ? » reçoit la fiche qui en parle.
+- Ce qui est neuf : une fiche changée est annoncée une fois, puis montrée.
+- Le mode essais (développement) : ✓ ½ ✗ ou plus tard, un mot, le bilan copié.
+- La bulle seule a le guide aussi.
+Captures dans /tmp/guide/.
+
+Usage : python3 outils/tests/test_guide_navigateur.py
+"""
+
+import asyncio
+import sys
+from pathlib import Path
+
+from playwright.async_api import async_playwright
+
+sys.path.insert(0, str(Path(__file__).parent))
+from test_epreuve_navigateur import servir, CHROME  # noqa: E402
+
+SORTIE = Path("/tmp/guide")
+DERNIERE = ".flora-bulle-fil > li:last-child"
+
+
+async def essai(port):
+    SORTIE.mkdir(exist_ok=True)
+    async with async_playwright() as p:
+        b = await p.chromium.launch(executable_path=CHROME, args=[
+            "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
+        ctx = await b.new_context(viewport={"width": 412, "height": 860}, device_scale_factor=1, has_touch=True)
+        pg = await ctx.new_page()
+        erreurs = []
+        pg.on("pageerror", lambda e: erreurs.append(str(e)))
+        base = f"http://127.0.0.1:{port}/app/"
+        await pg.goto(base + "?jeu=petit")
+        await pg.evaluate("localStorage.clear()")
+
+        # ── la première fois : Flora se présente d'elle-même ──
+        await pg.goto(base + "?jeu=petit&guide=annonce")
+        await pg.wait_for_function("document.querySelector('.flora-nonlus') && !document.querySelector('.flora-nonlus').hidden", timeout=10000)
+        assert await pg.text_content(".flora-nonlus") == "1"
+        await pg.click("#flora")
+        await pg.wait_for_timeout(300)
+        accueil = await pg.text_content(DERNIERE)
+        assert accueil.startswith("Bonjour, je suis Flora."), accueil
+        boutons = await pg.eval_on_selector_all(DERNIERE + " button", "l => l.map(b => b.textContent)")
+        assert boutons == ["Par le début", "Tout ce que je sais faire", "Plus tard"], boutons
+        await pg.screenshot(path=str(SORTIE / "1-accueil.png"))
+
+        async def toucher(mot):
+            await pg.click(f"{DERNIERE} button:text-is('{mot}')")
+            await pg.wait_for_timeout(150)
+
+        await toucher("Par le début")
+        fiche = await pg.text_content(DERNIERE)
+        assert fiche.startswith("Installer l'application") and "florilege.apk" in fiche, fiche
+        assert await pg.eval_on_selector_all(DERNIERE + " button", "l => l.map(b => b.textContent)") == ["Suivant (3)", "Plus tard"]
+        await toucher("Suivant (3)")
+        assert (await pg.text_content(DERNIERE)).startswith("Une page toujours à jour")
+        # la carte d'avant garde ce qu'on a choisi
+        avant = await pg.eval_on_selector(".flora-bulle-fil > li:nth-last-child(2) .suite", "s => s.textContent")
+        assert avant == "Suivant (3)", avant
+        await toucher("Suivant (2)")
+        await toucher("Suivant (1)")
+        await toucher("Autre chose")
+        await pg.screenshot(path=str(SORTIE / "2-pas-a-pas.png"))
+
+        # ── le sommaire : les groupes ──
+        groupes = await pg.eval_on_selector_all(DERNIERE + " button", "l => l.map(b => b.textContent)")
+        assert groupes == ["Premiers pas", "Se déplacer dans l'espace", "Ce qui entre dans l'espace", "Lire", "Placer", "Flora", "Garder", "Outils", "Plus tard"], groupes
+        await toucher("Lire")
+        assert (await pg.text_content(DERNIERE)).startswith("S'approcher d'une carte")
+        # une fiche orange le dit à qui découvre
+        await toucher("Plus tard")
+
+        # ── ⋯ › tout › Guide ──
+        await pg.click(".flora-bulle-commandes summary")
+        await pg.click(".flora-bulle-commandes summary")
+        await pg.click("#guide")
+        await pg.wait_for_timeout(300)
+        assert not await pg.evaluate("document.querySelector('.flora-bulle-commandes').open"), "le menu se referme"
+        assert (await pg.text_content(DERNIERE)).startswith("Je peux te montrer ce que je sais faire")
+        await toucher("Flora")
+        await toucher("Suivant (10)")
+        fiche = await pg.text_content(DERNIERE)
+        assert fiche.startswith("Flora voit ce que tu regardes") and fiche.endswith("C'est tout neuf.Suivant (9)Plus tard"), fiche
+
+        # ── ce qu'on lui demande, sans IA ──
+        async def dire(texte):
+            n = await pg.evaluate("document.querySelectorAll('.flora-bulle-fil > li').length")
+            await pg.fill("#texte", texte)
+            await pg.click("#poser")
+            await pg.wait_for_function("n => document.querySelectorAll('.flora-bulle-fil > li').length > n + 1", arg=n, timeout=5000)
+            await pg.wait_for_timeout(200)
+            return await pg.text_content(DERNIERE)
+        dit = await dire("Qu'est-ce que tu sais faire ?")
+        assert dit.startswith("Je peux te montrer ce que je sais faire"), dit
+        dit = await dire("Comment je plie le temps ?")
+        assert dit.startswith("Voici ce que je sais là-dessus.Plier le temps à la main"), dit
+        await pg.wait_for_timeout(2800)
+        fil = await pg.eval_on_selector_all(".flora-bulle-fil > li", "l => l.map(x => x.textContent)")
+        assert not any("pas encore de cerveau" in f for f in fil[-3:]), "le guide a répondu : pas de note « sans cerveau »"
+        await pg.screenshot(path=str(SORTIE / "3-question.png"))
+
+        # ── ce qui est neuf : une fiche changée, annoncée une fois ──
+        await pg.evaluate("""async () => {
+          const g = await import('./guide.js?v=20261211-0100'); const G = await g.charger();
+          const e = { vus: {}, annonces: {} };
+          for (const f of G.fiches) e.vus[f.titre] = e.annonces[f.titre] = f.empreinte;
+          e.vus['Le relief'] = e.annonces['Le relief'] = 'autrefois';
+          localStorage.setItem('florilege-guide-etat', JSON.stringify(e));
+          localStorage.setItem('florilege-flora-nonlus', '0');
+        }""")
+        await pg.goto(base + "?jeu=petit&guide=annonce")
+        await pg.wait_for_function("document.querySelector('.flora-nonlus') && !document.querySelector('.flora-nonlus').hidden", timeout=10000)
+        await pg.click("#flora")
+        await pg.wait_for_timeout(300)
+        assert (await pg.text_content(DERNIERE)).startswith("J'ai appris du nouveau : « Le relief ». Je te montre ?")
+        await toucher("Montre-moi")
+        assert (await pg.text_content(DERNIERE)).startswith("Le relief")
+        assert await pg.eval_on_selector_all(DERNIERE + " button", "l => l.map(b => b.textContent)") == ["Autre chose", "Plus tard"]
+        # rechargée : plus d'annonce (déjà dite, déjà vue)
+        n = await pg.evaluate("document.querySelectorAll('.flora-bulle-fil > li').length")
+        await pg.goto(base + "?jeu=petit&guide=annonce")
+        await pg.wait_for_timeout(3500)
+        assert await pg.evaluate("document.querySelectorAll('.flora-bulle-fil > li').length") == n
+
+        # ── le mode essais (développement) ──
+        await pg.click("#flora")
+        await pg.wait_for_timeout(200)
+        dit = await dire("mode essais")
+        assert dit.startswith("Mode essais : oui.") and "choses à essayer" in dit, dit
+        assert await pg.text_content("#essais") == "Essais : oui"
+        a_essayer = await pg.eval_on_selector(DERNIERE + " button", "b => b.textContent")
+        assert a_essayer.startswith("À essayer ("), a_essayer
+        await pg.click(f"{DERNIERE} button:text-is('{a_essayer}')")
+        await pg.wait_for_timeout(150)
+        premiere = await pg.text_content(DERNIERE)
+        assert premiere.startswith("🟠 Le guide de Flora"), premiere
+        assert await pg.eval_on_selector_all(DERNIERE + " button", "l => l.map(b => b.textContent)") == ["✓ Ça marche", "½ En partie", "✗ Non", "… Plus tard", "Arrêter"]
+        await pg.fill(DERNIERE + " input.flora-choix-mot", "le bouton est loin")
+        await pg.screenshot(path=str(SORTIE / "4-essai.png"))
+        await toucher("½ En partie")
+        assert (await pg.text_content(".flora-bulle-fil > li:nth-last-child(2) .suite")) == "½ En partie : « le bouton est loin »"
+        assert (await pg.text_content(DERNIERE)).startswith("🟠 Vue normale et Tout voir")
+        await toucher("… Plus tard")
+        assert (await pg.text_content(DERNIERE)).startswith("🟠 Le temps resserré")
+        await toucher("✓ Ça marche")
+        await toucher("Arrêter")
+        dit = await dire("le guide")
+        boutons = await pg.eval_on_selector_all(DERNIERE + " button", "l => l.map(b => b.textContent)")
+        assert boutons[1] == "Bilan (2)", boutons
+        await pg.evaluate("navigator.clipboard.writeText = t => { window.__copie = t; return Promise.resolve(); }")
+        await toucher("Bilan (2)")
+        bloc = await pg.text_content(DERNIERE + " .flora-bloc-texte")
+        lignes = bloc.split("\n")
+        assert lignes[1:] == ["✓ Le temps resserré", "½ Le guide de Flora : le bouton est loin", "Plus tard : Vue normale et Tout voir"], lignes
+        await toucher("Copier")
+        assert (await pg.evaluate("window.__copie")).split("\n")[1:] == lignes[1:]
+        await pg.screenshot(path=str(SORTIE / "5-bilan.png"))
+        # remis à plus tard : proposé de nouveau à la prochaine ouverture, pas pendant celle-ci
+        dit = await dire("le guide")
+        a_essayer2 = await pg.eval_on_selector(DERNIERE + " button", "b => b.textContent")
+        assert int(a_essayer2.split("(")[1].rstrip(")")) == int(a_essayer.split("(")[1].rstrip(")")) - 3, (a_essayer, a_essayer2)
+        # éteint : les fiches redeviennent celles de tout le monde
+        await dire("mode essais : non")
+        assert await pg.text_content("#essais") == "Essais : non"
+
+        # ── la bulle seule a le guide aussi ──
+        bulle = await ctx.new_page()
+        bulle.on("pageerror", lambda e: erreurs.append("bulle : " + str(e)))
+        await bulle.goto(base + "bulle.html")
+        await bulle.wait_for_timeout(800)
+        await bulle.fill("#texte", "qu'est-ce que tu sais faire ?")
+        await bulle.click("#poser")
+        await bulle.wait_for_timeout(500)
+        dit = await bulle.text_content(DERNIERE)
+        assert dit.startswith("Je peux te montrer ce que je sais faire"), dit
+
+        assert not erreurs, erreurs
+        await b.close()
+    print("guide de Flora (navigateur) : accueil, pas à pas, menu, questions sans IA, ce qui est neuf, essais et bilan, bulle seule : bon")
+
+
+def main():
+    s = servir()
+    try:
+        asyncio.run(essai(s.server_address[1]))
+    finally:
+        s.shutdown()
+
+
+if __name__ == "__main__":
+    main()

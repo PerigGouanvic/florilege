@@ -71,6 +71,7 @@ export const LECTURES = {
   lire:     'une carte en entier (une conversation : ses premiers tours)            { id }',
   echos:    'les apparitions d\'une idée dans toute la carte, par le sens, de la plus ancienne à la plus récente { id } (celle d\'une carte) ou { texte }',
   ailleurs: 'hors des conversations (photos, vidéos, notes, agenda), ce qui est du même moment qu\'une carte et ce qui a le même sens { id }',
+  guide:    'ton propre guide : ce que tu sais faire dans Florilège et comment le faire, pour une question { mots } (sans mots : tous les sujets)',
 };
 
 // ── La scène, enregistrée par l'espace ──────────────────────────────────────

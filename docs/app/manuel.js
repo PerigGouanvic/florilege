@@ -23,12 +23,15 @@ export function lireManuel(md) {
   const m = { titre: '', intro: '', sections: [] };
   const intro = [];
   let sec = null, ent = null;
-  for (const l of String(md || '').replace(/\r\n?/g, '\n').split('\n')) {
+  // les commentaires (<!-- … -->) ne se lisent pas
+  for (const l of String(md || '').replace(/\r\n?/g, '\n').replace(/<!--[\s\S]*?-->\n?/g, '').split('\n')) {
     let r;
     if (!m.titre && (r = /^#\s+(.+)$/.exec(l))) { m.titre = r[1].trim(); continue; }
     if ((r = /^##\s+(.+)$/.exec(l))) { sec = { titre: r[1].trim(), entrees: [] }; m.sections.push(sec); ent = null; continue; }
-    if (sec && (r = /^###\s+(\S+)\s+(.+)$/.exec(l))) {
-      ent = { couleur: COULEURS[r[1]] || null, titre: (COULEURS[r[1]] ? r[2] : r[1] + ' ' + r[2]).trim(), corps: [] };
+    if (sec && (r = /^###\s+(.+)$/.exec(l))) {
+      // la couleur d'abord (le manuel), ou rien (le guide de Flora, guide.md : les mêmes titres)
+      const [, tete, reste] = /^(\S+)\s*(.*)$/.exec(r[1].trim());
+      ent = { couleur: COULEURS[tete] || null, titre: (COULEURS[tete] && reste ? reste : r[1]).trim(), corps: [] };
       sec.entrees.push(ent);
       continue;
     }
@@ -41,7 +44,7 @@ export function lireManuel(md) {
 }
 
 const CLE = 'florilege-manuel';
-async function texte() {
+export async function texte() {
   try {
     const r = await fetch(new URL('manuel.md?r=' + Date.now().toString(36), import.meta.url));
     if (!r.ok) throw new Error(r.status);

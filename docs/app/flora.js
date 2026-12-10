@@ -341,6 +341,7 @@ function peindre(m) {
   else if (m.de === 'adresse') peindreAdresse(li, m);
   else if (m.de === 'vecteurs') peindreVecteurs(li, m);
   else if (m.de === 'lasso') peindreLasso(li, m);
+  else if (m.de === 'choix') peindreChoix(li, m);
   else if (m.de === 'flora') peindreAvecBlocs(li, m.texte);
   else if (m.de === 'personne' || m.de === 'fleur') rendre(li, m.texte);
   else { li.textContent = m.texte; if (m.regard) bandeRegard(li, m.regard); }
@@ -419,6 +420,10 @@ function ajusterChamp() {
   champ.style.height = 'auto';
   champ.style.height = Math.min(champ.scrollHeight + 2, innerHeight * 0.3) + 'px';
 }
+// Ce qu'on dit à Flora peut se régler ici même, sans l'IA (le guide, guide.js) :
+// chaque intercepteur reçoit le texte et dit s'il s'en est chargé.
+const intercepteurs = [];
+export const intercepter = f => { intercepteurs.push(f); };
 function dire() {
   const texte = champ.value.trim();
   if (!texte) { champ.focus(); return; }
@@ -432,6 +437,7 @@ function dire() {
     emettre('flora:reponse', { id, choix: 'refuse', correction: texte });
     return;
   }
+  for (const f of intercepteurs) { try { if (f(texte)) return; } catch (_) { /* l'IA prend le relais */ } }
   emettre('flora:dire', { texte });
   // sans harnais, personne ne répond : le dire plutôt que laisser attendre
   if (!cerveauVu) setTimeout(() => {
@@ -697,6 +703,50 @@ function traiterLasso(id, quoi) {
   else if (quoi === 'refs' || quoi === 'avancer' || quoi === 'reculer') { /* ici même : on voit la carte, ou la liste */ }
   else ouvrir(false);   // les sœurs, ce qui vient d'ailleurs, la première fois, la frise : on regarde l'espace
   emettre('flora:lasso-choix', { id, quoi });
+}
+
+// Une carte de Flora à toucher (le guide, guide.js) : son texte, des choix, parfois
+// un mot à écrire. Le choix touché part en 'flora:choix' { id, source, cle, mot } ;
+// la carte garde ce qu'on a choisi. Annoncée, bulle fermée, elle compte comme un non-lu.
+export function direChoix({ texte, choix = [], source = '', champ: mot = '', annonce = false } = {}) {
+  const m = ajouter({ de: 'choix', texte, choix, source, champ: mot, etat: choix.length ? 'attente' : 'dite' });
+  if (annonce) nouveauDeFlora(String(texte).replace(/[*_`]/g, '').split('\n')[0]);
+  return m.id;
+}
+function peindreChoix(li, m) {
+  li.replaceChildren();
+  li.classList.add('flora');
+  peindreAvecBlocs(li, m.texte);
+  if (m.etat === 'attente') {
+    let entree = null;
+    if (m.champ) {
+      entree = document.createElement('input'); entree.type = 'text'; entree.className = 'flora-choix-mot';
+      entree.placeholder = m.champ; entree.setAttribute('aria-label', m.champ);
+      entree.addEventListener('click', e => e.stopPropagation());
+      li.append(entree);
+    }
+    const rang = document.createElement('div'); rang.className = 'flora-proposition-choix flora-lasso-choix';
+    for (const [cle, mot] of m.choix) {
+      const b = document.createElement('button'); b.type = 'button'; b.dataset.choix = cle; b.textContent = mot;
+      b.addEventListener('click', e => { e.stopPropagation(); choisir(m.id, cle, entree ? entree.value.trim() : ''); });
+      rang.append(b);
+    }
+    li.append(rang);
+  } else if (m.etat !== 'dite') {
+    const suite = document.createElement('div'); suite.className = 'suite';
+    const mot = (m.choix.find(c => c[0] === m.etat) || [, ''])[1];
+    suite.textContent = mot + (m.mot ? ` : « ${m.mot} »` : '');
+    li.append(suite);
+  }
+}
+function choisir(id, cle, mot = '') {
+  const m = messages.find(x => x.de === 'choix' && x.id === id);
+  if (!m || m.etat !== 'attente') return;
+  m.etat = cle; if (mot) m.mot = mot;
+  ecrire(CLE_FIL, messages);
+  const li = [...fil.children].find(x => x.dataset.id === id);
+  if (li) peindreChoix(li, m);
+  emettre('flora:choix', { id, source: m.source, cle, mot });
 }
 
 // Les vecteurs, après le premier paquet : le prix du reste, et de quoi
@@ -1279,6 +1329,12 @@ export function initFlora({ appuiLong = () => {}, lasso = null, pied = '', seule
   peindreTout();
   changerMode(lire(CLE_MODE, 'dire') === 'poser' ? 'poser' : 'dire');
 
+  // le guide de Flora (guide.js) : à la demande, pas à pas, et ce qui est neuf
+  import('./guide.js?v=20261211-0100').then(g => g.brancher({ direChoix, intercepter, copier, seule,
+    fermerCommandes: () => { const d = bulle.querySelector('.flora-bulle-commandes'); for (let k = 0; k < 2 && d?.open; k++) d.querySelector('summary').click(); },
+    aUnCerveau: () => { try { return !!localStorage.getItem(CLES.cleIA) || /local/.test(localStorage.getItem(CLES.cerveau) || ''); } catch (_) { return false; } },
+  })).catch(() => { /* sans guide, Flora parle quand même */ });
+
   addEventListener('storage', e => {
     if (e.key === CLE_FIL) relireFil();
     if (e.key === CLE_NONLUS) peindreNonlus();
@@ -1387,8 +1443,8 @@ export function initFlora({ appuiLong = () => {}, lasso = null, pied = '', seule
     const b = e.target.closest('button, a');
     if (!b || !b.id) return;
     const t = touches(); t[b.id] = (t[b.id] || 0) + 1; ecrire(CLE_TOUCHES, t);
-    // sauf les vecteurs, dont on suit l'avancée dans la bulle
-    if (b.closest('.flora-bulle-commandes') && !b.closest('.flora-vecteurs')) setTimeout(() => ouvrir(false), 120);
+    // sauf les vecteurs, dont on suit l'avancée dans la bulle, et le guide (Flora parle dans la bulle)
+    if (b.closest('.flora-bulle-commandes') && !b.closest('.flora-vecteurs') && b.id !== 'guide' && b.id !== 'essais') setTimeout(() => ouvrir(false), 120);
   }, true);
   bulle.querySelector('select')?.addEventListener('change', e => {
     const t = touches(); t[e.target.id] = (t[e.target.id] || 0) + 1; ecrire(CLE_TOUCHES, t);

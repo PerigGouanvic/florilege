@@ -157,6 +157,10 @@ export function verifier(nomBrut, args, scene, defauts = {}) {
       if (!fiche(id)) return { erreur: `ailleurs : l'identifiant « ${id} » n'existe pas` };
       return { action, args: { id: String(id) }, resume: `Chercher autour de « ${titre(id)} »`, lecture: true };
     }
+    case 'guide': {
+      const mots = (Array.isArray(args.mots) ? args.mots.join(' ') : String(args.mots ?? args.q ?? args.texte ?? '')).trim();
+      return { action, args: { mots }, resume: mots ? `Relire le guide : « ${court(mots, 40)} »` : 'Relire le guide', lecture: true };
+    }
   }
   return { erreur: `action ${action} non prise en charge` };
 }

@@ -425,6 +425,24 @@ enregistrerScene(scene);
   assert.match(vu6, /- c4 \| conversation \| 2023-03-03 [0-9:]+ \| Le mur du sud\n- n8 \| note \| 2024-06-01/);
   assert.ok(j.de('flora:message').some(x => x.de === 'note' && /Je suis l'idée de « Idée de jardin » : 2 apparitions ailleurs/.test(x.texte)));
   c6.arreter();
+  // guide : Flora relit son propre guide (sans l'espace aussi : la bulle seule)
+  const demandesGuide = [];
+  const lireGuide = async mots => { demandesGuide.push(mots); return { pourIA: `guide « ${mots} » :\n### Plier le temps à la main\nDeux doigts…`, memoire: `guide « ${mots} » : Plier le temps à la main.`, note: 'Je relis mon guide : « Plier le temps à la main ».' }; };
+  for (const avecScene of [true, false]) {
+    if (!avecScene) enregistrerScene(null);
+    const { f: f7, appels: appels7 } = fausseIA(['ACTION guide {"mots": "plier"}', 'Pose deux doigts sur deux moments, attends la vibration, puis rapproche-les.']);
+    const c7 = demarrerCerveau({ stockage: st, fetch: f7, lireGuide });
+    emettre('flora:dire', { texte: 'Comment je plie le temps ?' });
+    await c7.attendre();
+    assert.equal(appels7.length, 2, 'la demande, puis la réponse après lecture');
+    assert.match(appels7[1].corps.messages.at(-1).content, /^\(Florilège\) guide « plier » :\n### Plier le temps à la main/);
+    assert.match(appels7[0].corps.messages[0].content, avecScene ? /- guide : ton propre guide/ : /ACTION guide \{"mots": "plier le temps"\}/);
+    assert.ok(j.de('flora:message').some(x => x.de === 'flora' && /rapproche-les/.test(x.texte)));
+    c7.arreter();
+  }
+  assert.deepEqual(demandesGuide, ['plier', 'plier']);
+  enregistrerScene(scene);
+  assert.deepEqual(verifier('guide', {}, null), { action: 'guide', args: { mots: '' }, resume: 'Relire le guide', lecture: true });
   // echos d'un texte, sans carte
   assert.deepEqual(verifier('echos', { texte: 'les courges' }, scene), { action: 'echos', args: { texte: 'les courges' }, resume: 'Suivre l\'idée « les courges »', lecture: true });
   assert.match(verifier('echos', { id: 'zz' }, scene).erreur, /« zz » n'existe pas/);

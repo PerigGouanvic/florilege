@@ -1,0 +1,203 @@
+# Le guide de Flora
+
+Bonjour, je suis Flora. Je vis dans Florilège, et c'est à moi qu'on s'adresse quand on ne sait pas où aller. Je peux te montrer ce que je sais faire, une chose à la fois. Tu peux t'arrêter quand tu veux et reprendre plus tard : touche-moi, puis **⋯ › tout › Guide**, ou demande-moi « qu'est-ce que tu sais faire ? ».
+
+<!-- Ce texte est celui que Flora dit dans son guide pas à pas (guide.js).
+Un « ## » par groupe et un « ### Titre » par fonction, avec les mêmes groupes
+et les mêmes titres que manuel.md, sans la couleur : Flora la prend dans le
+manuel. Le manuel dit ce que fait chaque fonction et où elle en est ; ici,
+Flora le dit à qui la découvre, avec « tu », en quelques phrases.
+outils/tests/test_guide.mjs vérifie que rien ne manque. -->
+
+## Premiers pas
+
+### Installer l'application
+Sur Android, l'application fait ce qu'une page seule ne peut pas faire : photographier les vidéos TikTok, recevoir ce que tu partages, lire ton agenda, et me laisser flotter par-dessus les autres applications. Télécharge `florilege.apk` dans la pré-version « apk » du dépôt public, ouvre-le et accepte l'installation. Une nouvelle version s'installe par-dessus l'ancienne : tu ne perds rien.
+
+### Une page toujours à jour
+À chaque ouverture, l'application prend la dernière version de Florilège. Pour la reprendre sans fermer : **⋯ › tout › Outils › Recharger**. Les dates de la page et de l'application sont écrites tout en bas des commandes.
+
+### Flora, la pastille et sa bulle
+C'est moi, la pastille qui flotte. Fais-moi glisser où tu veux. Touche-moi et ma bulle s'ouvre : notre conversation, un champ pour m'écrire, et **⋯** pour les commandes. **⋯** montre le manuel et les quatre dernières commandes ; **tout** les montre toutes. Touche l'espace pour me refermer.
+
+### Le guide de Flora
+C'est ce que tu lis en ce moment : je te montre ce que je sais faire, une chose à la fois. Pour y revenir : **⋯ › tout › Guide**, ou demande-moi « qu'est-ce que tu sais faire ? ». Quand j'apprends quelque chose, je te le dis en arrivant. Tu peux aussi me demander « comment je fais pour… ».
+
+## Se déplacer dans l'espace
+
+### Glisser et pincer
+Ici, le temps descend : le passé en haut, le présent en bas. Glisse un doigt pour te déplacer. Écarte deux doigts pour t'approcher, rapproche-les pour reculer. Les dates paraissent quand tu bouges.
+
+### Incliner la vue
+Pose deux doigts côte à côte et glisse-les vers le haut : la vue s'incline, et le passé file vers l'horizon. Vers le bas, elle se redresse. **⋯ › tout › Voir › Incliner** le fait aussi, en trois crans.
+
+### Vue normale et Tout voir
+Perdu ? **⋯ › tout › Voir › Vue normale** te ramène d'un geste : de face, à plat, sans profondeur. Tes plis et ta largeur restent. **Tout voir** recule jusqu'à tout montrer.
+
+### Le temps resserré
+Les heures vides sont raccourcies : une nuit prend la place de deux cartes. La durée d'un long vide est écrite à gauche. Dans **⋯ › tout › Voir**, un bouton passe au temps droit (le vrai) puis au rythme ; le curseur **Resserrer le temps** règle la hauteur d'une nuit.
+
+### De dos
+Chaque carte a un dos. **⋯ › tout › Voir › De dos** fait passer la vue derrière l'espace : tu lis ce que tu as écrit au dos des cartes. **De face** te ramène.
+
+### Debout
+Quand la vue est inclinée, **⋯ › tout › Voir › Debout** redresse les cartes face à toi. Touche-le encore pour les recoucher.
+
+### Plier le temps à la main
+Pour rapprocher deux moments éloignés : pose deux doigts ensemble sur eux et attends la vibration, puis rapproche les doigts. Le temps entre eux se plie, sans rien cacher. **⋯ › tout › Voir › Déplier** défait les plis.
+
+### Les curseurs de Voir
+Dans **⋯ › tout › Voir**, des curseurs règlent l'espace : sa largeur, la densité des cartes placées par le sens, la hauteur d'une nuit, la vitesse des fenêtres qui accourent, la profondeur de départ. Le téléphone les garde. **Largeur** te propose une largeur d'après tes cartes.
+
+### Z au hasard
+Pour sentir ce que fait la profondeur : **⋯ › tout › Outils › Hasard** avance ou recule chaque carte au hasard. Touche-le encore pour tout remettre à zéro.
+
+## Ce qui entre dans l'espace
+
+### L'export TikTok
+Demande tes données à TikTok, au format JSON. Quand tu as reçu le fichier .zip : **⋯ › tout › Ouvrir › Export TikTok**, et choisis-le. Tes vidéos aimées, partagées et mises en favori se posent à leur heure.
+
+### Les images des vidéos TikTok
+TikTok ne donne plus d'image des vidéos. L'application les photographie elle-même, lentement, celles que tu regardes d'abord. Tu vois le compte monter pendant qu'elles arrivent.
+
+### Réparer l'image d'une vidéo
+Si une vidéo montre « Visiter TikTok pour voir la vidéo », approche-toi d'elle et retourne-la avec ↩. Tout en bas du dos, **Réparer l'image** ouvre la vraie vidéo ; **Autre façon** essaie une autre adresse. Au bon moment, touche **Garder cette image**. Ne touche pas la vidéo : TikTok ouvrirait un menu par-dessus.
+
+### Les versos TikTok
+Un fichier de versos (le résumé, la description et les paroles de chaque vidéo) se charge par **⋯ › tout › Ouvrir › Versos TikTok**. Je les lis au dos des cartes, et ils m'aident à chercher et à placer par le sens.
+
+### Les photos du téléphone
+**⋯ › tout › Ouvrir › Photos**, puis choisis un dossier ou des photos. Chacune se pose à l'heure où elle a été prise.
+
+### Les conversations Perplexity
+**⋯ › tout › Ouvrir › Perplexity**, puis choisis le fichier de tes conversations. Chacune se pose à son heure ; approche-toi pour la lire en entier.
+
+### L'agenda du téléphone
+**⋯ › tout › Ouvrir › Agenda** : accepte la permission une fois, puis coche les agendas qui entrent. Leurs événements se posent à leur heure, d'il y a un an à dans un an, et suivent l'agenda. Quand tu ajoutes un événement, je te demande s'il reste dans l'espace.
+
+### Écrire au présent
+Dans ma bulle, le bouton à gauche du champ passe de 💬 (me parler) à ✎ (poser un texte). En ✎, ce que tu écris se pose dans l'espace, maintenant, et la vue y va.
+
+### Partager vers Florilège
+Depuis n'importe quelle application : **Partager › Florilège**. Un texte ou un lien devient une note, à l'heure du partage ; une image devient une photo, à l'heure où elle a été prise.
+
+### Les vidéos TikTok partagées
+Partage une vidéo depuis TikTok vers Florilège : l'application suit le lien jusqu'à la vidéo, et elle devient une vraie carte vidéo, avec son image.
+
+### L'aperçu des liens
+Comme une messagerie, l'application lit la page de chaque lien que tu notes ou partages : la carte reçoit le titre, la description et l'image. Ça m'aide aussi à la placer par le sens.
+
+### Revoir un lien
+Si un site ne se laisse pas lire, le dos de la carte le dit. **Revoir le lien** ouvre la vraie page ; connecte-toi si elle le demande, fais venir l'image voulue au milieu, puis touche **Garder le texte et l'image**.
+
+### Les démonstrations
+Pour essayer sans tes données : **⋯ › tout › Ouvrir › Démonstrations**, des vies inventées, de 5 000 à 150 000 éléments.
+
+## Lire
+
+### S'approcher d'une carte
+Approche-toi d'une carte : elle devient une page vivante. Tu peux sélectionner son texte, ouvrir son lien, lire une note en entier.
+
+### Écrire au dos d'une carte
+De près, ↩ retourne une carte : ce qu'on sait d'elle, et « Ce que tu en retiens… », où tu écris. Je m'en sers pour chercher et pour placer la carte par le sens.
+
+### Les fenêtres à roulette
+De près, une conversation devient sa fenêtre : fais défiler son texte du doigt. Un appui long sur le texte permet de le sélectionner ; touche hors de la fenêtre pour en sortir.
+
+### Le relief
+Quand une conversation est appelée, le passage qui résonne est teinté, et ses mots les plus forts sont en or.
+
+### Appeler les sœurs
+Mon geste préféré. Appuie longtemps sur moi, puis emmène-moi autour de quelques mots d'une fenêtre : c'est le lasso. Je te propose alors **Appeler les sœurs** : les conversations qui en parlent accourent, ouvertes sur leur passage. Tire une sœur par son en-tête pour la placer, lance-la vers le haut ou le bas pour la renvoyer, ou touche deux fois le vide pour toutes les renvoyer. **⋯** te montre tout ce que je sais faire d'autre avec un lasso.
+
+### Photos, TikTok, notes : ce qui vient d'ailleurs
+Après un lasso, **Photos, TikTok, notes** : je fais venir ce qui n'est pas une conversation, mais qui est du même moment (photos, vidéos, notes, agenda), puis ce qui a le même sens. Tu peux aussi me demander « qu'est-ce que je faisais à ce moment-là ? ».
+
+### La première fois, au fil du temps
+Après un lasso, **⋯ › La première fois** : je te dis quand tu en parlais déjà, et je t'y emmène. **Au fil du temps** : j'entoure d'or toutes les fois où l'idée revient, et je te montre la période. Tu peux aussi me demander « depuis quand je pense à ça ? ».
+
+### Traduire, au verso, copier, les références
+Après un lasso, **⋯** : **Traduire** (en français, ou en anglais si c'est déjà du français) ; **Au verso**, pour citer le passage au dos de la carte et y écrire ce que tu en retiens ; **Copier**, le passage et sa source ; **Références**, si tu as entouré un renvoi [1] ou un lien.
+
+### Avancer, reculer, plier jusqu'au lasso d'avant
+Après un lasso, **⋯ › Avancer** ou **Reculer** : la conversation vient vers toi, ou recule au fond, et reste ainsi. Si ton lasso d'avant était dans une autre conversation, **Plier jusqu'à « … »** plie le temps entre les deux pour les voir ensemble. Tu peux aussi me dire « rapproche ces deux moments ».
+
+### Chercher
+**⋯ › tout › Chercher** : écris quelques mots, je cherche partout (dos des cartes, résumés, notes, conversations). Touche un résultat et la vue y va. Tu peux aussi me demander « où est… ».
+
+## Placer
+
+### Vectoriser les conversations
+Pour que je comprenne le sens de tes conversations, il me faut une clé OpenRouter (voir « Parler à Flora »). Puis **⋯ › tout › Outils › Vectoriser les conversations** : je fais un premier paquet, je te dis le prix du reste, et tu touches **Continuer** si tu veux. Tout reste dans ton téléphone.
+
+### L'entrevue
+Une fois tes conversations vectorisées, je te propose les grands groupes de ta vie, et je te demande de les ranger, de gauche (ce qui te fonde) à droite (ce qui t'ouvre). Tu réponds ici, je propose un ordre, tu acceptes.
+
+### La largeur par le sens
+Chaque conversation se pose près des groupes qui lui ressemblent : deux sujets proches sont proches dans l'espace. Le curseur **Densité en X** (dans Voir) les resserre ou les écarte.
+
+### Déplacer une carte à la main
+Appuie longtemps sur une carte, puis glisse de côté sans lever le doigt : elle te suit, son heure ne bouge pas. Près de sa place, un aimant la retient ; plus loin, elle se détache et reste où tu la lâches. Une fenêtre se prend par son en-tête.
+
+### La profondeur d'une carte
+Ce qui compte pour toi peut avancer. Appuie longtemps sur une carte, puis pose deux doigts : écartés, elle avance ; rapprochés, elle recule. Touche l'écran pour la lâcher.
+
+### Les vidéos par le sens
+**⋯ › tout › Outils › Vectoriser les vidéos** : chaque vidéo qui a un dos se place d'après son texte ; les autres restent près de leurs voisines dans le temps.
+
+### L'agenda par le sens
+**⋯ › tout › Outils › Vectoriser l'agenda** : je lis le titre, le lieu et la description de chaque événement pour le placer. Ensuite, ce qui arrive dans ton agenda se place tout seul.
+
+### Les notes par le sens
+**⋯ › tout › Outils › Vectoriser les notes** : ce que tu écris, partages ou plantes se place par le sens. Ensuite, chaque nouvelle note se place toute seule.
+
+## Flora
+
+### Parler à Flora
+Pour que je te réponde, colle ta clé OpenRouter dans **⋯ › tout › Outils**. Je ne la montre plus jamais, et elle reste dans ton téléphone. Choisis le modèle et la confidentialité, puis écris-moi en 💬.
+
+### Flora voit ce que tu regardes
+Je sais quelle période tu regardes, quelles cartes sont assez grandes pour être lues et laquelle est au milieu. Demande-moi « qu'est-ce que je regarde ? » ou « de quoi parle celle du milieu ? ».
+
+### Flora cherche et lit dans ta carte
+Demande-moi « où est ma conversation sur… » : je cherche moi-même, j'essaie d'autres mots s'il le faut, puis je te dis ce que j'ai trouvé et quand. Dis « lis-la » : je la lis en entier et je t'en parle. Chercher et lire ne changent rien, alors je ne te demande pas la permission.
+
+### Flora t'emmène, entoure, rassemble
+Quand je propose d'agir, tu touches **Oui** et je le fais : je t'emmène vers une carte, je te montre une période, j'entoure des cartes, j'en fais venir près de toi (dis « range » pour les renvoyer), j'avance ou je recule des cartes, je plie le temps entre deux d'entre elles ou je le déplie.
+
+### Planter un message de Flora
+Touche un de mes messages : ⧉ le copie, ✿ le plante dans l'espace, maintenant. Si je parle d'une carte (« note ça à côté »), je le plante juste dessous.
+
+### Flora sur le téléphone
+Je peux aussi penser sans réseau : **⋯ › tout › Outils › Cerveau : sur le téléphone**, puis télécharge le modèle (2,6 Go, en Wi-Fi).
+
+### Flora regarde une vidéo
+J'apprends à regarder une vidéo TikTok. Pour l'instant, c'est un essai, dans **⋯ › tout › Outils**.
+
+### La pastille par-dessus l'écran
+Quand tu quittes Florilège, je reste par-dessus tes autres applications (donne la permission une fois, par **⋯ › tout › Outils › Pastille**). Touche-moi pour ouvrir notre conversation. Emporte-moi sur le × pour me retirer, ou sur la fleur pour revenir dans l'espace.
+
+### Le lasso hors de Florilège
+Dans n'importe quelle application, appuie longtemps sur moi et emmène-moi autour d'un passage : je le lis, et les conversations qui en parlent paraissent à côté de moi. Touche-en une pour l'ouvrir. Il faut activer « Flora (lasso) » une fois, dans Réglages › Accessibilité.
+
+### « Qu'est-ce que tu vois ? »
+Hors de Florilège, touche-moi deux fois : je lis tout l'écran, je le résume et je cherche ce qui résonne dans ta carte.
+
+### L'assistant du téléphone
+Choisis Florilège comme application d'assistance, dans les réglages du téléphone. Le geste de l'assistant m'ouvre avec ce qui est à l'écran : demande-moi un résumé, puis plante-le.
+
+## Garder
+
+### La sauvegarde
+**⋯ › tout › Outils › Sauvegarde**, puis choisis un dossier du téléphone. J'y copie tes images au fil de l'eau et ta carte à chaque sortie ; tout revient après une réinstallation.
+
+## Outils
+
+### Mesures
+**⋯ › tout › Outils › Mesures** ouvre une ligne en haut de l'écran : ce qui est chargé, ce qui est placé par le sens, ce qui a ralenti l'image. Touche-le encore pour la refermer.
+
+### Parcours
+**⋯ › tout › Outils › Parcours** fait une visite automatique de l'espace, pour mesurer sa fluidité. Touche l'écran pour l'arrêter.
+
+### Les essais
+Pour qui développe Florilège : **⋯ › tout › Outils › Essais**, ou dis-moi « mode essais ». Je te montre alors ce qui n'a pas encore été essayé, et tu me dis si ça marche (✓ ½ ✗), ou plus tard, avec un mot si tu veux. Le **Bilan** se copie, pour le donner à qui développe.

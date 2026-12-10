@@ -1,0 +1,295 @@
+// Le guide de Flora (Perig, 10 déc. : « ça devrait être un guide pratique sur
+// Flora donné par Flora », pour celles et ceux qui viendront après lui).
+//
+// Flora dit, dans sa bulle, ce qu'elle sait faire, une chose à la fois : le
+// texte est dans guide.md, une fiche par fonction du manuel (mêmes groupes, mêmes
+// titres), et la couleur vient du manuel. Trois façons d'y entrer :
+// - quand on le lui demande : ⋯ › tout › Guide, ou « qu'est-ce que tu sais
+//   faire ? » ; sans IA, une question qui touche une fiche (« comment je plie le
+//   temps ? ») la reçoit aussi ; avec l'IA, Flora lit le guide (lecture « guide ») ;
+// - d'elle-même, quand c'est neuf : à l'ouverture, une fiche nouvelle ou changée
+//   depuis la dernière fois est annoncée (un non-lu), une seule fois ;
+// - pas à pas : Suivant, ou Plus tard, qui arrête là.
+//
+// Le mode essais (Outils › Essais) est pour le développement, et jetable : chaque
+// fiche reçoit ✓ ½ ✗ ou Plus tard, avec un mot, et le bilan se copie pour la
+// séance, qui change les couleurs du manuel. Tout ce qui le concerne est marqué
+// « essais » ci-dessous.
+
+import { lireManuel, texte as texteDuManuel } from './manuel.js?v=2';
+import { ecouter } from './flora-contrat.js';
+
+const CLE_TEXTE = 'florilege-guide';           // la dernière copie de guide.md (hors ligne)
+const CLE_ETAT = 'florilege-guide-etat';       // { vus: { titre: empreinte }, annonces: { titre: empreinte } }
+const CLE_ESSAIS = 'florilege-guide-essais';   // essais : { actif, res: { titre: { r, mot, quand, empreinte } } }
+const SOURCE = 'guide';
+
+const lire = (cle, d) => { try { return JSON.parse(localStorage.getItem(cle)) ?? d; } catch (_) { return d; } };
+const ecrire = (cle, v) => { try { localStorage.setItem(cle, JSON.stringify(v)); } catch (_) { /* rien */ } };
+
+export function empreinte(s) {
+  let h = 0x811c9dc5;
+  for (const c of String(s)) { h ^= c.codePointAt(0); h = Math.imul(h, 0x01000193) >>> 0; }
+  return h.toString(36);
+}
+
+// guide.md et manuel.md → { intro, sections: [{ titre, fiches }], fiches: [{ titre, section, texte, couleur, empreinte, empreinteManuel }] }
+export function assembler(guideMd, manuelMd = '') {
+  const g = lireManuel(guideMd), m = lireManuel(manuelMd);
+  const duManuel = new Map(m.sections.flatMap(s => s.entrees).map(e => [e.titre, e]));
+  const sections = g.sections.map(s => ({ titre: s.titre, fiches: s.entrees.map(e => {
+    const me = duManuel.get(e.titre);
+    return { titre: e.titre, section: s.titre, texte: e.corps, couleur: me?.couleur || null,
+      empreinte: empreinte(e.corps), empreinteManuel: me ? empreinte(me.corps) : '' };
+  }) })).filter(s => s.fiches.length);
+  return { intro: g.intro, sections, fiches: sections.flatMap(s => s.fiches) };
+}
+
+// Ce que dit la couleur, à qui découvre (sans le jargon du développement).
+const NUANCE = { orange: 'C\'est tout neuf.', jaune: 'Ça marche en partie : on y travaille encore.', rouge: 'C\'est en pause pour l\'instant.' };
+const POINT = { vert: '🟢', jaune: '🟡', orange: '🟠', rouge: '🔴' };
+
+// ── chercher dans le guide, par les mots ──
+const sansAccents = s => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+const VIDES = new Set('les des une est pour que qui quoi comment dans avec sur pas par plus faire fais fait peux veux tu je moi mes mon ton tes ses son sait sais ca cela cette ces aux elle il ils elles nous vous leur leurs quand ou est-ce quest quel quelle quels quelles'.split(' '));
+const motsDe = s => sansAccents(s).split(/[^a-z0-9]+/).filter(m => m.length >= 3 && !VIDES.has(m));
+// un mot touche s'il commence pareil (pli, plier, plie) ; le titre compte plus que le texte
+// (les mots de trois lettres, exactement)
+const touche = (m, mots) => mots.some(x => x === m || (m.length >= 4 && x.length >= 4
+  && (x.startsWith(m.slice(0, Math.max(4, m.length - 2))) || m.startsWith(x.slice(0, Math.max(4, x.length - 2))))));
+export function chercher(g, question, n = 3) {
+  const q = motsDe(question);
+  if (!q.length) return [];
+  return g.fiches.map(f => {
+    const t = motsDe(f.titre + ' ' + f.section), x = motsDe(f.texte);
+    let score = 0, dansTitre = 0;
+    for (const m of q) { if (touche(m, t)) { score += 3; dansTitre++; } else if (touche(m, x)) score += 1; }
+    return { f, score, dansTitre };
+  }).filter(r => r.dansTitre || r.score >= 2).sort((a, b) => b.score - a.score).slice(0, n).map(r => r.f);
+}
+
+// Pour l'IA (lecture « guide ») : les sujets, ou les fiches qui touchent la question.
+export function pourIA(g, mots = '') {
+  if (!g || !g.fiches.length) return { pourIA: 'guide : le guide n\'a pas pu être lu.', memoire: 'guide : illisible.', note: 'Je n\'arrive pas à lire mon guide.' };
+  const ligne = f => `### ${f.titre}${f.couleur && NUANCE[f.couleur] ? ` (${NUANCE[f.couleur]})` : ''}\n${f.texte}`;
+  if (!String(mots).trim()) return {
+    pourIA: 'guide : ce que tu sais faire, par groupes (dis-le avec tes mots ; la personne peut aussi toucher ⋯ › tout › Guide pour que tu le montres pas à pas) :\n'
+      + g.sections.map(s => `- ${s.titre} : ${s.fiches.map(f => f.titre).join(' ; ')}`).join('\n'),
+    memoire: 'guide : la liste des sujets.', note: 'Je relis mon guide.' };
+  const r = chercher(g, mots);
+  if (!r.length) return { pourIA: `guide « ${mots} » : aucune fiche ne correspond. Les sujets : ${g.fiches.map(f => f.titre).join(' ; ')}.`,
+    memoire: `guide « ${mots} » : rien.`, note: `Je cherche « ${mots} » dans mon guide : rien.` };
+  return { pourIA: `guide « ${mots} » (réponds avec ces instructions, dans tes mots, sans en inventer) :\n\n` + r.map(ligne).join('\n\n'),
+    memoire: `guide « ${mots} » : ${r.map(f => f.titre).join(' ; ')}.`, note: `Je relis mon guide : « ${r[0].titre} ».` };
+}
+
+// ── le texte, lu à chaque ouverture ; la dernière copie sert hors ligne ──
+let charge = null;
+export function charger() {
+  if (charge) return charge;
+  charge = (async () => {
+    let md = null;
+    try {
+      const r = await fetch(new URL('guide.md?r=' + Date.now().toString(36), import.meta.url));
+      if (!r.ok) throw new Error(r.status);
+      md = await r.text();
+      try { localStorage.setItem(CLE_TEXTE, md); } catch (_) { /* rien */ }
+    } catch (_) { md = localStorage.getItem(CLE_TEXTE); }
+    if (!md) { charge = null; return null; }
+    const manuel = await texteDuManuel().catch(() => '');
+    return assembler(md, manuel || '');
+  })();
+  return charge;
+}
+
+// ── ce qui est neuf : une fiche jamais montrée, ou changée depuis ──
+const etat = () => { const e = lire(CLE_ETAT, {}); return { vus: e.vus || {}, annonces: e.annonces || {} }; };
+const neuves = (g, e = etat()) => g.fiches.filter(f => e.vus[f.titre] !== f.empreinte);
+function marquerVue(f) { const e = etat(); e.vus[f.titre] = f.empreinte; ecrire(CLE_ETAT, e); }
+
+// ── essais (développement, jetable) ──
+const essais = () => { const e = lire(CLE_ESSAIS, {}); return { actif: !!e.actif, res: e.res || {} }; };
+const ecrireEssais = e => ecrire(CLE_ESSAIS, e);
+const RESULTATS = { oui: ['✓', 'Ça marche'], partie: ['½', 'En partie'], non: ['✗', 'Non'], tard: ['…', 'Plus tard'] };
+let passees = new Set();   // remises à plus tard pendant cette séance : on ne les repropose pas tout de suite
+// à essayer : ce qui n'est pas vert, pas encore répondu pour cette version de la fonction (ou remis à plus tard)
+const aEssayer = (g, e = essais()) => g.fiches.filter(f => f.couleur !== 'vert' && !passees.has(f.titre)
+  && (!e.res[f.titre] || e.res[f.titre].r === 'tard' || e.res[f.titre].empreinte !== f.empreinteManuel));
+const repondues = (g, e = essais()) => g.fiches.filter(f => e.res[f.titre] && e.res[f.titre].r !== 'tard');
+export function bilan(g, e = essais(), quand = Date.now()) {
+  const jour = new Intl.DateTimeFormat('fr-CA', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }).format(quand);
+  const lignes = [`Essais du guide (${jour}) :`];
+  for (const r of ['oui', 'partie', 'non']) for (const f of g.fiches) {
+    const x = e.res[f.titre];
+    if (x && x.r === r) lignes.push(`${RESULTATS[r][0]} ${f.titre}${x.mot ? ' : ' + x.mot : ''}`);
+  }
+  const tard = g.fiches.filter(f => e.res[f.titre]?.r === 'tard').map(f => f.titre);
+  if (tard.length) lignes.push('Plus tard : ' + tard.join(' ; '));
+  return lignes.join('\n');
+}
+
+// ── Flora parle : la bulle (flora.js) prête ses cartes à toucher ──
+let api = null, guide = null;
+const dire = (texte, choix = [], plus = {}) => api.direChoix({ texte, choix, source: SOURCE, ...plus });
+const listeDe = (g, nom) => nom === 'neuf' ? neuves(g) : nom === 'essayer' ? aEssayer(g)
+  : (g.sections[+String(nom).split(':')[1]] || { fiches: [] }).fiches;
+const nomListe = (g, nom) => nom === 'neuf' ? 'ce qui est neuf' : nom === 'essayer' ? 'ce qui est à essayer'
+  : `« ${(g.sections[+String(nom).split(':')[1]] || {}).titre || ''} »`;
+
+export function sommaire(g = guide, accueil = false) {
+  if (!g) return;
+  const e = essais(), n = neuves(g).length;
+  const choix = [];
+  if (e.actif) {
+    const k = aEssayer(g).length, b = repondues(g).length;
+    if (k) choix.push(['liste:essayer:0', `À essayer (${k})`]);
+    if (b) choix.push(['bilan', `Bilan (${b})`]);
+  }
+  if (n && n < g.fiches.length) choix.push(['liste:neuf:0', `Ce qui est neuf (${n})`]);
+  g.sections.forEach((s, k) => choix.push([`liste:section:${k}:0`, s.titre]));
+  choix.push(['fin', 'Plus tard']);
+  dire(accueil ? g.intro : 'Je peux te montrer ce que je sais faire, une chose à la fois. Par où commencer ?', choix);
+}
+
+// La fiche k d'une liste. Les listes « neuf » et « essayer » se vident à mesure : on y prend la première.
+function montrer(g, nom, k) {
+  const liste = listeDe(g, nom);
+  const parTete = nom === 'neuf' || nom === 'essayer';
+  const i = parTete ? 0 : k;
+  const f = liste[i];
+  if (!f) {
+    dire(nom === 'essayer' ? 'Plus rien à essayer pour l\'instant. Merci !' : `C'est tout pour ${nomListe(g, nom)}. Autre chose ?`, [['sommaire', 'Autre chose'], ['fin', 'Plus tard']]);
+    return;
+  }
+  marquerVue(f);
+  const e = essais();
+  const reste = parTete ? liste.length - 1 : liste.length - 1 - i;
+  const suivante = `liste:${nom}:${parTete ? 0 : i + 1}`;
+  const nuance = f.couleur && NUANCE[f.couleur] ? `\n\n*${NUANCE[f.couleur]}*` : '';
+  if (e.actif) {
+    const x = e.res[f.titre];
+    const avant = x && x.r !== 'tard' && x.empreinte === f.empreinteManuel ? `\n\n*Déjà essayé : ${RESULTATS[x.r][1].toLowerCase()}${x.mot ? ', « ' + x.mot + ' »' : ''}.*` : '';
+    dire(`${POINT[f.couleur] || '⚪'} **${f.titre}**\n\n${f.texte}${avant}`,
+      Object.entries(RESULTATS).map(([r, [s, mot]]) => [`essai:${r}:${nom}:${i}:${f.titre}`, `${s} ${mot}`]).concat([['fin', 'Arrêter']]),
+      { champ: 'Un mot, si tu veux' });
+    return;
+  }
+  dire(`**${f.titre}**\n\n${f.texte}${nuance}`, reste > 0 ? [[suivante, `Suivant (${reste})`], ['fin', 'Plus tard']] : [['sommaire', 'Autre chose'], ['fin', 'Plus tard']]);
+}
+
+function repondre(g, cle, mot) {
+  const [quoi, ...r] = cle.split(':');
+  if (quoi === 'sommaire') return sommaire(g);
+  if (quoi === 'fin') return;
+  if (quoi === 'liste') {
+    const nom = r[0] === 'section' ? `section:${r[1]}` : r[0];
+    return montrer(g, nom, +(r[0] === 'section' ? r[2] : r[1]) || 0);
+  }
+  if (quoi === 'bilan') {
+    const texte = bilan(g);
+    dire('```\n' + texte + '\n```', [['copier-bilan', 'Copier'], ['effacer-essais', 'Tout effacer'], ['fin', 'Fermer']]);
+    return;
+  }
+  if (quoi === 'copier-bilan') { api.copier(bilan(g)); return; }
+  if (quoi === 'effacer-essais') { const e = essais(); e.res = {}; ecrireEssais(e); passees = new Set(); dire('Les résultats des essais sont effacés.'); return; }
+  if (quoi === 'essai') {
+    // essai:<résultat>:<liste…>:<k>:<titre> ; la liste peut être « section:3 »
+    const [res, ...suite] = r;
+    const titre = suite.slice(suite[0] === 'section' ? 3 : 2).join(':');
+    const nom = suite[0] === 'section' ? `section:${suite[1]}` : suite[0];
+    const k = +(suite[0] === 'section' ? suite[2] : suite[1]) || 0;
+    const f = g.fiches.find(x => x.titre === titre);
+    if (f && RESULTATS[res]) {
+      const e = essais();
+      e.res[f.titre] = { r: res, mot: mot || '', quand: Date.now(), empreinte: f.empreinteManuel };
+      ecrireEssais(e);
+      if (res === 'tard') passees.add(f.titre);
+    }
+    return montrer(g, nom, nom === 'neuf' || nom === 'essayer' ? 0 : k + 1);
+  }
+}
+
+// À l'ouverture : ce qui est neuf, dit une fois (un non-lu). La première fois, Flora se présente.
+export function annoncer(g = guide) {
+  if (!g) return false;
+  const e = etat();
+  const nouv = neuves(g, e).filter(f => e.annonces[f.titre] !== f.empreinte);
+  if (!nouv.length) return false;
+  for (const f of nouv) e.annonces[f.titre] = f.empreinte;
+  const jamais = !Object.keys(e.vus).length && nouv.length === g.fiches.length;
+  // pour qui arrive, rien n'est « neuf » : tout est à découvrir, par groupes ; le neuf viendra ensuite
+  if (jamais) for (const f of g.fiches) e.vus[f.titre] = f.empreinte;
+  ecrire(CLE_ETAT, e);
+  if (jamais) {
+    dire(g.intro, [['liste:section:0:0', 'Par le début'], ['sommaire', 'Tout ce que je sais faire'], ['fin', 'Plus tard']], { annonce: true });
+    return true;
+  }
+  const noms = nouv.slice(0, 3).map(f => `« ${f.titre} »`);
+  const autres = nouv.length - noms.length;
+  const liste = noms.length > 1 ? noms.slice(0, -1).join(', ') + (autres ? ', ' : ' et ') + noms.at(-1) : noms[0];
+  dire(`J'ai appris du nouveau : ${liste}${autres ? ` et ${autres} autre${autres > 1 ? 's' : ''}` : ''}. Je te montre ?`,
+    [['liste:neuf:0', 'Montre-moi'], ['fin', 'Plus tard']], { annonce: true });
+  return true;
+}
+
+// Ce qu'on dit à Flora et que le guide prend sans l'IA.
+const DEMANDE_GUIDE = /(qu.?est.?ce que tu sais faire|que sais.?tu faire|tu sais faire quoi|tu peux faire quoi|qu.?est.?ce que tu peux faire|ton guide|le guide|fais.?moi (la |une )?visite|montre.?moi ce que tu sais)/i;
+const MODE_ESSAIS = /^\s*(mode )?essais?\s*:?\s*(oui|non|on|off)?\s*[.!]?\s*$/i;
+function intercepter(texte) {
+  if (!guide) return false;
+  const m = MODE_ESSAIS.exec(texte);
+  if (m) { basculerEssais(m[2] ? /^(oui|on)$/i.test(m[2]) : undefined); return true; }
+  if (DEMANDE_GUIDE.test(texte)) { sommaire(guide); return true; }
+  // sans IA, une question qui touche une fiche la reçoit (avec l'IA, elle lit le guide elle-même)
+  if (!api.aUnCerveau() && /\?|comment|où|ou est|je (peux|voudrais|veux)|aide/i.test(texte)) {
+    const r = chercher(guide, texte, 1);
+    if (r.length) {
+      const f = r[0];
+      marquerVue(f);
+      dire(`Voici ce que je sais là-dessus.\n\n**${f.titre}**\n\n${f.texte}`, [['sommaire', 'Autre chose'], ['fin', 'Merci']]);
+      return true;
+    }
+  }
+  return false;
+}
+
+// essais : le réglage (Outils › Essais, ou « mode essais » dit à Flora)
+export function basculerEssais(oui) {
+  const e = essais();
+  e.actif = oui === undefined ? !e.actif : !!oui;
+  ecrireEssais(e);
+  peindreBoutonEssais();
+  if (!guide) return e.actif;
+  const k = aEssayer(guide).length;
+  dire(e.actif ? `Mode essais : oui. Je te montre une chose à la fois, et tu me dis si elle marche (✓ ½ ✗), ou plus tard. Le bilan se copie pour la séance.${k ? ` ${k} choses à essayer.` : ''}`
+    : 'Mode essais : non. Les résultats restent gardés.', e.actif && k ? [['liste:essayer:0', `À essayer (${k})`], ['fin', 'Plus tard']] : []);
+  return e.actif;
+}
+function peindreBoutonEssais() {
+  const b = typeof document !== 'undefined' && document.getElementById('essais');
+  if (b) b.textContent = essais().actif ? 'Essais : oui' : 'Essais : non';
+}
+
+// Branché par flora.js (initFlora), dans la carte et dans la bulle seule.
+//   { direChoix, intercepter, copier, fermerCommandes, aUnCerveau, seule }
+export async function brancher(a) {
+  api = a;
+  ecouter('flora:choix', ({ source, cle, mot }) => {
+    if (source !== SOURCE) return;
+    (guide ? Promise.resolve(guide) : charger()).then(g => { if (g) { guide = g; repondre(g, cle, mot); } });
+  });
+  a.intercepter(intercepter);
+  const bouton = document.getElementById('guide');
+  if (bouton) bouton.addEventListener('click', () => { a.fermerCommandes(); charger().then(g => { if (g) { guide = g; sommaire(g); } else dire('Je n\'arrive pas à lire mon guide (hors ligne ?).'); }); });
+  const be = document.getElementById('essais');
+  if (be) { peindreBoutonEssais(); be.addEventListener('click', () => { a.fermerCommandes(); basculerEssais(); }); }
+  guide = await charger();
+  // les essais automatiques du navigateur n'ont pas d'annonce spontanée (elle viendrait
+  // au milieu de ce qu'ils vérifient) ; ?guide=annonce la force
+  const forcer = new URLSearchParams(location.search).get('guide') === 'annonce';
+  if (guide && (forcer || !navigator.webdriver)) setTimeout(() => annoncer(guide), a.seule ? 300 : 2500);
+  return guide;
+}
+
+// pour les essais
+export const _ = { neuves, aEssayer, repondues, etat, essais, montrer: (nom, k) => montrer(guide, nom, k), get guide() { return guide; } };

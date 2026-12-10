@@ -19,7 +19,7 @@
 import * as contrat from './flora-contrat.js';
 import { priseOpenRouter } from './flora-cerveau-prise.js?v=20261203-0400';
 import * as iaLocale from './flora-ia-locale.js?v=20261208-1400';
-import { lireReponse, ligneAction, extraire, lireJson } from './flora-cerveau-actions.js?v=20261210-2230';
+import { lireReponse, ligneAction, extraire, lireJson } from './flora-cerveau-actions.js?v=20261211-0100';
 import { lireGroupes as lireGroupesTel, ecrireGroupes as ecrireGroupesTel } from './vecteurs.js?v=20261205-2000';
 import { verifierOrdre } from './groupes.js?v=20261205-1800';
 const { emettre, ecouter, laScene, ACTIONS, CLES, MODELE_PAR_DEFAUT } = contrat;
@@ -51,7 +51,7 @@ ACTION lire {"id": "c1x9k2"}
 Lectures possibles :
 ${liste(LECTURES)}
 Florilège te répond aussitôt, puis tu réponds à la personne. Cherche avec un ou deux mots, les plus rares et les plus sûrs (un nom, un mot exact) ; si rien ne vient, essaie un autre mot, un synonyme, une autre langue. Au plus ${LECTURES_MAX} recherches ou lectures par message.
-Quand la personne cherche quelque chose dans sa carte (« où est… », « retrouve… », « quand est-ce que j'ai… », « qu'est-ce que je disais sur… »), cherche d'abord, puis réponds en nommant ce que tu as trouvé (son titre et sa date) et propose d'y aller, de les entourer ou de les rassembler. Quand elle demande depuis quand elle pense à quelque chose, la première fois qu'elle en a parlé, ou comment une idée a évolué, utilise echos, puis propose de montrer ces cartes ou de cadrer la période. Quand elle te demande ce qu'elle faisait, voyait ou gardait au moment d'une carte, ou ce qui lui ressemble ailleurs que dans ses conversations (photos, vidéos, notes), utilise ailleurs. Quand elle veut comparer deux moments éloignés, ou les voir côte à côte, propose plier entre ces deux cartes. Quand elle veut qu'une carte compte davantage, ou moins, propose avancer ou reculer. Quand elle te demande ce qu'elle regarde, réponds avec ce que Florilège te joint. N'invente jamais une carte, une date ni un identifiant : seulement ceux que Florilège t'a donnés.
+Quand la personne cherche quelque chose dans sa carte (« où est… », « retrouve… », « quand est-ce que j'ai… », « qu'est-ce que je disais sur… »), cherche d'abord, puis réponds en nommant ce que tu as trouvé (son titre et sa date) et propose d'y aller, de les entourer ou de les rassembler. Quand elle demande depuis quand elle pense à quelque chose, la première fois qu'elle en a parlé, ou comment une idée a évolué, utilise echos, puis propose de montrer ces cartes ou de cadrer la période. Quand elle te demande ce qu'elle faisait, voyait ou gardait au moment d'une carte, ou ce qui lui ressemble ailleurs que dans ses conversations (photos, vidéos, notes), utilise ailleurs. Quand elle te demande ce que tu sais faire ou comment faire quelque chose dans Florilège, lis d'abord ton guide, puis réponds avec ses instructions, dans tes mots. Quand elle veut comparer deux moments éloignés, ou les voir côte à côte, propose plier entre ces deux cartes. Quand elle veut qu'une carte compte davantage, ou moins, propose avancer ou reculer. Quand elle te demande ce qu'elle regarde, réponds avec ce que Florilège te joint. N'invente jamais une carte, une date ni un identifiant : seulement ceux que Florilège t'a donnés.
 
 Tu peux aussi proposer à la personne AU PLUS UNE action par réponse ; elle l'accepte ou non d'un toucher. Écris-la seule, sur la dernière ligne, exactement sous cette forme :
 ACTION nom {"argument": valeur}
@@ -65,7 +65,9 @@ ACTION rassembler {"ids": ["c1x9k2", "c7p0aa"]}
 Quand la personne raconte un souvenir : propose-en une version écrite à la première personne, sur le mode du souvenir (« Je me souviens… »), sans rien inventer ni embellir, et propose ACTION poserFleur avec "t" à l'époque évoquée.
 Si aucune action ni lecture n'est utile, n'écris pas de ligne ACTION.`
   : `
-Ici, la carte n'est pas ouverte : tu ne peux ni voler, ni montrer, ni chercher dans la carte. Une seule action est possible : garder un texte dans la carte, comme une fleur, posée à l'heure présente (la carte la reprendra). Écris-la seule, sur la dernière ligne, exactement sous cette forme :
+Ici, la carte n'est pas ouverte : tu ne peux ni voler, ni montrer, ni chercher dans la carte. Quand la personne demande ce que tu sais faire ou comment faire quelque chose dans Florilège, lis d'abord ton guide (Florilège te répond aussitôt), seule sur la dernière ligne :
+ACTION guide {"mots": "plier le temps"}
+Une seule action est possible : garder un texte dans la carte, comme une fleur, posée à l'heure présente (la carte la reprendra). Écris-la seule, sur la dernière ligne, exactement sous cette forme :
 ACTION poserFleur {"texte": "le texte à garder"}
 Propose-la quand la personne veut garder, poser, planter ou déposer quelque chose dans Florilège (ou « dans l'espace »), et après un résumé qu'elle t'a demandé : le "texte" est alors ce résumé, complet, précédé d'une ligne qui dit de quoi il s'agit (le titre de la page s'il est connu). Elle acceptera ou non d'un toucher : ne lui demande pas de copier. N'écris aucune autre ligne ACTION.`);
 }
@@ -130,9 +132,10 @@ const lireCle = (st, cle) => {
 
 // Une lecture dans la carte : ce qu'on dit à l'IA, ce qu'on garde dans la mémoire
 // (plus court), et la petite note du fil.
-async function lecture(scene, a) {
+async function lecture(scene, a, lireGuide) {
   const ligneCarte = c => `${c.id} | ${c.type || '?'} | ${Number.isFinite(c.t) ? date(c.t) : '?'} | ${court(c.titre, 80)}`;
   try {
+    if (a.action === 'guide') return await lireGuide(a.args.mots || '');
     if (a.action === 'chercher') {
       const res = scene.chercher?.(a.args.mots) || [];
       if (!res.length) return {
@@ -191,6 +194,7 @@ export function demarrerCerveau({
   fabriquerPrise,                           // pour une IA locale : () => prise ou null
   maintenant = () => Date.now(),
   delaiFait = DELAI_FAIT,
+  lireGuide = async mots => { const g = await import('./guide.js?v=20261211-0100'); return g.pourIA(await g.charger(), mots); },
   lireGroupes = lireGroupesTel,             // les grands groupes (vecteurs.js) ; injectables pour les essais
   ecrireGroupes = ecrireGroupesTel,
 } = {}) {
@@ -321,7 +325,8 @@ export function demarrerCerveau({
       const e = enEntrevue() ? lireEntrevue(r) : null;
       if (e) return e;
       const l = lireReponse(r, scene, defauts);
-      // pas d'espace : une seule action, garder une fleur (la bulle la pose elle-même, flora.js)
+      // pas d'espace : lire son guide, ou garder une fleur (la bulle la pose elle-même, flora.js)
+      if (!scene && l.action?.action === 'guide') return l;
       if (!scene && l.action && l.action.action !== 'poserFleur') return { texte: l.texte };
       if (!scene && l.action) { const a = { ...l.action.args }; delete a.pres; return { texte: l.texte, action: { ...l.action, args: a } }; }
       return !scene && l.erreur ? { texte: l.texte } : l;
@@ -339,9 +344,9 @@ export function demarrerCerveau({
 
     // les lectures : faites aussitôt, rendues à l'IA, qui reprend (trois au plus)
     const lectures = [];
-    for (let k = 0; scene && lu.action?.lecture; k++) {
+    for (let k = 0; lu.action?.lecture && (scene || lu.action.action === 'guide'); k++) {
       if (k >= LECTURES_MAX) { lu = { texte: lu.texte || 'Je n\'ai pas trouvé ce que tu cherches dans ta carte.' }; break; }
-      const r = await lecture(scene, lu.action);
+      const r = await lecture(scene, lu.action, lireGuide);
       emettre('flora:message', { id: nouvelId('fl'), de: 'note', systeme: true, texte: r.note, quand: maintenant() });
       const ligne = [lu.texte, ligneAction(lu.action)].filter(Boolean).join('\n');
       lectures.push({ ligne, pourIA: r.pourIA, memoire: r.memoire });
