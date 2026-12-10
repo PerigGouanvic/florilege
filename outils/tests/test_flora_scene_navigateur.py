@@ -42,7 +42,8 @@ NOTES = [{"t": T9 + 2 * 3600000, "recu": T9, "texte": "Arrosé le potager ce soi
          {"t": T0 - 100 * 864e5, "recu": T0, "texte": "Acheter du pain"},                     # ni l'un ni l'autre
          {"t": T0 + 20 * 864e5, "recu": T0, "texte": "Semer les potirons en avril"}]          # même sens (vecteurs), aucun mot commun
 CORPS = "\n".join([json.dumps({"format": "florilege-corps-1"})] + [
-    json.dumps({"uuid": c["uuid"], "tours": [["personne", c["titre"]], ["ia", c["titre"] + " : une réponse inventée, avec des courges plantées au sud en mai." if c["uuid"] == "u009" else c["titre"] + " : une réponse inventée."]]})
+    json.dumps({"uuid": c["uuid"], "tours": [["personne", c["titre"]], ["ia", c["titre"] + " : une réponse inventée, avec des courges plantées au sud en mai [1]." if c["uuid"] == "u009" else c["titre"] + " : une réponse inventée.",
+        [[1, "Guide des courges", "https://exemple.org/courges", "Planter au sud, en mai."]] if c["uuid"] == "u009" else []]]})
     for c in CONVS])
 
 
@@ -84,6 +85,8 @@ async def essai(port):
             elif texte.startswith("Qu'est-ce que je faisais"):
                 cible = re.findall(r'ACTION voler \{"id": ?"([^"]+)"\}', hist)[0]
                 rep = f'ACTION ailleurs {{"id": "{cible}"}}'
+            elif texte.startswith("Traduis le passage entouré"):
+                rep = "Squash along the wall."
             elif texte.startswith("Montre-moi le 15"):
                 rep = 'Voici ce jour-là.\nACTION cadrer {"debut": "2023-11-15", "fin": "2023-11-16"}'
             else:
@@ -213,7 +216,7 @@ async def essai(port):
             await pg.wait_for_timeout(300)
             await pg.click(".flora-bulle-fil > li:last-child button[data-choix=plus]")
             plus = await pg.eval_on_selector_all(".flora-bulle-fil > li:last-child .plus button", "l => l.map(b => b.textContent)")
-            assert plus == ["La première fois", "Au fil du temps"], plus
+            assert plus == ["La première fois", "Au fil du temps", "Traduire", "Au verso", "Copier"], plus
             n = await pg.evaluate("document.querySelectorAll('.flora-bulle-fil > li').length")
             await pg.click(f".flora-bulle-fil > li:last-child button[data-choix={choix}]")
             await pg.wait_for_function("n => [...document.querySelectorAll('.flora-bulle-fil > li')].slice(n).some(l => /Tu en parlais déjà|première fois|Cette idée revient|nulle part/.test(l.textContent))", arg=n, timeout=8000)
@@ -284,6 +287,69 @@ async def essai(port):
         vu = recus[-1][-1]["content"]
         assert vu.startswith("(Florilège) ailleurs ") and "Du même moment (trois jours autour) :\n- n" in vu and "Arrosé le potager ce soir" in vu, vu[:800]
         assert "Semer les potirons" in vu.split("Du même sens", 1)[1] and "Du même sens, par le sens" in vu, vu
+
+        # ── le lasso, derrière ⋯ : traduire, copier, au verso ──
+        async def entourer_puis(choix):
+            await pg.evaluate("i => __essai.cadrer(i, 0.55)", u9["i"])
+            await pg.wait_for_function("i => __essai.fenetres().some(f => f.i === i && f.tours > 0)", arg=u9["i"], timeout=10000)
+            await pg.evaluate("([i, t]) => __essai.lasso(i, 0, t)", [u9["i"], "jardin : courges le long du mur"])
+            await pg.wait_for_timeout(300)
+            await pg.click(".flora-bulle-fil > li:last-child button[data-choix=plus]")
+            await pg.click(f".flora-bulle-fil > li:last-child button[data-choix={choix}]")
+        await entourer_puis("traduire")
+        await pg.wait_for_function("[...document.querySelectorAll('.flora-bulle-fil > li')].some(l => /Squash along the wall/.test(l.textContent))", timeout=8000)
+        trad = recus[-1][-1]["content"]
+        assert "Traduis le passage entouré : en français, ou en anglais s'il est déjà en français." in trad, trad[-400:]
+        assert "(Florilège)" in trad and "Texte :\njardin : courges le long du mur" in trad, trad[-900:]
+        await pg.evaluate("navigator.clipboard.writeText = t => { window.__copie = t; return Promise.resolve(); }")
+        await entourer_puis("copier")
+        await pg.wait_for_timeout(200)
+        copie = await pg.evaluate("window.__copie")
+        assert copie.startswith("« jardin : courges le long du mur »\n— jardin : courges le long du mur, 13 novembre 2023"), copie
+        await entourer_puis("verso")
+        await pg.wait_for_function("Math.abs(__essai.vue().tour - Math.PI) < 1e-3", timeout=8000)
+        await pg.wait_for_timeout(600)
+        versos = await pg.evaluate("JSON.parse(localStorage.getItem('florilege-versos-v1') || '{}')")
+        assert any(v["texte"].startswith("« jardin : courges le long du mur »") for v in versos.values()), versos
+        champ = await pg.evaluate("(() => { const z = document.activeElement; return z && z.tagName === 'TEXTAREA' && z.closest('.verso') ? z.value : null; })()")
+        assert champ and champ.startswith("« jardin : courges le long du mur »"), champ
+        await pg.screenshot(path=str(SORTIE / "2f-au-verso.png"))
+        await pg.evaluate("document.activeElement.blur(); __essai.regarder(0, 0)")
+        await pg.wait_for_timeout(500)
+
+        # ── un vrai lasso, tracé au doigt autour du renvoi [1] : Références (1) ──
+        await pg.evaluate("i => __essai.cadrer(i, 0.55)", u9["i"])
+        await pg.wait_for_function("i => __essai.fenetres().some(f => f.i === i && f.tours > 0)", arg=u9["i"], timeout=10000)
+        await pg.wait_for_function("document.querySelector('.fenetre .renvoi') && document.querySelector('.fenetre .renvoi').getBoundingClientRect().width > 0", timeout=8000)
+        await pg.wait_for_timeout(800)
+        if await pg.evaluate("document.getElementById('bulle').classList.contains('visible')"):
+            await pg.click("#flora")
+        rv = await pg.evaluate("document.querySelector('.fenetre .renvoi').getBoundingClientRect().toJSON()")
+        tete = await pg.evaluate("document.getElementById('flora').getBoundingClientRect().toJSON()")
+        cx, cy = rv["x"] + rv["width"] / 2, rv["y"] + rv["height"] / 2
+        boucle = [(cx + 14, cy - 12), (cx - 110, cy - 12), (cx - 110, cy + 12), (cx + 14, cy + 12), (cx + 14, cy - 12)]
+        await pg.mouse.move(tete["x"] + tete["width"] / 2, tete["y"] + tete["height"] / 2)
+        await pg.mouse.down()
+        await pg.wait_for_timeout(900)
+        for (x, y) in boucle:
+            await pg.mouse.move(x, y, steps=8)
+        await pg.mouse.up()
+        await pg.wait_for_timeout(400)
+        carte = await pg.eval_on_selector(".flora-bulle-fil > li:last-child", "l => l.textContent")
+        assert "Tu as entouré" in carte and "« en mai »" in carte, carte   # sans le numéro du renvoi
+        await pg.click(".flora-bulle-fil > li:last-child button[data-choix=plus]")
+        rangee = await pg.eval_on_selector_all(".flora-bulle-fil > li:last-child .plus button", "l => l.map(b => b.textContent)")
+        assert rangee == ["La première fois", "Au fil du temps", "Traduire", "Au verso", "Copier", "Références (1)"], rangee
+        await ctx.route("https://exemple.org/**", lambda r: r.fulfill(body="<title>Guide</title>courges", content_type="text/html"))
+        pages = []
+        ctx.on("page", lambda pp: pages.append(pp))
+        await pg.click(".flora-bulle-fil > li:last-child button[data-choix=refs]")
+        await pg.wait_for_timeout(1500)
+        assert len(pages) == 1 and pages[0].url == "https://exemple.org/courges", [x.url for x in pages]   # une seule : elle s'ouvre
+        await pages[0].close()
+        lien = await pg.eval_on_selector_all(".flora-bulle-fil li a[href='https://exemple.org/courges']", "l => l.map(a => a.textContent)")
+        assert lien == ["Guide des courges"], lien
+        await pg.screenshot(path=str(SORTIE / "2g-references.png"))
 
         # ── « fais venir… » : chercher, puis rassembler ; « range » : disperser ──
         pid = await dire("Fais venir mes conversations de jardin")

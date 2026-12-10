@@ -1,8 +1,9 @@
 // Le lasso dans Florilège (comme celui de la pastille par-dessus l'écran) :
 // appui long sur Flora, puis on la promène autour de quelques mots d'une
 // fenêtre à roulette. Un trait doré la suit ; lâchée, la boucle se ferme et
-// les mots entourés sont rendus : { f, k, texte } (la fenêtre, son tour, le
-// texte entouré, du premier au dernier mot pris dans la boucle).
+// les mots entourés sont rendus : { f, k, texte, portes } (la fenêtre, son tour, le
+// texte entouré, du premier au dernier mot pris dans la boucle, et les portes prises :
+// renvois [n] { n } et liens { url, texte }).
 //
 //   const l = creerLasso({ fenetres: () => [f, …], choisi: ({ f, k, texte }) => …, rien: () => … });
 //   l.debut(x, y) ; l.suivre(x, y) ; l.fin()
@@ -79,7 +80,7 @@ export function creerLasso({ fenetres, choisi, rien = () => {} }) {
         if (pris && (!meilleur || pris.n > meilleur.n)) meilleur = { f, k: +tour.dataset.k, ...pris };
       }
     }
-    return meilleur && meilleur.texte ? { f: meilleur.f, k: meilleur.k, texte: meilleur.texte } : null;
+    return meilleur && meilleur.texte ? { f: meilleur.f, k: meilleur.k, texte: meilleur.texte, portes: meilleur.portes } : null;
   }
 
   // dans un tour : le texte du premier au dernier mot dont le centre est dans la boucle
@@ -105,7 +106,19 @@ export function creerLasso({ fenetres, choisi, rien = () => {} }) {
     }
     if (!premier) return null;
     r.setStart(premier[0], premier[1]); r.setEnd(dernier[0], dernier[1]);
-    return { n, texte: r.toString().replace(/\s+/g, ' ').trim() };
+    // les portes : dans le passage pris, ou dans la boucle (un renvoi juste après le dernier mot)
+    const portes = [], vues = new Set();
+    for (const p of tour.querySelectorAll('.renvoi, a[href]')) {
+      const b = p.getBoundingClientRect();
+      if (!r.intersectsNode(p) && !(b.width && dedans(b.left + b.width / 2, b.top + b.height / 2, boucle))) continue;
+      const porte = p.classList.contains('renvoi') ? { n: +p.dataset.n } : { url: p.href, texte: p.textContent.trim() };
+      const cle = porte.url || 'n' + porte.n;
+      if (!vues.has(cle)) { vues.add(cle); portes.push(porte); }
+    }
+    // le texte, sans les numéros des renvois (« en mai 1 » → « en mai »)
+    const copie = r.cloneContents();
+    for (const x of copie.querySelectorAll('.renvoi')) x.remove();
+    return { n, texte: copie.textContent.replace(/\s+/g, ' ').replace(/\s+([.,;:!?])/g, '$1').trim(), portes };
   }
 
   return { debut, suivre, fin, effacer };

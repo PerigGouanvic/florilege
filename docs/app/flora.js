@@ -638,11 +638,13 @@ function peindreAdresse(li, m) {
 // flora-propose.md). Le choix part sur le bus : 'flora:lasso-choix' { id, quoi }.
 const CHOIX_LASSO = [['soeurs', 'Appeler les sœurs'], ['ailleurs', 'Photos, TikTok, notes'], ['planter', 'Planter'], ['demander', 'Demander à Flora']];
 // derrière ⋯ : le reste (l'inventaire est long ; la première rangée reste courte)
-const CHOIX_LASSO_PLUS = [['premiere', 'La première fois'], ['frise', 'Au fil du temps']];
+const CHOIX_LASSO_PLUS = [['premiere', 'La première fois'], ['frise', 'Au fil du temps'], ['traduire', 'Traduire'], ['verso', 'Au verso'], ['copier', 'Copier']];
+const TRADUIRE = 'Traduis le passage entouré : en français, ou en anglais s\'il est déjà en français.';
 const SUITES_LASSO = { soeurs: 'Les sœurs viennent.', ailleurs: 'Je cherche hors des conversations.', planter: 'Plantée à son heure.', demander: 'Je t\'écoute.',
-  premiere: 'Je cherche la première fois.', frise: 'Je suis l\'idée dans le temps.' };
-export function proposerLasso({ texte, titre = '', date = '', t, source = '' } = {}) {
-  const m = ajouter({ de: 'lasso', texte, titre, date, t, source, etat: 'attente' });
+  premiere: 'Je cherche la première fois.', frise: 'Je suis l\'idée dans le temps.', traduire: 'Je traduis.', verso: 'Cité au verso.',
+  copier: 'Copié, avec sa source.', refs: 'Voici les références.' };
+export function proposerLasso({ texte, titre = '', date = '', t, source = '', refs = 0 } = {}) {
+  const m = ajouter({ de: 'lasso', texte, titre, date, t, source, refs, etat: 'attente' });
   ouvrir(true);
   return m.id;
 }
@@ -672,7 +674,7 @@ function peindreLasso(li, m) {
       premiere.append(b);
     }
     li.append(premiere);
-    if (m.plus) li.append(rangee(CHOIX_LASSO_PLUS, true));
+    if (m.plus) li.append(rangee(m.refs ? [...CHOIX_LASSO_PLUS, ['refs', `Références (${m.refs})`]] : CHOIX_LASSO_PLUS, true));
   } else {
     const suite = document.createElement('div'); suite.className = 'suite';
     suite.textContent = SUITES_LASSO[m.etat] || '';
@@ -688,6 +690,9 @@ function traiterLasso(id, quoi) {
   if (li) peindreLasso(li, m);
   if (quoi === 'planter') planter(m.texte + (m.titre ? `\n\n— « ${m.titre} »${m.source ? ', ' + m.source : ''}` : ''), m.t);
   else if (quoi === 'demander') { changerMode('dire'); champ.placeholder = 'Ta question sur ce passage…'; champ.focus(); }
+  else if (quoi === 'traduire') { changerMode('dire'); champ.value = TRADUIRE; dire(); }   // Flora a le passage (flora:ecran)
+  else if (quoi === 'copier') copier(`« ${m.texte} »` + (m.titre ? `\n— ${m.titre}${m.date ? ', ' + m.date : ''}${m.source ? ', ' + m.source : ''}` : ''));
+  else if (quoi === 'refs') { /* Flora les liste ici même */ }
   else ouvrir(false);   // les sœurs, ce qui vient d'ailleurs, la première fois, la frise : on regarde l'espace
   emettre('flora:lasso-choix', { id, quoi });
 }

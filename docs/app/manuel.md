@@ -207,6 +207,15 @@ Par le sens si les conversations sont vectorisées (avec la clé), sinon par les
 
 *État : fait le 10 déc.*
 
+### 🟠 Traduire, au verso, copier, les références
+Après un lasso, **⋯**, puis :
+- **Traduire** : Flora traduit le passage (en français, ou en anglais s'il l'est déjà).
+- **Au verso** : le passage, entre guillemets, s'ajoute au dos de la carte ; la vue passe de l'autre côté et le curseur attend dans « Ce que tu en retiens… ».
+- **Copier** : le passage et sa source (titre, date, site), pour le coller ailleurs.
+- **Références (n)**, quand le lasso a pris des renvois [1] ou des liens : Flora les liste en liens ; s'il n'y en a qu'une, elle s'ouvre.
+
+*État : fait le 10 déc.*
+
 ### 🟠 Chercher
 **Flora › tout › Chercher** : quelques mots, cherchés dans tout ce qu'on sait des cartes (versos, résumés, descriptions, auteurs, notes, conversations). Toucher un résultat : la vue y vole.
 

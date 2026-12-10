@@ -22,7 +22,7 @@ import { aApercevoir, pageALire, lireApercu, depuisMain, avecApercu } from './ap
 import { reprendreExport, reprendre, garder } from './garde-export.js?v=11';
 import { infos, dessiner, THEMES, hacher } from './vignettes.js?v=11';
 import * as photos from './photos.js?v=12';
-import * as flora from './flora.js?v=20261210-1800';
+import * as flora from './flora.js?v=20261210-2000';
 import './flora-cerveau.js?v=20261210-1800';   // le cerveau de Flora (sans clé, il se tait)
 import { brancherScene, sorteDe } from './flora-scene.js?v=20261210-1800';   // l'espace prêté à Flora
 import * as sauvegarde from './sauvegarde.js?v=20261203-0400';
@@ -39,7 +39,7 @@ import { reliefs, texteDuPassage } from './relief.js?v=20261206-1000';
 import * as corps from './corps.js?v=20261206-2300';
 import { creerParente } from './parente.js?v=20261204-1';
 import { chercheur, vecteurDuTexte } from './resonance.js?v=20261206-1200';
-import { creerLasso } from './lasso-carte.js?v=20261207-0100';
+import { creerLasso } from './lasso-carte.js?v=20261210-2000';
 import { creerBallet, placesOrganiques } from './ballet.js?v=20261207-0100';
 import { creerFenetre, fournisseur, SANS, LARGEUR as L_FEN, HAUTEUR as H_FEN, TAILLE, INTERLIGNE } from './roulette.js?v=20261208-1530';
 reglerImages(images.adresseLisible);   // dans l'application, les images des fleurs sont gardées
@@ -4206,19 +4206,23 @@ async function echosParLeSens(texte, { exclure = null, t = Date.now() } = {}) {
 }
 const lassos = new Map();   // carte de lasso dans le fil de Flora → ce qui a été entouré
 // les mots entourés, en or dans leur fenêtre ; Flora propose ce qu'on en fait
-function lassoChoisi({ f, k, texte }) {
+function lassoChoisi({ f, k, texte, portes = [] }) {
   const sp = S[f.i];
   f.marquerRelief(k, { passage: texte, mots: [texte] });
   emettreFlora('flora:ecran', { titre: sp.titre, app: 'Florilège', texte });
-  const id = flora.proposerLasso({ texte, titre: sp.titre, date: dateCourte.format(sp.t), t: sp.t, source: conversations.nomSource(sp.source) });
-  lassos.set(id, { uuid: sp.uuid, k, texte });
+  // les références prises dans la boucle, lues tout de suite (la fenêtre peut se fermer)
+  const refs = portes.map(p => referenceDe(f, { k, ...p }));
+  const id = flora.proposerLasso({ texte, titre: sp.titre, date: dateCourte.format(sp.t), t: sp.t, source: conversations.nomSource(sp.source), refs: refs.length });
+  lassos.set(id, { uuid: sp.uuid, k, texte, refs });
 }
 ecouterFlora('flora:lasso-choix', ({ id, quoi }) => {
-  if (!['soeurs', 'ailleurs', 'premiere', 'frise'].includes(quoi)) return;
+  if (!['soeurs', 'ailleurs', 'premiere', 'frise', 'verso', 'refs'].includes(quoi)) return;
   const l = lassos.get(id), i = l && indiceConv(l.uuid);
   if (i === undefined || !S[i]) { direFlora('Ce lasso est d\'avant le dernier chargement : entoure à nouveau les mots.'); return; }
   if (quoi === 'ailleurs') { venirDAilleurs(i, l.texte); return; }
   if (quoi === 'premiere' || quoi === 'frise') { suivreIdee(i, l.texte, quoi); return; }
+  if (quoi === 'verso') { auVerso(i, l.texte); return; }
+  if (quoi === 'refs') { montrerReferences(l.refs || []); return; }
   if (appel) finirAppel();
   lancerAppel(i, l.k, { texte: l.texte });
 });
@@ -4276,6 +4280,28 @@ async function suivreIdee(i, texte, quoi) {
   sceneFlora.montrerIndices(tous.map(e => e.i), DUREE_FRISE);
   volerVers(cadrerPeriode(a - marge, b + marge));
 }
+// Lasso, « Au verso » : le passage, cité au dos de la carte, et la vue passe de l'autre côté ;
+// le champ « Ce que tu en retiens… » attend, le curseur au bout.
+async function auVerso(i, texte) {
+  const s = S[i], avant = versoDe(s.lien).trim(), cite = `« ${texte} »`;
+  garderVerso(s.lien, avant.includes(cite) ? avant : (avant ? avant + '\n\n' : '') + cite + '\n');
+  if (appel) finirAppel();
+  // de l'autre côté, et assez près pour que sa page vivante (et son champ) paraisse
+  await volerVers({ ...cadrerSpica(i, 0.75), tour: Math.PI }, 1400);
+  for (let k = 0; k < 40 && pageI !== i; k++) await attendre(50);
+  const z = pageI === i && elPage.querySelector('.verso textarea');
+  if (z) { z.value = versoDe(s.lien); z.focus(); z.setSelectionRange(z.value.length, z.value.length); }
+}
+// Lasso, « Références » : celles prises dans la boucle, en liens dans le fil ; une seule s'ouvre.
+function montrerReferences(refs) {
+  if (!refs.length) return;
+  const adresses = refs.filter(r => r.url);
+  if (!adresses.length) { direFlora(refs[0].extrait || 'Ces références n\'ont pas d\'adresse.'); return; }
+  const titre = r => String(r.titre || domaine(r.url)).replace(/[[\]]/g, '');
+  const lignes = refs.map((r, k) => `${k + 1}. ` + (r.url ? `[${titre(r)}](${r.url}) · ${domaine(r.url)}` : `${titre(r)} (sans adresse)`));
+  direFlora(`${refs.length > 1 ? 'Les références entourées' : 'La référence entourée'} :\n${lignes.join('\n')}`);
+  if (refs.length === 1) ouvrirLien(adresses[0].url);
+}
 const courtTitre = (s, n) => { s = String(s ?? '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
 const pluriel = sorte => sorte.replace(/^(\S+)/, w => /[sx]$/.test(w) ? w : w + 's').replace(/ reçue$/, ' reçues').replace(/ partagée$/, ' partagées');
 sauvegarde.initSauvegarde();
@@ -4295,7 +4321,7 @@ window.__essai = {
   appeler: (i, k) => lancerAppel(i, k), finirAppel: () => finirAppel(),
   lacher: () => dernierLacher,
   geste: () => geste && { tire: geste.tire ? geste.tire.i : -1, fenetre: !!geste.fenetre },
-  lasso: (i, k, texte) => fenetres.get(i) && lassoChoisi({ f: fenetres.get(i), k, texte }),
+  lasso: (i, k, texte, portes) => fenetres.get(i) && lassoChoisi({ f: fenetres.get(i), k, texte, portes }),
   fiche: () => fiche && { i: fiche.f.i, ...fiche.ref, rect: fiche.el.getBoundingClientRect().toJSON() },
   appel: () => appel && { i: appel.i, tour: appel.tour, reponses: [...appel.reponses] },
   aViser: () => aViser && { ...aViser },
