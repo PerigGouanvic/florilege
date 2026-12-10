@@ -22,8 +22,9 @@ import { aApercevoir, pageALire, lireApercu, depuisMain, avecApercu } from './ap
 import { reprendreExport, reprendre, garder } from './garde-export.js?v=11';
 import { infos, dessiner, THEMES, hacher } from './vignettes.js?v=11';
 import * as photos from './photos.js?v=12';
-import * as flora from './flora.js?v=20261209-1828';
-import './flora-cerveau.js?v=20261208-1400';   // le cerveau de Flora (sans clé, il se tait)
+import * as flora from './flora.js?v=20261210-1200';
+import './flora-cerveau.js?v=20261210-1200';   // le cerveau de Flora (sans clé, il se tait)
+import { brancherScene } from './flora-scene.js?v=20261210-1200';   // l'espace prêté à Flora
 import * as sauvegarde from './sauvegarde.js?v=20261203-0400';
 import { initPastille } from './pastille.js?v=20261206-0900';
 import { rendre, brut, reglerImages } from './texte-riche.js?v=20261203-0400';
@@ -3291,7 +3292,7 @@ function boucle(maintenant) {
     }
   }
   if (maille) maille.material.uniforms.uTemps.value = secondes;
-  compter('anneaux, échelle', () => { estomperEchelle(secondes); suivreSaisie(); suivreAnneaux(); });
+  compter('anneaux, échelle', () => { estomperEchelle(secondes); suivreSaisie(); suivreAnneaux(); sceneFlora.image(maintenant); });
   compter('rendu 3D', () => renderer.render(scene, camera));
 
   if (premiere && N) { premiere = false; mesures.chargement.premiereImage = performance.now() - t0Jeu; }
@@ -4126,6 +4127,22 @@ const lassoCarte = creerLasso({
   rien: () => montrerMessage('Entoure quelques mots dans une fenêtre de conversation : approche-toi d\'une conversation, puis promène Flora autour.', 3500),
 });
 flora.initFlora({ lasso: lassoCarte, pied: piedFlora });
+// l'espace prêté à Flora (flora-scene.js) : ce que la personne regarde, lire et chercher
+// dans la carte, et les actions qu'elle accepte (voler, cadrer, montrer, rassembler, disperser)
+const sceneFlora = brancherScene({
+  S: () => S, N: () => N, visibles: () => visibles, incl: () => vue.incl,
+  pointDuPlan, tDe, rectEcran, volerVers, cadrerSpica, cadrerPeriode, chercherMots, versoDe, machineDe,
+  lireConversation: uuid => corps.lire(uuid),
+  // des cartes viennent près d'une autre, comme les sœurs (accourir) ; deux touchers dans le vide les renvoient
+  rassembler: (i0, venues) => {
+    if (appel) finirAppel();
+    appel = { i: i0, uuid: S[i0].uuid, tour: -1, flora: true, reliefs: new Map(),
+      reponses: new Map(venues.filter(i => S[i].conv).map(i => [S[i].uuid, -1])) };
+    volerVers(cadrerSpica(i0, PART_APPEL), 900);
+    accourir(i0, venues.map(i => ({ i, score: 1 })));
+  },
+  disperser: () => finirAppel(),
+});
 const lassos = new Map();   // carte de lasso dans le fil de Flora → ce qui a été entouré
 // les mots entourés, en or dans leur fenêtre ; Flora propose ce qu'on en fait
 function lassoChoisi({ f, k, texte }) {

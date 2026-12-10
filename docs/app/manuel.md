@@ -252,10 +252,29 @@ Appui long pour la saisir, puis deux doigts : écartés, elle avance ; rapproch�
 
 *État : en usage depuis le 2 déc.*
 
-### 🟠 Planter un message de Flora
-Toucher un message de Flora fait paraître ⧉ (copier) et ✿ (le planter dans l'espace, maintenant). Après un résumé, Flora propose elle-même de le planter.
+### 🟠 Flora voit ce que tu regardes
+Dans l'espace, Flora sait quelle période tu regardes, quelles cartes sont assez grandes pour être lues (titre, date, ton verso) et laquelle est au milieu de l'écran. On peut lui demander « qu'est-ce que je regarde ? » ou « de quoi parle celle du milieu ? ».
 
-*État : copier est essayé ; planter est fait le 6 déc.*
+*État : fait le 10 déc.*
+
+### 🟠 Flora cherche et lit dans ta carte
+Demander « où est ma conversation sur… » ou « retrouve… » : Flora cherche elle-même dans toute la carte (une ligne grise du fil le dit), essaie d'autres mots si rien ne vient, puis nomme ce qu'elle a trouvé, avec sa date. « Lis-la » : elle lit la conversation entière, si son corps est rangé dans le téléphone, et en parle. Chercher et lire ne changent rien : elle ne demande pas la permission.
+
+*État : fait le 10 déc.*
+
+### 🟠 Flora t'emmène, entoure, rassemble
+Ce qu'elle propose, elle le fait quand on touche **Oui**, et la bulle se referme pour laisser voir :
+- **aller voir** une carte : la vue y vole, la carte entourée d'or ;
+- **montrer une période** (« montre-moi juillet 2023 ») ;
+- **entourer** des cartes à l'écran (« lesquelles parlent de jardin ? »), sans bouger la vue ;
+- **rassembler** : jusqu'à douze cartes accourent près de celle du milieu, comme les sœurs ; toucher deux fois le vide, ou lui dire « range », les renvoie.
+
+*État : fait le 10 déc.*
+
+### 🟠 Planter un message de Flora
+Toucher un message de Flora fait paraître ⧉ (copier) et ✿ (le planter dans l'espace, maintenant). Après un résumé, Flora propose elle-même de le planter ; à propos d'une carte (« note ça à côté »), elle le plante juste dessous.
+
+*État : copier est essayé ; planter est fait le 6 déc., sous une carte le 10 déc.*
 
 ### 🟡 Flora sur le téléphone
 **Flora › tout › Outils › Cerveau : sur le téléphone** : télécharger le modèle (2,6 Go, en Wi-Fi), puis Flora répond sans réseau.

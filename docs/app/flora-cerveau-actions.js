@@ -8,7 +8,8 @@
 // une date, un id seul pour une liste) ; sinon on rend une erreur, que le
 // harnais redit une fois à l'IA avant d'abandonner l'action.
 
-import { ACTIONS } from './flora-contrat.js';
+import * as contrat from './flora-contrat.js';
+const { ACTIONS } = contrat, LECTURES = contrat.LECTURES || {};   // un contrat en cache n'a pas encore les lectures
 
 const LIGNE = /^[\s>*_`-]*ACTION\b\s*:?\s*([A-Za-z_]+)\s*(.*)$/i;
 
@@ -73,9 +74,11 @@ const court = (s, n = 60) => { s = String(s ?? '').replace(/\s+/g, ' ').trim(); 
 
 // Vérifie et répare une action ; rend { action, args, resume } ou { erreur }.
 // defauts : { pres?, t? } ajoutés à poserFleur quand l'IA les oublie.
+// Une lecture (chercher, lire) rend en plus lecture: true : le harnais la fait aussitôt.
 export function verifier(nomBrut, args, scene, defauts = {}) {
-  const action = Object.keys(ACTIONS).find(n => n.toLowerCase() === String(nomBrut).toLowerCase());
-  if (!action) return { erreur: `action inconnue « ${nomBrut} » ; les actions possibles sont : ${Object.keys(ACTIONS).join(', ')}` };
+  const noms = [...Object.keys(ACTIONS), ...Object.keys(LECTURES)];
+  const action = noms.find(n => n.toLowerCase() === String(nomBrut).toLowerCase());
+  if (!action) return { erreur: `action inconnue « ${nomBrut} » ; les actions possibles sont : ${noms.join(', ')}` };
   if (!args) return { erreur: `les arguments de ${action} ne sont pas un objet JSON valide` };
   const fiche = id => { if (id == null || id === '') return null; try { return scene?.spica?.(String(id)) || null; } catch (_) { return null; } };
   const titre = id => court(fiche(id)?.titre || id, 40);
@@ -117,9 +120,14 @@ export function verifier(nomBrut, args, scene, defauts = {}) {
       return { action, args: a, resume: `Poser une fleur${quand} : « ${court(texte, 80)} »` };
     }
     case 'chercher': {
-      const mots = (Array.isArray(args.mots) ? args.mots.join(' ') : String(args.mots ?? args.q ?? '')).trim();
+      const mots = (Array.isArray(args.mots) ? args.mots.join(' ') : String(args.mots ?? args.q ?? args.texte ?? '')).trim();
       if (!mots) return { erreur: 'chercher : il faut des "mots"' };
-      return { action, args: { mots }, resume: `Chercher « ${court(mots, 40)} »` };
+      return { action, args: { mots }, resume: `Chercher « ${court(mots, 40)} »`, lecture: true };
+    }
+    case 'lire': {
+      const id = args.id ?? ids(args.ids)[0];
+      if (!fiche(id)) return { erreur: `lire : l'identifiant « ${id} » n'existe pas` };
+      return { action, args: { id: String(id) }, resume: `Lire « ${titre(id)} »`, lecture: true };
     }
   }
   return { erreur: `action ${action} non prise en charge` };

@@ -395,9 +395,12 @@ function repondre(id, quoi) {
     return;
   }
   if (correction === id) { correction = null; changerMode(mode); }
-  changerProposition(id, { etat: quoi === 'accepte' ? 'acceptee' : 'refusee' });
+  const m = changerProposition(id, { etat: quoi === 'accepte' ? 'acceptee' : 'refusee' });
   emettre('flora:reponse', { id, choix: quoi === 'accepte' ? 'accepte' : 'refuse' });
+  // une action sur la vue (voler, cadrer, montrer, rassembler, disperser) : on regarde l'espace
+  if (quoi === 'accepte' && !seule && VUE.has(m?.action)) ouvrir(false);
 }
+const VUE = new Set(['voler', 'cadrer', 'montrer', 'rassembler', 'disperser']);
 
 // ── La saisie ────────────────────────────────────────────────────────────────
 function changerMode(m) {
@@ -499,7 +502,7 @@ function initSaisie() {
   ecouter('flora:proposition', p => {
     cerveauVu = true;
     if (!p || !p.id || messages.some(x => x.de === 'proposition' && x.id === p.id)) return;
-    ajouter({ id: p.id, de: 'proposition', texte: p.resume || p.action || 'Une proposition', etat: 'attente' });
+    ajouter({ id: p.id, de: 'proposition', texte: p.resume || p.action || 'Une proposition', etat: 'attente', action: p.action || '' });
     nouveauDeFlora(p.resume || 'Une proposition');
   });
   ecouter('flora:extraits-partis', ({ ids = [] } = {}) => {
@@ -512,11 +515,14 @@ function initSaisie() {
       if (m?.parti) { li.replaceChildren(); peindreExtrait(li, m); }
     }
   });
-  // sans espace enregistré (bulle seule, fil par-dessus l'écran, et la carte tant que
-  // l'espace n'exécute pas les actions) : la bulle plante elle-même la fleur acceptée
+  // la fleur acceptée : la bulle la plante elle-même, avec ou sans espace (l'espace,
+  // flora-scene.js, fait les autres actions) ; « pres » d'une carte : une minute après elle,
+  // donc juste en dessous (le passé est en haut)
   ecouter('flora:executer', ({ id, action, args = {} } = {}) => {
-    if (action !== 'poserFleur' || laScene()) return;
-    const ok = planter(args.texte, args.t);
+    if (action !== 'poserFleur') return;
+    let t = args.t;
+    if (!Number.isFinite(t) && args.pres) { const v = laScene()?.spica?.(args.pres); if (v && Number.isFinite(v.t)) t = v.t + 60e3; }
+    const ok = planter(args.texte, t);
     emettre('flora:fait', { id, ok, message: ok ? (seule ? 'La carte la reprendra.' : '') : 'Impossible de la garder dans le téléphone.' });
   });
   ecouter('flora:fait', ({ id, ok, message }) => {

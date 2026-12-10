@@ -131,7 +131,11 @@ async def essai(port):
         assert await pg.eval_on_selector_all(f"{carte} button", "l => l.map(b => b.textContent)") == ["Oui", "Corriger", "Non"]
         await pg.screenshot(path=str(SORTIE / "11-proposition.png"))
         await pg.click(f"{carte} button[data-choix=accepte]")
-        await pg.wait_for_timeout(1000)   # la fausse Flora fait semblant, puis flora:fait
+        await pg.wait_for_timeout(200)
+        # une action sur la vue, acceptée : la bulle se referme pour laisser voir l'espace
+        assert not await pg.evaluate("document.getElementById('bulle').classList.contains('visible')")
+        await pg.click("#flora")
+        await pg.wait_for_timeout(800)   # la fausse Flora fait semblant, puis flora:fait
         assert await pg.evaluate("__reponses.at(-1)") == {"id": "p1", "choix": "accepte"}, (await pg.evaluate("__reponses"), await pg.text_content(carte))
         assert "Fait." in await pg.text_content(carte)
         assert await pg.eval_on_selector_all(f"{carte} button", "l => l.length") == 0

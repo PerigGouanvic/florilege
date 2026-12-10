@@ -1,0 +1,215 @@
+#!/usr/bin/env python3
+"""Flora branchée sur l'espace (10 déc.), dans la page, sans réseau.
+
+Trente conversations inventées (jardin, musique, voyage), leur corps, une clé
+inventée ; un faux OpenRouter joue Flora d'après ce qu'on lui envoie. On parle
+à Flora dans sa bulle :
+- « où est… » : elle cherche elle-même dans la carte, trouve, propose d'y aller ;
+  on accepte, la bulle se ferme, la vue vole jusqu'à la carte, entourée d'or ;
+- « lis-la » : elle lit la conversation entière (son corps) ;
+- « montre ce que je regarde » : elle reçoit les cartes visibles, en entoure trois ;
+- « fais venir… » : elle cherche, puis rassemble ; les cartes accourent ; « range »
+  les renvoie chez elles ;
+- « montre-moi le 15 novembre 2023 » : la vue cadre ce jour.
+Vérifie aussi ce que Flora reçoit (ce qu'on regarde, les résultats) et l'absence
+d'erreur. Captures dans /tmp/flora-scene/.
+
+Usage : python3 outils/tests/test_flora_scene_navigateur.py
+"""
+
+import asyncio
+import json
+import re
+import sys
+from datetime import datetime
+from pathlib import Path
+
+from playwright.async_api import async_playwright
+
+sys.path.insert(0, str(Path(__file__).parent))
+from test_epreuve_navigateur import servir, CHROME  # noqa: E402
+
+SORTIE = Path("/tmp/flora-scene")
+SUJETS = ["jardin", "musique", "voyage"]
+T0 = int(datetime(2023, 11, 10, 12).timestamp() * 1000)
+CONVS = [{"uuid": f"u{i:03d}", "t": T0 + i * 7 * 3600000,
+          "titre": (f"jardin : courges le long du mur" if i == 9 else f"{SUJETS[i % 3]} : question {i}"),
+          "question": f"{SUJETS[i % 3]} {i}", "verso": "réponse", "n": 2} for i in range(30)]
+FICHIER = json.dumps({"format": "florilege-conversations-1", "source": "sourcefictive", "conversations": CONVS})
+CORPS = "\n".join([json.dumps({"format": "florilege-corps-1"})] + [
+    json.dumps({"uuid": c["uuid"], "tours": [["personne", c["titre"]], ["ia", c["titre"] + " : une réponse inventée, avec des courges plantées au sud en mai." if c["uuid"] == "u009" else c["titre"] + " : une réponse inventée."]]})
+    for c in CONVS])
+
+
+def demande(messages):
+    """Le message de la personne, ou le retour de Florilège, au bout de la liste."""
+    dernier = messages[-1]["content"]
+    if "[Message de la personne]\n" in dernier:
+        return "personne", dernier.split("[Message de la personne]\n", 1)[1], dernier
+    return "florilege", dernier, dernier
+
+
+def ids_des_resultats(texte, sorte="conversation"):
+    return re.findall(r"^- ([a-z][0-9a-z-]+) \| " + sorte, texte, re.M)
+
+
+async def essai(port):
+    SORTIE.mkdir(exist_ok=True)
+    recus = []   # tout ce que Flora a reçu
+
+    async def chat(route):
+        d = json.loads(route.request.post_data)
+        msgs = d["messages"]
+        recus.append(msgs)
+        qui, texte, brut = demande(msgs)
+        hist = "\n".join(m["content"] for m in msgs)
+        if qui == "personne":
+            if texte.startswith("Où est"):
+                rep = "Je regarde dans ta carte.\nACTION chercher {\"mots\": \"courges\"}"
+            elif texte.startswith("Lis-la"):
+                cible = re.findall(r'ACTION voler \{"id": ?"([^"]+)"\}', hist)[-1]
+                rep = f'ACTION lire {{"id": "{cible}"}}'
+            elif texte.startswith("Montre ce que je regarde"):
+                vis = re.findall(r"^- ([a-z][0-9a-z-]+) \| ", brut.split("Cartes visibles", 1)[1], re.M)[:3]
+                rep = f"Je les entoure.\nACTION montrer {json.dumps({'ids': vis})}"
+            elif texte.startswith("Fais venir"):
+                rep = 'ACTION chercher {"mots": "jardin"}'
+            elif texte.startswith("Range"):
+                rep = "Je les renvoie.\nACTION disperser {}"
+            elif texte.startswith("Montre-moi le 15"):
+                rep = 'Voici ce jour-là.\nACTION cadrer {"debut": "2023-11-15", "fin": "2023-11-16"}'
+            else:
+                rep = "D'accord."
+        else:
+            if "chercher « courges »" in texte:
+                i = ids_des_resultats(texte)[0]
+                rep = f"J'ai trouvé « jardin : courges le long du mur ». J'y vais ?\nACTION voler {{\"id\": \"{i}\"}}"
+            elif "chercher « jardin »" in texte:
+                ids = ids_des_resultats(texte)[:4]
+                rep = f"Voici tes conversations de jardin.\nACTION rassembler {json.dumps({'ids': ids})}"
+            elif texte.startswith("(Florilège) lire :"):
+                rep = "Tu y parlais de courges plantées au sud, en mai."
+            else:
+                rep = "Bien."
+        await route.fulfill(json={"choices": [{"message": {"content": rep}}]})
+
+    async with async_playwright() as p:
+        b = await p.chromium.launch(executable_path=CHROME, args=[
+            "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
+        ctx = await b.new_context(viewport={"width": 412, "height": 860}, device_scale_factor=1, has_touch=True)
+        await ctx.route("https://openrouter.ai/api/v1/chat/completions", chat)
+        pg = await ctx.new_page()
+        erreurs = []
+        pg.on("pageerror", lambda e: erreurs.append(str(e)))
+        await pg.goto(f"http://127.0.0.1:{port}/app/?jeu=petit")
+        await pg.wait_for_timeout(2000)
+        await pg.evaluate("""async f => { const c = await import('./conversations.js?v=20261203-0500'); return c.ranger(f, 'essai.json'); }""", FICHIER)
+        await pg.evaluate("""async t => { const c = await import('./corps.js?v=20261205-2000'); return c.ranger(new Blob([t])); }""", CORPS)
+        await pg.evaluate("localStorage.setItem('florilege-flora-cle-openrouter', 'sk-or-v1-essai'); localStorage.removeItem('florilege-flora-bulle-fil'); localStorage.removeItem('florilege-flora-conversation')")
+        await pg.goto(f"http://127.0.0.1:{port}/app/?jeu=petit&conversations=1")
+        await pg.wait_for_timeout(3000)
+        await pg.evaluate("__essai.lenteur(0.08)")   # les venues, en accéléré
+
+        async def dire(texte, attendre_proposition=True):
+            if not await pg.evaluate("document.getElementById('bulle').classList.contains('visible')"):
+                await pg.click("#flora")
+                await pg.wait_for_timeout(250)
+            n = await pg.evaluate("document.querySelectorAll('.flora-bulle-fil > li.proposition').length")
+            await pg.fill("#texte", texte)
+            await pg.click("#poser")
+            if attendre_proposition:
+                await pg.wait_for_function("n => document.querySelectorAll('.flora-bulle-fil > li.proposition').length > n", arg=n, timeout=8000)
+                return await pg.evaluate("[...document.querySelectorAll('.flora-bulle-fil > li.proposition')].at(-1).dataset.id")
+            await pg.wait_for_timeout(1200)
+
+        async def accepter(pid):
+            await pg.click(f"li.proposition[data-id='{pid}'] button[data-choix=accepte]")
+
+        # ── « où est… » : chercher (sans accord), puis voler (accepté) ──
+        pid = await dire("Où est ma conversation sur les courges ?")
+        fil = await pg.eval_on_selector_all(".flora-bulle-fil > li", "l => l.map(x => x.textContent)")
+        assert any("Je cherche « courges » dans ta carte : 1 trouvée" in f for f in fil), fil
+        assert any("Aller voir « jardin : courges le long du mur »" in f for f in fil), fil
+        # ce que Flora a reçu : ce qu'on regarde, puis les résultats de sa recherche
+        premier = recus[0][-1]["content"]
+        assert "La personne regarde du" in premier and "Cartes visibles (id | type | date | titre" in premier, premier[:800]
+        assert "Sa carte compte" in premier
+        assert "ACTION chercher {\"mots\"" in recus[0][0]["content"], "les consignes disent les lectures"
+        assert "(Florilège) chercher « courges » : 1 carte" in recus[1][-1]["content"], recus[1][-1]["content"]
+        await pg.screenshot(path=str(SORTIE / "1-proposition-voler.png"))
+        await accepter(pid)
+        await pg.wait_for_timeout(300)
+        assert not await pg.evaluate("document.getElementById('bulle').classList.contains('visible')"), "la bulle se referme : on regarde l'espace"
+        await pg.wait_for_function("id => /Fait\\./.test(document.querySelector(`li.proposition[data-id='${id}']`).textContent)", arg=pid, timeout=8000)
+        await pg.wait_for_timeout(200)
+        u9 = await pg.evaluate("__essai.conversations().find(c => c.uuid === 'u009')")
+        r = await pg.evaluate("i => __essai.rect(i)", u9["i"])
+        assert r and r["h"] > 860 * 0.35 and abs(r["x"] + r["w"] / 2 - 206) < 80, r
+        anneaux = await pg.evaluate("[...document.querySelectorAll('.flora-montre')].filter(d => d.style.display === 'block').length")
+        assert anneaux == 1, anneaux
+        await pg.screenshot(path=str(SORTIE / "2-vole-entouree.png"))
+
+        # ── « lis-la » : la conversation entière arrive à Flora ──
+        await dire("Lis-la et dis-moi ce que j'y disais.", attendre_proposition=False)
+        await pg.wait_for_function("[...document.querySelectorAll('.flora-bulle-fil > li')].some(l => /courges plantées au sud/.test(l.textContent))", timeout=8000)
+        lu = recus[-1][-1]["content"]
+        assert lu.startswith("(Florilège) lire :") and "une réponse inventée, avec des courges plantées au sud en mai" in lu and "## ia" in lu, lu[:600]
+        fil = await pg.eval_on_selector_all(".flora-bulle-fil > li", "l => l.map(x => x.textContent)")
+        assert any("Je lis « jardin : courges le long du mur »" in f for f in fil), fil
+
+        # ── « fais venir… » : chercher, puis rassembler ; « range » : disperser ──
+        pid = await dire("Fais venir mes conversations de jardin")
+        assert "Rassembler près de toi 4 éléments" in await pg.text_content(f"li.proposition[data-id='{pid}']")
+        await accepter(pid)
+        await pg.wait_for_function("__essai.ballet().mobiles.length >= 3", timeout=8000)
+        await pg.wait_for_timeout(2500)
+        await pg.screenshot(path=str(SORTIE / "3-rassemblees.png"))
+        assert await pg.evaluate("__essai.appel() !== null"), "deux touchers dans le vide les renverront"
+        pid = await dire("Range tout")
+        await accepter(pid)
+        await pg.wait_for_function("__essai.ballet().mobiles.length === 0", timeout=10000)
+        assert await pg.evaluate("__essai.appel()") is None
+
+        # ── « montre-moi le 15 novembre 2023 » : la vue cadre ce jour ──
+        pid = await dire("Montre-moi le 15 novembre 2023")
+        await accepter(pid)
+        await pg.wait_for_timeout(4000)
+        t = await pg.evaluate("__essai.tVue()")
+        jour = datetime.fromtimestamp(t / 1000)
+        assert jour.date().isoformat() in ("2023-11-15", "2023-11-16"), jour
+        await pg.screenshot(path=str(SORTIE / "4-cadre.png"))
+
+        # ── « montre ce que je regarde » : trois cartes entourées, sans bouger la vue ──
+        vue0 = await pg.evaluate("__essai.vue()")
+        pid = await dire("Montre ce que je regarde")
+        await accepter(pid)
+        await pg.wait_for_timeout(600)
+        anneaux = await pg.evaluate("[...document.querySelectorAll('.flora-montre')].filter(d => d.style.display === 'block').length")
+        if anneaux < 2:
+            ctx_vis = recus[-1][-1]["content"].split("Cartes visibles", 1)[1][:900]
+            fil = await pg.eval_on_selector_all(".flora-bulle-fil > li", "l => l.slice(-3).map(x => x.textContent)")
+            rects = await pg.evaluate("[...document.querySelectorAll('.flora-montre')].map(d => d.style.cssText)")
+            print(ctx_vis, fil, rects, sep="\n")
+        assert anneaux >= 2, anneaux
+        vue1 = await pg.evaluate("__essai.vue()")
+        assert abs(vue1["y"] - vue0["y"]) < 1e-6 and abs(vue1["dist"] - vue0["dist"]) < 1e-6, "montrer ne bouge pas la vue"
+        await pg.screenshot(path=str(SORTIE / "5-montrees.png"))
+
+        # la mémoire de Flora garde ses recherches, en court
+        tours = await pg.evaluate("JSON.parse(localStorage.getItem('florilege-flora-conversation')).tours.map(t => t.content)")
+        assert any(re.search(r"chercher « jardin » : c[0-9a-z-]+ « jardin", t) for t in tours), tours
+        assert not erreurs, erreurs
+        await b.close()
+    print("Flora dans l'espace (navigateur) : elle voit, cherche, lit, emmène, entoure, rassemble, renvoie, cadre : bon")
+
+
+def main():
+    s = servir()
+    try:
+        asyncio.run(essai(s.server_address[1]))
+    finally:
+        s.shutdown()
+
+
+if __name__ == "__main__":
+    main()

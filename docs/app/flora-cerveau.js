@@ -16,39 +16,54 @@
 // Flora (sk-or-…), le modèle par « modèle : nom/du-modele ». Sans scène (la
 // bulle seule), Flora converse sans agir sur l'espace.
 
-import { emettre, ecouter, laScene, ACTIONS, CLES, MODELE_PAR_DEFAUT } from './flora-contrat.js';
+import * as contrat from './flora-contrat.js';
 import { priseOpenRouter } from './flora-cerveau-prise.js?v=20261203-0400';
 import * as iaLocale from './flora-ia-locale.js?v=20261208-1400';
-import { lireReponse, ligneAction, extraire, lireJson } from './flora-cerveau-actions.js';
+import { lireReponse, ligneAction, extraire, lireJson } from './flora-cerveau-actions.js?v=20261210-1200';
 import { lireGroupes as lireGroupesTel, ecrireGroupes as ecrireGroupesTel } from './vecteurs.js?v=20261205-2000';
 import { verifierOrdre } from './groupes.js?v=20261205-1800';
+const { emettre, ecouter, laScene, ACTIONS, CLES, MODELE_PAR_DEFAUT } = contrat;
+// un contrat encore en cache (d'avant le 10 déc.) n'a pas les lectures : sans elles, pas de panne
+const LECTURES = contrat.LECTURES || {};
 
 const TOURS_MAX = 24;             // messages gardés tels quels ; avant, un résumé
 const RESUME_MAX = 1500, CONTEXTE_MAX = 2800, VISIBLES_MAX = 20;
 const DELAI_FAIT = 20000;         // sans 'flora:fait' après ce délai, l'action est tenue pour perdue
+const LECTURES_MAX = 3;           // recherches et lectures de Flora dans la carte, par message
 
 // Ce qu'est Florilège, en paraphrase du texte d'ouverture.
 const FLORILEGE = `Florilège est une carte de la vie d'une personne dans le temps, sur son téléphone. Le temps est l'axe principal : on vole de loin pour voir une vie entière, de près pour un moment. Chaque élément (une spica : photo, vidéo, écrit, lien partagé) est posé à son heure, et a un verso, ce qu'on en retient. Une fleur est un court texte posé dans la carte. Les souvenirs sans trace s'écrivent sur le mode du souvenir et se posent à l'époque qu'ils évoquent. Tout reste dans le téléphone.`;
 
 function consignes(avecScene) {
-  const actions = Object.entries(ACTIONS).map(([n, d]) => `- ${n} : ${d.replace(/\s{2,}/g, ' ')}`).join('\n');
+  const liste = o => Object.entries(o).map(([n, d]) => `- ${n} : ${d.replace(/\s{2,}/g, ' ')}`).join('\n');
   return `Tu es Flora, la voix de Florilège. ${FLORILEGE}
 
 Ta règle : tu proposes, la personne dispose. Tu ne décides rien.
 Ton style : réponds dans la langue de la personne (le français par défaut), brièvement (une à trois phrases), sans flatterie ni formule de politesse ; plus longuement seulement si la personne demande un résumé, une explication ou un texte.
 Quand la personne demande un texte (un message, une note, une consigne pour une autre IA, un paragraphe) : ta réponse est ce texte, et rien d'autre. Pas d'annonce avant (« Voici… »), pas d'offre après (« N'hésite pas… »), pas de bloc \`\`\` : elle copiera ta réponse entière.
 ` + (avecScene ? `
-Tu peux proposer AU PLUS UNE action par réponse. Écris-la seule, sur la dernière ligne, exactement sous cette forme :
+Ce que tu vois : à chaque message, Florilège te joint ce que la personne regarde dans sa carte (la période à l'écran, les cartes visibles, chacune avec un identifiant court comme c1x9k2 ou v3m0qa). Une carte est une conversation avec une IA, une vidéo TikTok, une photo, une note, un événement d'agenda, un lien partagé.
+
+Tu peux regarder toi-même dans sa carte, sans rien lui demander. Écris pour cela, seule sur la dernière ligne :
+ACTION chercher {"mots": "potager"}
+ou
+ACTION lire {"id": "c1x9k2"}
+Lectures possibles :
+${liste(LECTURES)}
+Florilège te répond aussitôt, puis tu réponds à la personne. Cherche avec un ou deux mots, les plus rares et les plus sûrs (un nom, un mot exact) ; si rien ne vient, essaie un autre mot, un synonyme, une autre langue. Au plus ${LECTURES_MAX} recherches ou lectures par message.
+Quand la personne cherche quelque chose dans sa carte (« où est… », « retrouve… », « quand est-ce que j'ai… », « qu'est-ce que je disais sur… »), cherche d'abord, puis réponds en nommant ce que tu as trouvé (son titre et sa date) et propose d'y aller, de les entourer ou de les rassembler. Quand elle te demande ce qu'elle regarde, réponds avec ce que Florilège te joint. N'invente jamais une carte, une date ni un identifiant : seulement ceux que Florilège t'a donnés.
+
+Tu peux aussi proposer à la personne AU PLUS UNE action par réponse ; elle l'accepte ou non d'un toucher. Écris-la seule, sur la dernière ligne, exactement sous cette forme :
 ACTION nom {"argument": valeur}
 Actions possibles :
-${actions}
-N'utilise que des identifiants vus dans le contexte. Les dates s'écrivent "AAAA-MM-JJ", ou une année seule ("1987").
+${liste(ACTIONS)}
+Les dates s'écrivent "AAAA-MM-JJ", ou une année seule ("1987").
 Exemple :
-Je peux garder cette idée dans ta carte.
-ACTION poserFleur {"texte": "Penser à rappeler Jeanne pour le jardin."}
+J'ai trouvé deux conversations sur ton potager : « Semis de tomates » (2026-03-02) et « Compost » (2026-04-11). Je les fais venir près de toi ?
+ACTION rassembler {"ids": ["c1x9k2", "c7p0aa"]}
 
 Quand la personne raconte un souvenir : propose-en une version écrite à la première personne, sur le mode du souvenir (« Je me souviens… »), sans rien inventer ni embellir, et propose ACTION poserFleur avec "t" à l'époque évoquée.
-Si aucune action n'est utile, n'écris pas de ligne ACTION.`
+Si aucune action ni lecture n'est utile, n'écris pas de ligne ACTION.`
   : `
 Ici, la carte n'est pas ouverte : tu ne peux ni voler, ni montrer, ni chercher dans la carte. Une seule action est possible : garder un texte dans la carte, comme une fleur, posée à l'heure présente (la carte la reprendra). Écris-la seule, sur la dernière ligne, exactement sous cette forme :
 ACTION poserFleur {"texte": "le texte à garder"}
@@ -88,12 +103,15 @@ function contexte(scene, maintenant, posee) {
   let r = null;
   try { r = scene?.regard?.(); } catch (_) { /* rien */ }
   if (r) {
+    if (Number.isFinite(r.n)) l.push(`Sa carte compte ${r.n.toLocaleString('fr-CA')} cartes.`);
     if (Number.isFinite(r.debut) && Number.isFinite(r.fin)) l.push(`La personne regarde du ${date(r.debut)} au ${date(r.fin)}.`);
-    const vis = (r.visibles || []).slice(0, VISIBLES_MAX);
+    // les plus grandes à l'écran (la scène les donne d'abord), rangées par date
+    const vis = (r.visibles || []).slice(0, VISIBLES_MAX).sort((a, b) => (a.t || 0) - (b.t || 0));
     if (vis.length) {
-      l.push('Éléments visibles (id | type | date | titre | verso) :');
+      l.push('Cartes visibles (id | type | date | titre | verso de la personne) :');
       for (const v of vis) l.push(`- ${v.id} | ${v.type || '?'} | ${Number.isFinite(v.t) ? date(v.t) : '?'} | ${court(v.titre, 60)} | ${court(v.verso, 100)}`);
-    }
+    } else l.push('Aucune carte n\'est assez grande à l\'écran pour être lue.');
+    if (r.fixee) { const f = vis.find(v => v.id === r.fixee); l.push(`Elle fixe, au milieu de l'écran : ${r.fixee}${f ? ` (« ${court(f.titre, 60)} »)` : ''}.`); }
   }
   if (posee?.type === 'lieu') l.push(`Flora est posée sur un lieu vide, vers le ${date(posee.t)}.`);
   else if (posee?.type === 'spica') l.push(`Flora est posée sur l'élément ${posee.id}.`);
@@ -109,6 +127,37 @@ const lireCle = (st, cle) => {
   if (v && v.startsWith('"')) { try { v = JSON.parse(v); } catch (_) { /* tel quel */ } }
   return v ? String(v).trim() : null;
 };
+
+// Une lecture dans la carte : ce qu'on dit à l'IA, ce qu'on garde dans la mémoire
+// (plus court), et la petite note du fil.
+async function lecture(scene, a) {
+  const ligneCarte = c => `${c.id} | ${c.type || '?'} | ${Number.isFinite(c.t) ? date(c.t) : '?'} | ${court(c.titre, 80)}`;
+  try {
+    if (a.action === 'chercher') {
+      const res = scene.chercher?.(a.args.mots) || [];
+      if (!res.length) return {
+        pourIA: `chercher « ${a.args.mots} » : aucune carte ne contient tous ces mots.`,
+        memoire: `chercher « ${a.args.mots} » : rien.`,
+        note: `Je cherche « ${court(a.args.mots, 40)} » dans ta carte : rien.`,
+      };
+      return {
+        pourIA: `chercher « ${a.args.mots} » : ${res.length} carte${res.length > 1 ? 's' : ''}, les plus parlantes d'abord (id | type | date | titre | où le mot est | extrait) :\n`
+          + res.map(c => `- ${ligneCarte(c)} | ${c.ou || ''} | ${court(c.extrait, 220)}`).join('\n'),
+        memoire: `chercher « ${a.args.mots} » : ` + res.map(c => `${c.id} « ${court(c.titre, 40)} » (${Number.isFinite(c.t) ? date(c.t).slice(0, 10) : '?'})`).join(' ; '),
+        note: `Je cherche « ${court(a.args.mots, 40)} » dans ta carte : ${res.length} trouvée${res.length > 1 ? 's' : ''}.`,
+      };
+    }
+    if (a.action === 'lire') {
+      const c = await (scene.lire ? scene.lire(a.args.id) : scene.spica?.(a.args.id));
+      if (!c) return { pourIA: `lire ${a.args.id} : cette carte n'existe plus.`, memoire: `lire ${a.args.id} : introuvable.`, note: 'Je ne trouve plus cette carte.' };
+      const corps = `${ligneCarte(c)}${c.source ? ' | ' + c.source : ''}${c.adresse ? '\nAdresse : ' + c.adresse : ''}${c.verso ? '\nVerso de la personne : ' + c.verso : ''}\nTexte :\n${c.texte || '(pas de texte)'}`;
+      return { pourIA: 'lire : ' + corps, memoire: `lu ${c.id} « ${court(c.titre, 60)} » : ${court(c.texte, 500)}`, note: `Je lis « ${court(c.titre, 50)} ».` };
+    }
+  } catch (e) {
+    return { pourIA: `${a.action} : erreur (${e?.message || e}).`, memoire: `${a.action} : erreur.`, note: 'Je n\'ai pas pu regarder dans ta carte.' };
+  }
+  return { pourIA: `${a.action} : inconnu.`, memoire: '', note: '' };
+}
 
 let lance = null;
 
@@ -264,7 +313,25 @@ export function demarrerCerveau({
       } catch (_) { lu = { texte: lu.texte }; }
     }
 
+    // les lectures : faites aussitôt, rendues à l'IA, qui reprend (trois au plus)
+    const lectures = [];
+    for (let k = 0; scene && lu.action?.lecture; k++) {
+      if (k >= LECTURES_MAX) { lu = { texte: lu.texte || 'Je n\'ai pas trouvé ce que tu cherches dans ta carte.' }; break; }
+      const r = await lecture(scene, lu.action);
+      emettre('flora:message', { id: nouvelId('fl'), de: 'note', systeme: true, texte: r.note, quand: maintenant() });
+      const ligne = [lu.texte, ligneAction(lu.action)].filter(Boolean).join('\n');
+      lectures.push({ ligne, pourIA: r.pourIA, memoire: r.memoire });
+      changer('reflechit');
+      let repN;
+      try {
+        repN = await p.envoyer([...messages, ...lectures.flatMap(x => [{ role: 'assistant', content: x.ligne }, { role: 'user', content: '(Florilège) ' + x.pourIA }])]);
+      } catch (e) { changer('erreur'); dire(e?.message || 'Je n\'arrive pas à joindre l\'IA.'); lu = { texte: '' }; break; }
+      lu = lire(repN);
+      if (lu.erreur) lu = { texte: lu.texte };
+    }
+
     garder('user', memo);
+    for (const x of lectures) { garder('assistant', x.ligne); garder('user', '(Florilège) ' + x.memoire); }
     garder('assistant', [lu.texte, lu.action && ligneAction(lu.action)].filter(Boolean).join('\n') || '…');
     if (lu.texte) dire(lu.texte);
     if (!lu.action) { changer('repos'); return; }
@@ -376,7 +443,7 @@ export function demarrerCerveau({
       try { s = laScene()?.spica?.(String(cible.id)); } catch (_) { /* rien */ }
       if (!s) return;
       const fiche = `id ${s.id} | ${s.type || '?'} | ${Number.isFinite(s.t) ? date(s.t) : '?'} | titre : ${court(s.titre, 120)} | verso : ${court(s.verso, 400)}` + (s.texte ? ` | texte : ${court(s.texte, 1200)}` : '');
-      const demande = `(Florilège) La personne a posé Flora sur cet élément :\n${fiche}\nButine-le : en une ou deux phrases, dans la voix de la personne (« je »), dis ce qu'elle en retient, sans rien embellir ni inventer, et propose de le poser juste au-dessus :\nACTION poserFleur {"texte": "...", "pres": "${s.id}"}`;
+      const demande = `(Florilège) La personne a posé Flora sur cet élément :\n${fiche}\nButine-le : en une ou deux phrases, dans la voix de la personne (« je »), dis ce qu'elle en retient, sans rien embellir ni inventer, et propose de le poser juste à côté :\nACTION poserFleur {"texte": "...", "pres": "${s.id}"}`;
       changer('ecoute');
       enFile(() => tour(demande, `(Florilège) Flora est posée sur « ${court(s.titre || s.id, 60)} » (${s.id}).`, { pres: String(s.id) }));
     }),

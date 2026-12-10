@@ -53,20 +53,27 @@ export const ecouter = (type, f) => {
 // Toute action est proposée par le harnais, montrée par la bulle, acceptée par
 // la personne, puis exécutée par l'espace, qui répond 'flora:fait'.
 export const ACTIONS = {
-  voler:      'emmener la vue jusqu\'à une spica           { id }',
-  cadrer:     'montrer une période                          { debut, fin }  (ms)',
-  montrer:    'désigner quelques spicae sans bouger la vue { ids }',
-  rassembler: 'ramener des spicae près de soi, sans rien écrire (décalage d\'affichage) { ids }',
-  disperser:  'tout renvoyer à sa place                     {}',
-  poserFleur: 'poser un texte de Flora (une fleur)          { texte, t?, pres? }  t : heure, défaut maintenant ; pres : id voisin',
-  chercher:   'chercher des mots dans les spicae            { mots }',
+  voler:      'emmener sa vue jusqu\'à une carte                     { id }',
+  cadrer:     'lui montrer une période                               { debut, fin }  (dates)',
+  montrer:    'entourer d\'or des cartes, sans bouger sa vue         { ids }',
+  rassembler: 'faire venir des cartes (12 au plus) près de celle qu\'elle regarde ; elle les renvoie en touchant deux fois le vide { ids }',
+  disperser:  'renvoyer chez elles les cartes venues                 {}',
+  poserFleur: 'poser un texte (une fleur) dans sa carte              { texte, t?, pres? }  t : heure, défaut maintenant ; pres : id d\'une carte voisine',
+};
+// Les lectures (10 déc.) : Flora regarde elle-même dans la carte, sans rien
+// demander à la personne ; la scène répond aussitôt, puis l'IA reprend.
+export const LECTURES = {
+  chercher: 'les cartes qui contiennent tous ces mots (titre, texte, verso, résumé…) { mots }',
+  lire:     'une carte en entier (une conversation : ses premiers tours)            { id }',
 };
 
 // ── La scène, enregistrée par l'espace ──────────────────────────────────────
-// api.regard()        → { debut, fin, visibles: [{ id, type, t, titre, verso }], posee }
-//                       ce que la personne regarde (au plus une cinquantaine d'éléments)
+// api.regard()        → { debut, fin, visibles: [{ id, type, t, titre, verso }], fixee, n }
+//                       ce que la personne regarde (au plus une cinquantaine de cartes, les
+//                       plus grandes d'abord ; fixee : celle du milieu de l'écran, ou null)
 // api.spica(id)       → { id, type, t, titre, verso, texte? } ou null
-// api.chercher(mots)  → [{ id, type, t, titre, extrait }]
+// api.chercher(mots)  → [{ id, type, t, titre, verso, ou, extrait }]
+// api.lire(id)        → Promise<{ id, type, t, titre, verso, texte }> ou null (conversation : ses tours)
 // api.executer(action, args) → Promise<{ ok, message? }>
 let scene = null;
 export const enregistrerScene = api => { scene = api; emettre('flora:scene', {}); };

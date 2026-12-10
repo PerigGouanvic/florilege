@@ -1,0 +1,224 @@
+// La scène : l'espace se prête à Flora (Perig, 10 déc. : « rendre Flora un peu
+// plus compétente »). C'est l'objet du contrat (flora-contrat.js) par lequel le
+// cerveau sait ce que la personne regarde, lit et cherche dans la carte, et par
+// lequel les actions acceptées s'exécutent : voler, cadrer, montrer, rassembler,
+// disperser. Planter une fleur reste à la bulle (flora.js), qui sait le faire
+// avec ou sans espace.
+//
+// La carte (florilege.js) prête ce qu'il faut par brancherScene(m) et appelle
+// image() à chaque image (les anneaux de ce que Flora montre suivent les cartes).
+//
+// Identifiant d'une carte pour Flora : court et stable d'une ouverture à l'autre
+// (une lettre pour la sorte, puis un hachage de son lien), pour qu'une IA faible
+// le recopie sans faute et que la mémoire de la conversation reste juste.
+
+import { emettre, ecouter, enregistrerScene } from './flora-contrat.js';
+
+export const DUREE_MONTRER = 12000;   // ms : les anneaux de « montrer »
+const VISIBLES_MAX = 50, RESULTATS_MAX = 12, RASSEMBLER_MAX = 12;
+const TEXTE_MAX = 6000;               // ce que « lire » rend d'une carte, en caractères
+
+const court = (s, n) => { s = String(s ?? '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
+const plier = t => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
+// FNV-1a 32 bits, en base 36
+function hacher(s) {
+  let h = 0x811c9dc5;
+  for (let k = 0; k < s.length; k++) { h ^= s.charCodeAt(k); h = Math.imul(h, 0x01000193) >>> 0; }
+  return h.toString(36);
+}
+
+// La sorte d'une carte, dite à l'IA, et sa lettre d'identifiant.
+export function sorteDe(s) {
+  if (s.conv) return ['conversation', 'c'];
+  if (s.agenda) return ['agenda', 'a'];
+  if (s.imageRecue) return ['image reçue', 'i'];
+  if (s.videoPartagee) return ['vidéo partagée', 'v'];
+  if (s.ecrit) return [s.partage ? 'partage' : 'note', 'n'];
+  if (s.photo) return ['photo', 'p'];
+  if (s.tiktok) return ['vidéo TikTok', 'v'];
+  return ['élément', 'e'];
+}
+
+// m : ce que la carte prête (voir florilege.js) ; rend la scène, déjà enregistrée.
+export function brancherScene(m) {
+  // ── les identifiants : refaits quand les cartes changent ──
+  let pour = null, versId = new Map(), versI = new Map();
+  function index() {
+    const S = m.S();
+    if (pour === S) return;
+    pour = S; versId = new Map(); versI = new Map();
+    for (let i = 0; i < S.length; i++) {
+      const s = S[i];
+      let id = sorteDe(s)[1] + hacher(String(s.lien || i));
+      for (let k = 2; versI.has(id); k++) id = sorteDe(s)[1] + hacher(String(s.lien || i)) + '-' + k;   // collision : rare
+      versId.set(i, id); versI.set(id, i);
+    }
+  }
+  const idDe = i => { index(); return versId.get(i); };
+  const indiceDe = id => { index(); const i = versI.get(String(id ?? '').trim()); return i === undefined ? -1 : i; };
+
+  // ce que l'IA sait d'une carte ; complet : avec son texte
+  function decrire(i, complet = false) {
+    const s = m.S()[i];
+    const [type] = sorteDe(s);
+    const mv = m.machineDe(s);
+    let titre = '', texte = '';
+    if (s.conv) { titre = s.titre || court(s.question, 80); texte = [s.question && 'Question : ' + s.question, s.verso && 'Réponse (début) : ' + s.verso].filter(Boolean).join('\n'); }
+    else if (s.agenda) { titre = s.titre || court(s.texte, 80); texte = s.texte || ''; }
+    else if (s.ecrit) { titre = court(String(s.note ?? s.texte ?? '').split('\n').find(l => l.trim()) || '', 80); texte = s.texte || ''; }
+    else if (s.photo || s.imageRecue) { titre = s.nom || s.chemin || 'photo'; texte = s.texte || ''; }
+    else if (s.tiktok) {
+      titre = (mv && (mv.resume || mv.description)) || (s.auteur ? '@' + s.auteur : '') || 'vidéo';
+      texte = mv ? [mv.auteur && '@' + mv.auteur, mv.description && 'Description : ' + mv.description, mv.resume && 'Résumé : ' + mv.resume, mv.texte && 'Paroles : ' + mv.texte].filter(Boolean).join('\n') : '';
+    }
+    const d = { id: idDe(i), type, t: s.t, titre: court(titre, 120), verso: court(m.versoDe(s.lien), 300) };
+    if (s.conv && s.source) d.source = s.source;
+    if (s.adresse) d.adresse = s.adresse;
+    if (complet) d.texte = String(texte).slice(0, TEXTE_MAX);
+    return d;
+  }
+
+  // ce que la personne regarde : la tranche de temps à l'écran, les cartes les plus grandes
+  function regard() {
+    const v = m.visibles();
+    const ks = [];
+    for (let k = 0; k < v.n; k++) ks.push(k);
+    ks.sort((a, b) => v.rects[b].h - v.rects[a].h);
+    // les plus grandes à l'écran d'abord (le cerveau en garde les premières)
+    const visibles = ks.slice(0, VISIBLES_MAX).map(k => decrire(v.i[k]));
+    let debut = NaN, fin = NaN;
+    const h = m.pointDuPlan(innerWidth / 2, 0), b = m.pointDuPlan(innerWidth / 2, innerHeight);
+    if (h && b && m.incl() < 0.05) { const a = m.tDe(h.y), c = m.tDe(b.y); debut = Math.min(a, c); fin = Math.max(a, c); }
+    else if (visibles.length) { const ts = visibles.map(x => x.t); debut = Math.min(...ts); fin = Math.max(...ts); }
+    // la carte au milieu de l'écran, la plus grande : ce que la personne fixe
+    let fixee = null, meilleur = 0;
+    for (let k = 0; k < v.n; k++) {
+      const r = v.rects[k], cx = r.x + r.w / 2, cy = r.y + r.h / 2;
+      if (cx < innerWidth * 0.2 || cx > innerWidth * 0.8 || cy < innerHeight * 0.15 || cy > innerHeight * 0.85) continue;
+      if (r.h > meilleur && r.h > innerHeight * 0.18) { meilleur = r.h; fixee = v.i[k]; }
+    }
+    return { debut, fin, visibles, fixee: fixee == null ? null : idDe(fixee), n: m.N() };
+  }
+
+  function chercher(mots) {
+    const q = String(mots || '');
+    const ms = plier(q).split(/\s+/).filter(x => x.length > 1 || /\d/.test(x));
+    return m.chercherMots(q).slice(0, RESULTATS_MAX).map(r => {
+      const c = r.champ, p = c ? c.p : '';
+      let k = Infinity;
+      for (const w of ms) { const j = p.indexOf(w); if (j >= 0 && j < k) k = j; }
+      const d0 = Math.max(0, (k === Infinity ? 0 : k) - 60);
+      const extrait = c ? (d0 ? '…' : '') + c.t.slice(d0, d0 + 200).replace(/\s+/g, ' ') + (c.t.length > d0 + 200 ? '…' : '') : '';
+      return { ...decrire(r.i), ou: c ? c.nom : '', extrait };
+    });
+  }
+
+  // une carte en entier ; une conversation : ses tours, lus dans le téléphone
+  async function lire(id) {
+    const i = indiceDe(id);
+    if (i < 0) return null;
+    const d = decrire(i, true), s = m.S()[i];
+    if (s.conv && m.lireConversation) {
+      try {
+        const tours = await m.lireConversation(s.uuid);
+        if (Array.isArray(tours) && tours.length) {
+          let t = '';
+          for (const [role, md] of tours) {
+            t += `\n\n## ${role || 'tour'}\n${md || ''}`;
+            if (t.length > TEXTE_MAX) break;
+          }
+          d.texte = t.trim().slice(0, TEXTE_MAX) + (t.length > TEXTE_MAX ? '\n[…la suite est coupée]' : '');
+        }
+      } catch (_) { /* le début suffit */ }
+    }
+    return d;
+  }
+
+  // ── ce que Flora montre : des anneaux qui suivent les cartes ──
+  let montres = [], jusqua = 0;
+  const anneaux = [];
+  function image(maintenant = performance.now()) {
+    if (montres.length && maintenant > jusqua) montres = [];
+    let k = 0;
+    for (const i of montres) {
+      const r = m.rectEcran(i);
+      if (!r || r.x > innerWidth || r.y > innerHeight || r.x + r.w < 0 || r.y + r.h < 0) continue;
+      if (!anneaux[k]) {
+        const d = document.createElement('div');
+        d.className = 'flora-montre';
+        d.style.cssText = 'position:fixed;left:0;top:0;pointer-events:none;z-index:4;border:2px solid rgba(255,214,120,0.95);box-shadow:0 0 16px rgba(255,200,100,0.6);display:none';
+        document.body.appendChild(d); anneaux.push(d);
+      }
+      const d = anneaux[k++];
+      // petite à l'écran : un cercle autour ; grande : un cadre juste autour
+      const petit = r.h < 40, diam = Math.max(26, Math.hypot(r.w, r.h) * 1.2);
+      const w = petit ? diam : r.w + 10, h = petit ? diam : r.h + 10;
+      const x = r.x + r.w / 2 - w / 2, y = r.y + r.h / 2 - h / 2;
+      d.style.display = 'block';
+      d.style.borderRadius = petit ? '50%' : '6px';
+      d.style.width = w.toFixed(1) + 'px'; d.style.height = h.toFixed(1) + 'px';
+      d.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
+      d.style.opacity = String(Math.min(1, (jusqua - maintenant) / 1500));
+    }
+    for (; k < anneaux.length; k++) anneaux[k].style.display = 'none';
+  }
+  function montrer(is, duree = DUREE_MONTRER) { montres = is.slice(0, 40); jusqua = performance.now() + duree; }
+  const aLEcran = i => { const r = m.rectEcran(i); return !!(r && r.x < innerWidth && r.y < innerHeight && r.x + r.w > 0 && r.y + r.h > 0 && r.h >= 1); };
+
+  // ── les actions acceptées ──
+  async function executer(action, args = {}) {
+    const S = m.S();
+    const indices = ids => (Array.isArray(ids) ? ids : [ids]).map(indiceDe).filter(i => i >= 0);
+    switch (action) {
+      case 'voler': {
+        const i = indiceDe(args.id);
+        if (i < 0) return { ok: false, message: 'cette carte n\'est plus dans l\'espace' };
+        // entourée pendant l'approche, puis encore un moment une fois arrivée
+        montrer([i], 5000);
+        await m.volerVers(m.cadrerSpica(i, 0.55));
+        montrer([i], 5000);
+        return { ok: true };
+      }
+      case 'cadrer': {
+        if (!(args.fin > args.debut)) return { ok: false, message: 'période vide' };
+        await m.volerVers(m.cadrerPeriode(args.debut, args.fin));
+        return { ok: true };
+      }
+      case 'montrer': {
+        const is = indices(args.ids);
+        if (!is.length) return { ok: false, message: 'aucune de ces cartes n\'est dans l\'espace' };
+        montrer(is);
+        const vus = is.filter(aLEcran).length;
+        return { ok: true, message: vus === is.length ? '' : vus ? `${vus} sur ${is.length} sont à l'écran.` : 'Aucune n\'est à l\'écran en ce moment.' };
+      }
+      case 'rassembler': {
+        const is = [...new Set(indices(args.ids))].slice(0, RASSEMBLER_MAX);
+        if (!is.length) return { ok: false, message: 'aucune de ces cartes n\'est dans l\'espace' };
+        // autour de la carte fixée, sinon de la première
+        const r = regard(), ancre = r.fixee != null ? indiceDe(r.fixee) : is[0];
+        const venues = is.filter(i => i !== ancre);
+        if (!venues.length) { await m.volerVers(m.cadrerSpica(ancre, 0.55)); return { ok: true }; }
+        m.rassembler(ancre, venues);
+        return { ok: true, message: `${venues.length} carte${venues.length > 1 ? 's viennent' : ' vient'} près de « ${court(decrire(ancre).titre, 40)} ». Touche deux fois le vide pour les renvoyer.` };
+      }
+      case 'disperser':
+        m.disperser();
+        return { ok: true };
+      default:
+        return { ok: false, message: 'action inconnue : ' + action };
+    }
+  }
+
+  const scene = { regard, spica: id => { const i = indiceDe(id); return i < 0 ? null : decrire(i, true); }, lire, chercher, executer, idDe, indiceDe, image, montrer: ids => montrer(ids.map(indiceDe).filter(i => i >= 0)) };
+
+  // l'espace exécute ce que la personne a accepté (poserFleur : flora.js)
+  ecouter('flora:executer', ({ id, action, args = {} } = {}) => {
+    if (action === 'poserFleur') return;
+    executer(action, args)
+      .then(r => emettre('flora:fait', { id, ok: !!r.ok, message: r.message || '' }))
+      .catch(e => emettre('flora:fait', { id, ok: false, message: e?.message || String(e) }));
+  });
+  enregistrerScene(scene);
+  return scene;
+}

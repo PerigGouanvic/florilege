@@ -323,4 +323,70 @@ enregistrerScene(scene);
   c.arreter(); j.arreter();
 }
 
+// ── les lectures (10 déc.) : Flora cherche et lit elle-même dans la carte, puis propose ──
+{
+  const st = stockage(); st.setItem(CLES.cleIA, 'sk-or-v1-essai');
+  const cherches = [];
+  scene.chercher = mots => { cherches.push(mots); return /courge/i.test(mots) ? [{ ...SPICAE.s2, ou: 'écrit', extrait: 'Planter des courges le long du mur.' }] : []; };
+  scene.lire = async id => SPICAE[id] ? { ...SPICAE[id], texte: id === 's2' ? 'Planter des courges le long du mur, au sud, en mai.' : '' } : null;
+  const { f, appels } = fausseIA([
+    'Je regarde.\nACTION chercher {"mots": "courges"}',
+    'J\'ai trouvé « Idée de jardin » (2024-01-09). J\'y vais ?\nACTION voler {"id": "s2"}',
+  ]);
+  const j = journal();
+  const c = demarrerCerveau({ stockage: st, fetch: f });
+  emettre('flora:dire', { texte: 'Où est mon idée de courges ?' });
+  await c.attendre();
+  assert.equal(appels.length, 2, 'la recherche, puis la réponse');
+  assert.deepEqual(cherches, ['courges']);
+  const m2 = appels[1].corps.messages;
+  assert.equal(m2.at(-2).role, 'assistant'); assert.match(m2.at(-2).content, /ACTION chercher/);
+  assert.equal(m2.at(-1).role, 'user'); assert.match(m2.at(-1).content, /\(Florilège\) chercher « courges » : 1 carte/);
+  assert.match(m2.at(-1).content, /s2 \| ecrit \| 2024-01-09/);
+  assert.match(m2.at(-1).content, /le long du mur/);
+  assert.ok(j.de('flora:message').some(x => x.de === 'note' && /Je cherche « courges » dans ta carte : 1 trouvée/.test(x.texte)), 'la note dans le fil');
+  assert.equal(j.de('flora:message').filter(x => x.de === 'flora').length, 1, 'un seul message de Flora : sa réponse');
+  assert.match(j.de('flora:message').find(x => x.de === 'flora').texte, /Idée de jardin/);
+  const [p] = j.de('flora:proposition');
+  assert.equal(p.action, 'voler'); assert.equal(p.args.id, 's2'); assert.match(p.resume, /Aller voir « Idée de jardin »/);
+  assert.equal(j.de('flora:executer').length, 0, 'chercher ne demande pas d\'accord, voler si');
+  // la mémoire garde la recherche, en court
+  const tours = JSON.parse(st.getItem(CLES.conversation)).tours;
+  assert.ok(tours.some(t => t.role === 'user' && /chercher « courges » : s2 « Idée de jardin » \(2024-01-09\)/.test(t.content)));
+  assert.equal(tours.at(-1).role, 'assistant'); assert.match(tours.at(-1).content, /ACTION voler/);
+  // lire : le texte entier arrive à l'IA
+  appels.length = 0;
+  const ia2 = ['ACTION lire {"id": "s2"}', 'Tu voulais les planter au sud, en mai.'];
+  const { f: f2, appels: appels2 } = fausseIA(ia2);
+  c.arreter();
+  const c2 = demarrerCerveau({ stockage: st, fetch: f2 });
+  emettre('flora:dire', { texte: 'Qu\'est-ce que j\'avais écrit exactement ?' });
+  await c2.attendre();
+  assert.equal(appels2.length, 2);
+  assert.match(appels2[1].corps.messages.at(-1).content, /lire : s2 .*\nVerso de la personne : Planter des courges\.\nTexte :\nPlanter des courges le long du mur, au sud, en mai\./s);
+  assert.ok(j.de('flora:message').some(x => x.de === 'note' && /Je lis « Idée de jardin »/.test(x.texte)));
+  c2.arreter();
+  // trois lectures au plus : la quatrième est abandonnée, la réponse est dite
+  const { f: f3, appels: appels3 } = fausseIA(['ACTION chercher {"mots": "a"}', 'ACTION chercher {"mots": "b"}', 'ACTION chercher {"mots": "c"}', 'ACTION chercher {"mots": "d"}']);
+  const c3 = demarrerCerveau({ stockage: st, fetch: f3 });
+  const avant = j.de('flora:message').length;
+  emettre('flora:dire', { texte: 'Cherche encore' });
+  await c3.attendre();
+  assert.equal(appels3.length, 4, 'la demande, puis trois relances');
+  assert.ok(j.de('flora:message').slice(avant).some(x => x.de === 'flora' && /pas trouvé/.test(x.texte)));
+  assert.equal(c3.etat(), 'repos');
+  c3.arreter();
+  // lire un identifiant inconnu : l'erreur est redite une fois à l'IA
+  const { f: f4, appels: appels4 } = fausseIA(['ACTION lire {"id": "zz"}', 'Je ne la trouve pas.']);
+  const c4 = demarrerCerveau({ stockage: st, fetch: f4 });
+  emettre('flora:dire', { texte: 'Lis la carte zz' });
+  await c4.attendre();
+  assert.equal(appels4.length, 2);
+  assert.match(appels4[1].corps.messages.at(-1).content, /lire : l'identifiant « zz » n'existe pas/);
+  c4.arreter(); j.arreter();
+  // les consignes disent les lectures et les actions
+  assert.match(appels[0]?.corps?.messages?.[0]?.content || appels2[0].corps.messages[0].content, /ACTION chercher \{"mots"/);
+  assert.match(appels2[0].corps.messages[0].content, /rassembler : faire venir des cartes/);
+}
+
 console.log('flora-cerveau : tout passe');
