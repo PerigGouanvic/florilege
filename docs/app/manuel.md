@@ -100,8 +100,9 @@ TikTok ne donne plus d'image d'aperçu : l'application photographie elle-même c
 *État : en usage ; plus de mille captures faites.*
 
 ### 🟠 Réparer l'image d'une vidéo
-Certaines vidéos refusent le lecteur caché, et leur image montre « Visiter TikTok pour voir la vidéo ». Au dos de la carte : **Réparer l'image** ouvre la vraie page TikTok par-dessus l'espace.
+Certaines vidéos refusent le lecteur caché, et leur image montre « Visiter TikTok pour voir la vidéo ». Il faut l'application du 9 déc. ou plus récente (voir « Installer l'application ») : dans une page ouverte au navigateur, le bouton n'existe pas.
 
+- S'approcher de la vidéo, toucher ↩ pour la retourner : **Réparer l'image** est tout en bas du dos, sous « Ce que tu en retiens… ». Il ouvre la vraie page TikTok par-dessus l'espace.
 - **Autre façon** essaie une autre adresse de la même vidéo (il y en a trois).
 - Arrêter la vidéo sur l'image voulue, puis **Garder cette image** : le milieu clair de l'écran remplace la capture.
 - Si TikTok demande de se connecter, on peut le faire là ; cette connexion reste à part, le capteur ne s'en sert pas.
