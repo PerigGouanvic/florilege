@@ -48,6 +48,7 @@ export function motsRares(texte, n = 8) {
 export function sorteDe(s) {
   if (s.conv) return ['conversation', 'c'];
   if (s.agenda) return ['agenda', 'a'];
+  if (s.session) return ['session ailleurs', 's'];
   if (s.imageRecue) return ['image reçue', 'i'];
   if (s.videoPartagee) return ['vidéo partagée', 'v'];
   if (s.ecrit) return [s.partage ? 'partage' : 'note', 'n'];

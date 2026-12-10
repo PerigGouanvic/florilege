@@ -24,15 +24,16 @@ import { aApercevoir, pageALire, lireApercu, depuisMain, avecApercu } from './ap
 import { reprendreExport, reprendre, garder } from './garde-export.js?v=11';
 import { infos, dessiner, THEMES, hacher } from './vignettes.js?v=11';
 import * as photos from './photos.js?v=12';
-import * as flora from './flora.js?v=20261210-1120';
+import * as flora from './flora.js?v=20261210-1617';
 import './flora-cerveau.js?v=20261210-1120';   // le cerveau de Flora (sans clé, il se tait)
-import { brancherScene, sorteDe } from './flora-scene.js?v=20261210-2230';   // l'espace prêté à Flora
+import { brancherScene, sorteDe } from './flora-scene.js?v=20261210-1617';   // l'espace prêté à Flora
 import * as sauvegarde from './sauvegarde.js?v=20261210-0052';
 import { initPastille } from './pastille.js?v=20261206-0900';
 import { rendre, brut, reglerImages } from './texte-riche.js?v=20261203-0400';
 import * as images from './images.js?v=20261203-0400';
 import * as conversations from './conversations.js?v=20261203-0500';
 import * as agenda from './agenda.js?v=20261210-0052';
+import * as sessions from './sessions.js?v=20261210-1617';
 import { lireGroupes, magasinTelephone } from './vecteurs.js?v=20261205-2000';
 import { sensDesConversations, etendue, couloirsParSens, parLeTemps } from './sens-x.js?v=20261209-3';
 import { magasinElements, cleVideo, cleAgenda, texteAgenda, cleEcrit, texteEcrit, echantillonPassages } from './vecteurs-elements.js?v=20261209-7';
@@ -271,10 +272,12 @@ async function charger() {
 // jusqu'à ce que sa petite image soit décodée.
 // Un texte écrit dans Florilège : une carte claire, sans thème (au milieu).
 function infosEcrit(s) {
-  return { h: hacher(s.lien), h2: hacher(s.lien + '#'), theme: { nom: 'écrit' }, legende: '', moyenne: s.agenda ? [0.89, 0.93, 0.88] : s.partage ? [0.88, 0.91, 0.93] : [0.92, 0.89, 0.8] };
+  return { h: hacher(s.lien), h2: hacher(s.lien + '#'), theme: { nom: 'écrit' }, legende: '', moyenne: s.session ? (s.attend ? [0.95, 0.89, 0.76] : [0.91, 0.89, 0.94]) : s.agenda ? [0.89, 0.93, 0.88] : s.partage ? [0.88, 0.91, 0.93] : [0.92, 0.89, 0.8] };
 }
 function dessinerEcrit(ctx, w, h, s, { date = '', papier = false } = {}) {
-  ctx.fillStyle = s.agenda ? '#e3ece0' : s.partage ? '#e6ecef' : '#efe9da'; ctx.fillRect(0, 0, w, h);   // partagé : un papier un peu bleuté ; agenda : un peu vert
+  // partagé : un papier un peu bleuté ; agenda : un peu vert ; une session tenue ailleurs : un peu
+  // mauve, doré quand elle a répondu depuis ta dernière visite (sessions.js)
+  ctx.fillStyle = s.session ? (s.attend ? '#f3e3c3' : '#e8e4ef') : s.agenda ? '#e3ece0' : s.partage ? '#e6ecef' : '#efe9da'; ctx.fillRect(0, 0, w, h);
   if (papier) {   // la page vivante écrit le texte elle-même
     if (date) { ctx.fillStyle = 'rgba(43,42,38,0.55)'; ctx.font = `400 ${Math.round(w * 0.04)}px system-ui, sans-serif`; ctx.textBaseline = 'top'; ctx.fillText(date, w * 0.07, h * 0.94); ctx.textBaseline = 'alphabetic'; }
     return;
@@ -606,10 +609,10 @@ function installer(spicae) {
   if (saisie >= 0) relacher();
   hasard = false; { const b = document.getElementById('hasard'); b.classList.remove('actif'); b.textContent = 'Z au hasard'; }
   modeTemps = 'resserre'; boutons.plisser.classList.remove('actif'); boutons.plisser.textContent = 'Temps resserré';
-  posees = spicae.filter(s => !s.ecrit && !s.videoPartagee && !s.imageRecue && !s.conv && !s.agenda);
+  posees = spicae.filter(s => !s.ecrit && !s.videoPartagee && !s.imageRecue && !s.conv && !s.agenda && !s.session);
   // l'espace inventé de la visite : ses photos dessinées, avec la vie inventée
   if (photosVisite.length) { const deja = new Set(posees.map(s => s.lien)); posees = posees.concat(photosVisite.filter(p => !deja.has(p.lien))); }
-  spicae = posees.concat(lireEcrits(), conversations.spicae(), agenda.spicae());
+  spicae = posees.concat(lireEcrits(), conversations.spicae(), agenda.spicae(), sessions.spicae());
   S = spicae.map(s => ({ ...s, inf: s.conv ? infosConv(s) : s.ecrit ? infosEcrit(s) : s.photo ? infosPhoto(s) : s.tiktok ? infosTikTok(s) : infos(s.lien) }));
   N = S.length;
   S.forEach((s, i) => { s.i = i; });
@@ -706,8 +709,10 @@ const garderMainsX = () => { try { localStorage.setItem(CLE_X_MAIN, JSON.stringi
 // Rend Map indice → couloir de prédilection, et le bilan pour les Mesures.
 // (une note : son texte et son verso, qui peut changer ; pas gardée sur la carte)
 const cleSens = s => s.conv ? s.uuid : s.tiktok ? cleVideo(s.idv || captures.idDe(s.lien))
-  : s.agenda ? (s.cleSens ??= cleAgenda(texteAgenda(s))) : s.ecrit ? cleEcrit(texteEcrit(s.texte, versoDe(s.lien))) : null;
-const estNote = s => s.ecrit && !s.agenda;   // écrite dans Flora, partagée vers Florilège, une fleur
+  : s.agenda ? (s.cleSens ??= cleAgenda(texteAgenda(s)))
+  : s.session ? cleEcrit(texteEcrit(s.titre, versoDe(s.lien)))   // une session ailleurs : son titre, comme une note
+  : s.ecrit ? cleEcrit(texteEcrit(s.texte, versoDe(s.lien))) : null;
+const estNote = s => s.ecrit && !s.agenda;   // écrite dans Flora, partagée vers Florilège, une fleur, une session ailleurs
 const GENRES_SENS = [['tiktok', s => s.tiktok, 'avecVideos'], ['agenda', s => s.agenda, 'avecAgenda'], ['ecrit', estNote, 'avecEcrits']];
 function couloirsDesConversations() {
   const centres = new Map();
@@ -748,13 +753,14 @@ function couloirsDesConversations() {
 // contenus qui ne sont pas traités… je ne sais trop quoi que j'ai mis récemment ») ; les liens
 // seuls (une note qui n'est qu'une adresse) comptés par site.
 function pasParLeSens() {
-  const n = { notes: 0, images: 0, photos: 0, videos: 0, agenda: 0 }, sites = new Map();
+  const n = { notes: 0, images: 0, photos: 0, videos: 0, agenda: 0, sessions: 0 }, sites = new Map();
   for (const s of S) {
     if (s.conv || (sensX && sensX.x.has(cleSens(s)))) continue;
     if (s.imageRecue) n.images++;
     else if (s.photo) n.photos++;
     else if (s.tiktok) n.videos++;
     else if (s.agenda) n.agenda++;
+    else if (s.session) n.sessions++;
     else if (s.ecrit && texteEcrit(s.texte, versoDe(s.lien))) n.notes++;
     else if (s.ecrit) {
       let h = 'sans adresse';
@@ -769,6 +775,7 @@ function pasParLeSens() {
   if (n.photos) l.push(`${f0(n.photos)} photos`);
   if (n.videos) l.push(`${f0(n.videos)} vidéos`);
   if (n.agenda) l.push(`${f0(n.agenda)} événements`);
+  if (n.sessions) l.push(`${f0(n.sessions)} sessions ailleurs`);
   return l.join(' · ');
 }
 
@@ -1376,7 +1383,7 @@ function remplirPage(i) {
     if (s.adresse) { a.href = s.adresse; a.textContent = 'ouvrir la conversation'; } else a.remove();
   }
   else if (s.photo || (s.ecrit && !s.adresse)) elPage.querySelector('.lien').remove();
-  else if (s.ecrit) { const a = elPage.querySelector('.lien'); a.href = s.adresse; a.textContent = 'ouvrir le lien'; }
+  else if (s.ecrit) { const a = elPage.querySelector('.lien'); a.href = s.adresse; a.textContent = s.session ? `rouvrir chez ${s.service}` : 'ouvrir le lien'; }
   if (s.ecrit) {   // un texte : vivant, lisible de près, sélectionnable, qu'on fait défiler
     rendre(elPage.querySelector('.legende'), s.texte);   // Markdown : gras, listes, liens, images
   }
@@ -1440,6 +1447,12 @@ function faitsDe(s) {
     f.push(['Quand', quand]);
     if (s.lieu) f.push(['Lieu', s.lieu]);
     if (s.invites && s.invites.length) f.push(['Avec', s.invites.join(', ')]);
+  } else if (s.session) {
+    f.push(['Session', `${s.service}${s.navigateurs && s.navigateurs.length ? ', dans ' + s.navigateurs.join(', ') : ''}`]);
+    f.push(['Dernière visite', quand]);
+    if (s.visites.length > 1) f.push(['Visites', `${s.visites.length}, depuis le ${dateCourte.format(s.visites[0][0])}`]);
+    if (s.repondu) f.push(['A répondu', dateFr.format(s.repondu) + (s.attend ? ' (pas encore revue)' : '')]);
+    f.push(['Lien', s.adresse]);
   } else if (s.ecrit) {
     f.push([s.partage ? 'Partagé vers Florilège' : 'Écrit dans Florilège', quand]);
     if (s.recu && Math.abs(s.recu - s.t) > 60e3) f.push(['Reçu', dateFr.format(s.recu)]);
@@ -1515,7 +1528,17 @@ function construireVerso(s) {
   }
   // une note avec un lien : la revoir dans la vraie page (Instagram, qui ne laisse pas lire
   // l'aperçu sans se connecter) et en garder le texte et l'image (dans l'application seulement)
-  if (s.ecrit && !s.agenda && s.adresse && !/tiktok\.com/i.test(s.adresse) && captures.peutRevoir()) {
+  // une session tenue ailleurs : la rouvrir chez elle, ou l'écarter de l'espace (elle revient si on y retourne)
+  if (s.session) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'reparer'; b.textContent = `Rouvrir chez ${s.service}`;
+    b.addEventListener('click', e => { e.stopPropagation(); ouvrirLien(s.adresse); });
+    const x = document.createElement('button');
+    x.type = 'button'; x.className = 'reparer revoir'; x.textContent = 'Écarter de l\'espace';
+    x.addEventListener('click', e => { e.stopPropagation(); sessions.ecarter(s.cle || s.lien.slice(8)); reposerAgenda(''); montrerMessage('Écartée ; elle revient si tu y retournes.', 2500); });
+    v.append(b, x);
+  }
+  if (s.ecrit && !s.agenda && !s.session && s.adresse && !/tiktok\.com/i.test(s.adresse) && captures.peutRevoir()) {
     if (s.apercu?.vide) { const p = document.createElement('p'); p.className = 'description'; p.textContent = 'Le site n\'a pas laissé lire l\'aperçu de ce lien.'; v.append(p); }
     const b = document.createElement('button');
     b.type = 'button'; b.className = 'reparer revoir'; b.textContent = 'Revoir le lien';
@@ -1544,7 +1567,7 @@ function changerCote(force = false) {
 // la nature et la date, puis ce qu'on en retient (s'il y a quelque chose),
 // sinon quelques faits. De loin, une carte qui porte un texte se reconnaît.
 function signeDe(s) {
-  return s.conv ? '◈' : s.agenda ? '▦' : s.ecrit ? (s.partage ? '↪' : '✎') : s.photo ? '◻' : s.tiktok ? s.gestes.map(g => GESTES[g].signe).join('') : '•';
+  return s.conv ? '◈' : s.agenda ? '▦' : s.session ? '◇' : s.ecrit ? (s.partage ? '↪' : '✎') : s.photo ? '◻' : s.tiktok ? s.gestes.map(g => GESTES[g].signe).join('') : '•';
 }
 function dessinerVerso(ctx, w, h, s, { grand = false } = {}) {
   const note = versoDe(s.lien);
@@ -3367,6 +3390,15 @@ function afficherMesures() {
   }
   { const n = S.filter(s => s.lien in mainsX).length; if (n) txt += `X à la main : ${f0(n)} carte${n > 1 ? 's' : ''} déplacée${n > 1 ? 's' : ''}\n`; }
   { const p = pasParLeSens(); if (p) txt += `pas encore par le sens : ${p}\n`; }
+  {   // les sessions tenues ailleurs (sessions.js) : l'épreuve des onglets et des notifications
+    const b = sessions.bilan(), e = sessions.etat();
+    if (b.sessions || b.notifs.size || b.sansId || sessions.possible()) {
+      const liste = m => [...m].sort((x, y) => y[1] - x[1]).map(([nom, k]) => `${nom} ${f0(k)}`).join(', ');
+      txt += `sessions ailleurs : ${f0(b.sessions)}${b.par.size ? ' (' + liste(b.par) + ')' : ''} · onglets ${e.onglets ? 'notés' : 'non notés'} · notifications ${e.notifications ? 'écoutées' : 'non permises'}`
+        + (b.notifs.size ? ` : ${liste(b.notifs)}, dernière ${dateFr.format(b.derniereNotif.t)} (${b.derniereNotif.app})` : '')
+        + (b.sansId ? ` · ${f0(b.sansId)} adresses d'IA sans conversation (dernière : ${b.dernierSansId.url.slice(0, 60)})` : '') + '\n';
+    }
+  }
   txt += `écran ${innerWidth}×${innerHeight} × ${DPR} · planches ${TAILLE_PLANCHE} px · ${modeTemps === 'resserre' ? 'temps resserré (nuit ' + (hNuit / H).toFixed(1) + ' cartes, ' + tempsR.grandsVides.length + ' vides de plus d’un jour)' : modeTemps === 'rythme' ? 'temps au rythme' : 'temps droit'}\n`;
   if (mesures.parcours) {
     const st = mesures.parcours.stats;
@@ -3610,6 +3642,55 @@ document.getElementById('agenda').addEventListener('click', () => {
   if (!agenda.permis()) { agenda.demander(); return; }   // la réponse revient par window.florilegeAgenda
   choisirAgendas();
 });
+
+// ─── Les sessions tenues ailleurs (sessions.js) ──────────────────────────
+// Claude, ChatGPT, Kagi… ouverts dans un navigateur : l'application note l'adresse
+// et le titre de l'onglet d'IA où l'on passe (Liseuse.java, par l'accessibilité) et
+// écoute les notifications des applications d'IA (Veilleur.java). À chaque retour
+// dans Florilège (window.florilegeSessions), la page prend ce qui a été noté : une
+// carte par session, à l'heure de la dernière visite ; dorée quand elle a répondu
+// depuis. Florilège ne lit rien des conversations (Perig, 10 déc., choix 5a).
+function relireSessions() {
+  const r = sessions.relire();
+  if (r.change) { reposerAgenda(''); emettreFlora('flora:sessions', {}); }
+  const attendent = sessions.toutes().filter(x => x.visites?.length && sessions.attend(x) && r.reconnues.some(y => y.cle === x.cle));
+  if (attendent.length && !document.hidden)
+    direFlora((attendent.length > 1 ? 'Ont répondu pendant ton absence : ' : 'A répondu pendant ton absence : ')
+      + attendent.slice(0, 4).map(x => `${x.service} « ${x.titre} »`).join(', ') + '. Leur carte est dorée jusqu\'à ta prochaine visite.');
+  return r;
+}
+window.florilegeSessions = relireSessions;
+setTimeout(relireSessions, 1500);   // à l'ouverture (l'application appelle aussi à chaque retour)
+// Flora › tout › Ouvrir › Sessions : où on en est, et de quoi permettre ce qui manque
+function direSessions() {
+  if (!sessions.possible()) { montrerMessage('Les sessions ailleurs se notent dans l\'application Florilège (APK), pas dans le navigateur.'); return; }
+  relireSessions();
+  const e = sessions.etat(), b = sessions.bilan();
+  const par = [...b.par].sort((x, y) => y[1] - x[1]).map(([nom, k]) => `${nom} ${k}`).join(', ');
+  const l = [b.sessions ? `**Tes sessions ailleurs** : ${b.sessions} dans l'espace (${par}).` : '**Tes sessions ailleurs** : aucune encore.'];
+  l.push(e.onglets ? 'Onglets d\'IA : je note l\'adresse et le titre de ceux où tu passes, rien de la conversation.'
+    : 'Onglets d\'IA : pas encore. Il me faut « Flora (lasso) » dans Réglages › Accessibilité › Applications installées (si c\'est grisé : Réglages › Applications › Florilège › ⋮ › Autoriser les paramètres restreints).');
+  l.push(e.notifications ? 'Notifications des IA : je les écoute ; une session qui répond a sa carte dorée.'
+    : 'Notifications des IA : pas encore permises. Avec elles, la carte d\'une session s\'allume quand elle a répondu.');
+  const choix = [];
+  if (!e.onglets) choix.push(['accessibilite', 'Ouvrir l\'accessibilité']);
+  if (!e.notifications) choix.push(['notifications', 'Permettre les notifications']);
+  if (b.sessions) choix.push(['derniere', 'Aller à la dernière']);
+  flora.fermerCommandes();
+  flora.direChoix({ texte: l.join('\n\n'), choix, source: 'sessions' });
+  flora.ouvrir(true);
+}
+ecouterFlora('flora:choix', ({ source, cle } = {}) => {
+  if (source !== 'sessions') return;
+  if (cle === 'accessibilite') sessions.ouvrirAccessibilite();
+  else if (cle === 'notifications') sessions.permettreNotifications();
+  else if (cle === 'derniere') {
+    let k = -1;
+    for (const x of S) if (x.session && (k < 0 || x.t > S[k].t)) k = x.i;
+    if (k >= 0) { flora.ouvrir(false); volerVers(cadrerSpica(k), 900); }
+  }
+});
+document.getElementById('sessions').addEventListener('click', direSessions);
 
 // ─── Mes photos : lues sur place, rien n'est envoyé ──────────────────────
 const elChoix = document.getElementById('choix-photos');
@@ -4376,6 +4457,8 @@ window.__essai = {
   bilanX: () => bilanX, mainsX: () => ({ ...mainsX }), glisseX: () => dernierGlisseX, saisie: () => saisie,
   agenda: () => S.filter(s => s.agenda).map(s => ({ i: s.i, lien: s.lien, titre: s.titre, texte: s.texte, t: s.t, x: s.x, y: s.y, z: s.z })),
   notes: () => S.filter(s => s.ecrit && !s.agenda).map(s => ({ i: s.i, lien: s.lien, texte: s.texte, t: s.t, x: s.x, z: s.z })),
+  sessions: () => S.filter(s => s.session).map(s => ({ i: s.i, lien: s.lien, titre: s.titre, service: s.service, texte: s.texte, t: s.t, y: s.y, attend: s.attend, adresse: s.adresse })),
+  page: () => elPage.classList.contains('visible') ? { lien: elPage.querySelector('.lien')?.textContent || '', href: elPage.querySelector('.lien')?.href || '' } : null,
   garderVerso: (lien, texte) => garderVerso(lien, texte),
   fenetres: () => [...fenetres.entries()].map(([i, f]) => ({ i, uuid: S[i].uuid, visee: f.visee(), defilement: f.defilement(), tours: f.tours() ? f.tours().length : -1, rect: f.el.getBoundingClientRect().toJSON() })),
   appeler: (i, k) => lancerAppel(i, k), finirAppel: () => finirAppel(),

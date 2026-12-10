@@ -41,8 +41,9 @@ import { debroussailler } from './groupes.js?v=20261205-1800';
 import { passages as decouper, GRAIN } from './passages.js?v=20261205-2000';
 import * as corps from './corps.js?v=20261206-2300';
 import { reprendre } from './garde-export.js?v=11';
-import { creerVectorisationElements, magasinElements, texteVideo, cleVideo, texteAgenda, cleAgenda, versosVideosASoi, elementsEcrits } from './vecteurs-elements.js?v=20261209-7';
+import { creerVectorisationElements, magasinElements, texteVideo, cleVideo, texteAgenda, cleAgenda, versosVideosASoi, elementsEcrits, texteEcrit, cleEcrit } from './vecteurs-elements.js?v=20261209-7';
 import * as agenda from './agenda.js?v=20261210-0052';
+import * as sessionsAilleurs from './sessions.js?v=20261210-1617';
 reglerImages(images.adresseLisible);
 
 const CLE_POS = 'florilege-flora-pos';
@@ -710,6 +711,8 @@ function traiterLasso(id, quoi) {
 // la carte garde ce qu'on a choisi. Annoncée, bulle fermée, elle compte comme un non-lu.
 // Un choix à deux mots [cle, mot, autreMot] est une bascule (☆/★) : touché, il change
 // de mot sans clore la carte, et part en 'flora:choix' { cle, mot : le mot montré, bascule }.
+// refermer le menu des commandes (⋯), pour que la carte qu'on vient de dire se voie
+export function fermerCommandes() { const d = bulle?.querySelector('.flora-bulle-commandes'); for (let k = 0; k < 2 && d?.open; k++) d.querySelector('summary').click(); }
 export function direChoix({ texte, choix = [], source = '', champ: mot = '', annonce = false } = {}) {
   const m = ajouter({ de: 'choix', texte, choix, source, champ: mot, etat: choix.length ? 'attente' : 'dite' });
   if (annonce) nouveauDeFlora(String(texte).replace(/[*_`]/g, '').split('\n')[0]);
@@ -1051,10 +1054,18 @@ const GENRES_ELEMENTS = {
   // voisins dans le temps, jusqu'à ce qu'on écrive son verso. Après le premier oui, d'elles-mêmes.
   ecrits: {
     genre: 'ecrit', nom: 'Notes', boite: '.flora-ecrits-sens', etat: '.flora-ecrits-sens-etat', lancer: 'flora-ecrits-sens-lancer', effacer: 'flora-ecrits-sens-effacer',
-    auto: () => true, quand: ['flora:ecrits', 'flora:verso'],
+    auto: () => true, quand: ['flora:ecrits', 'flora:verso', 'flora:sessions'],
     elements: async () => {
       const lire = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (_) { return null; } };
-      return elementsEcrits(lire('florilege-ecrits-v1') || [], lire('florilege-versos-v1') || {});   // gardés par florilege.js
+      const versos = lire('florilege-versos-v1') || {};
+      const l = elementsEcrits(lire('florilege-ecrits-v1') || [], versos);   // gardés par florilege.js
+      // les sessions tenues ailleurs (sessions.js) : leur titre, comme une note (et leur verso)
+      const vus = new Set(l.map(e => e.cle));
+      for (const s of sessionsAilleurs.spicae()) {
+        const t = texteEcrit(s.titre, versos[s.lien]?.texte);
+        if (t && !vus.has(cleEcrit(t))) { vus.add(cleEcrit(t)); l.push({ cle: cleEcrit(t), texte: t }); }
+      }
+      return l;
     },
     premier: e => `Notes : ${n0(e.total)} notes et partages ont du texte. Les vectoriser les place par le sens, près des conversations qui leur ressemblent ; un lien seul (Instagram…) attend que tu écrives son verso. Le premier toucher fait un paquet et dit le prix du reste.`,
     bouton: 'Vectoriser les notes',
@@ -1455,8 +1466,8 @@ export function initFlora({ appuiLong = () => {}, lasso = null, pied = '', seule
     const b = e.target.closest('button, a');
     if (!b || !b.id) return;
     const t = touches(); t[b.id] = (t[b.id] || 0) + 1; ecrire(CLE_TOUCHES, t);
-    // sauf les vecteurs, dont on suit l'avancée dans la bulle, et le guide (Flora parle dans la bulle)
-    if (b.closest('.flora-bulle-commandes') && !b.closest('.flora-vecteurs') && b.id !== 'guide' && b.id !== 'essais') setTimeout(() => ouvrir(false), 120);
+    // sauf les vecteurs, dont on suit l'avancée dans la bulle, le guide et les sessions (Flora parle dans la bulle)
+    if (b.closest('.flora-bulle-commandes') && !b.closest('.flora-vecteurs') && !['guide', 'essais', 'sessions'].includes(b.id)) setTimeout(() => ouvrir(false), 120);
   }, true);
   bulle.querySelector('select')?.addEventListener('change', e => {
     const t = touches(); t[e.target.id] = (t[e.target.id] || 0) + 1; ecrire(CLE_TOUCHES, t);

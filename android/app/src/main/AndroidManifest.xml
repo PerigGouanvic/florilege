@@ -112,6 +112,18 @@
             <meta-data android:name="android.accessibilityservice" android:resource="@xml/flora_liseuse" />
         </service>
 
+        <!-- Les notifications des applications d'IA (Claude, ChatGPT, Kagi…), au choix de la
+             personne : la carte d'une session s'allume quand elle a répondu (Veilleur.java) -->
+        <service
+            android:name=".Veilleur"
+            android:label="Florilège (sessions)"
+            android:exported="true"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
         <!-- Florilège comme assistant du téléphone : au choix de la personne -->
         <service
             android:name=".Assistant"

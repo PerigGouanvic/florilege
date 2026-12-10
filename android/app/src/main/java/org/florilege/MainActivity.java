@@ -205,6 +205,8 @@ public class MainActivity extends Activity {
         capteur.mettreEnPause(reparation != null && reparation.ouverte());   // en réparation, le capteur attend
         surveillerAgenda();
         signalerAgenda();   // ce qui a changé dans l'agenda pendant qu'on était ailleurs
+        // les onglets d'IA et les notifications notés pendant qu'on était ailleurs (sessions.js)
+        vue.evaluateJavascript("window.florilegeSessions && window.florilegeSessions()", null);
     }
 
     // ─── L'agenda du téléphone (Agenda.java, agenda.js) ──────────────────
@@ -391,6 +393,19 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void agendaAjouter(String json) { runOnUiThread(() -> Agenda.ajouter(MainActivity.this, json)); }
         @JavascriptInterface public String agendaListe() { return Agenda.agendas(MainActivity.this); }
         @JavascriptInterface public void agendaChoisir(String json) { Agenda.choisir(MainActivity.this, json); }
+        // les sessions tenues ailleurs : onglets d'IA notés (Liseuse), notifications des IA (Veilleur)
+        @JavascriptInterface public String sessions() { return Sessions.prendre(MainActivity.this, "sessions"); }
+        @JavascriptInterface public String notifsIA() { return Sessions.prendre(MainActivity.this, "notifsIA"); }
+        @JavascriptInterface public String sessionsEtat() {
+            return "{\"onglets\":" + Liseuse.active() + ",\"notifications\":" + Veilleur.permis(MainActivity.this) + "}";
+        }
+        @JavascriptInterface public void permettreNotifications() { runOnUiThread(() -> Veilleur.demander(MainActivity.this)); }
+        @JavascriptInterface public void ouvrirAccessibilite() {
+            runOnUiThread(() -> {
+                try { startActivity(new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
+                catch (Exception e) { /* rien */ }
+            });
+        }
 
     }
 

@@ -141,6 +141,23 @@ Un fichier de versos (résumé, description, paroles de chaque vidéo), prépar�
 
 *État : essayé ; le choix des agendas, ajouté ensuite, ne l'est pas.*
 
+### 🟠 Les sessions ailleurs
+Les conversations tenues avec Claude, ChatGPT, Kagi, Perplexity, Gemini, DeepSeek, Le Chat, Grok ou Copilot dans un navigateur, chacune chez elle, avec ton abonnement. Florilège ne lit pas ces conversations (les fournisseurs l'interdisent) : comme l'historique du navigateur, il note seulement l'**adresse** et le **titre** de l'onglet d'IA où tu passes.
+
+- Il faut « Flora (lasso) » dans Réglages › Accessibilité (le même réglage que le lasso).
+- Chaque session devient une carte au papier mauve (◇), à l'heure de ta **dernière visite** : tant que tu y reviens, elle descend avec le présent. Sa première visite est sa plantation.
+- De près, **rouvrir chez Claude** (ou le service) la rouvre là où elle vit. Au dos : les visites, le navigateur, **Écarter de l'espace** (elle revient si tu y retournes).
+- Son titre la place par le sens, comme une note.
+- **Flora › tout › Ouvrir › Sessions** : Flora dit combien il y en a et ce qui manque, avec de quoi le permettre.
+- Les applications d'IA elles-mêmes (pas le navigateur) ne sont pas notées.
+
+*État : fait le 10 déc. (nouvelle application) ; pas essayé. Inconnu : si Chrome montre l'adresse entière et le titre de l'onglet (Outils › Mesures, ligne « sessions ailleurs »).*
+
+### 🟠 Les sessions qui ont répondu
+Avec la permission « Accès aux notifications » (Flora › tout › Ouvrir › Sessions › Permettre les notifications), Florilège écoute les notifications des applications d'IA, et celles qu'un navigateur montre pour un site d'IA ; toutes les autres sont laissées sans être lues ni gardées. Quand une notification nomme une session connue, sa carte devient **dorée** jusqu'à ta prochaine visite, et Flora te le dit en revenant dans Florilège.
+
+*État : épreuve faite le 10 déc. (nouvelle application) ; pas essayé. Inconnu : quelles applications d'IA préviennent vraiment ; Outils › Mesures les compte, par service.*
+
 ### 🟢 Écrire au présent
 Dans la bulle, le bouton à gauche du champ passe de 💬 (parler à Flora) à ✎ (poser un texte). En ✎, ce qu'on écrit se pose dans l'espace, maintenant, et la vue y va. Une fleur dont la première ligne porte une heure (« Fleur · 2026-12-01 13:40 ») se pose à cette heure-là.
 

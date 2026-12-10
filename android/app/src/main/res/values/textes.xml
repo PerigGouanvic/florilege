@@ -1,4 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="liseuse_description">Flora lit le texte que tu entoures avec sa pastille (le lasso), et seulement lui, au moment où tu l\'entoures. Rien n\'est lu en continu, rien ne quitte le téléphone sans que tu le demandes.</string>
+    <string name="liseuse_description">Flora lit le texte que tu entoures avec sa pastille (le lasso), et seulement lui, au moment où tu l\'entoures. Une seule chose est notée d\'elle-même : dans un navigateur, l\'adresse et le titre d\'un onglet d\'IA (Claude, ChatGPT, Kagi…), pour que la session ait sa carte dans Florilège ; rien de la conversation, rien des autres sites. Rien ne quitte le téléphone sans que tu le demandes.</string>
 </resources>

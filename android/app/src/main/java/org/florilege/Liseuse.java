@@ -18,18 +18,82 @@ import java.util.List;
 
 // Flora lit ce qu'on entoure avec sa pastille (le lasso, Pastille.java) : un
 // service d'accessibilité que la personne active une fois (Réglages ›
-// Accessibilité). Il ne lit rien de lui-même : seulement au moment du lasso
-// (le texte dans la boucle) ou quand on touche deux fois la pastille (tout
-// l'écran), jamais les mots de passe. Les zones que les
-// applications marquent sensibles lui restent cachées (Android 16).
+// Accessibilité). Le texte, il ne le lit qu'au moment du lasso (le texte dans
+// la boucle) ou quand on touche deux fois la pastille (tout l'écran), jamais
+// les mots de passe. Les zones que les applications marquent sensibles lui
+// restent cachées (Android 16).
+// De lui-même, il ne fait qu'une chose (Perig, 10 déc.) : dans un navigateur,
+// quand l'onglet est celui d'un service d'IA (Claude, ChatGPT, Kagi…, liste
+// dans Sessions.java), il note l'adresse et le titre de l'onglet, comme
+// l'historique du navigateur, pour que la session ait sa carte dans Florilège
+// (docs/app/sessions.js). Rien de la conversation ; rien pour les autres sites.
 public class Liseuse extends AccessibilityService {
     static volatile Liseuse ici;
     static final int MAX_NOEUDS = 4000, MAX_NOEUDS_PAGE = 30000;
 
     @Override protected void onServiceConnected() { ici = this; }
-    @Override public void onAccessibilityEvent(AccessibilityEvent e) { }
     @Override public void onInterrupt() { }
-    @Override public void onDestroy() { if (ici == this) ici = null; super.onDestroy(); }
+    @Override public void onDestroy() { if (ici == this) ici = null; attente.removeCallbacks(regarder); super.onDestroy(); }
+
+    // ─── Les onglets d'IA ────────────────────────────────────────────────
+    // Les événements d'un navigateur arrivent en rafale (une réponse qui
+    // s'écrit) : on regarde la barre d'adresse 1,2 s après le dernier, ou au
+    // plus tard 4 s après le premier.
+    final android.os.Handler attente = new android.os.Handler(android.os.Looper.getMainLooper());
+    long premierEvenement;
+    boolean enAttente;   // (Handler.hasCallbacks n'existe qu'à partir d'Android 10)
+    String derniereAdresse, dernierTitre;
+    long dernierPassage;
+    final Runnable regarder = this::regarderOnglet;
+
+    @Override
+    public void onAccessibilityEvent(AccessibilityEvent e) {
+        if (e == null || e.getPackageName() == null) return;
+        String p = e.getPackageName().toString();
+        if (!Sessions.NAVIGATEURS.contains(p)) return;   // ni lu ni noté
+        long maintenant = System.currentTimeMillis();
+        if (!enAttente) premierEvenement = maintenant;
+        attente.removeCallbacks(regarder);
+        enAttente = true;
+        attente.postDelayed(regarder, maintenant - premierEvenement > 4000 ? 0 : 1200);
+    }
+
+    void regarderOnglet() {
+        enAttente = false;
+        try {
+            AccessibilityNodeInfo racine = getRootInActiveWindow();
+            if (racine == null || racine.getPackageName() == null) return;
+            String p = racine.getPackageName().toString();
+            if (!Sessions.NAVIGATEURS.contains(p)) return;
+            String url = chercherAdresse(racine, true);
+            if (!Sessions.estIA(url)) return;   // un autre site : rien n'est gardé
+            String titre = titreOnglet(racine);
+            long maintenant = System.currentTimeMillis();
+            boolean pareil = url.equals(derniereAdresse) && (titre == null ? dernierTitre == null : titre.equals(dernierTitre));
+            if (pareil && maintenant - dernierPassage < 60000) return;   // au plus une fois par minute sur le même onglet
+            derniereAdresse = url; dernierTitre = titre; dernierPassage = maintenant;
+            Sessions.passage(this, url, titre, nomApp(this, p));
+        } catch (Exception ex) { /* rien */ }
+    }
+
+    // le titre de la page : Chrome le donne au nœud racine du contenu web (WebView)
+    static String titreOnglet(AccessibilityNodeInfo racine) {
+        java.util.ArrayDeque<AccessibilityNodeInfo> file = new java.util.ArrayDeque<>();
+        file.add(racine);
+        int n = 0;
+        while (!file.isEmpty() && n++ < 400) {
+            AccessibilityNodeInfo x = file.poll();
+            if (x == null) continue;
+            CharSequence classe = x.getClassName();
+            if (classe != null && "android.webkit.WebView".contentEquals(classe)) {
+                CharSequence t = x.getText();
+                if (t == null || t.length() == 0) t = x.getContentDescription();
+                if (t != null && t.length() > 0) return t.toString().trim();
+            }
+            for (int k = 0; k < x.getChildCount(); k++) file.add(x.getChild(k));
+        }
+        return null;
+    }
 
     static boolean active() { return ici != null; }
 
@@ -122,12 +186,17 @@ public class Liseuse extends AccessibilityService {
         return true;
     }
 
-    // la barre d'adresse d'un navigateur (Chrome, Brave… : …:id/url_bar), si elle est là
-    static String chercherAdresse(AccessibilityNodeInfo racine) {
+    // la barre d'adresse d'un navigateur (Chrome, Brave… : …:id/url_bar ; Firefox ;
+    // Opera ; Samsung Internet ; DuckDuckGo), si elle est là
+    static final String[] BARRES = {"url_bar", "mozac_browser_toolbar_url_view", "url_field", "location_bar_edit_text", "omnibarTextInput"};
+    static String chercherAdresse(AccessibilityNodeInfo racine) { return chercherAdresse(racine, false); }
+    // sansSaisie : pas pendant qu'on tape dans la barre (ce n'est pas encore une adresse)
+    static String chercherAdresse(AccessibilityNodeInfo racine, boolean sansSaisie) {
         try {
-            for (String id : new String[]{"url_bar", "mozac_browser_toolbar_url_view", "url_field"}) {
+            for (String id : BARRES) {
                 List<AccessibilityNodeInfo> l = racine.findAccessibilityNodeInfosByViewId(racine.getPackageName() + ":id/" + id);
                 if (l != null && !l.isEmpty() && l.get(0).getText() != null) {
+                    if (sansSaisie && l.get(0).isFocused()) return null;
                     String u = l.get(0).getText().toString().trim();
                     if (u.isEmpty()) continue;
                     return u.matches("^[a-z]+://.*") ? u : "https://" + u;

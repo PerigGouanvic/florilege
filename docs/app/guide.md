@@ -75,6 +75,12 @@ Un fichier de versos (le résumé, la description et les paroles de chaque vidé
 ### L'agenda du téléphone
 **⋯ › tout › Ouvrir › Agenda** : accepte la permission une fois, puis coche les agendas qui entrent. Leurs événements se posent à leur heure, d'il y a un an à dans un an, et suivent l'agenda. Quand tu ajoutes un événement, je te demande s'il reste dans l'espace.
 
+### Les sessions ailleurs
+Tes conversations avec Claude, ChatGPT, Kagi et les autres, ouvertes dans ton navigateur, deviennent des cartes mauves (◇), à l'heure de ta dernière visite. Je ne lis pas ce que tu leur dis : je note seulement l'adresse et le titre de l'onglet, comme l'historique du navigateur. Approche-toi d'une carte et touche **rouvrir** pour y retourner. **⋯ › tout › Ouvrir › Sessions** te dit où on en est.
+
+### Les sessions qui ont répondu
+Si tu me laisses écouter les notifications (**⋯ › tout › Ouvrir › Sessions**), la carte d'une session qui t'a répondu devient dorée jusqu'à ta prochaine visite, et je te le dis quand tu reviens. Je n'écoute que celles des IA ; les autres, je ne les lis pas.
+
 ### Écrire au présent
 Dans ma bulle, le bouton à gauche du champ passe de 💬 (me parler) à ✎ (poser un texte). En ✎, ce que tu écris se pose dans l'espace, maintenant, et la vue y va.
 
