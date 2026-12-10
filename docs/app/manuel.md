@@ -141,7 +141,7 @@ Un fichier de versos (résumé, description, paroles de chaque vidéo), prépar�
 
 *État : essayé ; le choix des agendas, ajouté ensuite, ne l'est pas.*
 
-### 🟠 Les sessions ailleurs
+### 🟡 Les sessions ailleurs
 Les conversations tenues avec Claude, ChatGPT, Kagi, Perplexity, Gemini, DeepSeek, Le Chat, Grok ou Copilot, dans un navigateur ou dans leur application, chacune chez elle, avec ton abonnement. Florilège ne lit pas ces conversations (les fournisseurs l'interdisent) : comme l'historique du navigateur, il note seulement l'**adresse** et le **titre** de l'onglet d'IA où tu passes ; dans l'application d'une IA, le **titre** de la conversation, en haut de l'écran.
 
 - Il faut « Flora (lasso) » dans Réglages › Accessibilité (le même réglage que le lasso).
@@ -152,7 +152,7 @@ Les conversations tenues avec Claude, ChatGPT, Kagi, Perplexity, Gemini, DeepSee
 - **Flora › tout › Ouvrir › Sessions** : Flora dit combien il y en a et ce qui manque, avec de quoi le permettre.
 - Deux comptes du même service dans le même navigateur ne se distinguent pas ; un compte dans le navigateur et un autre dans l'application, si.
 
-*État : fait le 10 déc. (nouvelle application) ; pas essayé. Inconnu : si Chrome montre l'adresse entière et le titre de l'onglet, et ce que Florilège prend pour le titre dans une application (Outils › Mesures, ligne « sessions ailleurs »).*
+*État : fait le 10 déc. (nouvelle application). Essayé le 10 déc. au soir : Claude dans Chrome reconnu, adresse entière (2 sessions) ; l'application Claude notée (6 cartes « (appli) », dernier titre lu « JP³ » : à vérifier que ce sont bien des titres de conversations) ; Kagi : seulement « kagi.com », sans la conversation. Pas encore dit : si « rouvrir » reste dans Chrome.*
 
 ### 🟠 Les sessions qui ont répondu
 Avec la permission « Accès aux notifications » (Flora › tout › Ouvrir › Sessions › Permettre les notifications), Florilège écoute les notifications des applications d'IA, et celles qu'un navigateur montre pour un site d'IA ; toutes les autres sont laissées sans être lues ni gardées. Quand une notification nomme une session connue, sa carte devient **dorée** jusqu'à ta prochaine visite, et Flora te le dit en revenant dans Florilège. Une notification de l'application d'IA va d'abord à une conversation vue dans l'application, celle d'un navigateur à un onglet.
