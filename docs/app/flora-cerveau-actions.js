@@ -129,6 +129,11 @@ export function verifier(nomBrut, args, scene, defauts = {}) {
       if (!fiche(id)) return { erreur: `lire : l'identifiant « ${id} » n'existe pas` };
       return { action, args: { id: String(id) }, resume: `Lire « ${titre(id)} »`, lecture: true };
     }
+    case 'ailleurs': {
+      const id = args.id ?? ids(args.ids)[0];
+      if (!fiche(id)) return { erreur: `ailleurs : l'identifiant « ${id} » n'existe pas` };
+      return { action, args: { id: String(id) }, resume: `Chercher autour de « ${titre(id)} »`, lecture: true };
+    }
   }
   return { erreur: `action ${action} non prise en charge` };
 }

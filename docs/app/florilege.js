@@ -22,9 +22,9 @@ import { aApercevoir, pageALire, lireApercu, depuisMain, avecApercu } from './ap
 import { reprendreExport, reprendre, garder } from './garde-export.js?v=11';
 import { infos, dessiner, THEMES, hacher } from './vignettes.js?v=11';
 import * as photos from './photos.js?v=12';
-import * as flora from './flora.js?v=20261210-1200';
-import './flora-cerveau.js?v=20261210-1200';   // le cerveau de Flora (sans clé, il se tait)
-import { brancherScene } from './flora-scene.js?v=20261210-1200';   // l'espace prêté à Flora
+import * as flora from './flora.js?v=20261210-1500';
+import './flora-cerveau.js?v=20261210-1500';   // le cerveau de Flora (sans clé, il se tait)
+import { brancherScene, sorteDe } from './flora-scene.js?v=20261210-1500';   // l'espace prêté à Flora
 import * as sauvegarde from './sauvegarde.js?v=20261203-0400';
 import { initPastille } from './pastille.js?v=20261206-0900';
 import { rendre, brut, reglerImages } from './texte-riche.js?v=20261203-0400';
@@ -4133,6 +4133,7 @@ const sceneFlora = brancherScene({
   S: () => S, N: () => N, visibles: () => visibles, incl: () => vue.incl,
   pointDuPlan, tDe, rectEcran, volerVers, cadrerSpica, cadrerPeriode, chercherMots, versoDe, machineDe,
   lireConversation: uuid => corps.lire(uuid),
+  parLeSens: elementsParLeSens,
   // des cartes viennent près d'une autre, comme les sœurs (accourir) ; deux touchers dans le vide les renvoient
   rassembler: (i0, venues) => {
     if (appel) finirAppel();
@@ -4143,6 +4144,36 @@ const sceneFlora = brancherScene({
   },
   disperser: () => finirAppel(),
 });
+// Hors des conversations, par le sens d'un texte : les vecteurs des vidéos, de l'agenda et
+// des notes (vecteurs-elements.js), comparés au vecteur du texte (même modèle) ; une
+// carte par vecteur (un événement qui se répète : la fois la plus proche de t).
+// null si le téléphone n'a pas de quoi (clé, conversations ou éléments vectorisés).
+async function elementsParLeSens(texte, { t = Date.now(), max = 8 } = {}) {
+  const cle = localStorage.getItem(CLES_FLORA.cleIA);
+  if (!cle) return null;
+  const tous = await magasinElements().tous().catch(() => new Map());
+  if (!tous.size) return null;
+  const q = await vecteurDuTexte(texte, { cle });
+  const parCle = new Map();
+  for (const s of S) {
+    if (s.conv) continue;
+    const k = cleSens(s);
+    if (!k || !tous.has(k)) continue;
+    const d = parCle.get(k);
+    if (d === undefined || Math.abs(s.t - t) < Math.abs(S[d].t - t)) parCle.set(k, s.i);
+  }
+  const r = [];
+  for (const [k, i] of parCle) {
+    const v = tous.get(k); let d = 0;
+    for (let j = 0; j < q.length; j++) d += v[j] * q[j];
+    r.push({ i, score: d });
+  }
+  r.sort((a, b) => b.score - a.score);
+  if (!r.length) return [];
+  // comme les sœurs : assez proches dans l'absolu, et pas trop loin du meilleur
+  const seuil = Math.max(0.2, r[0].score * 0.6);
+  return r.filter(x => x.score >= seuil).slice(0, max);
+}
 const lassos = new Map();   // carte de lasso dans le fil de Flora → ce qui a été entouré
 // les mots entourés, en or dans leur fenêtre ; Flora propose ce qu'on en fait
 function lassoChoisi({ f, k, texte }) {
@@ -4153,12 +4184,36 @@ function lassoChoisi({ f, k, texte }) {
   lassos.set(id, { uuid: sp.uuid, k, texte });
 }
 ecouterFlora('flora:lasso-choix', ({ id, quoi }) => {
-  if (quoi !== 'soeurs') return;
+  if (quoi !== 'soeurs' && quoi !== 'ailleurs') return;
   const l = lassos.get(id), i = l && indiceConv(l.uuid);
   if (i === undefined || !S[i]) { direFlora('Ce lasso est d\'avant le dernier chargement : entoure à nouveau les mots.'); return; }
+  if (quoi === 'ailleurs') { venirDAilleurs(i, l.texte); return; }
   if (appel) finirAppel();
   lancerAppel(i, l.k, { texte: l.texte });
 });
+// Lasso, « Photos, TikTok, notes » : ce qui, hors des conversations, est du même moment
+// que la conversation entourée, ou du même sens que les mots ; ça vient près d'elle.
+async function venirDAilleurs(i, texte) {
+  const r = await sceneFlora.ailleursDe(i, texte);
+  const jour = dateCourte.format(S[i].t);
+  const dire = is => { const n = new Map(); for (const k of is) { const sorte = S[k].agenda ? 'événement' : sorteDe(S[k])[0]; n.set(sorte, (n.get(sorte) || 0) + 1); }
+    return [...n].map(([sorte, c]) => c > 1 ? `${c} ${pluriel(sorte)}` : `1 ${sorte}`).join(', '); };
+  if (!r.moment.length && !r.sens.length) {
+    direFlora(`Hors des conversations, rien autour du ${jour}, et rien ${r.parLeSens ? 'qui ait ce sens' : 'qui partage ces mots'}.`);
+    return;
+  }
+  const phrases = [];
+  phrases.push(r.moment.length ? `Du même moment (autour du ${jour}) : ${dire(r.moment)}.` : `Rien d'autre autour du ${jour}.`);
+  phrases.push(r.sens.length ? `Du même sens${r.parLeSens ? '' : ' (par les mots : tes vidéos et notes ne sont pas encore vectorisées)'} : ${dire(r.sens)}.`
+    : `Rien ${r.parLeSens ? 'qui ait ce sens' : 'qui partage ces mots'} ailleurs.`);
+  direFlora(phrases.join(' ') + ' Touche deux fois le vide pour les renvoyer.');
+  const appelante = S[i];
+  if (appel) finirAppel();
+  appel = { i, uuid: appelante.uuid, tour: -1, flora: true, reliefs: new Map(), reponses: new Map() };
+  volerVers(cadrerSpica(i, PART_APPEL), 900);
+  accourir(i, [...r.moment.map(k => ({ i: k, score: 1 })), ...r.sens.map(k => ({ i: k, score: 0.8 }))]);
+}
+const pluriel = sorte => sorte.replace(/^(\S+)/, w => /[sx]$/.test(w) ? w : w + 's').replace(/ reçue$/, ' reçues').replace(/ partagée$/, ' partagées');
 sauvegarde.initSauvegarde();
 initPastille();
 

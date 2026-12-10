@@ -636,8 +636,8 @@ function peindreAdresse(li, m) {
 // propose d'en faire (Perig, 7 déc. : le lasso fera « une tonne de choses » ; pour
 // commencer, trois cases ; l'inventaire : florilege-lab, notes/2026-12-07-reve-lasso-
 // flora-propose.md). Le choix part sur le bus : 'flora:lasso-choix' { id, quoi }.
-const CHOIX_LASSO = [['soeurs', 'Appeler les sœurs'], ['planter', 'Planter'], ['demander', 'Demander à Flora']];
-const SUITES_LASSO = { soeurs: 'Les sœurs viennent.', planter: 'Plantée à son heure.', demander: 'Je t\'écoute.' };
+const CHOIX_LASSO = [['soeurs', 'Appeler les sœurs'], ['ailleurs', 'Photos, TikTok, notes'], ['planter', 'Planter'], ['demander', 'Demander à Flora']];
+const SUITES_LASSO = { soeurs: 'Les sœurs viennent.', ailleurs: 'Je cherche hors des conversations.', planter: 'Plantée à son heure.', demander: 'Je t\'écoute.' };
 export function proposerLasso({ texte, titre = '', date = '', t, source = '' } = {}) {
   const m = ajouter({ de: 'lasso', texte, titre, date, t, source, etat: 'attente' });
   ouvrir(true);
@@ -675,7 +675,7 @@ function traiterLasso(id, quoi) {
   if (li) peindreLasso(li, m);
   if (quoi === 'planter') planter(m.texte + (m.titre ? `\n\n— « ${m.titre} »${m.source ? ', ' + m.source : ''}` : ''), m.t);
   else if (quoi === 'demander') { changerMode('dire'); champ.placeholder = 'Ta question sur ce passage…'; champ.focus(); }
-  else ouvrir(false);   // les sœurs viennent : on regarde l'espace
+  else ouvrir(false);   // les sœurs, ou ce qui vient d'ailleurs : on regarde l'espace
   emettre('flora:lasso-choix', { id, quoi });
 }
 

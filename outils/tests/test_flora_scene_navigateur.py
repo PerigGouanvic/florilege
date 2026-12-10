@@ -36,6 +36,11 @@ CONVS = [{"uuid": f"u{i:03d}", "t": T0 + i * 7 * 3600000,
           "titre": (f"jardin : courges le long du mur" if i == 9 else f"{SUJETS[i % 3]} : question {i}"),
           "question": f"{SUJETS[i % 3]} {i}", "verso": "réponse", "n": 2} for i in range(30)]
 FICHIER = json.dumps({"format": "florilege-conversations-1", "source": "sourcefictive", "conversations": CONVS})
+T9 = T0 + 9 * 7 * 3600000   # « jardin : courges le long du mur »
+NOTES = [{"t": T9 + 2 * 3600000, "recu": T9, "texte": "Arrosé le potager ce soir"},          # même moment
+         {"t": T0 - 120 * 864e5, "recu": T0, "texte": "Les courges du voisin débordent sur le jardin"},   # même sens (mots)
+         {"t": T0 - 100 * 864e5, "recu": T0, "texte": "Acheter du pain"},                     # ni l'un ni l'autre
+         {"t": T0 - 80 * 864e5, "recu": T0, "texte": "Semer les potirons en avril"}]          # même sens (vecteurs), aucun mot commun
 CORPS = "\n".join([json.dumps({"format": "florilege-corps-1"})] + [
     json.dumps({"uuid": c["uuid"], "tours": [["personne", c["titre"]], ["ia", c["titre"] + " : une réponse inventée, avec des courges plantées au sud en mai." if c["uuid"] == "u009" else c["titre"] + " : une réponse inventée."]]})
     for c in CONVS])
@@ -76,6 +81,9 @@ async def essai(port):
                 rep = 'ACTION chercher {"mots": "jardin"}'
             elif texte.startswith("Range"):
                 rep = "Je les renvoie.\nACTION disperser {}"
+            elif texte.startswith("Qu'est-ce que je faisais"):
+                cible = re.findall(r'ACTION voler \{"id": ?"([^"]+)"\}', hist)[0]
+                rep = f'ACTION ailleurs {{"id": "{cible}"}}'
             elif texte.startswith("Montre-moi le 15"):
                 rep = 'Voici ce jour-là.\nACTION cadrer {"debut": "2023-11-15", "fin": "2023-11-16"}'
             else:
@@ -87,6 +95,8 @@ async def essai(port):
             elif "chercher « jardin »" in texte:
                 ids = ids_des_resultats(texte)[:4]
                 rep = f"Voici tes conversations de jardin.\nACTION rassembler {json.dumps({'ids': ids})}"
+            elif texte.startswith("(Florilège) ailleurs"):
+                rep = "Ce soir-là, tu as arrosé le potager."
             elif texte.startswith("(Florilège) lire :"):
                 rep = "Tu y parlais de courges plantées au sud, en mai."
             else:
@@ -98,6 +108,18 @@ async def essai(port):
             "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
         ctx = await b.new_context(viewport={"width": 412, "height": 860}, device_scale_factor=1, has_touch=True)
         await ctx.route("https://openrouter.ai/api/v1/chat/completions", chat)
+
+        # de faux vecteurs : un axe pour le potager (courges, potirons), un autre pour le reste
+        def axe(t):
+            v = [0.0] * 256
+            v[0 if re.search(r"courges|potirons", t) else 1] = 1.0
+            return v
+
+        async def emb(route):
+            d = json.loads(route.request.post_data)
+            await route.fulfill(json={"model": d["model"], "usage": {"prompt_tokens": 10},
+                                      "data": [{"index": i, "embedding": axe(t)} for i, t in enumerate(d["input"])]})
+        await ctx.route("https://openrouter.ai/api/v1/embeddings", emb)
         pg = await ctx.new_page()
         erreurs = []
         pg.on("pageerror", lambda e: erreurs.append(str(e)))
@@ -106,6 +128,7 @@ async def essai(port):
         await pg.evaluate("""async f => { const c = await import('./conversations.js?v=20261203-0500'); return c.ranger(f, 'essai.json'); }""", FICHIER)
         await pg.evaluate("""async t => { const c = await import('./corps.js?v=20261205-2000'); return c.ranger(new Blob([t])); }""", CORPS)
         await pg.evaluate("localStorage.setItem('florilege-flora-cle-openrouter', 'sk-or-v1-essai'); localStorage.removeItem('florilege-flora-bulle-fil'); localStorage.removeItem('florilege-flora-conversation')")
+        await pg.evaluate("n => localStorage.setItem('florilege-ecrits-v1', JSON.stringify(n))", NOTES)
         await pg.goto(f"http://127.0.0.1:{port}/app/?jeu=petit&conversations=1")
         await pg.wait_for_timeout(3000)
         await pg.evaluate("__essai.lenteur(0.08)")   # les venues, en accéléré
@@ -128,14 +151,14 @@ async def essai(port):
         # ── « où est… » : chercher (sans accord), puis voler (accepté) ──
         pid = await dire("Où est ma conversation sur les courges ?")
         fil = await pg.eval_on_selector_all(".flora-bulle-fil > li", "l => l.map(x => x.textContent)")
-        assert any("Je cherche « courges » dans ta carte : 1 trouvée" in f for f in fil), fil
+        assert any("Je cherche « courges » dans ta carte : 2 trouvées" in f for f in fil), fil
         assert any("Aller voir « jardin : courges le long du mur »" in f for f in fil), fil
         # ce que Flora a reçu : ce qu'on regarde, puis les résultats de sa recherche
         premier = recus[0][-1]["content"]
         assert "La personne regarde du" in premier and "Cartes visibles (id | type | date | titre" in premier, premier[:800]
         assert "Sa carte compte" in premier
         assert "ACTION chercher {\"mots\"" in recus[0][0]["content"], "les consignes disent les lectures"
-        assert "(Florilège) chercher « courges » : 1 carte" in recus[1][-1]["content"], recus[1][-1]["content"]
+        assert "(Florilège) chercher « courges » : 2 cartes" in recus[1][-1]["content"], recus[1][-1]["content"]
         await pg.screenshot(path=str(SORTIE / "1-proposition-voler.png"))
         await accepter(pid)
         await pg.wait_for_timeout(300)
@@ -156,6 +179,60 @@ async def essai(port):
         assert lu.startswith("(Florilège) lire :") and "une réponse inventée, avec des courges plantées au sud en mai" in lu and "## ia" in lu, lu[:600]
         fil = await pg.eval_on_selector_all(".flora-bulle-fil > li", "l => l.map(x => x.textContent)")
         assert any("Je lis « jardin : courges le long du mur »" in f for f in fil), fil
+
+        # ── le lasso, « Photos, TikTok, notes » : hors des conversations, le même moment et le même sens ──
+        await pg.wait_for_function("i => __essai.fenetres().some(f => f.i === i && f.tours > 0)", arg=u9["i"], timeout=10000)
+        notes = {n["texte"]: n["i"] for n in await pg.evaluate("__essai.notes()")}
+        await pg.evaluate("([i, t]) => __essai.lasso(i, 0, t)", [u9["i"], "jardin : courges le long du mur"])
+        await pg.wait_for_timeout(300)
+        boutons = await pg.eval_on_selector_all(".flora-bulle-fil > li:last-child button", "l => l.map(b => b.textContent)")
+        assert boutons == ["Appeler les sœurs", "Photos, TikTok, notes", "Planter", "Demander à Flora"], boutons
+        await pg.click(".flora-bulle-fil > li:last-child button[data-choix=ailleurs]")
+        await pg.wait_for_function("__essai.ballet().mobiles.length >= 2", timeout=8000)
+        venues = set(await pg.evaluate("__essai.ballet().mobiles"))
+        assert notes["Arrosé le potager ce soir"] in venues, "le même moment"
+        assert notes["Les courges du voisin débordent sur le jardin"] in venues, "le même sens, par les mots"
+        assert notes["Acheter du pain"] not in venues
+        assert not any(c["i"] in venues for c in await pg.evaluate("__essai.conversations()")), "rien que hors des conversations"
+        fil = await pg.eval_on_selector_all(".flora-bulle-fil > li", "l => l.map(x => x.textContent)")
+        dit = next(f for f in fil if "Du même moment" in f)
+        assert "Du même moment (autour du 13 novembre 2023)" in dit and "1 note" in dit and "Du même sens (par les mots" in dit, dit
+        assert any("Je cherche hors des conversations." in f for f in fil), fil
+        await pg.wait_for_function("!__essai.regard().actif", timeout=10000)   # la vue est allée les chercher, puis revenue
+        await pg.wait_for_timeout(500)
+        await pg.screenshot(path=str(SORTIE / "2b-ailleurs.png"))
+        await pg.evaluate("__essai.finirAppel()")
+        await pg.wait_for_function("__essai.ballet().mobiles.length === 0", timeout=10000)
+
+        # ── la même chose, avec les vecteurs : le sens d'abord, plus les mots ──
+        await pg.evaluate("""async notes => {
+          const v = await import('./vecteurs.js?v=20261205-2000'), e = await import('./vecteurs-elements.js?v=20261209-7');
+          await v.magasinTelephone().ecrireMeta({ modele: 'qwen/qwen3-embedding-8b', n: 30 });
+          const vec = k => { const a = new Float32Array(256); a[k] = 1; return a; };
+          const sens = t => /potirons|potager/.test(t) ? 0 : 1;   // les courges du voisin : un autre sens, malgré les mots
+          await e.magasinElements('ecrit').ecrire(notes.map(n => [e.cleEcrit(e.texteEcrit(n.texte, '')), vec(sens(n.texte)), e.empreinte(n.texte)]));
+        }""", NOTES)
+        await pg.evaluate("([i, t]) => __essai.lasso(i, 0, t)", [u9["i"], "jardin : courges le long du mur"])
+        await pg.wait_for_timeout(300)
+        await pg.click(".flora-bulle-fil > li:last-child button[data-choix=ailleurs]")
+        await pg.wait_for_function("__essai.ballet().mobiles.length >= 2", timeout=8000)
+        venues = set(await pg.evaluate("__essai.ballet().mobiles"))
+        assert notes["Semer les potirons en avril"] in venues, "le même sens, sans un mot commun"
+        assert notes["Les courges du voisin débordent sur le jardin"] not in venues, "les mots seuls ne suffisent plus"
+        assert notes["Arrosé le potager ce soir"] in venues and notes["Acheter du pain"] not in venues
+        fil = await pg.eval_on_selector_all(".flora-bulle-fil > li", "l => l.map(x => x.textContent)")
+        dit = [f for f in fil if "Du même moment" in f][-1]
+        assert "Du même sens : 1 note." in dit, dit
+        await pg.wait_for_function("!__essai.regard().actif", timeout=10000)
+        await pg.evaluate("__essai.finirAppel()")
+        await pg.wait_for_function("__essai.ballet().mobiles.length === 0", timeout=10000)
+
+        # ── « qu'est-ce que je faisais à ce moment-là ? » : Flora regarde ailleurs elle-même ──
+        await dire("Qu'est-ce que je faisais à ce moment-là ?", attendre_proposition=False)
+        await pg.wait_for_function("[...document.querySelectorAll('.flora-bulle-fil > li')].some(l => /tu as arrosé le potager/.test(l.textContent))", timeout=8000)
+        vu = recus[-1][-1]["content"]
+        assert vu.startswith("(Florilège) ailleurs ") and "Du même moment (trois jours autour) :\n- n" in vu and "Arrosé le potager ce soir" in vu, vu[:800]
+        assert "Semer les potirons" in vu.split("Du même sens", 1)[1] and "Du même sens, par le sens" in vu, vu
 
         # ── « fais venir… » : chercher, puis rassembler ; « range » : disperser ──
         pid = await dire("Fais venir mes conversations de jardin")

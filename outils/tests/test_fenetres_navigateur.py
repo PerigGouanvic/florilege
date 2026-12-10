@@ -273,7 +273,7 @@ async def essai(port, captures):
         await pg.wait_for_timeout(300)
         assert await pg.evaluate("document.querySelectorAll('.fenetre mark.or').length") >= 1
         boutons = await pg.evaluate("[...document.querySelectorAll('#bulle li.lasso button')].map(b => b.dataset.choix)")
-        assert boutons == ["soeurs", "planter", "demander"], boutons
+        assert boutons == ["soeurs", "ailleurs", "planter", "demander"], boutons
         await pg.screenshot(path=f"{captures}/fenetres-5-lasso-flora.png")
         assert await pg.evaluate("__essai.appel()") is None
         await pg.click("#bulle li.lasso button[data-choix=soeurs]")

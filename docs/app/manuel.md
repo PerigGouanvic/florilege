@@ -185,13 +185,18 @@ Dans une fenêtre appelée, le passage qui résonne est teinté, et ses mots qui
 *État : essayé le 5 déc.*
 
 ### 🟡 Appeler les sœurs
-Appui long sur Flora, puis l'emmener autour de quelques mots d'une fenêtre : les mots restent en or, et Flora propose **Appeler les sœurs**, **Planter** (l'extrait, à l'heure de la conversation) ou **Demander à Flora**. Appelées, les conversations parentes accourent, chacune tournée jusqu'au passage qui résonne, et la vue va les chercher.
+Appui long sur Flora, puis l'emmener autour de quelques mots d'une fenêtre : les mots restent en or, et Flora propose **Appeler les sœurs**, **Photos, TikTok, notes** (voir plus bas), **Planter** (l'extrait, à l'heure de la conversation) ou **Demander à Flora**. Appelées, les conversations parentes accourent, chacune tournée jusqu'au passage qui résonne, et la vue va les chercher.
 
 - Tirer une sœur par son en-tête la déplace.
 - La lancer vers le haut ou le bas la renvoie chez elle.
 - Toucher deux fois le vide les renvoie toutes.
 
 *État : appel essayé et mesuré ; tirer et lancer, faits le 7 déc., pas confirmés.*
+
+### 🟠 Photos, TikTok, notes : ce qui vient d'ailleurs
+Après un lasso dans une conversation, toucher **Photos, TikTok, notes** : viennent près d'elle, comme les sœurs, ce qui n'est pas une conversation et qui est du même moment (trois jours autour, cinq au plus), puis ce qui a le même sens que les mots entourés (six au plus). Flora dit ce qui vient. Le sens passe par les vecteurs des vidéos, de l'agenda et des notes ; sans eux, par les mots rares du passage. Toucher deux fois le vide les renvoie. On peut aussi demander à Flora « qu'est-ce que je faisais à ce moment-là ? ».
+
+*État : fait le 10 déc.*
 
 ### 🟠 Chercher
 **Flora › tout › Chercher** : quelques mots, cherchés dans tout ce qu'on sait des cartes (versos, résumés, descriptions, auteurs, notes, conversations). Toucher un résultat : la vue y vole.

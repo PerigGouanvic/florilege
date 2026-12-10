@@ -383,7 +383,27 @@ enregistrerScene(scene);
   await c4.attendre();
   assert.equal(appels4.length, 2);
   assert.match(appels4[1].corps.messages.at(-1).content, /lire : l'identifiant « zz » n'existe pas/);
-  c4.arreter(); j.arreter();
+  c4.arreter();
+  // ailleurs : hors des conversations, le même moment et le même sens
+  const demandesAilleurs = [];
+  scene.ailleurs = async id => { demandesAilleurs.push(id); return SPICAE[id] ? { carte: { ...SPICAE[id] }, parLeSens: false,
+    moment: [{ id: 'p7', type: 'photo', t: SPICAE[id].t + 3600e3, titre: 'IMG_0412.jpg', verso: '' }],
+    sens: [{ id: 'v9', type: 'vidéo TikTok', t: SPICAE[id].t - 90 * 864e5, titre: 'Tailler les courges', verso: 'à essayer' }] } : null; };
+  const { f: f5, appels: appels5 } = fausseIA(['ACTION ailleurs {"id": "s2"}', 'Le même jour, une photo ; et une vidéo sur la taille des courges.']);
+  const c5 = demarrerCerveau({ stockage: st, fetch: f5 });
+  emettre('flora:dire', { texte: 'Qu\'est-ce que je faisais à ce moment-là ?' });
+  await c5.attendre();
+  assert.deepEqual(demandesAilleurs, ['s2']);
+  assert.equal(appels5.length, 2);
+  const vu5 = appels5[1].corps.messages.at(-1).content;
+  assert.match(vu5, /\(Florilège\) ailleurs s2 \(« Idée de jardin », 2024-01-09/);
+  assert.match(vu5, /Du même moment \(trois jours autour\) :\n- p7 \| photo \| 2024-01-09/);
+  assert.match(vu5, /Du même sens, par les mots \(le sens n'est pas disponible\) :\n- v9 \| vidéo TikTok \| 2023-10-11 [0-9:]+ \| Tailler les courges \| verso : à essayer/);
+  assert.ok(j.de('flora:message').some(x => x.de === 'note' && /Je regarde autour de « Idée de jardin » : 1 du même moment, 1 du même sens/.test(x.texte)));
+  const tours5 = JSON.parse(st.getItem(CLES.conversation)).tours;
+  assert.ok(tours5.some(t => /ailleurs s2 : moment p7 ; sens v9\./.test(t.content)), 'la mémoire, en court');
+  c5.arreter(); j.arreter();
+  assert.match(appels5[0].corps.messages[0].content, /- ailleurs : hors des conversations/);
   // les consignes disent les lectures et les actions
   assert.match(appels[0]?.corps?.messages?.[0]?.content || appels2[0].corps.messages[0].content, /ACTION chercher \{"mots"/);
   assert.match(appels2[0].corps.messages[0].content, /rassembler : faire venir des cartes/);

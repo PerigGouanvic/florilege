@@ -17,6 +17,8 @@ import { emettre, ecouter, enregistrerScene } from './flora-contrat.js';
 export const DUREE_MONTRER = 12000;   // ms : les anneaux de « montrer »
 const VISIBLES_MAX = 50, RESULTATS_MAX = 12, RASSEMBLER_MAX = 12;
 const TEXTE_MAX = 6000;               // ce que « lire » rend d'une carte, en caractères
+// « ailleurs » (lasso 3, 10 déc.) : hors des conversations, le même moment et le même sens
+const MOMENT_JOURS = 3, MOMENT_MAX = 5, SENS_MAX = 6;
 
 const court = (s, n) => { s = String(s ?? '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
 const plier = t => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -26,6 +28,18 @@ function hacher(s) {
   let h = 0x811c9dc5;
   for (let k = 0; k < s.length; k++) { h ^= s.charCodeAt(k); h = Math.imul(h, 0x01000193) >>> 0; }
   return h.toString(36);
+}
+
+// Les mots d'un passage qui disent quelque chose : longs, hors des mots-outils, les plus longs d'abord.
+const VIDES = new Set(('aussi alors apres autre autres avant avoir avait cela celle celles celui ceux cette chaque chez comme comment '
+  + 'contre dans depuis donc encore entre etait etre faire fait faut leurs lorsque mais meme moins notre nous parce pendant peut '
+  + 'peuvent plus pour pourquoi quand quelque sans selon seulement sont sous tous tout toute toutes tres vers votre vous deja '
+  + 'about after also because been before being could from have just more most only other over really should some such than '
+  + 'that their them then there these they this those very what when where which while with would your').split(' '));
+export function motsRares(texte, n = 8) {
+  const vus = new Set();
+  for (const w of plier(texte).split(/[^a-z0-9]+/)) if (w.length >= 5 && !VIDES.has(w) && !/^\d+$/.test(w)) vus.add(w);
+  return [...vus].sort((a, b) => b.length - a.length).slice(0, n);
 }
 
 // La sorte d'une carte, dite à l'IA, et sa lettre d'identifiant.
@@ -112,6 +126,44 @@ export function brancherScene(m) {
       const extrait = c ? (d0 ? '…' : '') + c.t.slice(d0, d0 + 200).replace(/\s+/g, ' ') + (c.t.length > d0 + 200 ? '…' : '') : '';
       return { ...decrire(r.i), ou: c ? c.nom : '', extrait };
     });
+  }
+
+  // Hors des conversations (photos, vidéos, notes, agenda) : ce qui est du même moment
+  // qu'une carte, puis ce qui a le même sens qu'un texte, par les vecteurs si le téléphone
+  // les a (m.parLeSens), sinon par ses mots rares. → { moment: [i], sens: [i], parLeSens }
+  async function ailleursDe(i0, texte) {
+    const S = m.S(), t0 = S[i0].t, autre = i => i !== i0 && S[i] && !S[i].conv;
+    const moment = [];
+    for (let i = 0; i < S.length; i++) if (autre(i) && Math.abs(S[i].t - t0) <= MOMENT_JOURS * 864e5) moment.push(i);
+    moment.sort((a, b) => Math.abs(S[a].t - t0) - Math.abs(S[b].t - t0));
+    moment.length = Math.min(moment.length, MOMENT_MAX);
+    let sens = null, parLeSens = false;
+    if (m.parLeSens) {
+      try { sens = await m.parLeSens(texte, { t: t0 }); parLeSens = !!sens; } catch (_) { sens = null; }   // sans clé ni vecteurs : les mots
+    }
+    if (!sens) sens = parLesMots(texte);
+    const pris = new Set(moment);
+    sens = sens.map(x => x.i).filter(i => autre(i) && !pris.has(i)).slice(0, SENS_MAX);
+    return { moment, sens, parLeSens };
+  }
+  // chaque mot rare cherché seul ; un mot que beaucoup de cartes ont compte moins
+  function parLesMots(texte) {
+    const S = m.S(), mots = motsRares(texte), score = new Map(), nb = new Map();
+    for (const w of mots) {
+      const r = m.chercherMots(w), poids = 1 / Math.log(2 + r.length);
+      for (const x of r) if (!S[x.i].conv) { score.set(x.i, (score.get(x.i) || 0) + poids); nb.set(x.i, (nb.get(x.i) || 0) + 1); }
+    }
+    const min = mots.length >= 3 ? 2 : 1;   // un seul mot en commun ne suffit pas, s'il y en avait plusieurs
+    return [...score].filter(([i]) => nb.get(i) >= min).sort((a, b) => b[1] - a[1]).map(([i, sc]) => ({ i, score: sc }));
+  }
+  // pour Flora : la même chose, décrite
+  async function ailleurs(id) {
+    const i = indiceDe(id);
+    if (i < 0) return null;
+    const d = decrire(i, true);
+    const texte = [d.titre, d.verso, String(d.texte || '').replace(/^(Question|Réponse \(début\)|Description|Résumé|Paroles) : /gm, '')];
+    const r = await ailleursDe(i, texte.filter(Boolean).join('\n'));
+    return { carte: d, moment: r.moment.map(k => decrire(k)), sens: r.sens.map(k => decrire(k)), parLeSens: r.parLeSens };
   }
 
   // une carte en entier ; une conversation : ses tours, lus dans le téléphone
@@ -210,7 +262,7 @@ export function brancherScene(m) {
     }
   }
 
-  const scene = { regard, spica: id => { const i = indiceDe(id); return i < 0 ? null : decrire(i, true); }, lire, chercher, executer, idDe, indiceDe, image, montrer: ids => montrer(ids.map(indiceDe).filter(i => i >= 0)) };
+  const scene = { regard, spica: id => { const i = indiceDe(id); return i < 0 ? null : decrire(i, true); }, lire, chercher, ailleurs, executer, idDe, indiceDe, image, montrer: ids => montrer(ids.map(indiceDe).filter(i => i >= 0)) };
 
   // l'espace exécute ce que la personne a accepté (poserFleur : flora.js)
   ecouter('flora:executer', ({ id, action, args = {} } = {}) => {
@@ -220,5 +272,5 @@ export function brancherScene(m) {
       .catch(e => emettre('flora:fait', { id, ok: false, message: e?.message || String(e) }));
   });
   enregistrerScene(scene);
-  return scene;
+  return { ...scene, ailleursDe, decrire };
 }
