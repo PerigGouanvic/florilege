@@ -3,7 +3,11 @@
 
 - La première fois, Flora se présente d'elle-même (un non-lu) ; « Par le début »
   montre les fiches une à une, « Suivant » passe à la suivante.
-- ⋯ › tout › Guide : les groupes ; un groupe, sa première fiche.
+- ⋯ › tout › Guide : les groupes ; un groupe, sa première fiche ; au bout d'un
+  groupe, « Suite » passe au suivant.
+- La reprise : « Plus tard » dit comment revenir ; « Reprendre » en tête du guide,
+  « reprends la visite », « recommence la visite » ; interrompue sans « Plus tard »,
+  Flora propose de reprendre, une fois, à l'ouverture suivante.
 - « qu'est-ce que tu sais faire ? » ouvre le guide ; sans IA, « comment je plie
   le temps ? » reçoit la fiche qui en parle.
 - Ce qui est neuf : une fiche changée est annoncée une fois, puis montrée.
@@ -67,16 +71,21 @@ async def essai(port):
         assert avant == "Suivant (3)", avant
         await toucher("Suivant (2)")
         await toucher("Suivant (1)")
+        assert await pg.eval_on_selector_all(DERNIERE + " button", "l => l.map(b => b.textContent)") == ["Suite : Se déplacer dans l'espace", "Autre chose", "Plus tard"]
         await toucher("Autre chose")
         await pg.screenshot(path=str(SORTIE / "2-pas-a-pas.png"))
 
         # ── le sommaire : les groupes ──
         groupes = await pg.eval_on_selector_all(DERNIERE + " button", "l => l.map(b => b.textContent)")
-        assert groupes == ["Premiers pas", "Se déplacer dans l'espace", "Ce qui entre dans l'espace", "Lire", "Placer", "Flora", "Garder", "Outils", "Plus tard"], groupes
+        # le groupe lu, la visite reprendra au suivant
+        assert groupes[0] == "Reprendre (« Glisser et pincer »)", groupes
+        assert groupes[1:] == ["Premiers pas", "Se déplacer dans l'espace", "Ce qui entre dans l'espace", "Lire", "Placer", "Flora", "Garder", "Outils", "Plus tard"], groupes
         await toucher("Lire")
         assert (await pg.text_content(DERNIERE)).startswith("S'approcher d'une carte")
-        # une fiche orange le dit à qui découvre
+        # arrêtée en route : Flora dit comment revenir
         await toucher("Plus tard")
+        dit = await pg.text_content(DERNIERE)
+        assert dit.startswith("D'accord, on s'arrête là. Pour reprendre, dis-moi « reprends la visite »"), dit
 
         # ── ⋯ › tout › Guide ──
         await pg.click(".flora-bulle-commandes summary")
@@ -84,7 +93,9 @@ async def essai(port):
         await pg.click("#guide")
         await pg.wait_for_timeout(300)
         assert not await pg.evaluate("document.querySelector('.flora-bulle-commandes').open"), "le menu se referme"
-        assert (await pg.text_content(DERNIERE)).startswith("Je peux te montrer ce que je sais faire")
+        dit = await pg.text_content(DERNIERE)
+        assert dit.startswith("Je peux te montrer ce que je sais faire, une chose à la fois. La visite reprend à « Écrire au dos d'une carte » : on y va ?"), dit
+        assert await pg.eval_on_selector(DERNIERE + " button", "b => b.textContent") == "Reprendre (« Écrire au dos d'une carte »)"
         await toucher("Flora")
         await toucher("Suivant (10)")
         fiche = await pg.text_content(DERNIERE)
@@ -107,9 +118,34 @@ async def essai(port):
         assert not any("pas encore de cerveau" in f for f in fil[-3:]), "le guide a répondu : pas de note « sans cerveau »"
         await pg.screenshot(path=str(SORTIE / "3-question.png"))
 
+        # ── la reprise ──
+        dit = await dire("Reprends la visite")
+        assert dit.startswith("Flora voit ce que tu regardes"), dit
+        dit = await dire("recommence la visite")
+        assert dit.startswith("Installer l'application"), dit
+        await toucher("Suivant (3)")
+        # interrompue sans « Plus tard » : à l'ouverture suivante, Flora propose de reprendre, une fois
+        await pg.evaluate("localStorage.setItem('florilege-flora-nonlus', '0')")
+        await pg.goto(base + "?jeu=petit&guide=annonce")
+        await pg.wait_for_function("document.querySelector('.flora-nonlus') && !document.querySelector('.flora-nonlus').hidden", timeout=10000)
+        await pg.click("#flora")
+        await pg.wait_for_timeout(300)
+        dit = await pg.text_content(DERNIERE)
+        assert dit.startswith("La visite s'était arrêtée en route. Elle reprend à « Une page toujours à jour » : on y va ?"), dit
+        await pg.screenshot(path=str(SORTIE / "3b-reprise.png"))
+        n = await pg.evaluate("document.querySelectorAll('.flora-bulle-fil > li').length")
+        await pg.goto(base + "?jeu=petit&guide=annonce")
+        await pg.wait_for_timeout(3500)
+        # rechargée de nouveau : la reprise a déjà été proposée pour cet arrêt
+        assert await pg.evaluate("document.querySelectorAll('.flora-bulle-fil > li').length") == n
+        await pg.click("#flora")
+        await pg.wait_for_timeout(300)
+        await toucher("Reprendre")
+        assert (await pg.text_content(DERNIERE)).startswith("Une page toujours à jour")
+
         # ── ce qui est neuf : une fiche changée, annoncée une fois ──
         await pg.evaluate("""async () => {
-          const g = await import('./guide.js?v=20261211-0100'); const G = await g.charger();
+          const g = await import('./guide.js?v=20261210-0015'); const G = await g.charger();
           const e = { vus: {}, annonces: {} };
           for (const f of G.fiches) e.vus[f.titre] = e.annonces[f.titre] = f.empreinte;
           e.vus['Le relief'] = e.annonces['Le relief'] = 'autrefois';
@@ -152,6 +188,7 @@ async def essai(port):
         assert (await pg.text_content(DERNIERE)).startswith("🟠 Le temps resserré")
         await toucher("✓ Ça marche")
         await toucher("Arrêter")
+        assert (await pg.text_content(DERNIERE)).startswith("D'accord. Les essais reprennent quand tu veux")
         dit = await dire("le guide")
         boutons = await pg.eval_on_selector_all(DERNIERE + " button", "l => l.map(b => b.textContent)")
         assert boutons[1] == "Bilan (2)", boutons
@@ -184,7 +221,7 @@ async def essai(port):
 
         assert not erreurs, erreurs
         await b.close()
-    print("guide de Flora (navigateur) : accueil, pas à pas, menu, questions sans IA, ce qui est neuf, essais et bilan, bulle seule : bon")
+    print("guide de Flora (navigateur) : accueil, pas à pas, menu, questions sans IA, reprise, ce qui est neuf, essais et bilan, bulle seule : bon")
 
 
 def main():

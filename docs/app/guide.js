@@ -103,9 +103,10 @@ export function charger() {
 }
 
 // ── ce qui est neuf : une fiche jamais montrée, ou changée depuis ──
-const etat = () => { const e = lire(CLE_ETAT, {}); return { vus: e.vus || {}, annonces: e.annonces || {} }; };
+// reprise : où la visite s'est arrêtée ({ nom de la liste, titre de la fiche, propose : déjà proposée à l'ouverture })
+const etat = () => { const e = lire(CLE_ETAT, {}); return { vus: e.vus || {}, annonces: e.annonces || {}, reprise: e.reprise || null }; };
 const neuves = (g, e = etat()) => g.fiches.filter(f => e.vus[f.titre] !== f.empreinte);
-function marquerVue(f) { const e = etat(); e.vus[f.titre] = f.empreinte; ecrire(CLE_ETAT, e); }
+function marquerVue(f, ou) { const e = etat(); e.vus[f.titre] = f.empreinte; if (ou) e.reprise = ou; ecrire(CLE_ETAT, e); }
 
 // ── essais (développement, jetable) ──
 const essais = () => { const e = lire(CLE_ESSAIS, {}); return { actif: !!e.actif, res: e.res || {} }; };
@@ -136,10 +137,33 @@ const listeDe = (g, nom) => nom === 'neuf' ? neuves(g) : nom === 'essayer' ? aEs
 const nomListe = (g, nom) => nom === 'neuf' ? 'ce qui est neuf' : nom === 'essayer' ? 'ce qui est à essayer'
   : `« ${(g.sections[+String(nom).split(':')[1]] || {}).titre || ''} »`;
 
+// Où reprendre la visite (par groupes) : la fiche montrée en dernier, retrouvée par son titre (le guide a pu
+// changer). Touchée « Plus tard » ou « Autre chose », elle est lue : la reprise passe à la suivante (avancer).
+// « Ce qui est neuf » et « À essayer » ont leur bouton, qui reprend déjà.
+function ouReprendre(g, e = etat()) {
+  const r = e.reprise;
+  if (!r || !String(r.nom).startsWith('section:')) return null;
+  for (const [s, sec] of g.sections.entries()) {
+    const k = sec.fiches.findIndex(f => f.titre === r.titre);
+    if (k >= 0) return { nom: `section:${s}`, s, k, f: sec.fiches[k] };
+  }
+  return null;
+}
+function avancer(g, e) {
+  const o = ouReprendre(g, e);
+  if (!o) return;
+  const sec = g.sections[o.s], s = o.k + 1 < sec.fiches.length ? o.s : o.s + 1, k = s === o.s ? o.k + 1 : 0;
+  const f = g.sections[s]?.fiches[k];
+  e.reprise = f ? { ...e.reprise, nom: `section:${s}`, titre: f.titre } : null;   // au bout : la visite est finie
+}
+const COMMENT_REPRENDRE = 'Pour reprendre, dis-moi « reprends la visite », ou touche-moi, puis **⋯ › tout › Guide**.';
+
 export function sommaire(g = guide, accueil = false) {
   if (!g) return;
   const e = essais(), n = neuves(g).length;
   const choix = [];
+  const o = ouReprendre(g);
+  if (o && !accueil) choix.push(['reprendre', `Reprendre (« ${o.f.titre} »)`]);
   if (e.actif) {
     const k = aEssayer(g).length, b = repondues(g).length;
     if (k) choix.push(['liste:essayer:0', `À essayer (${k})`]);
@@ -148,7 +172,8 @@ export function sommaire(g = guide, accueil = false) {
   if (n && n < g.fiches.length) choix.push(['liste:neuf:0', `Ce qui est neuf (${n})`]);
   g.sections.forEach((s, k) => choix.push([`liste:section:${k}:0`, s.titre]));
   choix.push(['fin', 'Plus tard']);
-  dire(accueil ? g.intro : 'Je peux te montrer ce que je sais faire, une chose à la fois. Par où commencer ?', choix);
+  dire(accueil ? g.intro : o ? `Je peux te montrer ce que je sais faire, une chose à la fois. La visite reprend à « ${o.f.titre} » : on y va ?`
+    : 'Je peux te montrer ce que je sais faire, une chose à la fois. Par où commencer ?', choix);
 }
 
 // La fiche k d'une liste. Les listes « neuf » et « essayer » se vident à mesure : on y prend la première.
@@ -161,26 +186,47 @@ function montrer(g, nom, k) {
     dire(nom === 'essayer' ? 'Plus rien à essayer pour l\'instant. Merci !' : `C'est tout pour ${nomListe(g, nom)}. Autre chose ?`, [['sommaire', 'Autre chose'], ['fin', 'Plus tard']]);
     return;
   }
-  marquerVue(f);
+  marquerVue(f, parTete ? null : { nom, titre: f.titre, propose: false });   // la visite, par groupes
   const e = essais();
   const reste = parTete ? liste.length - 1 : liste.length - 1 - i;
   const suivante = `liste:${nom}:${parTete ? 0 : i + 1}`;
   const nuance = f.couleur && NUANCE[f.couleur] ? `\n\n*${NUANCE[f.couleur]}*` : '';
+  const s = String(nom).startsWith('section:') ? +nom.split(':')[1] : -1;
   if (e.actif) {
     const x = e.res[f.titre];
     const avant = x && x.r !== 'tard' && x.empreinte === f.empreinteManuel ? `\n\n*Déjà essayé : ${RESULTATS[x.r][1].toLowerCase()}${x.mot ? ', « ' + x.mot + ' »' : ''}.*` : '';
     dire(`${POINT[f.couleur] || '⚪'} **${f.titre}**\n\n${f.texte}${avant}`,
-      Object.entries(RESULTATS).map(([r, [s, mot]]) => [`essai:${r}:${nom}:${i}:${f.titre}`, `${s} ${mot}`]).concat([['fin', 'Arrêter']]),
+      Object.entries(RESULTATS).map(([r, [s, mot]]) => [`essai:${r}:${nom}:${i}:${f.titre}`, `${s} ${mot}`]).concat([[`fin:essais:${nom}`, 'Arrêter']]),
       { champ: 'Un mot, si tu veux' });
     return;
   }
-  dire(`**${f.titre}**\n\n${f.texte}${nuance}`, reste > 0 ? [[suivante, `Suivant (${reste})`], ['fin', 'Plus tard']] : [['sommaire', 'Autre chose'], ['fin', 'Plus tard']]);
+  // au bout d'un groupe, la visite continue au groupe suivant
+  const apres = s >= 0 && g.sections[s + 1];
+  dire(`**${f.titre}**\n\n${f.texte}${nuance}`, reste > 0 ? [[suivante, `Suivant (${reste})`], [s >= 0 ? 'fin:visite' : 'fin', 'Plus tard']]
+    : apres ? [[`liste:section:${s + 1}:0`, `Suite : ${apres.titre}`], ['sommaire:visite', 'Autre chose'], ['fin:visite', 'Plus tard']]
+    : s >= 0 ? [['sommaire:visite', 'Autre chose'], ['fin:visite', 'Plus tard']]
+    : [['sommaire', 'Autre chose'], ['fin', 'Plus tard']]);
 }
 
 function repondre(g, cle, mot) {
   const [quoi, ...r] = cle.split(':');
-  if (quoi === 'sommaire') return sommaire(g);
-  if (quoi === 'fin') return;
+  if (quoi === 'sommaire') {
+    if (r[0] === 'visite') { const e = etat(); avancer(g, e); ecrire(CLE_ETAT, e); }
+    return sommaire(g);
+  }
+  if (quoi === 'fin') {
+    // arrêtée en route : Flora dit comment revenir, et ne le reproposera pas d'elle-même
+    if (r[0] === 'visite' || r[0] === 'essais') {
+      const e = etat();
+      if (r[0] === 'visite') avancer(g, e);   // essais : « Arrêter » sans réponse, la fiche reste à reprendre
+      if (e.reprise && (r[0] === 'visite' || r[1] === 'section')) e.reprise.propose = true;
+      ecrire(CLE_ETAT, e);
+      if (r[1] === 'essayer') dire('D\'accord. Les essais reprennent quand tu veux : touche-moi, puis **⋯ › tout › Guide**, **À essayer**.');
+      else if (ouReprendre(g, e)) dire(`D'accord, on s'arrête là. ${COMMENT_REPRENDRE}`);
+    }
+    return;
+  }
+  if (quoi === 'reprendre') { const o = ouReprendre(g); return o ? montrer(g, o.nom, o.k) : sommaire(g); }
   if (quoi === 'liste') {
     const nom = r[0] === 'section' ? `section:${r[1]}` : r[0];
     return montrer(g, nom, +(r[0] === 'section' ? r[2] : r[1]) || 0);
@@ -214,7 +260,15 @@ export function annoncer(g = guide) {
   if (!g) return false;
   const e = etat();
   const nouv = neuves(g, e).filter(f => e.annonces[f.titre] !== f.empreinte);
-  if (!nouv.length) return false;
+  if (!nouv.length) {
+    // une visite interrompue sans « Plus tard » (bulle fermée, page rechargée) : proposée une fois
+    const o = e.reprise && !e.reprise.propose && ouReprendre(g, e);
+    if (!o) return false;
+    e.reprise.propose = true;
+    ecrire(CLE_ETAT, e);
+    dire(`La visite s'était arrêtée en route. Elle reprend à « ${o.f.titre} » : on y va ?`, [['reprendre', 'Reprendre'], ['fin', 'Plus tard']], { annonce: true });
+    return true;
+  }
   for (const f of nouv) e.annonces[f.titre] = f.empreinte;
   const jamais = !Object.keys(e.vus).length && nouv.length === g.fiches.length;
   // pour qui arrive, rien n'est « neuf » : tout est à découvrir, par groupes ; le neuf viendra ensuite
@@ -233,12 +287,16 @@ export function annoncer(g = guide) {
 }
 
 // Ce qu'on dit à Flora et que le guide prend sans l'IA.
+const REPRENDRE = /(reprend|continu|relanc|poursui)\w*\s+(la |le |ma |ta |notre |cette )?(visite|guide|tour)|o[uù] (est-ce qu.)?on en [ée]tai|o[uù] en [ée]tai/i;
+const RECOMMENCER = /recommence\w*\s+(la |le |ma |ta |notre |cette )?(visite|guide|tour)/i;
 const DEMANDE_GUIDE = /(qu.?est.?ce que tu sais faire|que sais.?tu faire|tu sais faire quoi|tu peux faire quoi|qu.?est.?ce que tu peux faire|ton guide|le guide|fais.?moi (la |une )?visite|montre.?moi ce que tu sais)/i;
 const MODE_ESSAIS = /^\s*(mode )?essais?\s*:?\s*(oui|non|on|off)?\s*[.!]?\s*$/i;
 function intercepter(texte) {
   if (!guide) return false;
   const m = MODE_ESSAIS.exec(texte);
   if (m) { basculerEssais(m[2] ? /^(oui|on)$/i.test(m[2]) : undefined); return true; }
+  if (RECOMMENCER.test(texte)) { montrer(guide, 'section:0', 0); return true; }
+  if (REPRENDRE.test(texte)) { repondre(guide, 'reprendre'); return true; }
   if (DEMANDE_GUIDE.test(texte)) { sommaire(guide); return true; }
   // sans IA, une question qui touche une fiche la reçoit (avec l'IA, elle lit le guide elle-même)
   if (!api.aUnCerveau() && /\?|comment|où|ou est|je (peux|voudrais|veux)|aide/i.test(texte)) {
@@ -292,4 +350,4 @@ export async function brancher(a) {
 }
 
 // pour les essais
-export const _ = { neuves, aEssayer, repondues, etat, essais, montrer: (nom, k) => montrer(guide, nom, k), get guide() { return guide; } };
+export const _ = { neuves, aEssayer, repondues, etat, essais, ouReprendre: g => ouReprendre(g || guide), montrer: (nom, k) => montrer(guide, nom, k), get guide() { return guide; } };

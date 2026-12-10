@@ -1,6 +1,6 @@
 # Le guide de Flora
 
-Bonjour, je suis Flora. Je vis dans Florilège, et c'est à moi qu'on s'adresse quand on ne sait pas où aller. Je peux te montrer ce que je sais faire, une chose à la fois. Tu peux t'arrêter quand tu veux et reprendre plus tard : touche-moi, puis **⋯ › tout › Guide**, ou demande-moi « qu'est-ce que tu sais faire ? ».
+Bonjour, je suis Flora. Je vis dans Florilège, et c'est à moi qu'on s'adresse quand on ne sait pas où aller. Je peux te montrer ce que je sais faire, une chose à la fois. Tu peux t'arrêter quand tu veux : je me souviens où. Pour reprendre, dis-moi « reprends la visite », ou touche-moi, puis **⋯ › tout › Guide**.
 
 <!-- Ce texte est celui que Flora dit dans son guide pas à pas (guide.js).
 Un « ## » par groupe et un « ### Titre » par fonction, avec les mêmes groupes
@@ -21,7 +21,7 @@ Sur Android, l'application fait ce qu'une page seule ne peut pas faire : photogr
 C'est moi, la pastille qui flotte. Fais-moi glisser où tu veux. Touche-moi et ma bulle s'ouvre : notre conversation, un champ pour m'écrire, et **⋯** pour les commandes. **⋯** montre le manuel et les quatre dernières commandes ; **tout** les montre toutes. Touche l'espace pour me refermer.
 
 ### Le guide de Flora
-C'est ce que tu lis en ce moment : je te montre ce que je sais faire, une chose à la fois. Pour y revenir : **⋯ › tout › Guide**, ou demande-moi « qu'est-ce que tu sais faire ? ». Quand j'apprends quelque chose, je te le dis en arrivant. Tu peux aussi me demander « comment je fais pour… ».
+C'est ce que tu lis en ce moment : je te montre ce que je sais faire, une chose à la fois. Si tu t'arrêtes, je me souviens où : dis-moi « reprends la visite », ou touche-moi, puis **⋯ › tout › Guide** › **Reprendre**. Pour tout revoir depuis le début : « recommence la visite ». Quand j'apprends quelque chose, je te le dis en arrivant. Tu peux aussi me demander « comment je fais pour… ».
 
 ## Se déplacer dans l'espace
 

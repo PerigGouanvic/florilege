@@ -33,13 +33,14 @@ La pastille de Flora flotte sur l'espace ; on la déplace en la faisant glisser.
 *État : en usage depuis le 2 déc.*
 
 ### 🟠 Le guide de Flora
-Flora montre elle-même ce qu'elle sait faire, une chose à la fois : **Flora › tout › Guide** (à côté du manuel), ou lui demander « qu'est-ce que tu sais faire ? ». Chaque fonction de ce manuel y a sa fiche, dite par Flora (`guide.md`) ; **Suivant** passe à la suivante, **Plus tard** arrête.
+Flora montre elle-même ce qu'elle sait faire, une chose à la fois : **Flora › tout › Guide** (à côté du manuel), ou lui demander « qu'est-ce que tu sais faire ? ». Chaque fonction de ce manuel y a sa fiche, dite par Flora (`guide.md`) ; **Suivant** passe à la suivante, **Suite** au groupe suivant, **Plus tard** arrête.
 
+- Flora se souvient où la visite s'est arrêtée : **Reprendre** en tête du guide, ou lui dire « reprends la visite » (« recommence la visite » repart du début). Interrompue sans **Plus tard** (bulle fermée, page rechargée), elle propose de reprendre, une fois, à l'ouverture suivante.
 - Une fiche nouvelle ou changée : Flora l'annonce d'elle-même, une fois, à l'ouverture ; la toute première fois, elle se présente.
 - Sans clé, une question comme « comment je plie le temps ? » reçoit la fiche qui en parle ; avec la clé, Flora relit son guide et répond dans ses mots.
 - La bulle seule a le guide aussi.
 
-*État : fait le 10 déc.*
+*État : fait le 10 déc. ; la reprise, le 10 déc. au soir, après une visite interrompue sans moyen de la relancer.*
 
 ## Se déplacer dans l'espace
 
