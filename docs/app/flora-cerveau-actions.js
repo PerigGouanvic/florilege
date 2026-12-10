@@ -129,6 +129,13 @@ export function verifier(nomBrut, args, scene, defauts = {}) {
       if (!fiche(id)) return { erreur: `lire : l'identifiant « ${id} » n'existe pas` };
       return { action, args: { id: String(id) }, resume: `Lire « ${titre(id)} »`, lecture: true };
     }
+    case 'echos': {
+      const texte = String(args.texte ?? args.mots ?? '').trim();
+      const id = args.id ?? ids(args.ids)[0];
+      if (id != null && fiche(id)) return { action, args: { id: String(id) }, resume: `Suivre l'idée de « ${titre(id)} »`, lecture: true };
+      if (texte) return { action, args: { texte }, resume: `Suivre l'idée « ${court(texte, 40)} »`, lecture: true };
+      return { erreur: id != null ? `echos : l'identifiant « ${id} » n'existe pas` : 'echos : il faut un "id" ou un "texte"' };
+    }
     case 'ailleurs': {
       const id = args.id ?? ids(args.ids)[0];
       if (!fiche(id)) return { erreur: `ailleurs : l'identifiant « ${id} » n'existe pas` };

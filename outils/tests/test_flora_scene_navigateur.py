@@ -40,7 +40,7 @@ T9 = T0 + 9 * 7 * 3600000   # « jardin : courges le long du mur »
 NOTES = [{"t": T9 + 2 * 3600000, "recu": T9, "texte": "Arrosé le potager ce soir"},          # même moment
          {"t": T0 - 120 * 864e5, "recu": T0, "texte": "Les courges du voisin débordent sur le jardin"},   # même sens (mots)
          {"t": T0 - 100 * 864e5, "recu": T0, "texte": "Acheter du pain"},                     # ni l'un ni l'autre
-         {"t": T0 - 80 * 864e5, "recu": T0, "texte": "Semer les potirons en avril"}]          # même sens (vecteurs), aucun mot commun
+         {"t": T0 + 20 * 864e5, "recu": T0, "texte": "Semer les potirons en avril"}]          # même sens (vecteurs), aucun mot commun
 CORPS = "\n".join([json.dumps({"format": "florilege-corps-1"})] + [
     json.dumps({"uuid": c["uuid"], "tours": [["personne", c["titre"]], ["ia", c["titre"] + " : une réponse inventée, avec des courges plantées au sud en mai." if c["uuid"] == "u009" else c["titre"] + " : une réponse inventée."]]})
     for c in CONVS])
@@ -186,7 +186,7 @@ async def essai(port):
         await pg.evaluate("([i, t]) => __essai.lasso(i, 0, t)", [u9["i"], "jardin : courges le long du mur"])
         await pg.wait_for_timeout(300)
         boutons = await pg.eval_on_selector_all(".flora-bulle-fil > li:last-child button", "l => l.map(b => b.textContent)")
-        assert boutons == ["Appeler les sœurs", "Photos, TikTok, notes", "Planter", "Demander à Flora"], boutons
+        assert boutons == ["Appeler les sœurs", "Photos, TikTok, notes", "Planter", "Demander à Flora", "⋯"], boutons
         await pg.click(".flora-bulle-fil > li:last-child button[data-choix=ailleurs]")
         await pg.wait_for_function("__essai.ballet().mobiles.length >= 2", timeout=8000)
         venues = set(await pg.evaluate("__essai.ballet().mobiles"))
@@ -204,6 +204,32 @@ async def essai(port):
         await pg.evaluate("__essai.finirAppel()")
         await pg.wait_for_function("__essai.ballet().mobiles.length === 0", timeout=10000)
 
+        # ── la première fois, au fil du temps : par les mots (pas encore de vecteurs) ──
+        async def lasso_plus(choix):
+            # revenir à la conversation, sa fenêtre ouverte, pour l'entourer
+            await pg.evaluate("i => __essai.cadrer(i, 0.55)", u9["i"])
+            await pg.wait_for_function("i => __essai.fenetres().some(f => f.i === i && f.tours > 0)", arg=u9["i"], timeout=10000)
+            await pg.evaluate("([i, t]) => __essai.lasso(i, 0, t)", [u9["i"], "jardin : courges le long du mur"])
+            await pg.wait_for_timeout(300)
+            await pg.click(".flora-bulle-fil > li:last-child button[data-choix=plus]")
+            plus = await pg.eval_on_selector_all(".flora-bulle-fil > li:last-child .plus button", "l => l.map(b => b.textContent)")
+            assert plus == ["La première fois", "Au fil du temps"], plus
+            n = await pg.evaluate("document.querySelectorAll('.flora-bulle-fil > li').length")
+            await pg.click(f".flora-bulle-fil > li:last-child button[data-choix={choix}]")
+            await pg.wait_for_function("n => [...document.querySelectorAll('.flora-bulle-fil > li')].slice(n).some(l => /Tu en parlais déjà|première fois|Cette idée revient|nulle part/.test(l.textContent))", arg=n, timeout=8000)
+            return [x for x in await pg.eval_on_selector_all(".flora-bulle-fil > li", "l => l.map(x => x.textContent)") if re.search("Tu en parlais déjà|première fois :|Cette idée revient|nulle part", x)][-1]
+        dit = await lasso_plus("premiere")
+        assert "Tu en parlais déjà le 13 juillet 2023, dans la note « Les courges du voisin débordent sur le jardin » (par les mots" in dit, dit
+        await pg.wait_for_timeout(3500)
+        r = await pg.evaluate("i => __essai.rect(i)", notes["Les courges du voisin débordent sur le jardin"])
+        assert r and abs(r["y"] + r["h"] / 2 - 430) < 120 and r["h"] > 150, r
+        dit = await lasso_plus("frise")
+        assert re.search(r"Cette idée revient \d+ fois, du 13 juillet 2023 au ", dit) and "(celle-ci)" in dit and "la note « Les courges du voisin" in dit, dit
+        await pg.wait_for_timeout(3500)
+        anneaux = await pg.evaluate("[...document.querySelectorAll('.flora-montre')].filter(d => d.style.display === 'block').length")
+        assert anneaux >= 3, anneaux
+        await pg.screenshot(path=str(SORTIE / "2c-frise-mots.png"))
+
         # ── la même chose, avec les vecteurs : le sens d'abord, plus les mots ──
         await pg.evaluate("""async notes => {
           const v = await import('./vecteurs.js?v=20261205-2000'), e = await import('./vecteurs-elements.js?v=20261209-7');
@@ -211,7 +237,15 @@ async def essai(port):
           const vec = k => { const a = new Float32Array(256); a[k] = 1; return a; };
           const sens = t => /potirons|potager/.test(t) ? 0 : 1;   // les courges du voisin : un autre sens, malgré les mots
           await e.magasinElements('ecrit').ecrire(notes.map(n => [e.cleEcrit(e.texteEcrit(n.texte, '')), vec(sens(n.texte)), e.empreinte(n.texte)]));
+          // les passages des conversations : trois d'entre elles parlent du potager (la 3, la 9, la 21), au tour 1
+          const conv = k => ['u003', 'u009', 'u021'].includes('u' + String(k).padStart(3, '0')) ? 0 : 1;
+          await v.magasinTelephone().ecrire(Array.from({ length: 30 }, (_, k) => {
+            const x = vec(conv(k));
+            return ['u' + String(k).padStart(3, '0'), x, v.serrer([x], [{ tour: 1, part: 0 }])];
+          }));
         }""", NOTES)
+        await pg.evaluate("i => __essai.cadrer(i, 0.55)", u9["i"])
+        await pg.wait_for_function("i => __essai.fenetres().some(f => f.i === i && f.tours > 0)", arg=u9["i"], timeout=10000)
         await pg.evaluate("([i, t]) => __essai.lasso(i, 0, t)", [u9["i"], "jardin : courges le long du mur"])
         await pg.wait_for_timeout(300)
         await pg.click(".flora-bulle-fil > li:last-child button[data-choix=ailleurs]")
@@ -226,6 +260,23 @@ async def essai(port):
         await pg.wait_for_function("!__essai.regard().actif", timeout=10000)
         await pg.evaluate("__essai.finirAppel()")
         await pg.wait_for_function("__essai.ballet().mobiles.length === 0", timeout=10000)
+
+        # ── la première fois, au fil du temps : par le sens ──
+        u3 = await pg.evaluate("__essai.conversations().find(c => c.uuid === 'u003')")
+        dit = await lasso_plus("premiere")
+        assert "Tu en parlais déjà le 11 novembre 2023, dans la conversation « jardin : question 3 »." in dit, dit
+        await pg.wait_for_function("i => __essai.fenetres().some(f => f.i === i && f.tours > 0)", arg=u3["i"], timeout=10000)
+        await pg.wait_for_timeout(800)
+        f3 = next(f for f in await pg.evaluate("__essai.fenetres()") if f["i"] == u3["i"])
+        assert f3["visee"] == 1, f3   # la fenêtre s'ouvre sur le passage qui résonne
+        await pg.screenshot(path=str(SORTIE / "2d-premiere-fois.png"))
+        dit = await lasso_plus("frise")
+        assert "Cette idée revient 5 fois, du 11 novembre 2023 au 30 novembre 2023. Je les entoure :" in dit, dit
+        lignes = [l for l in dit.split("· ")[1:]]
+        assert [l.split(" : ")[0] for l in lignes] == ["11 novembre 2023", "13 novembre 2023", "13 novembre 2023", "16 novembre 2023", "30 novembre 2023"], lignes
+        assert "(celle-ci)" in lignes[1] and "Arrosé le potager" in lignes[2] and "Semer les potirons" in lignes[4], lignes
+        await pg.wait_for_timeout(3500)
+        await pg.screenshot(path=str(SORTIE / "2e-frise-sens.png"))
 
         # ── « qu'est-ce que je faisais à ce moment-là ? » : Flora regarde ailleurs elle-même ──
         await dire("Qu'est-ce que je faisais à ce moment-là ?", attendre_proposition=False)

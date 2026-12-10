@@ -65,6 +65,7 @@ export const ACTIONS = {
 export const LECTURES = {
   chercher: 'les cartes qui contiennent tous ces mots (titre, texte, verso, résumé…) { mots }',
   lire:     'une carte en entier (une conversation : ses premiers tours)            { id }',
+  echos:    'les apparitions d\'une idée dans toute la carte, par le sens, de la plus ancienne à la plus récente { id } (celle d\'une carte) ou { texte }',
   ailleurs: 'hors des conversations (photos, vidéos, notes, agenda), ce qui est du même moment qu\'une carte et ce qui a le même sens { id }',
 };
 

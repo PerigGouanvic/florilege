@@ -402,7 +402,25 @@ enregistrerScene(scene);
   assert.ok(j.de('flora:message').some(x => x.de === 'note' && /Je regarde autour de « Idée de jardin » : 1 du même moment, 1 du même sens/.test(x.texte)));
   const tours5 = JSON.parse(st.getItem(CLES.conversation)).tours;
   assert.ok(tours5.some(t => /ailleurs s2 : moment p7 ; sens v9\./.test(t.content)), 'la mémoire, en court');
-  c5.arreter(); j.arreter();
+  c5.arreter();
+  // echos : les apparitions d'une idée, de la plus ancienne à la plus récente
+  const demandesEchos = [];
+  scene.echos = async a => { demandesEchos.push(a); return { carte: a.id ? { ...SPICAE[a.id] } : null, texte: a.texte || '', parLeSens: true,
+    echos: [{ id: 'c4', type: 'conversation', t: Date.UTC(2023, 2, 3), titre: 'Le mur du sud', verso: '' }, { id: 'n8', type: 'note', t: Date.UTC(2024, 5, 1), titre: 'Courges, bilan', verso: '' }] }; };
+  const { f: f6, appels: appels6 } = fausseIA(['ACTION echos {"id": "s2"}', 'Tu en parlais déjà le 3 mars 2023.\nACTION montrer {"ids": ["s2"]}']);
+  const c6 = demarrerCerveau({ stockage: st, fetch: f6 });
+  emettre('flora:dire', { texte: 'Depuis quand je pense à ça ?' });
+  await c6.attendre();
+  assert.deepEqual(demandesEchos, [{ id: 's2' }]);
+  const vu6 = appels6[1].corps.messages.at(-1).content;
+  assert.match(vu6, /\(Florilège\) echos de s2 \(« Idée de jardin », 2024-01-09[^)]*\), par le sens : 2 apparitions ailleurs, de la plus ancienne à la plus récente/);
+  assert.match(vu6, /- c4 \| conversation \| 2023-03-03 [0-9:]+ \| Le mur du sud\n- n8 \| note \| 2024-06-01/);
+  assert.ok(j.de('flora:message').some(x => x.de === 'note' && /Je suis l'idée de « Idée de jardin » : 2 apparitions ailleurs/.test(x.texte)));
+  c6.arreter();
+  // echos d'un texte, sans carte
+  assert.deepEqual(verifier('echos', { texte: 'les courges' }, scene), { action: 'echos', args: { texte: 'les courges' }, resume: 'Suivre l\'idée « les courges »', lecture: true });
+  assert.match(verifier('echos', { id: 'zz' }, scene).erreur, /« zz » n'existe pas/);
+  j.arreter();
   assert.match(appels5[0].corps.messages[0].content, /- ailleurs : hors des conversations/);
   // les consignes disent les lectures et les actions
   assert.match(appels[0]?.corps?.messages?.[0]?.content || appels2[0].corps.messages[0].content, /ACTION chercher \{"mots"/);

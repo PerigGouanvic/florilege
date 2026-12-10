@@ -637,7 +637,10 @@ function peindreAdresse(li, m) {
 // commencer, trois cases ; l'inventaire : florilege-lab, notes/2026-12-07-reve-lasso-
 // flora-propose.md). Le choix part sur le bus : 'flora:lasso-choix' { id, quoi }.
 const CHOIX_LASSO = [['soeurs', 'Appeler les sœurs'], ['ailleurs', 'Photos, TikTok, notes'], ['planter', 'Planter'], ['demander', 'Demander à Flora']];
-const SUITES_LASSO = { soeurs: 'Les sœurs viennent.', ailleurs: 'Je cherche hors des conversations.', planter: 'Plantée à son heure.', demander: 'Je t\'écoute.' };
+// derrière ⋯ : le reste (l'inventaire est long ; la première rangée reste courte)
+const CHOIX_LASSO_PLUS = [['premiere', 'La première fois'], ['frise', 'Au fil du temps']];
+const SUITES_LASSO = { soeurs: 'Les sœurs viennent.', ailleurs: 'Je cherche hors des conversations.', planter: 'Plantée à son heure.', demander: 'Je t\'écoute.',
+  premiere: 'Je cherche la première fois.', frise: 'Je suis l\'idée dans le temps.' };
 export function proposerLasso({ texte, titre = '', date = '', t, source = '' } = {}) {
   const m = ajouter({ de: 'lasso', texte, titre, date, t, source, etat: 'attente' });
   ouvrir(true);
@@ -653,13 +656,23 @@ function peindreLasso(li, m) {
   corps.textContent = `« ${m.texte.length > 600 ? m.texte.slice(0, 600) + '…' : m.texte} »`;
   li.append(tete, corps);
   if ((m.etat || 'attente') === 'attente') {
-    const choix = document.createElement('div'); choix.className = 'flora-proposition-choix flora-lasso-choix';
-    for (const [quoi, mot] of CHOIX_LASSO) {
-      const b = document.createElement('button'); b.type = 'button'; b.dataset.choix = quoi; b.textContent = mot;
-      b.addEventListener('click', e => { e.stopPropagation(); traiterLasso(m.id, quoi); });
-      choix.append(b);
+    const rangee = (liste, plus) => {
+      const choix = document.createElement('div'); choix.className = 'flora-proposition-choix flora-lasso-choix' + (plus ? ' plus' : '');
+      for (const [quoi, mot] of liste) {
+        const b = document.createElement('button'); b.type = 'button'; b.dataset.choix = quoi; b.textContent = mot;
+        b.addEventListener('click', e => { e.stopPropagation(); traiterLasso(m.id, quoi); });
+        choix.append(b);
+      }
+      return choix;
+    };
+    const premiere = rangee(CHOIX_LASSO, false);
+    if (!m.plus) {
+      const b = document.createElement('button'); b.type = 'button'; b.dataset.choix = 'plus'; b.textContent = '⋯'; b.title = 'D\'autres choses à faire';
+      b.addEventListener('click', e => { e.stopPropagation(); m.plus = true; peindreLasso(li, m); descendre(); });
+      premiere.append(b);
     }
-    li.append(choix);
+    li.append(premiere);
+    if (m.plus) li.append(rangee(CHOIX_LASSO_PLUS, true));
   } else {
     const suite = document.createElement('div'); suite.className = 'suite';
     suite.textContent = SUITES_LASSO[m.etat] || '';
@@ -675,7 +688,7 @@ function traiterLasso(id, quoi) {
   if (li) peindreLasso(li, m);
   if (quoi === 'planter') planter(m.texte + (m.titre ? `\n\n— « ${m.titre} »${m.source ? ', ' + m.source : ''}` : ''), m.t);
   else if (quoi === 'demander') { changerMode('dire'); champ.placeholder = 'Ta question sur ce passage…'; champ.focus(); }
-  else ouvrir(false);   // les sœurs, ou ce qui vient d'ailleurs : on regarde l'espace
+  else ouvrir(false);   // les sœurs, ce qui vient d'ailleurs, la première fois, la frise : on regarde l'espace
   emettre('flora:lasso-choix', { id, quoi });
 }
 

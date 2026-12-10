@@ -22,9 +22,9 @@ import { aApercevoir, pageALire, lireApercu, depuisMain, avecApercu } from './ap
 import { reprendreExport, reprendre, garder } from './garde-export.js?v=11';
 import { infos, dessiner, THEMES, hacher } from './vignettes.js?v=11';
 import * as photos from './photos.js?v=12';
-import * as flora from './flora.js?v=20261210-1500';
-import './flora-cerveau.js?v=20261210-1500';   // le cerveau de Flora (sans clé, il se tait)
-import { brancherScene, sorteDe } from './flora-scene.js?v=20261210-1500';   // l'espace prêté à Flora
+import * as flora from './flora.js?v=20261210-1800';
+import './flora-cerveau.js?v=20261210-1800';   // le cerveau de Flora (sans clé, il se tait)
+import { brancherScene, sorteDe } from './flora-scene.js?v=20261210-1800';   // l'espace prêté à Flora
 import * as sauvegarde from './sauvegarde.js?v=20261203-0400';
 import { initPastille } from './pastille.js?v=20261206-0900';
 import { rendre, brut, reglerImages } from './texte-riche.js?v=20261203-0400';
@@ -2794,6 +2794,7 @@ const indiceConv = uuid => {
   return convsParUuid.get(uuid);
 };
 
+let aViser = null;   // { i, tour, jusqua } : une fenêtre qui s'ouvrira sur ce passage (lasso, la première fois)
 function ouvrirFenetre(i) {
   const s = S[i];
   const f = compter('fenêtre créée', () => creerFenetre({ adresse: s.adresse, titre: s.titre, source: s.source, toucher: toucherFenetre,
@@ -2809,6 +2810,7 @@ function ouvrirFenetre(i) {
     });
     compter('surlignage', () => {
       if (appel && appel.i === i) { f.marquerAppel(appel.tour); f.viser(appel.tour, { elan: false }); }
+      else if (aViser && aViser.i === i && performance.now() < aViser.jusqua) f.viser(aViser.tour, { elan: false });
       const rel = appel && appel.reliefs && appel.reliefs.get(s.uuid);
       if (rel) f.marquerRelief(rel.tour, rel.r);
     });
@@ -2838,8 +2840,9 @@ function servirFenetres(maintenant, dt) {
     if (!f) { f = ouvrirFenetre(i); fenetres.set(i, f); }
     f.placer(r, maintenant);
     // une conversation qui répond : sa roulette tourne quand elle est presque arrivée
-    const tour = appel && appel.reponses.get(S[i].uuid);
-    if (tour !== undefined && tour >= 0 && f.tours() && f.visee() !== tour && ballet.progres(i, maintenant) > 0.75) f.viser(tour);
+    // (hors d'un appel, rien : un null passait ici et effaçait toute visée, à chaque image)
+    const tour = appel ? appel.reponses.get(S[i].uuid) : undefined;
+    if (Number.isInteger(tour) && tour >= 0 && f.tours() && f.visee() !== tour && ballet.progres(i, maintenant) > 0.75) f.viser(tour);
     f.pas(dt);
     if (fiche && fiche.f === f) placerFiche(r);
   }
@@ -4133,7 +4136,7 @@ const sceneFlora = brancherScene({
   S: () => S, N: () => N, visibles: () => visibles, incl: () => vue.incl,
   pointDuPlan, tDe, rectEcran, volerVers, cadrerSpica, cadrerPeriode, chercherMots, versoDe, machineDe,
   lireConversation: uuid => corps.lire(uuid),
-  parLeSens: elementsParLeSens,
+  parLeSens: elementsParLeSens, echosParLeSens,
   // des cartes viennent près d'une autre, comme les sœurs (accourir) ; deux touchers dans le vide les renvoient
   rassembler: (i0, venues) => {
     if (appel) finirAppel();
@@ -4148,12 +4151,12 @@ const sceneFlora = brancherScene({
 // des notes (vecteurs-elements.js), comparés au vecteur du texte (même modèle) ; une
 // carte par vecteur (un événement qui se répète : la fois la plus proche de t).
 // null si le téléphone n'a pas de quoi (clé, conversations ou éléments vectorisés).
-async function elementsParLeSens(texte, { t = Date.now(), max = 8 } = {}) {
+async function elementsParLeSens(texte, { t = Date.now(), max = 8, plancher = 0.2, relatif = 0.6 } = {}) {
   const cle = localStorage.getItem(CLES_FLORA.cleIA);
   if (!cle) return null;
   const tous = await magasinElements().tous().catch(() => new Map());
   if (!tous.size) return null;
-  const q = await vecteurDuTexte(texte, { cle });
+  const q = await vecteurPour(texte);
   const parCle = new Map();
   for (const s of S) {
     if (s.conv) continue;
@@ -4171,8 +4174,35 @@ async function elementsParLeSens(texte, { t = Date.now(), max = 8 } = {}) {
   r.sort((a, b) => b.score - a.score);
   if (!r.length) return [];
   // comme les sœurs : assez proches dans l'absolu, et pas trop loin du meilleur
-  const seuil = Math.max(0.2, r[0].score * 0.6);
+  const seuil = Math.max(plancher, r[0].score * relatif);
   return r.filter(x => x.score >= seuil).slice(0, max);
+}
+// Le vecteur d'un texte (resonance.js), gardé pour la recherche suivante du même texte
+// (les conversations puis les autres cartes : une seule question au service).
+let dernierVecteur = null;
+function vecteurPour(texte) {
+  if (dernierVecteur && dernierVecteur.texte === texte) return dernierVecteur.p;
+  const p = vecteurDuTexte(texte, { cle: localStorage.getItem(CLES_FLORA.cleIA) });
+  dernierVecteur = { texte, p };
+  p.catch(() => { if (dernierVecteur && dernierVecteur.p === p) dernierVecteur = null; });
+  return p;
+}
+// Les échos d'une idée, par le sens (lasso 4 et 5, et Flora) : les conversations par leur
+// passage le plus proche, puis les autres cartes ; un même seuil, plus strict que pour les
+// sœurs (c'est la même idée qu'on cherche, pas une parente). null sans de quoi.
+const ECHO_PLANCHER = 0.3, ECHO_RELATIF = 0.75;
+async function echosParLeSens(texte, { exclure = null, t = Date.now() } = {}) {
+  const cle = localStorage.getItem(CLES_FLORA.cleIA);
+  const meta = cle ? await magasinTelephone().meta().catch(() => null) : null;
+  if (!meta || !meta.modele) return null;
+  const q = await vecteurPour(texte);
+  const convs = (await chercheur().chercher(q, { max: 40, exclure }))
+    .map(x => ({ i: indiceConv(x.uuid), score: x.score, tour: x.tour })).filter(x => x.i !== undefined);
+  const autres = await elementsParLeSens(texte, { t, max: 40, plancher: 0, relatif: 0 }).catch(() => null) || [];
+  const r = [...convs, ...autres].sort((a, b) => b.score - a.score);
+  if (!r.length) return [];
+  const seuil = Math.max(ECHO_PLANCHER, r[0].score * ECHO_RELATIF);
+  return r.filter(x => x.score >= seuil);
 }
 const lassos = new Map();   // carte de lasso dans le fil de Flora → ce qui a été entouré
 // les mots entourés, en or dans leur fenêtre ; Flora propose ce qu'on en fait
@@ -4184,10 +4214,11 @@ function lassoChoisi({ f, k, texte }) {
   lassos.set(id, { uuid: sp.uuid, k, texte });
 }
 ecouterFlora('flora:lasso-choix', ({ id, quoi }) => {
-  if (quoi !== 'soeurs' && quoi !== 'ailleurs') return;
+  if (!['soeurs', 'ailleurs', 'premiere', 'frise'].includes(quoi)) return;
   const l = lassos.get(id), i = l && indiceConv(l.uuid);
   if (i === undefined || !S[i]) { direFlora('Ce lasso est d\'avant le dernier chargement : entoure à nouveau les mots.'); return; }
   if (quoi === 'ailleurs') { venirDAilleurs(i, l.texte); return; }
+  if (quoi === 'premiere' || quoi === 'frise') { suivreIdee(i, l.texte, quoi); return; }
   if (appel) finirAppel();
   lancerAppel(i, l.k, { texte: l.texte });
 });
@@ -4213,6 +4244,39 @@ async function venirDAilleurs(i, texte) {
   volerVers(cadrerSpica(i, PART_APPEL), 900);
   accourir(i, [...r.moment.map(k => ({ i: k, score: 1 })), ...r.sens.map(k => ({ i: k, score: 0.8 }))]);
 }
+// Lasso, « La première fois » : la plus ancienne conversation ou note qui a déjà cette idée ;
+// la vue y vole et sa fenêtre s'ouvre sur le passage. « Au fil du temps » : toutes ses
+// apparitions, entourées d'or à leur place (le temps est déjà la frise), de la première à la dernière.
+const DUREE_FRISE = 30000;
+async function suivreIdee(i, texte, quoi) {
+  const { echos, parLeSens } = await sceneFlora.echosDe(texte, { exclure: i });
+  const jour = k => dateCourte.format(S[k].t);
+  const nom = k => `${S[k].agenda ? 'l\'événement' : (/^[aeiouéè]/i.test(sorteDe(S[k])[0]) ? 'l\'' : 'la ') + sorteDe(S[k])[0]} « ${courtTitre(sceneFlora.decrire(k).titre, 50)} »`;
+  const parQuoi = parLeSens ? '' : ' (par les mots : le sens demande la clé et les conversations vectorisées)';
+  if (quoi === 'premiere') {
+    // ses mots à soi : les conversations et les notes, pas les vidéos des autres ni les liens partagés
+    const avant = echos.filter(e => e.t < S[i].t && (S[e.i].conv || (S[e.i].ecrit && !S[e.i].partage && !S[e.i].agenda)));
+    if (!avant.length) { direFlora(`Rien avant le ${jour(i)}, dans tes conversations et tes notes, ne porte cette idée : c'est la première fois${parQuoi}.`); return; }
+    const p = avant[0];
+    direFlora(`Tu en parlais déjà le ${jour(p.i)}, dans ${nom(p.i)}${parQuoi}.`);
+    if (appel) finirAppel();
+    if (S[p.i].conv && p.tour >= 0) { aViser = { i: p.i, tour: p.tour, jusqua: performance.now() + 60000 }; fenetres.get(p.i)?.viser(p.tour); }
+    sceneFlora.montrerIndices([p.i], 6000);
+    await volerVers(cadrerSpica(p.i, 0.55));
+    sceneFlora.montrerIndices([p.i], 5000);
+    return;
+  }
+  const tous = [...echos, { i, t: S[i].t, score: 1 }].sort((a, b) => a.t - b.t);
+  if (tous.length < 2) { direFlora(`Je ne trouve cette idée nulle part ailleurs${parQuoi}.`); return; }
+  const MAX = 15, lignes = tous.slice(0, MAX).map(e => `· ${jour(e.i)} : ${nom(e.i)}${e.i === i ? ' (celle-ci)' : ''}`);
+  direFlora(`Cette idée revient ${tous.length} fois, du ${jour(tous[0].i)} au ${jour(tous.at(-1).i)}${parQuoi}. Je les entoure :\n`
+    + lignes.join('\n') + (tous.length > MAX ? `\n· et ${tous.length - MAX} autres` : ''));
+  if (appel) finirAppel();
+  const a = tous[0].t, b = tous.at(-1).t, marge = Math.max(864e5, (b - a) * 0.04);
+  sceneFlora.montrerIndices(tous.map(e => e.i), DUREE_FRISE);
+  volerVers(cadrerPeriode(a - marge, b + marge));
+}
+const courtTitre = (s, n) => { s = String(s ?? '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
 const pluriel = sorte => sorte.replace(/^(\S+)/, w => /[sx]$/.test(w) ? w : w + 's').replace(/ reçue$/, ' reçues').replace(/ partagée$/, ' partagées');
 sauvegarde.initSauvegarde();
 initPastille();
@@ -4234,6 +4298,7 @@ window.__essai = {
   lasso: (i, k, texte) => fenetres.get(i) && lassoChoisi({ f: fenetres.get(i), k, texte }),
   fiche: () => fiche && { i: fiche.f.i, ...fiche.ref, rect: fiche.el.getBoundingClientRect().toJSON() },
   appel: () => appel && { i: appel.i, tour: appel.tour, reponses: [...appel.reponses] },
+  aViser: () => aViser && { ...aViser },
   ballet: () => ({ actif: ballet.actif(), mobiles: [...ballet.indices()] }),
   lenteur: v => { lenteur = v; },
   regard: () => ({ actif: regard.actif, fov: regard.fov, phases: regard.suivi ? regard.suivi.phases.length : 0 }),

@@ -19,7 +19,7 @@
 import * as contrat from './flora-contrat.js';
 import { priseOpenRouter } from './flora-cerveau-prise.js?v=20261203-0400';
 import * as iaLocale from './flora-ia-locale.js?v=20261208-1400';
-import { lireReponse, ligneAction, extraire, lireJson } from './flora-cerveau-actions.js?v=20261210-1500';
+import { lireReponse, ligneAction, extraire, lireJson } from './flora-cerveau-actions.js?v=20261210-1800';
 import { lireGroupes as lireGroupesTel, ecrireGroupes as ecrireGroupesTel } from './vecteurs.js?v=20261205-2000';
 import { verifierOrdre } from './groupes.js?v=20261205-1800';
 const { emettre, ecouter, laScene, ACTIONS, CLES, MODELE_PAR_DEFAUT } = contrat;
@@ -51,7 +51,7 @@ ACTION lire {"id": "c1x9k2"}
 Lectures possibles :
 ${liste(LECTURES)}
 Florilège te répond aussitôt, puis tu réponds à la personne. Cherche avec un ou deux mots, les plus rares et les plus sûrs (un nom, un mot exact) ; si rien ne vient, essaie un autre mot, un synonyme, une autre langue. Au plus ${LECTURES_MAX} recherches ou lectures par message.
-Quand la personne cherche quelque chose dans sa carte (« où est… », « retrouve… », « quand est-ce que j'ai… », « qu'est-ce que je disais sur… »), cherche d'abord, puis réponds en nommant ce que tu as trouvé (son titre et sa date) et propose d'y aller, de les entourer ou de les rassembler. Quand elle te demande ce qu'elle faisait, voyait ou gardait au moment d'une carte, ou ce qui lui ressemble ailleurs que dans ses conversations (photos, vidéos, notes), utilise ailleurs. Quand elle te demande ce qu'elle regarde, réponds avec ce que Florilège te joint. N'invente jamais une carte, une date ni un identifiant : seulement ceux que Florilège t'a donnés.
+Quand la personne cherche quelque chose dans sa carte (« où est… », « retrouve… », « quand est-ce que j'ai… », « qu'est-ce que je disais sur… »), cherche d'abord, puis réponds en nommant ce que tu as trouvé (son titre et sa date) et propose d'y aller, de les entourer ou de les rassembler. Quand elle demande depuis quand elle pense à quelque chose, la première fois qu'elle en a parlé, ou comment une idée a évolué, utilise echos, puis propose de montrer ces cartes ou de cadrer la période. Quand elle te demande ce qu'elle faisait, voyait ou gardait au moment d'une carte, ou ce qui lui ressemble ailleurs que dans ses conversations (photos, vidéos, notes), utilise ailleurs. Quand elle te demande ce qu'elle regarde, réponds avec ce que Florilège te joint. N'invente jamais une carte, une date ni un identifiant : seulement ceux que Florilège t'a donnés.
 
 Tu peux aussi proposer à la personne AU PLUS UNE action par réponse ; elle l'accepte ou non d'un toucher. Écris-la seule, sur la dernière ligne, exactement sous cette forme :
 ACTION nom {"argument": valeur}
@@ -152,6 +152,19 @@ async function lecture(scene, a) {
       if (!c) return { pourIA: `lire ${a.args.id} : cette carte n'existe plus.`, memoire: `lire ${a.args.id} : introuvable.`, note: 'Je ne trouve plus cette carte.' };
       const corps = `${ligneCarte(c)}${c.source ? ' | ' + c.source : ''}${c.adresse ? '\nAdresse : ' + c.adresse : ''}${c.verso ? '\nVerso de la personne : ' + c.verso : ''}\nTexte :\n${c.texte || '(pas de texte)'}`;
       return { pourIA: 'lire : ' + corps, memoire: `lu ${c.id} « ${court(c.titre, 60)} » : ${court(c.texte, 500)}`, note: `Je lis « ${court(c.titre, 50)} ».` };
+    }
+    if (a.action === 'echos') {
+      const r = await scene.echos?.(a.args);
+      if (!r) return { pourIA: `echos ${a.args.id} : cette carte n'existe plus.`, memoire: `echos ${a.args.id} : introuvable.`, note: 'Je ne trouve plus cette carte.' };
+      const de = r.carte ? `${r.carte.id} (« ${court(r.carte.titre, 60)} », ${date(r.carte.t)})` : `« ${court(r.texte, 80)} »`;
+      const sens = r.parLeSens ? 'par le sens' : 'par les mots (le sens n\'est pas disponible)';
+      const n = r.echos.length;
+      return {
+        pourIA: `echos de ${de}, ${sens} : ` + (n ? `${n} apparition${n > 1 ? 's' : ''} ailleurs, de la plus ancienne à la plus récente (id | type | date | titre) :\n`
+          + r.echos.map(c => `- ${ligneCarte(c)}`).join('\n') : 'aucune ailleurs.'),
+        memoire: `echos de ${r.carte ? r.carte.id : court(r.texte, 40)} : ${r.echos.map(c => `${c.id} (${Number.isFinite(c.t) ? date(c.t).slice(0, 10) : '?'})`).join(', ') || 'rien'}.`,
+        note: `Je suis l'idée ${r.carte ? `de « ${court(r.carte.titre, 40)} »` : `« ${court(r.texte, 40)} »`} : ${n} apparition${n > 1 ? 's' : ''} ailleurs.`,
+      };
     }
     if (a.action === 'ailleurs') {
       const r = await scene.ailleurs?.(a.args.id);

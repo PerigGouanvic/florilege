@@ -19,6 +19,8 @@ const VISIBLES_MAX = 50, RESULTATS_MAX = 12, RASSEMBLER_MAX = 12;
 const TEXTE_MAX = 6000;               // ce que « lire » rend d'une carte, en caractères
 // « ailleurs » (lasso 3, 10 déc.) : hors des conversations, le même moment et le même sens
 const MOMENT_JOURS = 3, MOMENT_MAX = 5, SENS_MAX = 6;
+// les échos d'une idée (lasso 4 et 5) : ses apparitions dans toute la carte
+const ECHOS_MAX = 30;
 
 const court = (s, n) => { s = String(s ?? '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
 const plier = t => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -141,29 +143,55 @@ export function brancherScene(m) {
     if (m.parLeSens) {
       try { sens = await m.parLeSens(texte, { t: t0 }); parLeSens = !!sens; } catch (_) { sens = null; }   // sans clé ni vecteurs : les mots
     }
-    if (!sens) sens = parLesMots(texte);
+    if (!sens) sens = parLesMots(texte).filter(x => !S[x.i].conv);
     const pris = new Set(moment);
     sens = sens.map(x => x.i).filter(i => autre(i) && !pris.has(i)).slice(0, SENS_MAX);
     return { moment, sens, parLeSens };
   }
   // chaque mot rare cherché seul ; un mot que beaucoup de cartes ont compte moins
   function parLesMots(texte) {
-    const S = m.S(), mots = motsRares(texte), score = new Map(), nb = new Map();
+    const mots = motsRares(texte), score = new Map(), nb = new Map();
     for (const w of mots) {
       const r = m.chercherMots(w), poids = 1 / Math.log(2 + r.length);
-      for (const x of r) if (!S[x.i].conv) { score.set(x.i, (score.get(x.i) || 0) + poids); nb.set(x.i, (nb.get(x.i) || 0) + 1); }
+      for (const x of r) { score.set(x.i, (score.get(x.i) || 0) + poids); nb.set(x.i, (nb.get(x.i) || 0) + 1); }
     }
     const min = mots.length >= 3 ? 2 : 1;   // un seul mot en commun ne suffit pas, s'il y en avait plusieurs
     return [...score].filter(([i]) => nb.get(i) >= min).sort((a, b) => b[1] - a[1]).map(([i, sc]) => ({ i, score: sc }));
+  }
+  // Les apparitions d'une idée dans toute la carte (conversations : le passage qui résonne ;
+  // les autres cartes aussi), par le sens si le téléphone a de quoi (m.echosParLeSens), sinon
+  // par les mots rares ; les plus fortes, rangées de la plus ancienne à la plus récente.
+  // exclure : l'indice de la carte d'où l'on part. → { echos: [{ i, t, score, tour? }], parLeSens }
+  async function echosDe(texte, { exclure = -1 } = {}) {
+    const S = m.S();
+    let r = null, parLeSens = false;
+    if (m.echosParLeSens) {
+      try { r = await m.echosParLeSens(texte, { exclure: S[exclure]?.conv ? S[exclure].uuid : null, t: S[exclure]?.t ?? Date.now() }); parLeSens = !!r; }
+      catch (_) { r = null; }   // sans clé ni vecteurs : les mots
+    }
+    if (!r) r = parLesMots(texte);
+    const echos = r.filter(x => x.i !== exclure && S[x.i]).sort((a, b) => b.score - a.score).slice(0, ECHOS_MAX)
+      .map(x => ({ ...x, t: S[x.i].t })).sort((a, b) => a.t - b.t);
+    return { echos, parLeSens };
+  }
+  // le texte d'une carte, pour en chercher le sens (sans les étiquettes de decrire)
+  function texteDe(i) {
+    const d = decrire(i, true);
+    return [d.titre, d.verso, String(d.texte || '').replace(/^(Question|Réponse \(début\)|Description|Résumé|Paroles) : /gm, '')].filter(Boolean).join('\n');
   }
   // pour Flora : la même chose, décrite
   async function ailleurs(id) {
     const i = indiceDe(id);
     if (i < 0) return null;
-    const d = decrire(i, true);
-    const texte = [d.titre, d.verso, String(d.texte || '').replace(/^(Question|Réponse \(début\)|Description|Résumé|Paroles) : /gm, '')];
-    const r = await ailleursDe(i, texte.filter(Boolean).join('\n'));
-    return { carte: d, moment: r.moment.map(k => decrire(k)), sens: r.sens.map(k => decrire(k)), parLeSens: r.parLeSens };
+    const r = await ailleursDe(i, texteDe(i));
+    return { carte: decrire(i), moment: r.moment.map(k => decrire(k)), sens: r.sens.map(k => decrire(k)), parLeSens: r.parLeSens };
+  }
+  // { id } : les échos de cette carte ; { texte } : ceux d'un texte quelconque
+  async function echos({ id, texte } = {}) {
+    const i = id != null ? indiceDe(id) : -1;
+    if (id != null && i < 0) return null;
+    const r = await echosDe(i >= 0 ? texteDe(i) : String(texte || ''), { exclure: i });
+    return { carte: i >= 0 ? decrire(i) : null, texte: i >= 0 ? '' : String(texte || ''), echos: r.echos.map(e => decrire(e.i)), parLeSens: r.parLeSens };
   }
 
   // une carte en entier ; une conversation : ses tours, lus dans le téléphone
@@ -262,7 +290,7 @@ export function brancherScene(m) {
     }
   }
 
-  const scene = { regard, spica: id => { const i = indiceDe(id); return i < 0 ? null : decrire(i, true); }, lire, chercher, ailleurs, executer, idDe, indiceDe, image, montrer: ids => montrer(ids.map(indiceDe).filter(i => i >= 0)) };
+  const scene = { regard, spica: id => { const i = indiceDe(id); return i < 0 ? null : decrire(i, true); }, lire, chercher, ailleurs, echos, executer, idDe, indiceDe, image, montrer: ids => montrer(ids.map(indiceDe).filter(i => i >= 0)) };
 
   // l'espace exécute ce que la personne a accepté (poserFleur : flora.js)
   ecouter('flora:executer', ({ id, action, args = {} } = {}) => {
@@ -272,5 +300,5 @@ export function brancherScene(m) {
       .catch(e => emettre('flora:fait', { id, ok: false, message: e?.message || String(e) }));
   });
   enregistrerScene(scene);
-  return { ...scene, ailleursDe, decrire };
+  return { ...scene, ailleursDe, echosDe, decrire, montrerIndices: montrer };
 }
