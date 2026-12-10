@@ -152,6 +152,51 @@ async def essai(port):
         async with pg.expect_navigation(timeout=15000):
             await toucher("Reprendre la visite")
         await pg.wait_for_function("document.querySelector('.flora-bulle-fil > li:last-child')?.textContent.startsWith('Flora, la pastille et sa bulle')", timeout=20000)
+
+        # ── les mises en scène : ▶ Montre-moi, Flora fait, puis à toi ──
+        CONSIGNE = "document.querySelector('#visite-consigne:not([hidden]) .texte')?.textContent || ''"
+        async def demander(question, titre):
+            await pg.fill("#texte", question)
+            await pg.click("#poser")
+            await pg.wait_for_timeout(300)
+            dit = await pg.text_content(DERNIERE)
+            assert titre in dit and "▶ Montre-moi" in dit, dit
+            await toucher("▶ Montre-moi")
+        # sans IA, une question reçoit la fiche du guide (la clé inventée d'en haut ferait parler l'IA)
+        await pg.evaluate("localStorage.removeItem('florilege-flora-cle-openrouter')")
+        await pg.wait_for_function("window.__essai.notes().length >= 4", timeout=10000)   # le contenu inventé est posé
+        notes0 = await pg.evaluate("window.__essai.notes().length")
+        await demander("Comment écrire au présent ?", "Écrire au présent")
+        await pg.wait_for_function(f"({CONSIGNE}).startsWith('Regarde : je pose un mot')", timeout=20000)
+        assert not await pg.is_visible("#bulle"), "la bulle se range pendant que Flora montre"
+        await pg.wait_for_function(f"({CONSIGNE}).startsWith('À toi')", timeout=10000)
+        assert await pg.is_visible("#bulle"), "la bulle revient pour écrire"
+        notes1 = await pg.evaluate("window.__essai.notes().map(n => n.texte.slice(0, 40))")
+        assert len(notes1) == notes0 + 1, (notes0, notes1)
+        await pg.screenshot(path=str(SORTIE / "4-scene-a-toi.png"))
+        await pg.click("#flora-bulle-mode")
+        await pg.fill("#texte", "Ma première ligne au présent.")
+        await pg.click("#poser")
+        await pg.wait_for_function(f"({CONSIGNE}).startsWith('✓ C')", timeout=5000)
+        await pg.wait_for_function("document.querySelector('.flora-bulle-fil > li:last-child')?.textContent.startsWith('✓ Réussi : « Écrire au présent »')", timeout=8000)
+        assert "Suivant (" in await pg.text_content(DERNIERE)
+        await pg.click("#flora-bulle-mode")   # on revient à 💬
+        # les trois autres : Flora fait le geste (la vue bouge, le temps se plie), puis on passe
+        for question, titre, signe in [
+            ("Comment glisser et pincer ?", "Glisser et pincer", None),
+            ("Comment plier le temps à la main ?", "Plier le temps à la main", "window.__essai.plis().length > 0"),
+            ("Comment marchent les fenêtres à roulette ?", "Les fenêtres à roulette", None),
+        ]:
+            vue0 = await pg.evaluate("JSON.stringify(window.__essai.vue())")
+            await demander(question, titre)
+            if signe:
+                await pg.wait_for_function(signe, timeout=10000)
+            await pg.wait_for_function(f"({CONSIGNE}).startsWith('À toi')", timeout=20000)
+            assert await pg.evaluate("JSON.stringify(window.__essai.vue())") != vue0, f"{titre} : Flora a bougé la vue"
+            await pg.click("#visite-consigne button:text-is('Passer')")
+            await pg.wait_for_function("document.querySelector('.flora-bulle-fil > li:last-child')?.textContent.startsWith(\"D'accord, on passe.\")", timeout=5000)
+            assert not await pg.is_visible("#visite-consigne")
+        assert await pg.evaluate("window.__essai.plis().length") == 0, "Flora a déplié ce qu'elle a plié"
         # le bandeau ramène aussi
         async with pg.expect_navigation(timeout=15000):
             await pg.click("#visite-sortir")

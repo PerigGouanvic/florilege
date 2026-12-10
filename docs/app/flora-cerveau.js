@@ -194,7 +194,7 @@ export function demarrerCerveau({
   fabriquerPrise,                           // pour une IA locale : () => prise ou null
   maintenant = () => Date.now(),
   delaiFait = DELAI_FAIT,
-  lireGuide = async mots => { const g = await import('./guide.js?v=20261210-0052'); return g.pourIA(await g.charger(), mots); },
+  lireGuide = async mots => { const g = await import('./guide.js?v=20261210-0113'); return g.pourIA(await g.charger(), mots); },
   lireGroupes = lireGroupesTel,             // les grands groupes (vecteurs.js) ; injectables pour les essais
   ecrireGroupes = ecrireGroupesTel,
 } = {}) {

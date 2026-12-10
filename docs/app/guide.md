@@ -21,7 +21,7 @@ Sur Android, l'application fait ce qu'une page seule ne peut pas faire : photogr
 C'est moi, la pastille qui flotte. Fais-moi glisser où tu veux. Touche-moi et ma bulle s'ouvre : notre conversation, un champ pour m'écrire, et **⋯** pour les commandes. **⋯** montre le manuel et les quatre dernières commandes ; **tout** les montre toutes. Touche l'espace pour me refermer.
 
 ### Le guide de Flora
-C'est ce que tu lis en ce moment : je te montre ce que je sais faire, une chose à la fois. **‹ Précédent** et **Suivant ›** passent d'une fiche à l'autre ; **Arrêter la visite**, et je me souviens où : dis-moi « reprends la visite », ou touche-moi, puis **⋯ › tout › Guide** › **Reprendre**. Une fonction te plaît et tu veux l'essayer ? **☆ Mettre en favori** la garde ; **★ Favoris**, en tête du guide, ou « mes favoris », te ramène à elles. La visite se fait dans un espace inventé, à part du tien : rien de ce qu'on y fait ne le touche, et tout y est oublié en sortant. **Rentrer chez moi**, en haut, te ramène quand tu veux. Quand j'apprends quelque chose, je te le dis en arrivant. Tu peux aussi me demander « comment je fais pour… ».
+C'est ce que tu lis en ce moment : je te montre ce que je sais faire, une chose à la fois. **‹ Précédent** et **Suivant ›** passent d'une fiche à l'autre ; **Arrêter la visite**, et je me souviens où : dis-moi « reprends la visite ». Une fonction te plaît ? **☆ Mettre en favori** la garde ; **★ Favoris**, ou « mes favoris », t'y ramène. La visite se fait dans un espace inventé, à part du tien, oublié en sortant ; **Rentrer chez moi**, en haut, te ramène. Là-bas, **▶ Montre-moi** : je fais le geste, puis c'est à toi. Tu peux aussi me demander « comment je fais pour… ».
 
 ## Se déplacer dans l'espace
 

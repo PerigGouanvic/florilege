@@ -22,6 +22,12 @@ const CONVERSATIONS = [
       ['ia', 'Sur un balcon plein sud, le plus simple est de **semer à l\'intérieur** six à huit semaines avant les dernières gelées, puis de sortir les plants quand les nuits restent au-dessus de 10 °C.\n\n- **Semis** : godets au chaud (20 à 25 °C), près d\'une fenêtre.\n- **Repiquage** : quand deux vraies feuilles sont là.\n- **Sortie** : d\'abord quelques heures par jour, pour les habituer.\n\nPréfère les variétés cerises ou naines : elles supportent mieux les pots.'],
       ['personne', 'Et quelle taille de pot ?'],
       ['ia', 'Au moins **20 litres par pied** pour une tomate cerise, davantage pour une grosse tomate. Un pot trop petit sèche en une journée de soleil.'],
+      ['personne', 'Il faut les tuteurer ?'],
+      ['ia', 'Oui, dès la plantation : un tuteur planté tout de suite n\'abîme pas les racines. Attache la tige sans serrer, avec un lien souple, tous les vingt centimètres.\n\nPour les tomates cerises, une simple ficelle tendue depuis la rambarde suffit souvent.'],
+      ['personne', 'Combien d\'eau en plein été ?'],
+      ['ia', 'Sur un balcon plein sud, **chaque jour**, de préférence le soir, au pied et jamais sur les feuilles. Un paillage (paille, tontes sèches) garde la fraîcheur et évite la terre craquelée.\n\nSi les feuilles du bas jaunissent, c\'est souvent trop d\'eau plutôt que pas assez.'],
+      ['personne', 'Et les gourmands, je les enlève ?'],
+      ['ia', 'Pour les grosses tomates, oui : pince les pousses qui naissent entre la tige et les feuilles, elles prennent de la force aux fruits. Pour les tomates cerises, tu peux en laisser quelques-uns : la plante sera plus touffue, avec beaucoup de petits fruits.'],
     ] },
   { uuid: 'visite-guitare', jours: 27, h: 22, min: 5, source: 'claude', titre: 'Apprendre la guitare à quarante ans',
     tours: [

@@ -165,7 +165,7 @@ function avancer(g, e) {
 const COMMENT_REPRENDRE = 'Pour reprendre, dis-moi « reprends la visite », ou touche-moi, puis **⋯ › tout › Guide**.';
 // Les mots des boutons (Perig, 10 déc. : « Plus tard » n'est pas clair pour qui découvre : la fiche ? la présentation ?)
 const MOT = { precedent: '‹ Précédent', favori: '☆ Mettre en favori', enFavori: '★ En favori', arreter: 'Arrêter la visite',
-  sommaire: 'Sommaire', fermer: 'Fermer le guide', pasMaintenant: 'Pas maintenant' };
+  sommaire: 'Sommaire', fermer: 'Fermer le guide', pasMaintenant: 'Pas maintenant', montreMoi: '▶ Montre-moi' };
 // la bascule ☆/★ d'une fiche (flora.js : un choix à deux mots ne clôt pas la carte)
 const choixFavori = f => etat().favoris[f.titre] ? [`favori:${f.titre}`, MOT.enFavori, MOT.favori] : [`favori:${f.titre}`, MOT.favori, MOT.enFavori];
 
@@ -202,7 +202,6 @@ function montrer(g, nom, k) {
   const s = String(nom).startsWith('section:') ? +nom.split(':')[1] : -1;
   marquerVue(f, s >= 0 ? { nom, titre: f.titre, propose: false } : null);   // la visite, par groupes
   const e = essais();
-  const reste = parTete ? liste.length - 1 : liste.length - 1 - i;
   // précédent : dans la liste ; au début d'un groupe, la dernière fiche du groupe d'avant
   const precedent = parTete ? null : i > 0 ? `liste:${nom}:${i - 1}`
     : s > 0 ? `liste:section:${s - 1}:${g.sections[s - 1].fiches.length - 1}` : null;
@@ -217,15 +216,43 @@ function montrer(g, nom, k) {
     return;
   }
   const nuance = f.couleur && NUANCE[f.couleur] ? `\n\n*${NUANCE[f.couleur]}*` : '';
-  // au bout d'un groupe, la visite continue au groupe suivant
-  const apres = s >= 0 && g.sections[s + 1];
-  const choix = [...avant];
+  scenes?.then(m => m.arreter());   // une autre fiche : la scène en cours s'arrête
+  // dans l'espace inventé, une fiche qui a sa scène : Flora la montre (visite-scenes.js)
+  dire(`**${f.titre}**\n\n${f.texte}${nuance}`, [...boutonScene(g, f, nom, i), ...avant, ...navigation(g, nom, i, f)]);
+}
+// Suivant ou Suite, la bascule ☆/★, Sommaire au bout d'une liste, Arrêter la visite
+function navigation(g, nom, i, f) {
+  const parTete = PAR_TETE.has(nom), liste = listeDe(g, nom);
+  const reste = parTete ? liste.length - 1 : liste.length - 1 - i;
+  const s = String(nom).startsWith('section:') ? +nom.split(':')[1] : -1;
+  const apres = s >= 0 && g.sections[s + 1];   // au bout d'un groupe, la visite continue au groupe suivant
+  const choix = [];
   if (reste > 0) choix.push([`liste:${nom}:${parTete ? 0 : i + 1}`, `Suivant (${reste}) ›`]);
   else if (apres) choix.push([`liste:section:${s + 1}:0`, `Suite : ${apres.titre} ›`]);
-  choix.push(choixFavori(f));
+  if (f) choix.push(choixFavori(f));
   if (reste <= 0) choix.push([s >= 0 ? 'sommaire:visite' : 'sommaire', MOT.sommaire]);
   choix.push([s >= 0 ? 'fin:visite' : nom === 'favoris' ? 'fin:favoris' : 'fin:neuf', MOT.arreter]);
-  dire(`**${f.titre}**\n\n${f.texte}${nuance}`, choix);
+  return choix;
+}
+
+// ── les mises en scène (visite-scenes.js), chargées seulement dans l'espace inventé ──
+let scenes = null;
+const TITRES_SCENES = new Set(['Glisser et pincer', 'Plier le temps à la main', 'Les fenêtres à roulette', 'Écrire au présent']);
+const aSaScene = titre => TITRES_SCENES.has(titre);
+// ▶ Montre-moi, dans l'espace inventé seulement ; sans liste (une question), la fiche est prise dans son groupe
+function boutonScene(g, f, nom, i) {
+  if (!enVisite() || !aSaScene(f.titre)) return [];
+  if (nom == null) { const s = g.sections.findIndex(x => x.fiches.includes(f)); nom = `section:${s}`; i = g.sections[s]?.fiches.indexOf(f); }
+  return [[`scene:${nom}:${i}`, MOT.montreMoi]];
+}
+function jouerScene(g, nom, i) {
+  const f = listeDe(g, nom)[PAR_TETE.has(nom) ? 0 : i];
+  if (!f) return;
+  scenes ??= import('./visite-scenes.js?v=1');
+  scenes.then(m => m.jouer(f.titre, { fermerBulle: () => api.fermer?.(), ouvrirBulle: () => api.ouvrir?.() }))
+    .then(r => r === 'arrete' ? null : dire(r === 'reussi' ? `✓ Réussi : « ${f.titre} ». On continue ?`
+      : r === 'passe' ? 'D\'accord, on passe.' : 'Je n\'arrive pas à le montrer ici.', navigation(g, nom, i)))
+    .catch(() => dire('Je n\'arrive pas à le montrer ici.', navigation(g, nom, i)));
 }
 
 // ── la visite se fait dans l'espace inventé (Perig, 10 déc. : « toute la visite là-bas ») ──
@@ -283,6 +310,10 @@ function repondre(g, cle, mot) {
     ecrire(CLE_ETAT, e);
     if (premier) dire('C\'est noté, je garde tes favoris. Pour y revenir : touche-moi, puis **⋯ › tout › Guide**, **★ Favoris**, ou dis-moi « mes favoris ».');
     return;
+  }
+  if (quoi === 'scene') {
+    const k = +r.pop() || 0;
+    return jouerScene(g, r.join(':'), k);
   }
   if (quoi === 'reprendre') { const o = ouReprendre(g); return o ? visiter(g, o.nom, o.k) : sommaire(g); }
   if (quoi === 'liste') {
@@ -370,7 +401,7 @@ function intercepter(texte) {
     if (r.length) {
       const f = r[0];
       marquerVue(f);
-      dire(`Voici ce que je sais là-dessus.\n\n**${f.titre}**\n\n${f.texte}`, [choixFavori(f), ['sommaire', 'Tout le guide'], ['fin', 'Merci']]);
+      dire(`Voici ce que je sais là-dessus.\n\n**${f.titre}**\n\n${f.texte}`, [...boutonScene(guide, f), choixFavori(f), ['sommaire', 'Tout le guide'], ['fin', 'Merci']]);
       return true;
     }
   }

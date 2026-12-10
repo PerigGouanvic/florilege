@@ -65,4 +65,10 @@ const b = bilan(a, { res }, Date.UTC(2026, 11, 11, 15)).split('\n');
 assert.match(b[0], /^Essais du guide \(11 décembre/);
 assert.deepEqual(b.slice(1), ['✓ Le relief', '½ De dos : désoriente', '✗ Chercher : rien', 'Plus tard : Debout']);
 
+// les mises en scène de la visite : guide.js connaît les titres de visite-scenes.js, chacun est une fiche
+const titresGuide = [...lu('guide.js').match(/TITRES_SCENES = new Set\((\[[^\]]*\])\)/)[1].matchAll(/'([^']+)'/g)].map(m => m[1]).sort();
+const titresScenes = [...lu('visite-scenes.js').matchAll(/^  '([^']+)': \{/gm)].map(m => m[1]).sort();
+assert.deepEqual(titresGuide, titresScenes, 'guide.js et visite-scenes.js : les mêmes scènes');
+for (const t of titresScenes) assert.ok(a.fiches.some(f => f.titre === t), `la scène « ${t} » a sa fiche`);
+
 console.log(`guide : ok (${a.fiches.length} fiches, une par fonction du manuel)`);

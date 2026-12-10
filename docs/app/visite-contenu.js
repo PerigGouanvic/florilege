@@ -4,7 +4,7 @@
 // Écrits et agenda : tout de suite (localStorage) ; conversations et corps :
 // dans les bases (contenuPret, attendu avant de lire les conversations).
 // Hors de la visite : rien.
-import { contenu } from './donnees/visite.js?v=1';
+import { contenu } from './donnees/visite.js?v=2';
 import * as conversations from './conversations.js?v=20261203-0500';
 import * as corps from './corps.js?v=20261206-2300';
 
