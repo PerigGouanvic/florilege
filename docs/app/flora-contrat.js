@@ -58,6 +58,10 @@ export const ACTIONS = {
   montrer:    'entourer d\'or des cartes, sans bouger sa vue         { ids }',
   rassembler: 'faire venir des cartes (12 au plus) près de celle qu\'elle regarde ; elle les renvoie en touchant deux fois le vide { ids }',
   disperser:  'renvoyer chez elles les cartes venues                 {}',
+  avancer:    'faire avancer des cartes vers elle (plus grandes, gardées ainsi) { ids }',
+  reculer:    'faire reculer des cartes au fond (plus petites, gardées ainsi)   { ids }',
+  plier:      'plier le temps entre deux cartes éloignées, pour les voir ensemble { ids: [a, b] }',
+  deplier:    'défaire tous les plis du temps                        {}',
   poserFleur: 'poser un texte (une fleur) dans sa carte              { texte, t?, pres? }  t : heure, défaut maintenant ; pres : id d\'une carte voisine',
 };
 // Les lectures (10 déc.) : Flora regarde elle-même dans la carte, sans rien

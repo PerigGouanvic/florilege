@@ -216,6 +216,15 @@ Après un lasso, **⋯**, puis :
 
 *État : fait le 10 déc.*
 
+### 🟠 Avancer, reculer, plier jusqu'au lasso d'avant
+Après un lasso, **⋯**, puis :
+- **Avancer**, **Reculer** : la conversation avance vers toi (plus grande) ou recule au fond, d'un pas, et reste ainsi, comme au geste à deux doigts. Au bout, Flora le dit.
+- **Plier jusqu'à « … »**, quand le lasso d'avant était dans une autre conversation : le temps entre les deux se plie, et la vue les montre ensemble. **Flora › tout › Voir › Déplier** le défait.
+
+Flora sait aussi le faire : « avance-la », « rapproche ces deux moments », « défais les plis ».
+
+*État : fait le 10 déc.*
+
 ### 🟠 Chercher
 **Flora › tout › Chercher** : quelques mots, cherchés dans tout ce qu'on sait des cartes (versos, résumés, descriptions, auteurs, notes, conversations). Toucher un résultat : la vue y vole.
 
@@ -290,7 +299,8 @@ Ce qu'elle propose, elle le fait quand on touche **Oui**, et la bulle se referme
 - **aller voir** une carte : la vue y vole, la carte entourée d'or ;
 - **montrer une période** (« montre-moi juillet 2023 ») ;
 - **entourer** des cartes à l'écran (« lesquelles parlent de jardin ? »), sans bouger la vue ;
-- **rassembler** : jusqu'à douze cartes accourent près de celle du milieu, comme les sœurs ; toucher deux fois le vide, ou lui dire « range », les renvoie.
+- **rassembler** : jusqu'à douze cartes accourent près de celle du milieu, comme les sœurs ; toucher deux fois le vide, ou lui dire « range », les renvoie ;
+- **avancer** ou **reculer** des cartes, **plier** le temps entre deux cartes, **déplier**.
 
 *État : fait le 10 déc.*
 

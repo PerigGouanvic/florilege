@@ -62,6 +62,7 @@ def ids_des_resultats(texte, sorte="conversation"):
 async def essai(port):
     SORTIE.mkdir(exist_ok=True)
     recus = []   # tout ce que Flora a reçu
+    a_plier = []  # les identifiants (de la scène) des deux cartes que Flora pliera
 
     async def chat(route):
         d = json.loads(route.request.post_data)
@@ -87,6 +88,13 @@ async def essai(port):
                 rep = f'ACTION ailleurs {{"id": "{cible}"}}'
             elif texte.startswith("Traduis le passage entouré"):
                 rep = "Squash along the wall."
+            elif texte.startswith("Avance-la"):
+                cible = re.findall(r'ACTION voler \{"id": ?"([^"]+)"\}', hist)[0]
+                rep = f'Je l\'avance.\nACTION avancer {{"ids": ["{cible}"]}}'
+            elif texte.startswith("Rapproche"):
+                rep = f'Je plie le temps entre elles.\nACTION plier {json.dumps({"ids": a_plier})}'
+            elif texte.startswith("Défais les plis"):
+                rep = "Je les défais.\nACTION deplier {}"
             elif texte.startswith("Montre-moi le 15"):
                 rep = 'Voici ce jour-là.\nACTION cadrer {"debut": "2023-11-15", "fin": "2023-11-16"}'
             else:
@@ -216,7 +224,7 @@ async def essai(port):
             await pg.wait_for_timeout(300)
             await pg.click(".flora-bulle-fil > li:last-child button[data-choix=plus]")
             plus = await pg.eval_on_selector_all(".flora-bulle-fil > li:last-child .plus button", "l => l.map(b => b.textContent)")
-            assert plus == ["La première fois", "Au fil du temps", "Traduire", "Au verso", "Copier"], plus
+            assert plus == ["La première fois", "Au fil du temps", "Traduire", "Au verso", "Copier", "Avancer", "Reculer"], plus
             n = await pg.evaluate("document.querySelectorAll('.flora-bulle-fil > li').length")
             await pg.click(f".flora-bulle-fil > li:last-child button[data-choix={choix}]")
             await pg.wait_for_function("n => [...document.querySelectorAll('.flora-bulle-fil > li')].slice(n).some(l => /Tu en parlais déjà|première fois|Cette idée revient|nulle part/.test(l.textContent))", arg=n, timeout=8000)
@@ -339,7 +347,7 @@ async def essai(port):
         assert "Tu as entouré" in carte and "« en mai »" in carte, carte   # sans le numéro du renvoi
         await pg.click(".flora-bulle-fil > li:last-child button[data-choix=plus]")
         rangee = await pg.eval_on_selector_all(".flora-bulle-fil > li:last-child .plus button", "l => l.map(b => b.textContent)")
-        assert rangee == ["La première fois", "Au fil du temps", "Traduire", "Au verso", "Copier", "Références (1)"], rangee
+        assert rangee == ["La première fois", "Au fil du temps", "Traduire", "Au verso", "Copier", "Avancer", "Reculer", "Références (1)"], rangee
         await ctx.route("https://exemple.org/**", lambda r: r.fulfill(body="<title>Guide</title>courges", content_type="text/html"))
         pages = []
         ctx.on("page", lambda pp: pages.append(pp))
@@ -350,6 +358,60 @@ async def essai(port):
         lien = await pg.eval_on_selector_all(".flora-bulle-fil li a[href='https://exemple.org/courges']", "l => l.map(a => a.textContent)")
         assert lien == ["Guide des courges"], lien
         await pg.screenshot(path=str(SORTIE / "2g-references.png"))
+
+        # ── derrière ⋯ : avancer, reculer (gardé, comme au geste) ──
+        p0 = await pg.evaluate("i => __essai.profondeur(i) || 0", u9["i"])
+        e0 = await pg.evaluate("i => __essai.echelle(i)", u9["i"])
+        await entourer_puis("avancer")
+        await pg.wait_for_timeout(200)
+        p1 = await pg.evaluate("i => __essai.profondeur(i) || 0", u9["i"])
+        assert abs(p1 - p0 - 1.5) < 1e-6, (p0, p1)
+        assert await pg.evaluate("i => __essai.echelle(i)", u9["i"]) > e0 * 1.05, "elle grandit"
+        assert abs(sum(await pg.evaluate("Object.values(__essai.gardees())")) - p1) < 1e-3, "gardée"
+        assert await pg.evaluate("document.getElementById('bulle').classList.contains('visible')"), "la bulle reste : on voit la carte avancer"
+        await entourer_puis("reculer")
+        await pg.wait_for_timeout(200)
+        assert abs((await pg.evaluate("i => __essai.profondeur(i) || 0", u9["i"])) - p0) < 1e-6
+        assert await pg.evaluate("Object.keys(__essai.gardees()).length") == 0, "revenue à zéro, plus rien à garder"
+        for _ in range(8):   # tout au fond : elle s'arrête, et Flora le dit
+            await entourer_puis("reculer")
+            await pg.wait_for_timeout(100)
+        fil = await pg.eval_on_selector_all(".flora-bulle-fil > li", "l => l.map(x => x.textContent)")
+        assert any("Elle est déjà tout au fond." in f for f in fil), fil[-3:]
+        await entourer_puis("avancer")   # rien de gardé ne doit gêner la suite : on remet à zéro
+        await pg.evaluate("i => { __essai.reglerProfondeur(i, 0); __essai.garderProfondeurs(); }", u9["i"])
+
+        # ── deux lassos dans deux conversations éloignées : « Plier jusqu'à… » ──
+        convs = await pg.evaluate("__essai.conversations()")
+        c0 = next(c for c in convs if c["uuid"] == "u000")
+        c29 = next(c for c in convs if c["uuid"] == "u029")
+        async def entourer(c, texte):
+            await pg.evaluate("i => __essai.cadrer(i, 0.55)", c["i"])
+            await pg.wait_for_function("i => __essai.fenetres().some(f => f.i === i && f.tours > 0)", arg=c["i"], timeout=10000)
+            await pg.evaluate("([i, t]) => __essai.lasso(i, 0, t)", [c["i"], texte])
+            await pg.wait_for_timeout(300)
+        await entourer(c0, "jardin : question 0")
+        await entourer(c29, "voyage : question 29")
+        await pg.click(".flora-bulle-fil > li:last-child button[data-choix=plus]")
+        rangee = await pg.eval_on_selector_all(".flora-bulle-fil > li:last-child .plus button", "l => l.map(b => b.textContent)")
+        assert rangee[-1] == "Plier jusqu'à « jardin : question 0 »", rangee
+        ecart0 = abs((await pg.evaluate("i => __essai.spica(i)", c29["i"]))["y"] - (await pg.evaluate("i => __essai.spica(i)", c0["i"]))["y"])
+        await pg.click(".flora-bulle-fil > li:last-child button[data-choix=plier]")
+        await pg.wait_for_timeout(2500)
+        plis = await pg.evaluate("__essai.plis()")
+        assert len(plis) == 1 and plis[0]["angle"] > 0.3, plis
+        assert c0["t"] < plis[0]["tb"] < plis[0]["ta"] < c29["t"], (plis, c0["t"], c29["t"])
+        ecart1 = abs((await pg.evaluate("i => __essai.spica(i)", c29["i"]))["y"] - (await pg.evaluate("i => __essai.spica(i)", c0["i"]))["y"])
+        assert ecart1 < ecart0 * 0.75, (ecart0, ecart1)
+        assert await pg.evaluate("__essai.appel()") is None, "plier n'appelle pas les sœurs"
+        assert await pg.evaluate("__essai.ordreIntact()"), "le temps reste dans l'ordre"
+        for c in (c0, c29):
+            r = await pg.evaluate("i => __essai.rect(i)", c["i"])
+            assert r and r["y"] > -r["h"] and r["y"] < 860 and r["h"] > 20, ("les deux à l'écran", c["uuid"], r)
+        fil = await pg.eval_on_selector_all(".flora-bulle-fil > li", "l => l.map(x => x.textContent)")
+        assert any("Le temps est plié entre le 10 novembre 2023 et le 18 novembre 2023" in f for f in fil), fil[-3:]
+        assert len(json.loads(await pg.evaluate("localStorage.getItem('florilege-plis-v1')")).popitem()[1]) == 1, "gardé"
+        await pg.screenshot(path=str(SORTIE / "2h-plie.png"))
 
         # ── « fais venir… » : chercher, puis rassembler ; « range » : disperser ──
         pid = await dire("Fais venir mes conversations de jardin")
@@ -363,6 +425,28 @@ async def essai(port):
         await accepter(pid)
         await pg.wait_for_function("__essai.ballet().mobiles.length === 0", timeout=10000)
         assert await pg.evaluate("__essai.appel()") is None
+
+        # ── Flora défait les plis, plie elle-même entre deux cartes, avance une carte ──
+        pid = await dire("Défais les plis")
+        assert "Défaire les plis du temps" in await pg.text_content(f"li.proposition[data-id='{pid}']")
+        await accepter(pid)
+        await pg.wait_for_timeout(600)
+        assert await pg.evaluate("__essai.plis().length") == 0
+        a_plier[:] = await pg.evaluate("""async is => { const c = await import('./flora-contrat.js'); return is.map(i => c.laScene().idDe(i)); }""", [c0["i"], c29["i"]])
+        pid = await dire("Rapproche la première et la dernière")
+        assert "Plier le temps entre « jardin" in await pg.text_content(f"li.proposition[data-id='{pid}']")
+        await accepter(pid)
+        await pg.wait_for_function("__essai.plis().length === 1", timeout=8000)
+        await pg.wait_for_timeout(2200)
+        assert (await pg.evaluate("__essai.plis()"))[0]["angle"] > 0.3
+        pid = await dire("Défais les plis")
+        await accepter(pid)
+        await pg.wait_for_timeout(600)
+        pid = await dire("Avance-la")
+        assert "Avancer « jardin : courges le long du mur »" in await pg.text_content(f"li.proposition[data-id='{pid}']")
+        await accepter(pid)
+        await pg.wait_for_function("i => Math.abs((__essai.profondeur(i) || 0) - 1.5) < 1e-6", arg=u9["i"], timeout=8000)
+        await pg.evaluate("i => { __essai.reglerProfondeur(i, 0); __essai.garderProfondeurs(); }", u9["i"])
 
         # ── « montre-moi le 15 novembre 2023 » : la vue cadre ce jour ──
         pid = await dire("Montre-moi le 15 novembre 2023")

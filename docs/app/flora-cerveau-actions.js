@@ -108,6 +108,22 @@ export function verifier(nomBrut, args, scene, defauts = {}) {
     }
     case 'disperser':
       return { action, args: {}, resume: 'Tout renvoyer à sa place' };
+    case 'avancer':
+    case 'reculer': {
+      const demandes = ids(args.ids ?? args.id);
+      const bons = demandes.filter(fiche);
+      if (!bons.length) return { erreur: `${action} : aucun de ces identifiants n'existe (${demandes.join(', ') || 'liste vide'})` };
+      const quoi = bons.length === 1 ? `« ${titre(bons[0])} »` : `${bons.length} éléments`;
+      return { action, args: { ids: bons }, resume: (action === 'avancer' ? 'Avancer ' : 'Reculer ') + quoi };
+    }
+    case 'plier': {
+      const demandes = ids(args.ids ?? [args.a, args.b].filter(x => x != null));
+      const bons = [...new Set(demandes.filter(fiche))];
+      if (bons.length !== 2) return { erreur: `plier : il faut exactement deux identifiants existants (reçu : ${demandes.join(', ') || 'rien'})` };
+      return { action, args: { ids: bons }, resume: `Plier le temps entre « ${titre(bons[0])} » et « ${titre(bons[1])} »` };
+    }
+    case 'deplier':
+      return { action, args: {}, resume: 'Défaire les plis du temps' };
     case 'poserFleur': {
       const texte = String(args.texte ?? args.text ?? '').trim();
       if (!texte) return { erreur: 'poserFleur : il faut un "texte" non vide' };

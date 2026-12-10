@@ -22,9 +22,9 @@ import { aApercevoir, pageALire, lireApercu, depuisMain, avecApercu } from './ap
 import { reprendreExport, reprendre, garder } from './garde-export.js?v=11';
 import { infos, dessiner, THEMES, hacher } from './vignettes.js?v=11';
 import * as photos from './photos.js?v=12';
-import * as flora from './flora.js?v=20261210-2000';
-import './flora-cerveau.js?v=20261210-1800';   // le cerveau de Flora (sans clé, il se tait)
-import { brancherScene, sorteDe } from './flora-scene.js?v=20261210-1800';   // l'espace prêté à Flora
+import * as flora from './flora.js?v=20261210-2230';
+import './flora-cerveau.js?v=20261210-2230';   // le cerveau de Flora (sans clé, il se tait)
+import { brancherScene, sorteDe } from './flora-scene.js?v=20261210-2230';   // l'espace prêté à Flora
 import * as sauvegarde from './sauvegarde.js?v=20261203-0400';
 import { initPastille } from './pastille.js?v=20261206-0900';
 import { rendre, brut, reglerImages } from './texte-riche.js?v=20261203-0400';
@@ -4137,6 +4137,9 @@ const sceneFlora = brancherScene({
   pointDuPlan, tDe, rectEcran, volerVers, cadrerSpica, cadrerPeriode, chercherMots, versoDe, machineDe,
   lireConversation: uuid => corps.lire(uuid),
   parLeSens: elementsParLeSens, echosParLeSens,
+  avancer: (is, sens) => is.filter(i => avancerCarte(i, sens)).length,
+  plier: (i, j) => plierEntre(i, j),
+  deplier: () => { if (!plisMain.length) return false; boutons.deplier.click(); return true; },
   // des cartes viennent près d'une autre, comme les sœurs (accourir) ; deux touchers dans le vide les renvoient
   rassembler: (i0, venues) => {
     if (appel) finirAppel();
@@ -4212,17 +4215,32 @@ function lassoChoisi({ f, k, texte, portes = [] }) {
   emettreFlora('flora:ecran', { titre: sp.titre, app: 'Florilège', texte });
   // les références prises dans la boucle, lues tout de suite (la fenêtre peut se fermer)
   const refs = portes.map(p => referenceDe(f, { k, ...p }));
-  const id = flora.proposerLasso({ texte, titre: sp.titre, date: dateCourte.format(sp.t), t: sp.t, source: conversations.nomSource(sp.source), refs: refs.length });
-  lassos.set(id, { uuid: sp.uuid, k, texte, refs });
+  // le lasso d'avant, dans une autre conversation : on peut plier le temps jusqu'à lui
+  const avant = [...lassos.values()].reverse().find(l => l.uuid !== sp.uuid && indiceConv(l.uuid) !== undefined);
+  const pres = avant && S[indiceConv(avant.uuid)];
+  const id = flora.proposerLasso({ texte, titre: sp.titre, date: dateCourte.format(sp.t), t: sp.t, source: conversations.nomSource(sp.source), refs: refs.length,
+    plierVers: pres ? courtTitre(pres.titre, 40) : '' });
+  lassos.set(id, { uuid: sp.uuid, k, texte, refs, avant: avant ? avant.uuid : null });
 }
 ecouterFlora('flora:lasso-choix', ({ id, quoi }) => {
-  if (!['soeurs', 'ailleurs', 'premiere', 'frise', 'verso', 'refs'].includes(quoi)) return;
+  if (!['soeurs', 'ailleurs', 'premiere', 'frise', 'verso', 'refs', 'avancer', 'reculer', 'plier'].includes(quoi)) return;
   const l = lassos.get(id), i = l && indiceConv(l.uuid);
   if (i === undefined || !S[i]) { direFlora('Ce lasso est d\'avant le dernier chargement : entoure à nouveau les mots.'); return; }
   if (quoi === 'ailleurs') { venirDAilleurs(i, l.texte); return; }
   if (quoi === 'premiere' || quoi === 'frise') { suivreIdee(i, l.texte, quoi); return; }
   if (quoi === 'verso') { auVerso(i, l.texte); return; }
   if (quoi === 'refs') { montrerReferences(l.refs || []); return; }
+  if (quoi === 'avancer' || quoi === 'reculer') {
+    if (!avancerCarte(i, quoi === 'avancer' ? 1 : -1)) direFlora(quoi === 'avancer' ? 'Elle est déjà tout devant.' : 'Elle est déjà tout au fond.');
+    return;
+  }
+  if (quoi === 'plier') {
+    const j = l.avant && indiceConv(l.avant);
+    if (j === undefined || j === null || !S[j]) { direFlora('Le lasso d\'avant n\'est plus là : entoure d\'abord un passage dans l\'autre conversation.'); return; }
+    const r = plierEntre(i, j);
+    direFlora(r.message);
+    return;
+  }
   if (appel) finirAppel();
   lancerAppel(i, l.k, { texte: l.texte });
 });
@@ -4302,6 +4320,42 @@ function montrerReferences(refs) {
   direFlora(`${refs.length > 1 ? 'Les références entourées' : 'La référence entourée'} :\n${lignes.join('\n')}`);
   if (refs.length === 1) ouvrirLien(adresses[0].url);
 }
+// Lasso, « Avancer » / « Reculer » : la carte change de profondeur sur place, gardée
+// (comme au geste à deux doigts) ; faux si elle est déjà au bout.
+const PAS_PROF = 1.5;
+function avancerCarte(i, sens) {
+  const avant = S[i].prof || 0;
+  reglerProfondeur(i, avant + sens * PAS_PROF);
+  garderProfondeurs();
+  return Math.abs((S[i].prof || 0) - avant) > 1e-6;
+}
+// Lasso, « Plier jusqu'à… » : le temps entre deux cartes se plie (une carte de marge de chaque
+// côté), animé, puis la vue les montre ensemble. → { ok, message }
+function plierEntre(i, j) {
+  const [r, v] = S[i].t >= S[j].t ? [i, j] : [j, i];   // la récente (en bas), la plus ancienne (en haut)
+  const yr = S[r].yDroit ?? S[r].y, yv = S[v].yDroit ?? S[v].y;
+  const xr = S[r].xDroit ?? S[r].x, xv = S[v].xDroit ?? S[v].x;
+  const h = H * Math.max(S[r].echelle || 1, S[v].echelle || 1), l1 = yr + h, l2 = yv - h;
+  const dire = `entre le ${dateCourte.format(S[v].t)} et le ${dateCourte.format(S[r].t)}`;
+  if (!(l2 - l1 > 2 * h)) return { ok: false, message: `Ces deux moments sont déjà proches (${dire}) : rien à plier.` };
+  const xc = (xr + xv) / 2, w = Math.max(vue.dist * TAN * camera.aspect, 2 * L, 1.5 * Math.abs(xr - xv) + 2);
+  const angle = angleDeLEcart(Math.min(1, 2 * h / (l2 - l1)));
+  const pli = { ta: tDe(l1), tb: tDe(l2), xc, w, angle: 0 };
+  remplacerPlis('y', ajouter(plisEnY(), { ya: l1, yb: l2, xc, w, angle: 0, p: pli }));
+  const t0 = performance.now(), DUREE = 900;
+  const pas = () => {
+    const u = Math.min(1, (performance.now() - t0) / DUREE);
+    pli.angle = angle * (1 - Math.pow(1 - u, 3));
+    plierTout(); remplirPositions(); derniereVue = '';
+    for (const nt of nettes) { nt.i = -1; nt.maille.visible = false; }
+    if (u < 1) { requestAnimationFrame(pas); return; }
+    garderPlis();
+    const hy = Math.abs(S[r].y - S[v].y) + 2.6 * h;
+    volerVers({ x: (S[r].x + S[v].x) / 2, y: (S[r].y + S[v].y) / 2, z: (S[r].z + S[v].z) / 2, dist: hy / (2 * TAN), incl: 0 }, 1100);
+  };
+  requestAnimationFrame(pas);
+  return { ok: true, message: `Le temps est plié ${dire} : les deux passages se voient ensemble. Flora › tout › Voir › Déplier le défait.` };
+}
 const courtTitre = (s, n) => { s = String(s ?? '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
 const pluriel = sorte => sorte.replace(/^(\S+)/, w => /[sx]$/.test(w) ? w : w + 's').replace(/ reçue$/, ' reçues').replace(/ partagée$/, ' partagées');
 sauvegarde.initSauvegarde();
@@ -4325,6 +4379,7 @@ window.__essai = {
   fiche: () => fiche && { i: fiche.f.i, ...fiche.ref, rect: fiche.el.getBoundingClientRect().toJSON() },
   appel: () => appel && { i: appel.i, tour: appel.tour, reponses: [...appel.reponses] },
   aViser: () => aViser && { ...aViser },
+  plierEntre: (i, j) => plierEntre(i, j),
   ballet: () => ({ actif: ballet.actif(), mobiles: [...ballet.indices()] }),
   lenteur: v => { lenteur = v; },
   regard: () => ({ actif: regard.actif, fov: regard.fov, phases: regard.suivi ? regard.suivi.phases.length : 0 }),

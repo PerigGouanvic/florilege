@@ -285,6 +285,24 @@ export function brancherScene(m) {
       case 'disperser':
         m.disperser();
         return { ok: true };
+      case 'avancer':
+      case 'reculer': {
+        const is = [...new Set(indices(args.ids))];
+        if (!is.length) return { ok: false, message: 'aucune de ces cartes n\'est dans l\'espace' };
+        montrer(is, 4000);
+        const n = m.avancer(is, action === 'avancer' ? 1 : -1);
+        return { ok: true, message: n === is.length ? '' : n ? `${is.length - n} étai${is.length - n > 1 ? 'ent' : 't'} déjà au bout.`
+          : (action === 'avancer' ? 'Déjà tout devant.' : 'Déjà tout au fond.') };
+      }
+      case 'plier': {
+        const is = [...new Set(indices(args.ids))];
+        if (is.length !== 2) return { ok: false, message: 'il faut deux cartes, ni plus ni moins' };
+        montrer(is, 6000);
+        const r = m.plier(is[0], is[1]);
+        return { ok: r.ok, message: r.message };
+      }
+      case 'deplier':
+        return m.deplier() ? { ok: true } : { ok: false, message: 'il n\'y a aucun pli' };
       default:
         return { ok: false, message: 'action inconnue : ' + action };
     }
