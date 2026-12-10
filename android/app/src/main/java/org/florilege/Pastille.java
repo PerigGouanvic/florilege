@@ -257,11 +257,19 @@ public final class Pastille extends Service {
         if (v != null && v.isAttachedToWindow()) wm.updateViewLayout(v, lp);
     }
 
+    // Pas seulement quand elle est attachée : une vue ajoutée ne l'est qu'à l'image suivante.
+    // Retirée avant (une pastille emportée puis lâchée aussitôt), elle restait à l'écran pour
+    // de bon, le × et la fleur partout, même Florilège fermé (Perig, 10 déc.). Une vue qui
+    // n'a pas été ajoutée : l'exception est attendue.
     void retirerVue(View v) {
-        if (v != null && v.isAttachedToWindow()) try { wm.removeView(v); } catch (Exception e) { }
+        if (v != null && wm != null) try { wm.removeView(v); } catch (Exception e) { }
+    }
+    void ajouterVue(View v, WindowManager.LayoutParams lp) {
+        try { wm.addView(v, lp); } catch (Exception e) { }   // déjà là
     }
 
     void montrer(boolean oui) {
+        if (!oui) { montrerZones(false); glisse = false; }   // cachée en route : les zones partent avec elle
         int vis = oui ? View.VISIBLE : View.GONE;
         for (Puce v : puces) v.setVisibility(vis);
         if (rond != null) rond.setVisibility(vis);
@@ -295,6 +303,7 @@ public final class Pastille extends Service {
             g.onTouchEvent(e);
             switch (e.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
+                    montrerZones(false);   // un reste d'un geste qui n'a pas fini
                     doigtX = e.getRawX(); doigtY = e.getRawY();
                     departX = lpRond.x; departY = lpRond.y;
                     glisse = false; lasso = false;
@@ -490,7 +499,7 @@ public final class Pastille extends Service {
             Puce v = puces.get(k);
             if (oui && !v.isAttachedToWindow()) {
                 v.setScaleX(0.3f); v.setScaleY(0.3f); v.setAlpha(0f);
-                wm.addView(v, lpPuces.get(k));
+                ajouterVue(v, lpPuces.get(k));
                 v.animate().scaleX(1f).scaleY(1f).alpha(1f).setStartDelay(80L * k).setDuration(260)
                         .setInterpolator(new OvershootInterpolator(1.6f)).start();
             } else if (!oui) retirerVue(v);

@@ -349,14 +349,14 @@ Toucher un message de Flora fait paraître ⧉ (copier) et ✿ (le planter dans 
 
 *État : essai en pause ; TikTok refuse souvent de donner le fichier.*
 
-### 🟢 La pastille par-dessus l'écran
+### 🟡 La pastille par-dessus l'écran
 En quittant Florilège, la pastille de Flora reste par-dessus les autres applications (permission « par-dessus les autres applis », une fois, par **Flora › tout › Outils › Pastille**).
 
 - La toucher : elle monte en haut à gauche et le fil s'ouvre dessous ; la toucher de nouveau referme.
 - L'emporter en bas sur le × la retire (elle revient au prochain départ) ; en haut sur la fleur, elle ramène dans l'espace.
 - Lâchée sur un côté, elle s'y range.
 
-*État : en usage depuis le 5 déc.*
+*État : en usage depuis le 5 déc. Le 10 déc., le × et la fleur sont restés à l'écran partout, même Florilège fermé (Perig) : ils étaient retirés avant d'être affichés quand on lâchait la pastille aussitôt emportée. Corrigé le 10 déc. (nouvelle application), à essayer.*
 
 ### 🟢 Le lasso hors de Florilège
 Appui long sur la pastille, puis l'emmener autour d'un passage, dans n'importe quelle application : Flora lit ce qu'il y a dedans, et les conversations qui résonnent paraissent en petites pastilles à côté d'elle. En toucher une ouvre l'espace par-dessus l'écran, sur cette conversation. Il faut activer « Flora (lasso) » une fois, dans Réglages › Accessibilité.
