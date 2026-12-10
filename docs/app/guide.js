@@ -224,8 +224,32 @@ function montrer(g, nom, k) {
   else if (apres) choix.push([`liste:section:${s + 1}:0`, `Suite : ${apres.titre} ›`]);
   choix.push(choixFavori(f));
   if (reste <= 0) choix.push([s >= 0 ? 'sommaire:visite' : 'sommaire', MOT.sommaire]);
-  choix.push([s >= 0 ? 'fin:visite' : nom === 'favoris' ? 'fin:favoris' : 'fin', MOT.arreter]);
+  choix.push([s >= 0 ? 'fin:visite' : nom === 'favoris' ? 'fin:favoris' : 'fin:neuf', MOT.arreter]);
   dire(`**${f.titre}**\n\n${f.texte}${nuance}`, choix);
+}
+
+// ── la visite se fait dans l'espace inventé (Perig, 10 déc. : « toute la visite là-bas ») ──
+// visite-isolement.js le met à part de l'espace de la personne et l'oublie en sortant.
+// Restent sur place : la bulle seule, le mode essais (on essaie son propre espace),
+// ?visite=non (les essais du guide), et une question posée à Flora.
+const CLE_RETOUR = 'florilege-visite-retour', CLE_RENTREE = 'florilege-visite-rentree';   // posée par visite-isolement.js en sortant
+const ATTENTE_DEPART = 1400;   // ms : le temps de lire où l'on va
+export const enVisite = () => typeof window !== 'undefined' && !!window.florilegeVisite;
+const surPlace = () => !api || api.seule || enVisite() || essais().actif || typeof document === 'undefined'
+  || !document.getElementById('scene') || new URLSearchParams(location.search).get('visite') === 'non';
+function visiter(g, nom, k) {
+  if (surPlace() || nom === 'essayer' || !listeDe(g, nom)[PAR_TETE.has(nom) ? 0 : k]) return montrer(g, nom, k);
+  try { localStorage.setItem(CLE_RETOUR, location.href); } catch (_) { /* rien */ }
+  dire('Je t\'emmène dans un espace inventé, pour te montrer en vrai. Rien de ce qu\'on y fait ne touche le tien, et tout y est oublié en sortant : **Arrêter la visite** te ramène ici.');
+  const q = new URLSearchParams(location.search);
+  for (const x of ['export', 'versos', 'conversations', 'guide', 'focus']) q.delete(x);
+  q.set('visite', '1'); q.set('neuve', '1'); q.set('jeu', 'riche'); q.set('fiche', `${nom}:${k}`);
+  setTimeout(() => { location.href = location.pathname + '?' + q.toString(); }, ATTENTE_DEPART);
+}
+// sortir de la visite : on rentre chez soi (visite-isolement.js efface tout)
+function rentrer() {
+  dire('On rentre chez toi.');
+  setTimeout(() => window.florilegeVisite.sortir(), 900);
 }
 
 function repondre(g, cle, mot) {
@@ -241,9 +265,11 @@ function repondre(g, cle, mot) {
       if (r[0] === 'visite') avancer(g, e);   // essais : « Arrêter » sans réponse, la fiche reste à reprendre
       if (e.reprise && (r[0] === 'visite' || r[1] === 'section')) e.reprise.propose = true;
       ecrire(CLE_ETAT, e);
+      if (enVisite() && r[0] === 'visite') return rentrer();
       if (r[1] === 'essayer') dire('D\'accord. Les essais reprennent quand tu veux : touche-moi, puis **⋯ › tout › Guide**, **À essayer**.');
       else if (ouReprendre(g, e)) dire(`D'accord, on s'arrête là. ${COMMENT_REPRENDRE}`);
     }
+    if (enVisite() && (r[0] === 'favoris' || r[0] === 'neuf')) return rentrer();
     if (r[0] === 'favoris') dire('D\'accord. Tes favoris t\'attendent : touche-moi, puis **⋯ › tout › Guide**, **★ Favoris**, ou dis-moi « mes favoris ».');
     return;
   }
@@ -258,10 +284,12 @@ function repondre(g, cle, mot) {
     if (premier) dire('C\'est noté, je garde tes favoris. Pour y revenir : touche-moi, puis **⋯ › tout › Guide**, **★ Favoris**, ou dis-moi « mes favoris ».');
     return;
   }
-  if (quoi === 'reprendre') { const o = ouReprendre(g); return o ? montrer(g, o.nom, o.k) : sommaire(g); }
+  if (quoi === 'reprendre') { const o = ouReprendre(g); return o ? visiter(g, o.nom, o.k) : sommaire(g); }
   if (quoi === 'liste') {
     const nom = r[0] === 'section' ? `section:${r[1]}` : r[0];
-    return montrer(g, nom, +(r[0] === 'section' ? r[2] : r[1]) || 0);
+    const k = +(r[0] === 'section' ? r[2] : r[1]) || 0;
+    // entrer dans une liste (k = 0, ou la reprise) emmène dans l'espace inventé ; dans la visite, on y est
+    return k === 0 && r[0] !== 'essayer' ? visiter(g, nom, k) : montrer(g, nom, k);
   }
   if (quoi === 'bilan') {
     const texte = bilan(g);
@@ -329,11 +357,11 @@ function intercepter(texte) {
   const m = MODE_ESSAIS.exec(texte);
   if (m) { basculerEssais(m[2] ? /^(oui|on)$/i.test(m[2]) : undefined); return true; }
   if (FAVORIS.test(texte)) {
-    if (favorites(guide).length) montrer(guide, 'favoris', 0);
+    if (favorites(guide).length) visiter(guide, 'favoris', 0);
     else dire('Tu n\'as pas encore de favori : dans le guide, touche **☆ Mettre en favori** sous une fiche qui te plaît.', [['sommaire', 'Tout le guide']]);
     return true;
   }
-  if (RECOMMENCER.test(texte)) { montrer(guide, 'section:0', 0); return true; }
+  if (RECOMMENCER.test(texte)) { visiter(guide, 'section:0', 0); return true; }
   if (REPRENDRE.test(texte)) { repondre(guide, 'reprendre'); return true; }
   if (DEMANDE_GUIDE.test(texte)) { sommaire(guide); return true; }
   // sans IA, une question qui touche une fiche la reçoit (avec l'IA, elle lit le guide elle-même)
@@ -367,7 +395,7 @@ function peindreBoutonEssais() {
 }
 
 // Branché par flora.js (initFlora), dans la carte et dans la bulle seule.
-//   { direChoix, intercepter, copier, fermerCommandes, aUnCerveau, seule }
+//   { direChoix, intercepter, copier, fermerCommandes, aUnCerveau, seule, ouvrir }
 export async function brancher(a) {
   api = a;
   ecouter('flora:choix', ({ source, cle, mot }) => {
@@ -380,6 +408,25 @@ export async function brancher(a) {
   const be = document.getElementById('essais');
   if (be) { peindreBoutonEssais(); be.addEventListener('click', () => { a.fermerCommandes(); basculerEssais(); }); }
   guide = await charger();
+  if (guide && enVisite()) {
+    // ?fiche=<liste>:<k> : la fiche par laquelle on entre ; ôtée de l'adresse (un rechargement garde le fil)
+    const q = new URLSearchParams(location.search), fiche = q.get('fiche');
+    if (fiche) {
+      q.delete('fiche');
+      history.replaceState(history.state, '', location.pathname + '?' + q.toString());
+      const morceaux = fiche.split(':'), k = +morceaux.pop() || 0;
+      a.ouvrir?.();
+      montrer(guide, morceaux.join(':'), k);
+    }
+    return guide;
+  }
+  if (guide && lire(CLE_RENTREE, null)) {
+    try { localStorage.removeItem(CLE_RENTREE); } catch (_) { /* rien */ }
+    const o = ouReprendre(guide);
+    dire(o ? `Te revoilà chez toi. La visite reprendra à « ${o.f.titre} » quand tu veux.` : 'Te revoilà chez toi.',
+      o ? [['reprendre', 'Reprendre la visite'], ['fin', MOT.pasMaintenant]] : [], { annonce: true });
+    return guide;
+  }
   // les essais automatiques du navigateur n'ont pas d'annonce spontanée (elle viendrait
   // au milieu de ce qu'ils vérifient) ; ?guide=annonce la force
   const forcer = new URLSearchParams(location.search).get('guide') === 'annonce';

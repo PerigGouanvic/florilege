@@ -103,7 +103,8 @@ export function phraseArrivee(nouveaux, maintenant = Date.now()) {
 }
 
 // ─── Dans le téléphone ───────────────────────────────────────────────────
-const pont = () => (typeof window !== 'undefined' && window.Florilege && typeof window.Florilege.agendaLire === 'function') ? window.Florilege : null;
+// l'espace inventé (visite-isolement.js) ne lit ni n'écrit le vrai agenda
+const pont = () => (typeof window !== 'undefined' && !window.florilegeVisite && window.Florilege && typeof window.Florilege.agendaLire === 'function') ? window.Florilege : null;
 export const possible = () => !!pont();
 export const permis = () => { try { return !!pont() && pont().agendaPermis(); } catch (_) { return false; } };
 export function demander() { try { pont() && pont().agendaDemander(); } catch (_) { /* rien */ } }

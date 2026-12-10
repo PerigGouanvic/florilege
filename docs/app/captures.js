@@ -67,6 +67,7 @@ export const versionAppli = () => appeler('version');
 // de { texte, sujet, t }. L'application appelle window.florilegeRecu() quand un
 // partage arrive pendant que la page est ouverte.
 export function partages() {
+  if (typeof window !== 'undefined' && window.florilegeVisite) return [];   // l'espace inventé ne prend pas les vrais partages (ils seraient perdus)
   try { return JSON.parse(appeler('partages') || '[]'); } catch (_) { return []; }
 }
 export function quandPartage(f) { if (typeof window !== 'undefined') window.florilegeRecu = f; }

@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """Le guide de Flora, dans la page (10 déc.), sans réseau ni IA.
 
+La visite reste ici sur place (?visite=non) ; l'espace inventé où elle se fait
+d'ordinaire a son essai (test_visite_navigateur.py).
+
 - La première fois, Flora se présente d'elle-même (un non-lu) ; « Par le début »
   montre les fiches une à une, « Suivant » passe à la suivante.
 - ⋯ › tout › Guide : les groupes ; un groupe, sa première fiche ; au bout d'un
@@ -43,11 +46,11 @@ async def essai(port):
         erreurs = []
         pg.on("pageerror", lambda e: erreurs.append(str(e)))
         base = f"http://127.0.0.1:{port}/app/"
-        await pg.goto(base + "?jeu=petit")
+        await pg.goto(base + "?jeu=petit&visite=non")
         await pg.evaluate("localStorage.clear()")
 
         # ── la première fois : Flora se présente d'elle-même ──
-        await pg.goto(base + "?jeu=petit&guide=annonce")
+        await pg.goto(base + "?jeu=petit&visite=non&guide=annonce")
         await pg.wait_for_function("document.querySelector('.flora-nonlus') && !document.querySelector('.flora-nonlus').hidden", timeout=10000)
         assert await pg.text_content(".flora-nonlus") == "1"
         await pg.click("#flora")
@@ -128,7 +131,7 @@ async def essai(port):
         await toucher("Suivant (3) ›")
         # interrompue sans « Arrêter la visite » : à l'ouverture suivante, Flora propose de reprendre, une fois
         await pg.evaluate("localStorage.setItem('florilege-flora-nonlus', '0')")
-        await pg.goto(base + "?jeu=petit&guide=annonce")
+        await pg.goto(base + "?jeu=petit&visite=non&guide=annonce")
         await pg.wait_for_function("document.querySelector('.flora-nonlus') && !document.querySelector('.flora-nonlus').hidden", timeout=10000)
         await pg.click("#flora")
         await pg.wait_for_timeout(300)
@@ -136,7 +139,7 @@ async def essai(port):
         assert dit.startswith("La visite s'était arrêtée en route. Elle reprend à « Une page toujours à jour » : on y va ?"), dit
         await pg.screenshot(path=str(SORTIE / "3b-reprise.png"))
         n = await pg.evaluate("document.querySelectorAll('.flora-bulle-fil > li').length")
-        await pg.goto(base + "?jeu=petit&guide=annonce")
+        await pg.goto(base + "?jeu=petit&visite=non&guide=annonce")
         await pg.wait_for_timeout(3500)
         # rechargée de nouveau : la reprise a déjà été proposée pour cet arrêt
         assert await pg.evaluate("document.querySelectorAll('.flora-bulle-fil > li').length") == n
@@ -175,14 +178,14 @@ async def essai(port):
 
         # ── ce qui est neuf : une fiche changée, annoncée une fois ──
         await pg.evaluate("""async () => {
-          const g = await import('./guide.js?v=20261210-0039'); const G = await g.charger();
+          const g = await import('./guide.js?v=20261210-0052'); const G = await g.charger();
           const e = { vus: {}, annonces: {} };
           for (const f of G.fiches) e.vus[f.titre] = e.annonces[f.titre] = f.empreinte;
           e.vus['Le relief'] = e.annonces['Le relief'] = 'autrefois';
           localStorage.setItem('florilege-guide-etat', JSON.stringify(e));
           localStorage.setItem('florilege-flora-nonlus', '0');
         }""")
-        await pg.goto(base + "?jeu=petit&guide=annonce")
+        await pg.goto(base + "?jeu=petit&visite=non&guide=annonce")
         await pg.wait_for_function("document.querySelector('.flora-nonlus') && !document.querySelector('.flora-nonlus').hidden", timeout=10000)
         await pg.click("#flora")
         await pg.wait_for_timeout(300)
@@ -192,7 +195,7 @@ async def essai(port):
         assert await pg.eval_on_selector_all(DERNIERE + " button", "l => l.map(b => b.textContent)") == ["☆ Mettre en favori", "Sommaire", "Arrêter la visite"]
         # rechargée : plus d'annonce (déjà dite, déjà vue)
         n = await pg.evaluate("document.querySelectorAll('.flora-bulle-fil > li').length")
-        await pg.goto(base + "?jeu=petit&guide=annonce")
+        await pg.goto(base + "?jeu=petit&visite=non&guide=annonce")
         await pg.wait_for_timeout(3500)
         assert await pg.evaluate("document.querySelectorAll('.flora-bulle-fil > li').length") == n
 

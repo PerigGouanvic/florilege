@@ -77,7 +77,7 @@ async function deballer(v) {
 }
 
 export async function faire() {
-  if (!pont?.dossierChoisi?.()) return false;
+  if (window.florilegeVisite || !pont?.dossierChoisi?.()) return false;   // l'espace inventé ne remplace jamais la sauvegarde
   const stockage = {};
   for (let i = 0; i < localStorage.length; i++) {
     const k = localStorage.key(i);
@@ -105,7 +105,8 @@ async function reprendre() {
 
 export function initSauvegarde() {
   const bouton = document.getElementById('sauvegarde');
-  if (!pont?.dossierChoisi) { if (bouton) bouton.hidden = true; return; }
+  // l'espace inventé (visite-isolement.js) : ni sauvegarde, ni reprise de la vraie
+  if (!pont?.dossierChoisi || window.florilegeVisite) { if (bouton) bouton.hidden = true; return; }
 
   bouton?.addEventListener('click', () => pont.choisirDossier());
 

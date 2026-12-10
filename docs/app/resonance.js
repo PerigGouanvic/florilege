@@ -20,7 +20,8 @@ export function chercheur({ magasin = magasinTelephone() } = {}) {
   if (unique) return unique;
   let travail = null;
   try {
-    if (typeof Worker === 'function')
+    // l'espace inventé : pas de fil de calcul (le sien lirait les vrais vecteurs, hors de visite-isolement.js)
+    if (typeof Worker === 'function' && !globalThis.florilegeVisite)
       travail = new Worker(new URL('./resonance-travail.js?v=20261206-1000', import.meta.url), { type: 'module' });
   } catch (_) { travail = null; }
   if (travail) {

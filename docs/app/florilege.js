@@ -17,20 +17,20 @@
 import * as THREE from './lib/three.module.min.js';
 import { importerExportTikTok, lireFichierExport, GESTES } from './importeur-tiktok.js?v=11';
 import { enVideo, aResoudre } from './partages.js?v=1';
-import * as captures from './captures.js?v=16';
+import * as captures from './captures.js?v=17';
 import { aApercevoir, pageALire, lireApercu, depuisMain, avecApercu } from './apercus.js?v=1';
 import { reprendreExport, reprendre, garder } from './garde-export.js?v=11';
 import { infos, dessiner, THEMES, hacher } from './vignettes.js?v=11';
 import * as photos from './photos.js?v=12';
-import * as flora from './flora.js?v=20261210-0039';
-import './flora-cerveau.js?v=20261210-0039';   // le cerveau de Flora (sans clé, il se tait)
+import * as flora from './flora.js?v=20261210-0052';
+import './flora-cerveau.js?v=20261210-0052';   // le cerveau de Flora (sans clé, il se tait)
 import { brancherScene, sorteDe } from './flora-scene.js?v=20261210-2230';   // l'espace prêté à Flora
-import * as sauvegarde from './sauvegarde.js?v=20261203-0400';
+import * as sauvegarde from './sauvegarde.js?v=20261210-0052';
 import { initPastille } from './pastille.js?v=20261206-0900';
 import { rendre, brut, reglerImages } from './texte-riche.js?v=20261203-0400';
 import * as images from './images.js?v=20261203-0400';
 import * as conversations from './conversations.js?v=20261203-0500';
-import * as agenda from './agenda.js?v=20261209-1210';
+import * as agenda from './agenda.js?v=20261210-0052';
 import { lireGroupes, magasinTelephone } from './vecteurs.js?v=20261205-2000';
 import { sensDesConversations, etendue, couloirsParSens, parLeTemps } from './sens-x.js?v=20261209-3';
 import { magasinElements, cleVideo, cleAgenda, texteAgenda, cleEcrit, texteEcrit, echantillonPassages } from './vecteurs-elements.js?v=20261209-7';
@@ -38,7 +38,7 @@ import { ecouter as ecouterFlora, emettre as emettreFlora, CLES as CLES_FLORA } 
 import { reliefs, texteDuPassage } from './relief.js?v=20261206-1000';
 import * as corps from './corps.js?v=20261206-2300';
 import { creerParente } from './parente.js?v=20261204-1';
-import { chercheur, vecteurDuTexte } from './resonance.js?v=20261206-1200';
+import { chercheur, vecteurDuTexte } from './resonance.js?v=20261210-0052';
 import { creerLasso } from './lasso-carte.js?v=20261210-2000';
 import { creerBallet, placesOrganiques } from './ballet.js?v=20261207-0100';
 import { creerFenetre, fournisseur, SANS, LARGEUR as L_FEN, HAUTEUR as H_FEN, TAILLE, INTERLIGNE } from './roulette.js?v=20261208-1530';
