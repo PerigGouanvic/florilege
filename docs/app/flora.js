@@ -708,6 +708,8 @@ function traiterLasso(id, quoi) {
 // Une carte de Flora à toucher (le guide, guide.js) : son texte, des choix, parfois
 // un mot à écrire. Le choix touché part en 'flora:choix' { id, source, cle, mot } ;
 // la carte garde ce qu'on a choisi. Annoncée, bulle fermée, elle compte comme un non-lu.
+// Un choix à deux mots [cle, mot, autreMot] est une bascule (☆/★) : touché, il change
+// de mot sans clore la carte, et part en 'flora:choix' { cle, mot : le mot montré, bascule }.
 export function direChoix({ texte, choix = [], source = '', champ: mot = '', annonce = false } = {}) {
   const m = ajouter({ de: 'choix', texte, choix, source, champ: mot, etat: choix.length ? 'attente' : 'dite' });
   if (annonce) nouveauDeFlora(String(texte).replace(/[*_`]/g, '').split('\n')[0]);
@@ -726,11 +728,14 @@ function peindreChoix(li, m) {
       li.append(entree);
     }
     const rang = document.createElement('div'); rang.className = 'flora-proposition-choix flora-lasso-choix';
-    for (const [cle, mot] of m.choix) {
+    m.choix.forEach(([cle, mot, autre], k) => {
       const b = document.createElement('button'); b.type = 'button'; b.dataset.choix = cle; b.textContent = mot;
-      b.addEventListener('click', e => { e.stopPropagation(); choisir(m.id, cle, entree ? entree.value.trim() : ''); });
+      if (autre) {
+        b.classList.add('bascule');
+        b.addEventListener('click', e => { e.stopPropagation(); basculer(m, k, b); });
+      } else b.addEventListener('click', e => { e.stopPropagation(); choisir(m.id, cle, entree ? entree.value.trim() : ''); });
       rang.append(b);
-    }
+    });
     li.append(rang);
   } else if (m.etat !== 'dite') {
     const suite = document.createElement('div'); suite.className = 'suite';
@@ -738,6 +743,13 @@ function peindreChoix(li, m) {
     suite.textContent = mot + (m.mot ? ` : « ${m.mot} »` : '');
     li.append(suite);
   }
+}
+function basculer(m, k, b) {
+  const [cle, mot, autre] = m.choix[k];
+  m.choix[k] = [cle, autre, mot];
+  ecrire(CLE_FIL, messages);
+  b.textContent = autre;
+  emettre('flora:choix', { id: m.id, source: m.source, cle, mot: autre, bascule: true });
 }
 function choisir(id, cle, mot = '') {
   const m = messages.find(x => x.de === 'choix' && x.id === id);
@@ -1330,7 +1342,7 @@ export function initFlora({ appuiLong = () => {}, lasso = null, pied = '', seule
   changerMode(lire(CLE_MODE, 'dire') === 'poser' ? 'poser' : 'dire');
 
   // le guide de Flora (guide.js) : à la demande, pas à pas, et ce qui est neuf
-  import('./guide.js?v=20261210-0015').then(g => g.brancher({ direChoix, intercepter, copier, seule,
+  import('./guide.js?v=20261210-0039').then(g => g.brancher({ direChoix, intercepter, copier, seule,
     fermerCommandes: () => { const d = bulle.querySelector('.flora-bulle-commandes'); for (let k = 0; k < 2 && d?.open; k++) d.querySelector('summary').click(); },
     aUnCerveau: () => { try { return !!localStorage.getItem(CLES.cleIA) || /local/.test(localStorage.getItem(CLES.cerveau) || ''); } catch (_) { return false; } },
   })).catch(() => { /* sans guide, Flora parle quand même */ });

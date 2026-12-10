@@ -9,10 +9,11 @@
 //   temps ? ») la reçoit aussi ; avec l'IA, Flora lit le guide (lecture « guide ») ;
 // - d'elle-même, quand c'est neuf : à l'ouverture, une fiche nouvelle ou changée
 //   depuis la dernière fois est annoncée (un non-lu), une seule fois ;
-// - pas à pas : Suivant, ou Plus tard, qui arrête là.
+// - pas à pas : ‹ Précédent, Suivant ›, ☆ Mettre en favori (on y revient par
+//   ★ Favoris), Arrêter la visite ; la visite se reprend où elle s'est arrêtée.
 //
 // Le mode essais (Outils › Essais) est pour le développement, et jetable : chaque
-// fiche reçoit ✓ ½ ✗ ou Plus tard, avec un mot, et le bilan se copie pour la
+// fiche reçoit ✓ ½ ✗ ou … Plus tard (cet essai-là), avec un mot, et le bilan se copie pour la
 // séance, qui change les couleurs du manuel. Tout ce qui le concerne est marqué
 // « essais » ci-dessous.
 
@@ -20,7 +21,7 @@ import { lireManuel, texte as texteDuManuel } from './manuel.js?v=2';
 import { ecouter } from './flora-contrat.js';
 
 const CLE_TEXTE = 'florilege-guide';           // la dernière copie de guide.md (hors ligne)
-const CLE_ETAT = 'florilege-guide-etat';       // { vus: { titre: empreinte }, annonces: { titre: empreinte } }
+const CLE_ETAT = 'florilege-guide-etat';       // { vus, annonces : { titre: empreinte }, reprise, favoris: { titre: true } }
 const CLE_ESSAIS = 'florilege-guide-essais';   // essais : { actif, res: { titre: { r, mot, quand, empreinte } } }
 const SOURCE = 'guide';
 
@@ -103,10 +104,12 @@ export function charger() {
 }
 
 // ── ce qui est neuf : une fiche jamais montrée, ou changée depuis ──
-// reprise : où la visite s'est arrêtée ({ nom de la liste, titre de la fiche, propose : déjà proposée à l'ouverture })
-const etat = () => { const e = lire(CLE_ETAT, {}); return { vus: e.vus || {}, annonces: e.annonces || {}, reprise: e.reprise || null }; };
+// reprise : où la visite s'est arrêtée ({ nom de la liste, titre de la fiche, propose : déjà proposée à l'ouverture }) ;
+// favoris : les fonctions qu'on aime et qu'on veut essayer, pour y revenir (Perig, 10 déc.)
+const etat = () => { const e = lire(CLE_ETAT, {}); return { ...e, vus: e.vus || {}, annonces: e.annonces || {}, reprise: e.reprise || null, favoris: e.favoris || {} }; };
 const neuves = (g, e = etat()) => g.fiches.filter(f => e.vus[f.titre] !== f.empreinte);
 function marquerVue(f, ou) { const e = etat(); e.vus[f.titre] = f.empreinte; if (ou) e.reprise = ou; ecrire(CLE_ETAT, e); }
+const favorites = (g, e = etat()) => g.fiches.filter(f => e.favoris[f.titre]);
 
 // ── essais (développement, jetable) ──
 const essais = () => { const e = lire(CLE_ESSAIS, {}); return { actif: !!e.actif, res: e.res || {} }; };
@@ -126,19 +129,22 @@ export function bilan(g, e = essais(), quand = Date.now()) {
   }
   const tard = g.fiches.filter(f => e.res[f.titre]?.r === 'tard').map(f => f.titre);
   if (tard.length) lignes.push('Plus tard : ' + tard.join(' ; '));
+  const fav = favorites(g);
+  if (fav.length) lignes.push('Favoris : ' + fav.map(f => f.titre).join(' ; '));
   return lignes.join('\n');
 }
 
 // ── Flora parle : la bulle (flora.js) prête ses cartes à toucher ──
 let api = null, guide = null;
 const dire = (texte, choix = [], plus = {}) => api.direChoix({ texte, choix, source: SOURCE, ...plus });
-const listeDe = (g, nom) => nom === 'neuf' ? neuves(g) : nom === 'essayer' ? aEssayer(g)
+const PAR_TETE = new Set(['neuf', 'essayer']);   // ces listes se vident à mesure : on y prend la première
+const listeDe = (g, nom) => nom === 'neuf' ? neuves(g) : nom === 'essayer' ? aEssayer(g) : nom === 'favoris' ? favorites(g)
   : (g.sections[+String(nom).split(':')[1]] || { fiches: [] }).fiches;
-const nomListe = (g, nom) => nom === 'neuf' ? 'ce qui est neuf' : nom === 'essayer' ? 'ce qui est à essayer'
+const nomListe = (g, nom) => nom === 'neuf' ? 'ce qui est neuf' : nom === 'essayer' ? 'ce qui est à essayer' : nom === 'favoris' ? 'tes favoris'
   : `« ${(g.sections[+String(nom).split(':')[1]] || {}).titre || ''} »`;
 
 // Où reprendre la visite (par groupes) : la fiche montrée en dernier, retrouvée par son titre (le guide a pu
-// changer). Touchée « Plus tard » ou « Autre chose », elle est lue : la reprise passe à la suivante (avancer).
+// changer). Quittée par « Arrêter la visite » ou « Sommaire », elle est lue : la reprise passe à la suivante (avancer).
 // « Ce qui est neuf » et « À essayer » ont leur bouton, qui reprend déjà.
 function ouReprendre(g, e = etat()) {
   const r = e.reprise;
@@ -157,55 +163,69 @@ function avancer(g, e) {
   e.reprise = f ? { ...e.reprise, nom: `section:${s}`, titre: f.titre } : null;   // au bout : la visite est finie
 }
 const COMMENT_REPRENDRE = 'Pour reprendre, dis-moi « reprends la visite », ou touche-moi, puis **⋯ › tout › Guide**.';
+// Les mots des boutons (Perig, 10 déc. : « Plus tard » n'est pas clair pour qui découvre : la fiche ? la présentation ?)
+const MOT = { precedent: '‹ Précédent', favori: '☆ Mettre en favori', enFavori: '★ En favori', arreter: 'Arrêter la visite',
+  sommaire: 'Sommaire', fermer: 'Fermer le guide', pasMaintenant: 'Pas maintenant' };
+// la bascule ☆/★ d'une fiche (flora.js : un choix à deux mots ne clôt pas la carte)
+const choixFavori = f => etat().favoris[f.titre] ? [`favori:${f.titre}`, MOT.enFavori, MOT.favori] : [`favori:${f.titre}`, MOT.favori, MOT.enFavori];
 
 export function sommaire(g = guide, accueil = false) {
   if (!g) return;
   const e = essais(), n = neuves(g).length;
   const choix = [];
-  const o = ouReprendre(g);
+  const o = ouReprendre(g), nf = favorites(g).length;
   if (o && !accueil) choix.push(['reprendre', `Reprendre (« ${o.f.titre} »)`]);
   if (e.actif) {
     const k = aEssayer(g).length, b = repondues(g).length;
     if (k) choix.push(['liste:essayer:0', `À essayer (${k})`]);
     if (b) choix.push(['bilan', `Bilan (${b})`]);
   }
+  if (nf) choix.push(['liste:favoris:0', `★ Favoris (${nf})`]);
   if (n && n < g.fiches.length) choix.push(['liste:neuf:0', `Ce qui est neuf (${n})`]);
   g.sections.forEach((s, k) => choix.push([`liste:section:${k}:0`, s.titre]));
-  choix.push(['fin', 'Plus tard']);
+  choix.push(['fin', MOT.fermer]);
   dire(accueil ? g.intro : o ? `Je peux te montrer ce que je sais faire, une chose à la fois. La visite reprend à « ${o.f.titre} » : on y va ?`
     : 'Je peux te montrer ce que je sais faire, une chose à la fois. Par où commencer ?', choix);
 }
 
-// La fiche k d'une liste. Les listes « neuf » et « essayer » se vident à mesure : on y prend la première.
+// La fiche k d'une liste (un groupe, les favoris). Les listes « neuf » et « essayer » se vident à mesure :
+// on y prend la première.
 function montrer(g, nom, k) {
   const liste = listeDe(g, nom);
-  const parTete = nom === 'neuf' || nom === 'essayer';
+  const parTete = PAR_TETE.has(nom);
   const i = parTete ? 0 : k;
   const f = liste[i];
   if (!f) {
-    dire(nom === 'essayer' ? 'Plus rien à essayer pour l\'instant. Merci !' : `C'est tout pour ${nomListe(g, nom)}. Autre chose ?`, [['sommaire', 'Autre chose'], ['fin', 'Plus tard']]);
+    dire(nom === 'essayer' ? 'Plus rien à essayer pour l\'instant. Merci !' : `C'est tout pour ${nomListe(g, nom)}. Autre chose ?`, [['sommaire', MOT.sommaire], ['fin', MOT.fermer]]);
     return;
   }
-  marquerVue(f, parTete ? null : { nom, titre: f.titre, propose: false });   // la visite, par groupes
+  const s = String(nom).startsWith('section:') ? +nom.split(':')[1] : -1;
+  marquerVue(f, s >= 0 ? { nom, titre: f.titre, propose: false } : null);   // la visite, par groupes
   const e = essais();
   const reste = parTete ? liste.length - 1 : liste.length - 1 - i;
-  const suivante = `liste:${nom}:${parTete ? 0 : i + 1}`;
-  const nuance = f.couleur && NUANCE[f.couleur] ? `\n\n*${NUANCE[f.couleur]}*` : '';
-  const s = String(nom).startsWith('section:') ? +nom.split(':')[1] : -1;
+  // précédent : dans la liste ; au début d'un groupe, la dernière fiche du groupe d'avant
+  const precedent = parTete ? null : i > 0 ? `liste:${nom}:${i - 1}`
+    : s > 0 ? `liste:section:${s - 1}:${g.sections[s - 1].fiches.length - 1}` : null;
+  const avant = precedent ? [[precedent, MOT.precedent]] : [];
   if (e.actif) {
     const x = e.res[f.titre];
-    const avant = x && x.r !== 'tard' && x.empreinte === f.empreinteManuel ? `\n\n*Déjà essayé : ${RESULTATS[x.r][1].toLowerCase()}${x.mot ? ', « ' + x.mot + ' »' : ''}.*` : '';
-    dire(`${POINT[f.couleur] || '⚪'} **${f.titre}**\n\n${f.texte}${avant}`,
-      Object.entries(RESULTATS).map(([r, [s, mot]]) => [`essai:${r}:${nom}:${i}:${f.titre}`, `${s} ${mot}`]).concat([[`fin:essais:${nom}`, 'Arrêter']]),
+    const deja = x && x.r !== 'tard' && x.empreinte === f.empreinteManuel ? `\n\n*Déjà essayé : ${RESULTATS[x.r][1].toLowerCase()}${x.mot ? ', « ' + x.mot + ' »' : ''}.*` : '';
+    dire(`${POINT[f.couleur] || '⚪'} **${f.titre}**\n\n${f.texte}${deja}`,
+      Object.entries(RESULTATS).map(([r, [sg, mot]]) => [`essai:${r}:${nom}:${i}:${f.titre}`, `${sg} ${mot}`])
+        .concat(avant, [choixFavori(f), [`fin:essais:${nom}`, 'Arrêter']]),
       { champ: 'Un mot, si tu veux' });
     return;
   }
+  const nuance = f.couleur && NUANCE[f.couleur] ? `\n\n*${NUANCE[f.couleur]}*` : '';
   // au bout d'un groupe, la visite continue au groupe suivant
   const apres = s >= 0 && g.sections[s + 1];
-  dire(`**${f.titre}**\n\n${f.texte}${nuance}`, reste > 0 ? [[suivante, `Suivant (${reste})`], [s >= 0 ? 'fin:visite' : 'fin', 'Plus tard']]
-    : apres ? [[`liste:section:${s + 1}:0`, `Suite : ${apres.titre}`], ['sommaire:visite', 'Autre chose'], ['fin:visite', 'Plus tard']]
-    : s >= 0 ? [['sommaire:visite', 'Autre chose'], ['fin:visite', 'Plus tard']]
-    : [['sommaire', 'Autre chose'], ['fin', 'Plus tard']]);
+  const choix = [...avant];
+  if (reste > 0) choix.push([`liste:${nom}:${parTete ? 0 : i + 1}`, `Suivant (${reste}) ›`]);
+  else if (apres) choix.push([`liste:section:${s + 1}:0`, `Suite : ${apres.titre} ›`]);
+  choix.push(choixFavori(f));
+  if (reste <= 0) choix.push([s >= 0 ? 'sommaire:visite' : 'sommaire', MOT.sommaire]);
+  choix.push([s >= 0 ? 'fin:visite' : nom === 'favoris' ? 'fin:favoris' : 'fin', MOT.arreter]);
+  dire(`**${f.titre}**\n\n${f.texte}${nuance}`, choix);
 }
 
 function repondre(g, cle, mot) {
@@ -224,6 +244,18 @@ function repondre(g, cle, mot) {
       if (r[1] === 'essayer') dire('D\'accord. Les essais reprennent quand tu veux : touche-moi, puis **⋯ › tout › Guide**, **À essayer**.');
       else if (ouReprendre(g, e)) dire(`D'accord, on s'arrête là. ${COMMENT_REPRENDRE}`);
     }
+    if (r[0] === 'favoris') dire('D\'accord. Tes favoris t\'attendent : touche-moi, puis **⋯ › tout › Guide**, **★ Favoris**, ou dis-moi « mes favoris ».');
+    return;
+  }
+  if (quoi === 'favori') {
+    // la bascule : le mot montré dit l'état (★ en favori)
+    const titre = r.join(':'), oui = String(mot).startsWith('★');
+    const e = etat();
+    if (oui) e.favoris[titre] = true; else delete e.favoris[titre];
+    const premier = oui && !e.favoriDit;
+    if (premier) e.favoriDit = true;
+    ecrire(CLE_ETAT, e);
+    if (premier) dire('C\'est noté, je garde tes favoris. Pour y revenir : touche-moi, puis **⋯ › tout › Guide**, **★ Favoris**, ou dis-moi « mes favoris ».');
     return;
   }
   if (quoi === 'reprendre') { const o = ouReprendre(g); return o ? montrer(g, o.nom, o.k) : sommaire(g); }
@@ -261,12 +293,12 @@ export function annoncer(g = guide) {
   const e = etat();
   const nouv = neuves(g, e).filter(f => e.annonces[f.titre] !== f.empreinte);
   if (!nouv.length) {
-    // une visite interrompue sans « Plus tard » (bulle fermée, page rechargée) : proposée une fois
+    // une visite interrompue sans « Arrêter la visite » (bulle fermée, page rechargée) : proposée une fois
     const o = e.reprise && !e.reprise.propose && ouReprendre(g, e);
     if (!o) return false;
     e.reprise.propose = true;
     ecrire(CLE_ETAT, e);
-    dire(`La visite s'était arrêtée en route. Elle reprend à « ${o.f.titre} » : on y va ?`, [['reprendre', 'Reprendre'], ['fin', 'Plus tard']], { annonce: true });
+    dire(`La visite s'était arrêtée en route. Elle reprend à « ${o.f.titre} » : on y va ?`, [['reprendre', 'Reprendre'], ['fin', MOT.pasMaintenant]], { annonce: true });
     return true;
   }
   for (const f of nouv) e.annonces[f.titre] = f.empreinte;
@@ -275,14 +307,14 @@ export function annoncer(g = guide) {
   if (jamais) for (const f of g.fiches) e.vus[f.titre] = f.empreinte;
   ecrire(CLE_ETAT, e);
   if (jamais) {
-    dire(g.intro, [['liste:section:0:0', 'Par le début'], ['sommaire', 'Tout ce que je sais faire'], ['fin', 'Plus tard']], { annonce: true });
+    dire(g.intro, [['liste:section:0:0', 'Par le début'], ['sommaire', 'Tout ce que je sais faire'], ['fin', MOT.pasMaintenant]], { annonce: true });
     return true;
   }
   const noms = nouv.slice(0, 3).map(f => `« ${f.titre} »`);
   const autres = nouv.length - noms.length;
   const liste = noms.length > 1 ? noms.slice(0, -1).join(', ') + (autres ? ', ' : ' et ') + noms.at(-1) : noms[0];
   dire(`J'ai appris du nouveau : ${liste}${autres ? ` et ${autres} autre${autres > 1 ? 's' : ''}` : ''}. Je te montre ?`,
-    [['liste:neuf:0', 'Montre-moi'], ['fin', 'Plus tard']], { annonce: true });
+    [['liste:neuf:0', 'Montre-moi'], ['fin', MOT.pasMaintenant]], { annonce: true });
   return true;
 }
 
@@ -290,11 +322,17 @@ export function annoncer(g = guide) {
 const REPRENDRE = /(reprend|continu|relanc|poursui)\w*\s+(la |le |ma |ta |notre |cette )?(visite|guide|tour)|o[uù] (est-ce qu.)?on en [ée]tai|o[uù] en [ée]tai/i;
 const RECOMMENCER = /recommence\w*\s+(la |le |ma |ta |notre |cette )?(visite|guide|tour)/i;
 const DEMANDE_GUIDE = /(qu.?est.?ce que tu sais faire|que sais.?tu faire|tu sais faire quoi|tu peux faire quoi|qu.?est.?ce que tu peux faire|ton guide|le guide|fais.?moi (la |une )?visite|montre.?moi ce que tu sais)/i;
+const FAVORIS = /\b(mes|tes|les) favoris\b/i;
 const MODE_ESSAIS = /^\s*(mode )?essais?\s*:?\s*(oui|non|on|off)?\s*[.!]?\s*$/i;
 function intercepter(texte) {
   if (!guide) return false;
   const m = MODE_ESSAIS.exec(texte);
   if (m) { basculerEssais(m[2] ? /^(oui|on)$/i.test(m[2]) : undefined); return true; }
+  if (FAVORIS.test(texte)) {
+    if (favorites(guide).length) montrer(guide, 'favoris', 0);
+    else dire('Tu n\'as pas encore de favori : dans le guide, touche **☆ Mettre en favori** sous une fiche qui te plaît.', [['sommaire', 'Tout le guide']]);
+    return true;
+  }
   if (RECOMMENCER.test(texte)) { montrer(guide, 'section:0', 0); return true; }
   if (REPRENDRE.test(texte)) { repondre(guide, 'reprendre'); return true; }
   if (DEMANDE_GUIDE.test(texte)) { sommaire(guide); return true; }
@@ -304,7 +342,7 @@ function intercepter(texte) {
     if (r.length) {
       const f = r[0];
       marquerVue(f);
-      dire(`Voici ce que je sais là-dessus.\n\n**${f.titre}**\n\n${f.texte}`, [['sommaire', 'Autre chose'], ['fin', 'Merci']]);
+      dire(`Voici ce que je sais là-dessus.\n\n**${f.titre}**\n\n${f.texte}`, [choixFavori(f), ['sommaire', 'Tout le guide'], ['fin', 'Merci']]);
       return true;
     }
   }
@@ -320,7 +358,7 @@ export function basculerEssais(oui) {
   if (!guide) return e.actif;
   const k = aEssayer(guide).length;
   dire(e.actif ? `Mode essais : oui. Je te montre une chose à la fois, et tu me dis si elle marche (✓ ½ ✗), ou plus tard. Le bilan se copie pour la séance.${k ? ` ${k} choses à essayer.` : ''}`
-    : 'Mode essais : non. Les résultats restent gardés.', e.actif && k ? [['liste:essayer:0', `À essayer (${k})`], ['fin', 'Plus tard']] : []);
+    : 'Mode essais : non. Les résultats restent gardés.', e.actif && k ? [['liste:essayer:0', `À essayer (${k})`], ['fin', MOT.pasMaintenant]] : []);
   return e.actif;
 }
 function peindreBoutonEssais() {
@@ -350,4 +388,4 @@ export async function brancher(a) {
 }
 
 // pour les essais
-export const _ = { neuves, aEssayer, repondues, etat, essais, ouReprendre: g => ouReprendre(g || guide), montrer: (nom, k) => montrer(guide, nom, k), get guide() { return guide; } };
+export const _ = { neuves, aEssayer, repondues, favorites: g => favorites(g || guide), etat, essais, ouReprendre: g => ouReprendre(g || guide), montrer: (nom, k) => montrer(guide, nom, k), get guide() { return guide; } };

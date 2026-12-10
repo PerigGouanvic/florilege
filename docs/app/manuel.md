@@ -33,14 +33,15 @@ La pastille de Flora flotte sur l'espace ; on la déplace en la faisant glisser.
 *État : en usage depuis le 2 déc.*
 
 ### 🟠 Le guide de Flora
-Flora montre elle-même ce qu'elle sait faire, une chose à la fois : **Flora › tout › Guide** (à côté du manuel), ou lui demander « qu'est-ce que tu sais faire ? ». Chaque fonction de ce manuel y a sa fiche, dite par Flora (`guide.md`) ; **Suivant** passe à la suivante, **Suite** au groupe suivant, **Plus tard** arrête.
+Flora montre elle-même ce qu'elle sait faire, une chose à la fois : **Flora › tout › Guide** (à côté du manuel), ou lui demander « qu'est-ce que tu sais faire ? ». Chaque fonction de ce manuel y a sa fiche, dite par Flora (`guide.md`) ; **‹ Précédent** et **Suivant ›** passent d'une fiche à l'autre, **Suite** au groupe suivant, **Sommaire** revient aux groupes, **Arrêter la visite** arrête. Plus de « Plus tard » : on ne savait pas s'il valait pour la fiche ou pour la visite (Perig) ; là où Flora propose quelque chose, c'est **Pas maintenant**, et le sommaire se ferme par **Fermer le guide**.
 
-- Flora se souvient où la visite s'est arrêtée : **Reprendre** en tête du guide, ou lui dire « reprends la visite » (« recommence la visite » repart du début). Interrompue sans **Plus tard** (bulle fermée, page rechargée), elle propose de reprendre, une fois, à l'ouverture suivante.
+- Flora se souvient où la visite s'est arrêtée : **Reprendre** en tête du guide, ou lui dire « reprends la visite » (« recommence la visite » repart du début). Interrompue sans **Arrêter la visite** (bulle fermée, page rechargée), elle propose de reprendre, une fois, à l'ouverture suivante.
+- **☆ Mettre en favori**, sous chaque fiche, garde une fonction qu'on aime et qu'on veut essayer (le bouton devient **★ En favori** ; le toucher de nouveau l'enlève). **★ Favoris** en tête du guide, ou « mes favoris » dit à Flora, ne montre qu'elles.
 - Une fiche nouvelle ou changée : Flora l'annonce d'elle-même, une fois, à l'ouverture ; la toute première fois, elle se présente.
 - Sans clé, une question comme « comment je plie le temps ? » reçoit la fiche qui en parle ; avec la clé, Flora relit son guide et répond dans ses mots.
 - La bulle seule a le guide aussi.
 
-*État : fait le 10 déc. ; la reprise, le 10 déc. au soir, après une visite interrompue sans moyen de la relancer.*
+*État : fait le 10 déc. ; la même nuit, après les premiers pas de Perig : la reprise, le bouton Précédent, les favoris et des boutons plus clairs.*
 
 ## Se déplacer dans l'espace
 
@@ -373,6 +374,6 @@ Choisir Florilège comme application d'assistance (Réglages du téléphone). Le
 *État : outil d'essai.*
 
 ### 🟠 Les essais
-Pour le développement, et à retirer un jour : **Flora › tout › Outils › Essais**, ou dire « mode essais » à Flora. Le guide montre alors ce qui n'est pas encore vert, avec **✓ Ça marche**, **½ En partie**, **✗ Non** ou **… Plus tard**, et un mot si on veut. Remis à plus tard, c'est proposé de nouveau à l'ouverture suivante. **Bilan**, dans le guide, se copie et se colle dans la séance de développement, qui change les couleurs de ce manuel. « mode essais : non » l'éteint ; les résultats restent.
+Pour le développement, et à retirer un jour : **Flora › tout › Outils › Essais**, ou dire « mode essais » à Flora. Le guide montre alors ce qui n'est pas encore vert, avec **✓ Ça marche**, **½ En partie**, **✗ Non** ou **… Plus tard**, et un mot si on veut. Remis à plus tard, c'est proposé de nouveau à l'ouverture suivante. **Bilan**, dans le guide, se copie et se colle dans la séance de développement, qui change les couleurs de ce manuel ; il dit aussi les favoris. « mode essais : non » l'éteint ; les résultats restent.
 
 *État : fait le 10 déc.*
