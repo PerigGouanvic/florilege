@@ -16,6 +16,7 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Button;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -32,8 +33,15 @@ import androidx.webkit.WebViewFeature;
 // par-dessus l'espace, l'arrête où elle veut et garde cette image, qui remplace
 // la capture (Capteur.garder, la page prévenue comme pour une capture ordinaire).
 //
-// Plusieurs façons d'ouvrir la même vidéo, jusqu'à ce qu'une marche : la page de
-// la vidéo, le lecteur à intégrer, l'ancienne adresse mobile.
+// Plusieurs façons d'ouvrir la même vidéo, jusqu'à ce qu'une marche : le lecteur
+// à intégrer (le seul qui marche à chaque fois, Perig, 10 déc.), la page de la
+// vidéo, l'ancienne adresse mobile.
+//
+// La rafale (Perig, 10 déc.) : arrêter la vidéo d'un toucher ouvre un menu
+// publicitaire de TikTok, et viser le bon moment est difficile. Pendant que la
+// vidéo joue, le milieu est donc photographié toutes les demi-secondes, et les
+// dernières photos (environ six secondes) sont gardées en mémoire. « Garder cette
+// image » les montre en planche ; la personne touche la meilleure.
 //
 // Si TikTok demande de se connecter, on peut le faire ici. La connexion vit dans
 // un profil à part (androidx.webkit), que le capteur ne partage pas : il reste
@@ -53,7 +61,8 @@ import androidx.webkit.WebViewFeature;
 // url, image })), qui en fait l'aperçu de la note.
 final class Reparation {
     static final String PROFIL = "reparation";
-    static final String[] NOMS = { "la page de la vidéo", "le lecteur à intégrer", "l'ancienne adresse mobile" };
+    static final String[] NOMS = { "le lecteur à intégrer", "la page de la vidéo", "l'ancienne adresse mobile" };
+    static final int RAFALE = 12, PAS_MS = 500, COLONNES = 4;   // 12 photos, une par demi-seconde
     static final String[] NOMS_INSTAGRAM = { "la page de la publication", "la publication à intégrer" };
     // ce qu'on lit d'une page revue : ses métadonnées, et la légende visible
     static final String LIRE = "(function(){function m(p){var e=document.querySelector('meta[property=\\''+p+'\\']')"
@@ -78,6 +87,16 @@ final class Reparation {
     float ratio = 9f / 16f;      // largeur / hauteur de ce qui sera gardé
     int facon = 0;
     boolean separe = false;
+    Button garderBouton;
+    String garderTexte = "";
+    // la rafale : un anneau des dernières photos du milieu, de la taille des captures
+    Bitmap[] anneau = new Bitmap[RAFALE];
+    int tete = 0, compte = 0;
+    Bitmap libre;                // la prochaine photo se fait dedans
+    boolean enVol = false;       // une photo est en cours
+    boolean choix = false;       // la planche est demandée ou montrée
+    FrameLayout planche;
+    final Runnable rafale = this::photographier;
 
     Reparation(Activity act, FrameLayout racine, Capteur capteur, java.util.function.Consumer<String> page) {
         this.act = act;
@@ -94,8 +113,8 @@ final class Reparation {
         auteur = qui == null ? "" : qui.replaceAll("[^\\w.-]", "");
         if (id.isEmpty()) return;
         lien = "";
-        facons = new String[]{ "https://www.tiktok.com/@" + auteur + "/video/" + id,
-                "https://www.tiktok.com/embed/v2/" + id, "https://m.tiktok.com/v/" + id + ".html" };
+        facons = new String[]{ "https://www.tiktok.com/embed/v2/" + id,
+                "https://www.tiktok.com/@" + auteur + "/video/" + id, "https://m.tiktok.com/v/" + id + ".html" };
         noms = NOMS;
         ratio = 9f / 16f;
         construire("Garder cette image");
@@ -121,7 +140,8 @@ final class Reparation {
         construire("Garder le texte et l'image");
     }
 
-    void construire(String garderTexte) {
+    void construire(String texte) {
+        garderTexte = texte;
         capteur.mettreEnPause(true);
         float d = act.getResources().getDisplayMetrics().density;
         int p = Math.round(8 * d);
@@ -172,7 +192,8 @@ final class Reparation {
         col.addView(boutons, new LinearLayout.LayoutParams(MATCH, WRAP));
         if (facons.length > 1)
             boutons.addView(bouton("Autre façon", v -> charger((facon + 1) % facons.length)), new LinearLayout.LayoutParams(0, WRAP, 1f));
-        boutons.addView(bouton(garderTexte, v -> garder()), new LinearLayout.LayoutParams(0, WRAP, 1.4f));
+        garderBouton = bouton(garderTexte, v -> garder());
+        boutons.addView(garderBouton, new LinearLayout.LayoutParams(0, WRAP, 1.4f));
         boutons.addView(bouton("Fermer", v -> fermer()), new LinearLayout.LayoutParams(0, WRAP, 1f));
 
         racine.addView(cadre, new FrameLayout.LayoutParams(MATCH, MATCH));
@@ -191,15 +212,139 @@ final class Reparation {
     void charger(int k) {
         if (wv == null) return;
         facon = k;
+        if (choix) reprendre();
+        oublierRafale();
+        consigne();
+        wv.loadUrl(facons[k]);
+        lancerRafale();
+    }
+
+    void consigne() {
+        if (etat == null) return;
         String connexion = separe ? " : la connexion reste à part, le capteur ne s'en sert pas." : " ; elle sera oubliée en fermant.";
-        String quelle = facons.length > 1 ? "Façon " + (k + 1) + " sur " + facons.length + " : " + noms[k] + ". " : "";
+        String quelle = facons.length > 1 ? "Façon " + (facon + 1) + " sur " + facons.length + " : " + noms[facon] + ". " : "";
         if (lien.isEmpty())
-            etat.setText(quelle + "Arrête la vidéo sur l'image voulue ; le milieu clair est ce qui sera gardé. "
+            etat.setText(quelle + "Laisse jouer la vidéo, sans la toucher (TikTok ouvrirait un menu). Juste après le bon moment, "
+                    + "touche « Garder cette image » : les dernières secondes s'affichent, tu choisis la meilleure. "
                     + "Si TikTok demande de te connecter, tu peux le faire ici" + connexion);
         else
             etat.setText(quelle + "Fais venir l'image voulue dans le milieu clair : elle sera gardée, avec le titre et la légende. "
                     + "Si le site demande de te connecter, tu peux le faire ici" + connexion);
-        wv.loadUrl(facons[k]);
+    }
+
+    // --- la rafale ---
+
+    void lancerRafale() {
+        h.removeCallbacks(rafale);
+        if (cadre != null && lien.isEmpty() && !choix) h.postDelayed(rafale, PAS_MS);
+    }
+
+    void oublierRafale() {
+        // pas de recycle : une photo peut être en vol dans `libre`, et la planche montre l'anneau ;
+        // la photo en vol, s'il y en a une, sera ignorée en arrivant (son anneau n'est plus le bon)
+        anneau = new Bitmap[RAFALE];
+        tete = 0;
+        compte = 0;
+        enVol = false;
+        libre = null;
+    }
+
+    // Une photo du milieu dans l'anneau (les photos presque unies, page pas encore
+    // dessinée, sont laissées), puis la suivante, ou la planche si elle est demandée.
+    void photographier() {
+        if (cadre == null || !lien.isEmpty() || enVol) return;
+        if (scene.getWidth() == 0) { suite(); return; }
+        if (libre == null) libre = Bitmap.createBitmap(Capteur.LARGEUR_CAPTURE, Capteur.HAUTEUR_CAPTURE, Bitmap.Config.ARGB_8888);
+        final Bitmap b = libre;
+        final String pour = id;
+        final Bitmap[] dans = anneau;
+        enVol = true;
+        try {
+            // PixelCopy met le milieu à l'échelle de `b`
+            PixelCopy.request(act.getWindow(), milieu(), b, res -> {
+                if (dans != anneau) return;   // fermée, ou une autre façon chargée entre-temps
+                enVol = false;
+                if (!pour.equals(id) || cadre == null) return;
+                if (res == PixelCopy.SUCCESS && !Capteur.presqueUnie(b)) {
+                    libre = anneau[tete];
+                    anneau[tete] = b;
+                    tete = (tete + 1) % RAFALE;
+                    if (compte < RAFALE) compte++;
+                }
+                suite();
+            }, h);
+        } catch (Exception e) {
+            enVol = false;
+            suite();
+        }
+    }
+
+    void suite() {
+        if (cadre == null) return;
+        if (choix) montrerPlanche();
+        else lancerRafale();
+    }
+
+    // Les photos de l'anneau, de la plus ancienne à la plus récente, par-dessus la vidéo.
+    void montrerPlanche() {
+        if (cadre == null || planche != null) return;
+        if (compte == 0) {
+            choix = false;
+            etat.setText("Pas encore d'image de la vidéo : elle n'apparaît sans doute pas dans la photo. "
+                    + "Essaie une autre façon ; sinon, une capture d'écran du téléphone partagée vers Florilège.");
+            lancerRafale();
+            return;
+        }
+        float d = act.getResources().getDisplayMetrics().density;
+        int marge = Math.round(3 * d);
+        int lignes = (compte + COLONNES - 1) / COLONNES;
+        int w = scene.getWidth(), hh = scene.getHeight();
+        int cw = Math.min(w / COLONNES, Math.round((float) hh / lignes * 9f / 16f));
+        int ch = Math.round(cw * 16f / 9f);
+        planche = new FrameLayout(act);
+        planche.setBackgroundColor(0xF2000000);
+        planche.setClickable(true);   // rien ne passe à la vidéo dessous
+        LinearLayout grille = new LinearLayout(act);
+        grille.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout ligne = null;
+        for (int i = 0; i < compte; i++) {
+            if (i % COLONNES == 0) {
+                ligne = new LinearLayout(act);
+                ligne.setOrientation(LinearLayout.HORIZONTAL);
+                grille.addView(ligne, new LinearLayout.LayoutParams(WRAP, WRAP));
+            }
+            final Bitmap b = anneau[(tete - compte + i + RAFALE) % RAFALE];
+            ImageView iv = new ImageView(act);
+            iv.setImageBitmap(b);
+            iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            iv.setPadding(marge, marge, marge, marge);
+            iv.setOnClickListener(v -> choisir(b));
+            ligne.addView(iv, new LinearLayout.LayoutParams(cw, ch));
+        }
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(WRAP, WRAP);
+        lp.gravity = android.view.Gravity.CENTER;
+        planche.addView(grille, lp);
+        scene.addView(planche, new FrameLayout.LayoutParams(MATCH, MATCH));
+        garderBouton.setText("Reprendre la vidéo");
+        etat.setText("Les dernières secondes, de la plus ancienne (en haut) à la plus récente (en bas) : touche la meilleure image.");
+    }
+
+    void choisir(Bitmap b) {
+        if (cadre == null || id.isEmpty()) return;
+        boolean ok = capteur.garder(id, b);
+        if (!ok) { etat.setText("Impossible de ranger l'image dans le téléphone."); return; }
+        etat.setText("Gardée : elle remplace la capture.");
+        final String pour = id;
+        h.postDelayed(() -> { if (pour.equals(id)) fermer(); }, 1200);
+    }
+
+    void reprendre() {
+        choix = false;
+        if (planche != null && scene != null) scene.removeView(planche);
+        planche = null;
+        if (garderBouton != null) garderBouton.setText(garderTexte);
+        consigne();
+        lancerRafale();
     }
 
     // Le milieu de la vue (9:16 pour une vidéo, 4:5 pour un lien), en pixels de la fenêtre.
@@ -231,30 +376,12 @@ final class Reparation {
     void garder() {
         if (wv == null || scene.getWidth() == 0) return;
         if (!lien.isEmpty()) { garderLien(); return; }
-        Rect r = milieu();
-        final Bitmap b = Bitmap.createBitmap(r.width(), r.height(), Bitmap.Config.ARGB_8888);
-        final String pour = id;
-        etat.setText("Je photographie l'écran…");
-        try {
-            PixelCopy.request(act.getWindow(), r, b, res -> {
-                if (!pour.equals(id) || cadre == null) { b.recycle(); return; }
-                if (res != PixelCopy.SUCCESS) { b.recycle(); etat.setText("La photo de l'écran a échoué (" + res + ")."); return; }
-                if (Capteur.presqueUnie(b)) {
-                    b.recycle();
-                    etat.setText("L'image est presque unie : la vidéo n'apparaît sans doute pas dans la photo. "
-                            + "Essaie une autre façon ; sinon, une capture d'écran du téléphone partagée vers Florilège.");
-                    return;
-                }
-                boolean ok = capteur.garder(pour, b);
-                b.recycle();
-                if (!ok) { etat.setText("Impossible de ranger l'image dans le téléphone."); return; }
-                etat.setText("Gardée : elle remplace la capture.");
-                h.postDelayed(() -> { if (pour.equals(id)) fermer(); }, 1200);
-            }, h);
-        } catch (Exception e) {
-            b.recycle();
-            etat.setText("La photo de l'écran a échoué.");
-        }
+        if (choix) { reprendre(); return; }   // le bouton dit alors « Reprendre la vidéo »
+        // une dernière photo, celle de maintenant, puis la planche
+        choix = true;
+        h.removeCallbacks(rafale);
+        etat.setText("Je rassemble les dernières secondes…");
+        if (!enVol) photographier();   // sinon la photo en vol montrera la planche en arrivant
     }
 
     // Un lien revu : le texte de la page, puis l'image du milieu, rendus à la carte.
@@ -306,12 +433,14 @@ final class Reparation {
 
     // le retour du téléphone : la page d'avant, sinon fermer
     void retour() {
-        if (wv != null && wv.canGoBack()) wv.goBack();
+        if (planche != null) reprendre();
+        else if (wv != null && wv.canGoBack()) wv.goBack();
         else fermer();
     }
 
     void fermer() {
         if (cadre == null) return;
+        h.removeCallbacks(rafale);
         racine.removeView(cadre);
         if (wv != null) {
             wv.stopLoading();
@@ -323,6 +452,8 @@ final class Reparation {
             CookieManager.getInstance().flush();
         }
         cadre = null; scene = null; wv = null; etat = null; bandeA = bandeB = null;
+        planche = null; garderBouton = null; choix = false;
+        oublierRafale();
         id = ""; lien = "";
         capteur.mettreEnPause(false);
     }

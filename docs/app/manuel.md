@@ -107,7 +107,7 @@ Certaines vidéos refusent le lecteur caché, et leur image montre « Visiter Ti
 - Toucher **Garder cette image** au moment voulu : le milieu clair de l'écran remplace la capture. Ne pas toucher la vidéo pour l'arrêter : TikTok ouvre alors un menu publicitaire par-dessus.
 - Si TikTok demande de se connecter, on peut le faire là ; cette connexion reste à part, le capteur ne s'en sert pas.
 
-*État : essayé le 10 déc., ça marche ; mais il faut viser le bon moment, la vidéo ne s'arrête pas.*
+*État : essayé le 10 déc., ça marche ; mais il faut viser le bon moment, la vidéo ne s'arrête pas. Prête pour la prochaine application : le lecteur à intégrer s'ouvre d'abord, et « Garder cette image » montre les six dernières secondes en planche, on touche la meilleure.*
 
 ### 🟡 Les versos TikTok
 Un fichier de versos (résumé, description, paroles de chaque vidéo), préparé à part, se charge par **Flora › tout › Ouvrir › Versos TikTok**. Ils s'affichent au dos des cartes et servent à la recherche et au sens.
