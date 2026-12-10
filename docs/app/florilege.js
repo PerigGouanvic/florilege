@@ -24,8 +24,8 @@ import { aApercevoir, pageALire, lireApercu, depuisMain, avecApercu } from './ap
 import { reprendreExport, reprendre, garder } from './garde-export.js?v=11';
 import { infos, dessiner, THEMES, hacher } from './vignettes.js?v=11';
 import * as photos from './photos.js?v=12';
-import * as flora from './flora.js?v=20261210-1048';
-import './flora-cerveau.js?v=20261210-1048';   // le cerveau de Flora (sans clé, il se tait)
+import * as flora from './flora.js?v=20261210-1120';
+import './flora-cerveau.js?v=20261210-1120';   // le cerveau de Flora (sans clé, il se tait)
 import { brancherScene, sorteDe } from './flora-scene.js?v=20261210-2230';   // l'espace prêté à Flora
 import * as sauvegarde from './sauvegarde.js?v=20261210-0052';
 import { initPastille } from './pastille.js?v=20261206-0900';
@@ -909,6 +909,7 @@ function proposerLargeur(toujours = false) {
   let utilises = 0;
   { const vus = new Set(S.filter(x => !x.conv).map(x => x.xDroit ?? x.x)); utilises = vus.size; }   // les conversations n'ont pas de largeur fixée
   if (!toujours && (fixe || k >= utilises - 2)) return;   // rien à gagner, ou déjà choisi
+  if (!toujours && window.florilegeVisite) { fixerLargeur(k); return; }   // l'espace inventé : la largeur proposée, sans demander
   el.querySelector('.texte').textContent = fixe && fixe < COULOIRS_THEMES
     ? `Largeur fixée : ${fixe} couloirs. D'après la densité, Florilège proposerait ${k}.`
     : `Ta vie occupe ${utilises} couloirs côte à côte. D'après sa densité, Florilège propose ${k} : les instants les plus chargés se chevaucheront un peu, tout le reste se verra plus grand.`;

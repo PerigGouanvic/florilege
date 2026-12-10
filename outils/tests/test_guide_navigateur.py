@@ -183,7 +183,7 @@ async def essai(port):
 
         # ── ce qui est neuf : une fiche changée, annoncée une fois ──
         await pg.evaluate("""async () => {
-          const g = await import('./guide.js?v=20261210-1048'); const G = await g.charger();
+          const g = await import('./guide.js?v=20261210-1120'); const G = await g.charger();
           const e = { vus: {}, annonces: {} };
           for (const f of G.fiches) e.vus[f.titre] = e.annonces[f.titre] = f.empreinte;
           e.vus['Le relief'] = e.annonces['Le relief'] = 'autrefois';

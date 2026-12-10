@@ -156,3 +156,43 @@ export async function jouer(titre, { fermerBulle, ouvrirBulle } = {}) {
   return 'reussi';
 }
 export function arreter() { enCours++; finir?.('arrete'); finir = null; effacer(); }
+
+// ── l'accueil (Perig, 11 déc. : « je n'ai pas eu l'occasion de voir de quoi ça a l'air ») :
+// la bulle se range, Flora fait le tour de l'espace inventé, puis le laisse à la personne.
+// Rend quand elle touche « Continuer la visite » (ou qu'une autre scène prend la place).
+const idPhoto = nom => { const e = essai(), s = laScene(); const i = e?.chercher(nom)?.[0]; return i != null && s ? s.idDe(i) : null; };
+export async function accueillir({ fermerBulle, ouvrirBulle, tour = true } = {}) {
+  const moi = ++enCours;
+  const e0 = Date.now();
+  while (!(essai() && laScene() && essai().conversations().length) && Date.now() - e0 < 15000) await pause(300);
+  if (moi !== enCours) return 'arrete';
+  fermerBulle?.();
+  let saute = false;
+  const passer = ['Passer le tour', () => { saute = true; finir?.('passer'); }];
+  // un vol peut ne pas rendre la main (un autre l'a interrompu) : on n'attend pas plus de 2,5 s
+  const ex = async (action, args) => { try { await Promise.race([laScene()?.executer(action, args), pause(2500)]); } catch (_) { /* rien */ } };
+  const attendre = ms => new Promise(ok => { finir = ok; setTimeout(ok, ms); });
+  const etapes = !tour ? [] : [
+    ['Voici l\'espace inventé : la vie de quelqu\'un qui n\'existe pas. Le temps descend : le passé en haut, aujourd\'hui en bas.',
+      () => { const t = Date.now(); return ex('cadrer', { debut: t - 45 * 864e5, fin: t + 864e5 }); }],
+    ['Ses conversations avec une IA : ici, un balcon de tomates, il y a un mois.', () => ex('voler', { id: idDe(null, { conv: 'visite-tomates' }) })],
+    ['Ses photos : le basilic, cette semaine.', () => ex('voler', { id: idPhoto('basilic.jpg') })],
+    ['Ses notes, et une fleur posée au présent.', () => ex('voler', { id: idDe(null, { note: '🌸' }) })],
+  ];
+  for (const [texte, faire] of etapes) {
+    if (saute || moi !== enCours) break;
+    peindre(texte, [passer]);
+    await faire();
+    await attendre(3800);
+  }
+  if (moi !== enCours) return 'arrete';
+  if (tour) { const t = Date.now(); await ex('cadrer', { debut: t - 45 * 864e5, fin: t + 864e5 }); }
+  const r = await new Promise(ok => {
+    finir = ok;
+    peindre('À toi de te promener : glisse, pince, approche-toi. Rien ici n\'est à toi, rien ne touche ton espace. Quand tu veux, la visite continue.',
+      [['Continuer la visite ›', () => ok('continuer')]]);
+  });
+  if (moi !== enCours || r === 'arrete') return 'arrete';
+  effacer(); ouvrirBulle?.();
+  return 'continuer';
+}

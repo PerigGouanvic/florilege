@@ -128,11 +128,31 @@ async def essai(port):
             dit = await pg.text_content(DERNIERE)
             assert dit.startswith("Je t'emmène dans un espace inventé"), dit
         await pg.wait_for_function(attendre, timeout=20000)
+        # l'accueil : la bulle rangée, Flora fait le tour de l'espace, puis le laisse
+        CONSIGNE = "document.querySelector('#visite-consigne:not([hidden]) .texte')?.textContent || ''"
+        await pg.wait_for_function(f"({CONSIGNE}).startsWith(\"Voici l'espace inventé\")", timeout=20000)
+        assert not await pg.is_visible("#bulle")
+        await pg.wait_for_function(f"({CONSIGNE}).startsWith('Ses conversations')", timeout=10000)
+        await pg.wait_for_timeout(2500)
+        await pg.screenshot(path=str(SORTIE / "1b-accueil.png"))
+        await pg.click("#visite-consigne button:text-is('Passer le tour')")
+        try:
+            await pg.wait_for_function(f"({CONSIGNE}).startsWith('À toi de te promener')", timeout=10000)
+        except Exception:
+            print("CONSIGNE", await pg.evaluate(CONSIGNE)); raise
+        await pg.click("#visite-consigne button:text-is('Continuer la visite ›')")
+        await pg.wait_for_function("document.querySelector('.flora-bulle-fil > li:last-child')?.textContent.startsWith(\"Installer l'application\")", timeout=10000)
+        assert await pg.is_visible("#bulle") and not await pg.is_visible("#visite-consigne")
+        # 👁 Voir l'espace : la bulle se range, l'espace seul, puis la même fiche
+        await pg.click(f'{DERNIERE} button:text-is("👁 Voir l\'espace")')
+        await pg.wait_for_function(f"({CONSIGNE}).startsWith('À toi de te promener')", timeout=10000)
+        assert not await pg.is_visible("#bulle")
+        await pg.click("#visite-consigne button:text-is('Continuer la visite ›')")
         await pg.wait_for_function("document.querySelector('.flora-bulle-fil > li:last-child')?.textContent.startsWith(\"Installer l'application\")", timeout=10000)
         assert "visite=1" in pg.url and "fiche" not in pg.url and "neuve" not in pg.url, pg.url
         assert await pg.is_visible("#visite-sortir")
         fil = await pg.eval_on_selector_all(".flora-bulle-fil > li", "l => l.length")
-        assert fil == 1, f"le fil de la visite part de zéro ({fil})"
+        assert fil == 3, f"le fil de la visite part de zéro : bienvenue, la fiche, la fiche revue ({fil})"
         await pg.screenshot(path=str(SORTIE / "2-visite-fiche.png"))
         await toucher("Suivant (3) ›")
         assert (await pg.text_content(DERNIERE)).startswith("Une page toujours à jour")
@@ -151,10 +171,12 @@ async def essai(port):
         await pg.screenshot(path=str(SORTIE / "3-rentre.png"))
         async with pg.expect_navigation(timeout=15000):
             await toucher("Reprendre la visite")
+        await pg.wait_for_function(f"({CONSIGNE}).startsWith('Voici')", timeout=20000)
+        await pg.click("#visite-consigne button:text-is('Passer le tour')")
+        await pg.click("#visite-consigne button:text-is('Continuer la visite ›')")
         await pg.wait_for_function("document.querySelector('.flora-bulle-fil > li:last-child')?.textContent.startsWith('Flora, la pastille et sa bulle')", timeout=20000)
 
         # ── les mises en scène : ▶ Montre-moi, Flora fait, puis à toi ──
-        CONSIGNE = "document.querySelector('#visite-consigne:not([hidden]) .texte')?.textContent || ''"
         async def demander(question, titre):
             await pg.fill("#texte", question)
             await pg.click("#poser")
