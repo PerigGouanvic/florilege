@@ -24,7 +24,7 @@ import { aApercevoir, pageALire, lireApercu, depuisMain, avecApercu } from './ap
 import { reprendreExport, reprendre, garder } from './garde-export.js?v=11';
 import { infos, dessiner, THEMES, hacher } from './vignettes.js?v=11';
 import * as photos from './photos.js?v=12';
-import * as flora from './flora.js?v=20261210-1617';
+import * as flora from './flora.js?v=20261210-1728';
 import './flora-cerveau.js?v=20261210-1120';   // le cerveau de Flora (sans clé, il se tait)
 import { brancherScene, sorteDe } from './flora-scene.js?v=20261210-1617';   // l'espace prêté à Flora
 import * as sauvegarde from './sauvegarde.js?v=20261210-0052';
@@ -33,7 +33,7 @@ import { rendre, brut, reglerImages } from './texte-riche.js?v=20261203-0400';
 import * as images from './images.js?v=20261203-0400';
 import * as conversations from './conversations.js?v=20261203-0500';
 import * as agenda from './agenda.js?v=20261210-0052';
-import * as sessions from './sessions.js?v=20261210-1617';
+import * as sessions from './sessions.js?v=20261210-1728';
 import { lireGroupes, magasinTelephone } from './vecteurs.js?v=20261205-2000';
 import { sensDesConversations, etendue, couloirsParSens, parLeTemps } from './sens-x.js?v=20261209-3';
 import { magasinElements, cleVideo, cleAgenda, texteAgenda, cleEcrit, texteEcrit, echantillonPassages } from './vecteurs-elements.js?v=20261209-7';
@@ -1382,8 +1382,13 @@ function remplirPage(i) {
     const a = elPage.querySelector('.lien');
     if (s.adresse) { a.href = s.adresse; a.textContent = 'ouvrir la conversation'; } else a.remove();
   }
-  else if (s.photo || (s.ecrit && !s.adresse)) elPage.querySelector('.lien').remove();
-  else if (s.ecrit) { const a = elPage.querySelector('.lien'); a.href = s.adresse; a.textContent = s.session ? `rouvrir chez ${s.service}` : 'ouvrir le lien'; }
+  else if (s.photo || (s.ecrit && !s.adresse && !s.session)) elPage.querySelector('.lien').remove();
+  else if (s.session) {   // dans le navigateur où on l'a vue, ou dans son application (sessions.js)
+    const a = elPage.querySelector('.lien');
+    a.href = s.adresse || '#'; a.textContent = s.appli ? `ouvrir l'appli ${s.service}` : `rouvrir chez ${s.service}`;
+    a.addEventListener('click', e => { if (sessions.rouvrir(s)) e.preventDefault(); else if (!s.adresse) e.preventDefault(); });
+  }
+  else if (s.ecrit) { const a = elPage.querySelector('.lien'); a.href = s.adresse; a.textContent = 'ouvrir le lien'; }
   if (s.ecrit) {   // un texte : vivant, lisible de près, sélectionnable, qu'on fait défiler
     rendre(elPage.querySelector('.legende'), s.texte);   // Markdown : gras, listes, liens, images
   }
@@ -1448,11 +1453,11 @@ function faitsDe(s) {
     if (s.lieu) f.push(['Lieu', s.lieu]);
     if (s.invites && s.invites.length) f.push(['Avec', s.invites.join(', ')]);
   } else if (s.session) {
-    f.push(['Session', `${s.service}${s.navigateurs && s.navigateurs.length ? ', dans ' + s.navigateurs.join(', ') : ''}`]);
+    f.push(['Session', `${s.service}${s.appli ? ', dans l\'appli' : s.navigateurs && s.navigateurs.length ? ', dans ' + s.navigateurs.join(', ') : ''}`]);
     f.push(['Dernière visite', quand]);
     if (s.visites.length > 1) f.push(['Visites', `${s.visites.length}, depuis le ${dateCourte.format(s.visites[0][0])}`]);
     if (s.repondu) f.push(['A répondu', dateFr.format(s.repondu) + (s.attend ? ' (pas encore revue)' : '')]);
-    f.push(['Lien', s.adresse]);
+    if (s.adresse) f.push(['Lien', s.adresse]);
   } else if (s.ecrit) {
     f.push([s.partage ? 'Partagé vers Florilège' : 'Écrit dans Florilège', quand]);
     if (s.recu && Math.abs(s.recu - s.t) > 60e3) f.push(['Reçu', dateFr.format(s.recu)]);
@@ -1531,8 +1536,8 @@ function construireVerso(s) {
   // une session tenue ailleurs : la rouvrir chez elle, ou l'écarter de l'espace (elle revient si on y retourne)
   if (s.session) {
     const b = document.createElement('button');
-    b.type = 'button'; b.className = 'reparer'; b.textContent = `Rouvrir chez ${s.service}`;
-    b.addEventListener('click', e => { e.stopPropagation(); ouvrirLien(s.adresse); });
+    b.type = 'button'; b.className = 'reparer'; b.textContent = s.appli ? `Ouvrir l'appli ${s.service}` : `Rouvrir chez ${s.service}`;
+    b.addEventListener('click', e => { e.stopPropagation(); if (!sessions.rouvrir(s)) ouvrirLien(s.adresse); });
     const x = document.createElement('button');
     x.type = 'button'; x.className = 'reparer revoir'; x.textContent = 'Écarter de l\'espace';
     x.addEventListener('click', e => { e.stopPropagation(); sessions.ecarter(s.cle || s.lien.slice(8)); reposerAgenda(''); montrerMessage('Écartée ; elle revient si tu y retournes.', 2500); });
@@ -3394,9 +3399,10 @@ function afficherMesures() {
     const b = sessions.bilan(), e = sessions.etat();
     if (b.sessions || b.notifs.size || b.sansId || sessions.possible()) {
       const liste = m => [...m].sort((x, y) => y[1] - x[1]).map(([nom, k]) => `${nom} ${f0(k)}`).join(', ');
-      txt += `sessions ailleurs : ${f0(b.sessions)}${b.par.size ? ' (' + liste(b.par) + ')' : ''} · onglets ${e.onglets ? 'notés' : 'non notés'} · notifications ${e.notifications ? 'écoutées' : 'non permises'}`
+      txt += `sessions ailleurs : ${f0(b.sessions)}${b.par.size ? ' (' + liste(b.par) + ')' : ''}${b.appli ? `, dont ${f0(b.appli)} dans une appli` : ''} · onglets ${e.onglets ? 'notés' : 'non notés'} · notifications ${e.notifications ? 'écoutées' : 'non permises'}`
         + (b.notifs.size ? ` : ${liste(b.notifs)}, dernière ${dateFr.format(b.derniereNotif.t)} (${b.derniereNotif.app})` : '')
-        + (b.sansId ? ` · ${f0(b.sansId)} adresses d'IA sans conversation (dernière : ${b.dernierSansId.url.slice(0, 60)})` : '') + '\n';
+        + (b.sansId ? ` · ${f0(b.sansId)} adresses d'IA sans conversation (dernière : ${b.dernierSansId.url.slice(0, 60)})` : '')
+        + (b.dernierAppli ? ` · dernier titre lu dans l'appli ${b.dernierAppli.service} : « ${b.dernierAppli.titre} »${b.dernierAppli.retenu ? '' : ' (pas pris pour une conversation)'}` : '') + '\n';
     }
   }
   txt += `écran ${innerWidth}×${innerHeight} × ${DPR} · planches ${TAILLE_PLANCHE} px · ${modeTemps === 'resserre' ? 'temps resserré (nuit ' + (hNuit / H).toFixed(1) + ' cartes, ' + tempsR.grandsVides.length + ' vides de plus d’un jour)' : modeTemps === 'rythme' ? 'temps au rythme' : 'temps droit'}\n`;
@@ -3668,8 +3674,8 @@ function direSessions() {
   const e = sessions.etat(), b = sessions.bilan();
   const par = [...b.par].sort((x, y) => y[1] - x[1]).map(([nom, k]) => `${nom} ${k}`).join(', ');
   const l = [b.sessions ? `**Tes sessions ailleurs** : ${b.sessions} dans l'espace (${par}).` : '**Tes sessions ailleurs** : aucune encore.'];
-  l.push(e.onglets ? 'Onglets d\'IA : je note l\'adresse et le titre de ceux où tu passes, rien de la conversation.'
-    : 'Onglets d\'IA : pas encore. Il me faut « Flora (lasso) » dans Réglages › Accessibilité › Applications installées (si c\'est grisé : Réglages › Applications › Florilège › ⋮ › Autoriser les paramètres restreints).');
+  l.push(e.onglets ? 'Onglets et applications d\'IA : je note l\'adresse et le titre des onglets où tu passes, le titre de la conversation dans une application (Claude, ChatGPT…), rien de la conversation elle-même.'
+    : 'Onglets et applications d\'IA : pas encore. Il me faut « Flora (lasso) » dans Réglages › Accessibilité › Applications installées (si c\'est grisé : Réglages › Applications › Florilège › ⋮ › Autoriser les paramètres restreints).');
   l.push(e.notifications ? 'Notifications des IA : je les écoute ; une session qui répond a sa carte dorée.'
     : 'Notifications des IA : pas encore permises. Avec elles, la carte d\'une session s\'allume quand elle a répondu.');
   const choix = [];
@@ -4457,7 +4463,7 @@ window.__essai = {
   bilanX: () => bilanX, mainsX: () => ({ ...mainsX }), glisseX: () => dernierGlisseX, saisie: () => saisie,
   agenda: () => S.filter(s => s.agenda).map(s => ({ i: s.i, lien: s.lien, titre: s.titre, texte: s.texte, t: s.t, x: s.x, y: s.y, z: s.z })),
   notes: () => S.filter(s => s.ecrit && !s.agenda).map(s => ({ i: s.i, lien: s.lien, texte: s.texte, t: s.t, x: s.x, z: s.z })),
-  sessions: () => S.filter(s => s.session).map(s => ({ i: s.i, lien: s.lien, titre: s.titre, service: s.service, texte: s.texte, t: s.t, y: s.y, attend: s.attend, adresse: s.adresse })),
+  sessions: () => S.filter(s => s.session).map(s => ({ i: s.i, lien: s.lien, titre: s.titre, service: s.service, texte: s.texte, t: s.t, y: s.y, attend: s.attend, adresse: s.adresse, appli: s.appli, paquet: s.paquet })),
   page: () => elPage.classList.contains('visible') ? { lien: elPage.querySelector('.lien')?.textContent || '', href: elPage.querySelector('.lien')?.href || '' } : null,
   garderVerso: (lien, texte) => garderVerso(lien, texte),
   fenetres: () => [...fenetres.entries()].map(([i, f]) => ({ i, uuid: S[i].uuid, visee: f.visee(), defilement: f.defilement(), tours: f.tours() ? f.tours().length : -1, rect: f.el.getBoundingClientRect().toJSON() })),

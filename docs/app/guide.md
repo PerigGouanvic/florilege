@@ -76,7 +76,7 @@ Un fichier de versos (le résumé, la description et les paroles de chaque vidé
 **⋯ › tout › Ouvrir › Agenda** : accepte la permission une fois, puis coche les agendas qui entrent. Leurs événements se posent à leur heure, d'il y a un an à dans un an, et suivent l'agenda. Quand tu ajoutes un événement, je te demande s'il reste dans l'espace.
 
 ### Les sessions ailleurs
-Tes conversations avec Claude, ChatGPT, Kagi et les autres, ouvertes dans ton navigateur, deviennent des cartes mauves (◇), à l'heure de ta dernière visite. Je ne lis pas ce que tu leur dis : je note seulement l'adresse et le titre de l'onglet, comme l'historique du navigateur. Approche-toi d'une carte et touche **rouvrir** pour y retourner. **⋯ › tout › Ouvrir › Sessions** te dit où on en est.
+Tes conversations avec Claude, ChatGPT, Kagi et les autres deviennent des cartes mauves (◇), à l'heure de ta dernière visite. Je ne lis pas ce que tu leur dis : dans ton navigateur, je note seulement l'adresse et le titre de l'onglet, comme l'historique ; dans leur application, le titre de la conversation, en haut de l'écran. Approche-toi d'une carte et touche **rouvrir** : je la rouvre dans le navigateur où tu l'as vue. Une carte « (appli) » ouvre l'application. **⋯ › tout › Ouvrir › Sessions** te dit où on en est.
 
 ### Les sessions qui ont répondu
 Si tu me laisses écouter les notifications (**⋯ › tout › Ouvrir › Sessions**), la carte d'une session qui t'a répondu devient dorée jusqu'à ta prochaine visite, et je te le dis quand tu reviens. Je n'écoute que celles des IA ; les autres, je ne les lis pas.

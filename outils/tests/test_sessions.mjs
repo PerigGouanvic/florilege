@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   reconnaitre, serviceDe, nettoyerTitre, lirePassages, ranger, lireNotifs, serviceDeNotif, sessionDeNotif,
-  noter, enSpica, texteDe, attend, SERVICES, APPLIS, hotes, ECART,
+  noter, enSpica, texteDe, attend, enAppli, SERVICES, APPLIS, hotes, ECART,
 } from '../../docs/app/sessions.js';
 
 const t = (j, h, m = 0) => new Date(2026, 11, j, h, m).getTime();
@@ -127,6 +127,42 @@ const deux = ranger({}, [
   { url: 'https://claude.ai/chat/aaaaaaaa-0000-4000-8000-00000000000b', titre: 'Le pain au levain - Claude', t: t(9, 9) },
 ]).sessions;
 assert.equal(sessionDeNotif(deux, { service: 'Claude', titre: 'Le pain au levain', texte: '' }).titre, 'Le pain au levain');
+
+// ─── dans une application d'IA : le titre en haut de l'écran ─────────────
+// le haut d'un écran qui n'est pas une conversation, ou le seul nom du modèle
+for (const x of ['Claude', 'ChatGPT 5', 'GPT-5 Thinking', 'Opus 5.5', 'Claude Sonnet 4', 'Chats', 'Récents', 'Paramètres', 'Kagi Assistant'])
+  assert.equal(nettoyerTitre(x), '', x);
+for (const x of ['5 idées pour le jardin', 'Le jardin de 2026', 'Plan du potager']) assert.equal(nettoyerTitre(x), x, x);
+const pa = lirePassages(JSON.stringify([
+  { appli: 'com.anthropic.claude', titre: 'Plan du potager', t: t(10, 9) },
+  { appli: 'com.inconnue', titre: 'Rien', t: t(10, 9) },                       // pas une IA connue : laissé
+  { appli: 'com.anthropic.claude', titre: 'Plan du potager', t: t(10, 9, 5) },  // même visite
+  { appli: 'com.anthropic.claude', titre: 'Chats', t: t(10, 9, 6) },            // la liste : pas une conversation
+  { url: 'https://claude.ai/chat/bbbbbbbb-0000-4000-8000-00000000000b', titre: 'Plan du potager - Claude', navigateur: 'Chrome', paquet: 'com.android.chrome', t: t(10, 10) },
+]));
+assert.equal(pa.length, 4);
+assert.equal(enAppli(pa[0]).cle, 'Claude:appli:plan du potager');
+const ra = ranger({}, pa);
+const appli = ra.sessions['Claude:appli:plan du potager'], onglet = ra.sessions['Claude:bbbbbbbb-0000-4000-8000-00000000000b'];
+assert.equal(Object.keys(ra.sessions).length, 2);   // le même titre, deux comptes : deux sessions
+assert.equal(appli.appli, 'com.anthropic.claude');
+assert.equal(appli.visites.length, 1);
+assert.deepEqual(appli.navigateurs, []);
+assert.equal(onglet.paquet, 'com.android.chrome');   // on la rouvrira dans Chrome
+assert.equal(onglet.appli, undefined);
+assert.deepEqual(ra.appli, { service: 'Claude', titre: 'Chats', retenu: false, t: t(10, 9, 6) });   // pour les Mesures
+assert.match(texteDe(appli), /^\*\*Claude\*\* \(appli\) · Plan du potager/);
+assert.equal(enSpica(appli).appli, 'com.anthropic.claude');
+assert.equal(enSpica(onglet).paquet, 'com.android.chrome');
+// une notification va d'abord à une conversation du même côté
+const [nApp, nNav] = lireNotifs([
+  { paquet: 'com.anthropic.claude', app: 'Claude', titre: 'Plan du potager', texte: 'Claude a répondu', t: t(10, 11) },
+  { paquet: 'com.android.chrome', app: 'Chrome', titre: 'Plan du potager', texte: 'claude.ai', t: t(10, 11) },
+]);
+assert.equal(sessionDeNotif(ra.sessions, nApp).cle, appli.cle);
+assert.equal(sessionDeNotif(ra.sessions, nNav).cle, onglet.cle);
+// sans l'autre côté, elle prend ce qu'il y a
+assert.equal(sessionDeNotif({ [onglet.cle]: onglet }, nApp).cle, onglet.cle);
 
 // ─── l'application et la page disent la même chose ───────────────────────
 const java = readFileSync(new URL('../../android/app/src/main/java/org/florilege/Sessions.java', import.meta.url), 'utf8');

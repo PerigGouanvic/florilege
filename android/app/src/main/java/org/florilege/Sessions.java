@@ -14,7 +14,7 @@ import java.util.Set;
 // Les sessions tenues ailleurs (docs/app/sessions.js) : ce que l'application
 // note pour la page, gardé ici jusqu'à ce qu'elle le prenne (comme les partages).
 //  - les passages dans un onglet d'IA (Liseuse.java) : l'adresse et le titre,
-//    rien de la conversation ;
+//    rien de la conversation ; dans une application d'IA, le titre seul ;
 //  - les notifications des applications d'IA (Veilleur.java).
 // Les hôtes et les applications sont les mêmes que dans sessions.js (un essai
 // vérifie qu'ils concordent).
@@ -79,14 +79,27 @@ final class Sessions {
         return s;
     }
 
-    static void passage(Context c, String url, String titre, String navigateur) {
+    // paquet : le navigateur, où la page rouvrira la session (MainActivity.rouvrirSession)
+    static void passage(Context c, String url, String titre, String navigateur, String paquet) {
         try {
             JSONObject o = new JSONObject();
             o.put("url", url);
-            if (titre != null && !titre.isEmpty()) o.put("titre", titre.length() > 300 ? titre.substring(0, 300) : titre);
+            if (titre != null && !titre.isEmpty()) o.put("titre", court(titre));
             if (navigateur != null) o.put("navigateur", navigateur);
+            if (paquet != null) o.put("paquet", paquet);
             o.put("t", System.currentTimeMillis());
             ajouter(c, "sessions", o, MAX_PASSAGES);
         } catch (Exception e) { }
     }
+    // une conversation dans une application d'IA : pas d'adresse, le titre seul
+    static void passageAppli(Context c, String appli, String titre) {
+        try {
+            JSONObject o = new JSONObject();
+            o.put("appli", appli);
+            o.put("titre", court(titre));
+            o.put("t", System.currentTimeMillis());
+            ajouter(c, "sessions", o, MAX_PASSAGES);
+        } catch (Exception e) { }
+    }
+    static String court(String t) { return t.length() > 300 ? t.substring(0, 300) : t; }
 }

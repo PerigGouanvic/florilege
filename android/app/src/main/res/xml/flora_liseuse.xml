@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Flora lit ce qu'on entoure avec elle (le lasso de la pastille), seulement au moment
      du lasso ; et, dans un navigateur, l'adresse et le titre d'un onglet d'IA (Sessions.java),
-     d'où les changements de fenêtre et de contenu (filtrés sur les navigateurs). -->
+     dans une application d'IA le titre de la conversation, d'où les changements de fenêtre
+     et de contenu (filtrés sur les navigateurs et les applications d'IA). -->
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/liseuse_description"
     android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged"

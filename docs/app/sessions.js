@@ -5,9 +5,13 @@
 // seulement, comme l'historique d'un navigateur, l'adresse et le titre de
 // l'onglet d'IA où l'on passe (Liseuse.java, par l'accessibilité), et il
 // écoute les notifications des applications d'IA (Veilleur.java), avec la
-// permission de la personne. Chaque session devient une carte à l'heure de
-// la dernière visite : tant qu'on y revient, elle descend avec le présent ;
-// on la touche pour la rouvrir chez elle (Perig, 10 déc., choix 5a).
+// permission de la personne. Dans une application d'IA, il note le titre de la
+// conversation affiché en haut de l'écran (Perig, 10 déc., choix 4a) : elle n'a
+// pas d'adresse, sa clé est son titre. Chaque session devient une carte à
+// l'heure de la dernière visite : tant qu'on y revient, elle descend avec le
+// présent ; on la touche pour la rouvrir chez elle, dans le navigateur où on
+// l'a vue (l'application d'IA attraperait le lien, peut-être sur un autre
+// compte ; choix 3), ou dans son application (Perig, 10 déc., choix 5a).
 
 const CLE = 'florilege-sessions-v1';   // { sessions: { cle: session }, ecartees: [], notifs: [], sansId: [] }
 const MINUTE = 6e4;
@@ -64,7 +68,11 @@ export function reconnaitre(adresse) {
 const NOMS = 'Claude|ChatGPT|Gemini|Google Gemini|Perplexity|Kagi Assistant|Kagi|DeepSeek|Le Chat|Le Chat Mistral|Mistral AI|Grok|Microsoft Copilot|Copilot';
 const FIN = new RegExp(`\\s*[-–—|·:]\\s*(?:${NOMS})\\s*$`, 'i');
 const DEBUT = new RegExp(`^(?:${NOMS})\\s*[-–—|·:]\\s*`, 'i');
-const VIDE = new RegExp(`^(?:${NOMS}|new chat|nouvelle conversation|nouveau chat|nouvelle discussion|untitled|sans titre|loading…?|chargement…?)$`, 'i');
+// le haut d'un écran d'application qui n'est pas une conversation (la liste, les réglages),
+// ou le seul nom du modèle (« ChatGPT 5 », « Opus 5.5 »)
+const MODELE = '(?:opus|sonnet|haiku|fable|gpt[-\\s]?[\\w.]*|o\\d[\\w-]*|pro|plus|max|go|free|gratuit|flash|thinking|[\\w.]*\\d[\\w.]*)';
+const ECRANS = 'new chat|nouvelle conversation|nouveau chat|nouvelle discussion|untitled|sans titre|loading…?|chargement…?|chats?|recents?|récents?|discussions?|conversations?|historique|history|settings|paramètres|réglages|projects?|projets?|search|recherche|rechercher|nouveau|new|menu';
+const VIDE = new RegExp(`^(?:(?:${NOMS})(?:\\s+${MODELE})*|${MODELE}(?:\\s+${MODELE})*|${ECRANS})$`, 'i');
 export function nettoyerTitre(titre) {
   let t = String(titre || '').replace(/\s+/g, ' ').trim();
   t = t.replace(FIN, '').replace(DEBUT, '').trim();
@@ -73,13 +81,21 @@ export function nettoyerTitre(titre) {
 }
 
 // ─── Les passages, venus de l'application ────────────────────────────────
-// [{ url, titre?, navigateur?, t }] (texte JSON) → liste propre, triée par heure.
+// [{ url, titre?, navigateur?, paquet?, t }] d'un navigateur (paquet : le navigateur, pour y
+// rouvrir), ou [{ appli, titre, t }] d'une application d'IA (texte JSON) → liste propre, triée.
 export function lirePassages(texte) {
   let d;
   try { d = typeof texte === 'string' ? JSON.parse(texte) : texte; } catch (_) { return []; }
-  return (Array.isArray(d) ? d : []).filter(p => p && p.url && Number.isFinite(+p.t)).map(p => ({
-    url: String(p.url), titre: String(p.titre || ''), navigateur: String(p.navigateur || '').trim(), t: +p.t,
+  return (Array.isArray(d) ? d : []).filter(p => p && (p.url || APPLIS[p.appli]) && Number.isFinite(+p.t)).map(p => ({
+    url: String(p.url || ''), appli: APPLIS[p.appli] ? String(p.appli) : '', titre: String(p.titre || ''),
+    navigateur: String(p.navigateur || '').trim(), paquet: String(p.paquet || ''), t: +p.t,
   })).sort((a, b) => a.t - b.t);
+}
+// Une conversation vue dans une application d'IA : pas d'adresse, sa clé est son titre.
+export function enAppli(p) {
+  const service = APPLIS[p.appli], titre = nettoyerTitre(p.titre);
+  if (!service || !titre) return null;
+  return { service, id: '', cle: `${service}:appli:${plier(titre)}`, adresse: '', appli: p.appli };
 }
 
 // Range des passages dans les sessions gardées. Une visite : [début, fin], deux passages
@@ -87,21 +103,24 @@ export function lirePassages(texte) {
 // change dit si l'espace doit être reposé (session nouvelle, visite nouvelle, titre changé),
 // pas quand une visite s'allonge ; visitees, les clés des sessions qui ont une visite neuve ;
 // sansId, les adresses d'un service sans conversation (la page d'accueil, ou une barre
-// d'adresse qui ne montre que le domaine).
+// d'adresse qui ne montre que le domaine) ; appli, le dernier titre lu dans une application
+// d'IA, retenu ou non (pour l'épreuve : ce que la Liseuse prend pour le titre).
 export function ranger(sessions, passages) {
   const res = { ...(sessions || {}) };
-  let change = false;
+  let change = false, appli = null;
   const sansId = [], visitees = new Set();
   for (const p of passages) {
-    const r = reconnaitre(p.url);
-    if (!r) { if (serviceDe(p.url)) sansId.push({ url: p.url, t: p.t }); continue; }
+    const r = p.appli ? enAppli(p) : reconnaitre(p.url);
+    if (p.appli) appli = { service: APPLIS[p.appli], titre: p.titre.slice(0, 80), retenu: !!r, t: p.t };
+    if (!r) { if (!p.appli && serviceDe(p.url)) sansId.push({ url: p.url, t: p.t }); continue; }
     const avant = res[r.cle];
     const s = avant ? { ...avant, visites: avant.visites.map(v => v.slice()), navigateurs: avant.navigateurs.slice() }
-      : { cle: r.cle, service: r.service, id: r.id, adresse: r.adresse, titre: '', navigateurs: [], visites: [] };
+      : { cle: r.cle, service: r.service, id: r.id, adresse: r.adresse, titre: '', navigateurs: [], visites: [], ...(r.appli ? { appli: r.appli } : {}) };
     if (!avant) change = true;
     const titre = nettoyerTitre(p.titre);
     if (titre && titre !== s.titre) { s.titre = titre; change = true; }
-    if (p.navigateur && !s.navigateurs.includes(p.navigateur)) s.navigateurs.push(p.navigateur);
+    if (!p.appli && p.navigateur && !s.navigateurs.includes(p.navigateur)) s.navigateurs.push(p.navigateur);
+    if (!p.appli && p.paquet) s.paquet = p.paquet;   // le dernier navigateur où on l'a vue : on l'y rouvrira
     s.adresse = r.adresse;
     const der = s.visites[s.visites.length - 1];
     if (der && p.t <= der[1] + ECART) { if (p.t > der[1]) der[1] = p.t; if (p.t < der[0]) der[0] = p.t; }
@@ -109,7 +128,7 @@ export function ranger(sessions, passages) {
     if (s.visites.length > MAX_VISITES) s.visites.splice(0, s.visites.length - MAX_VISITES);
     res[r.cle] = s;
   }
-  return { sessions: res, change, sansId, visitees };
+  return { sessions: res, change, sansId, visitees, appli };
 }
 
 // ─── Les notifications des applications d'IA ─────────────────────────────
@@ -133,14 +152,18 @@ export function serviceDeNotif(n) {
 }
 const plier = t => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 // La session d'une notification : celle du même service dont le titre y paraît (le plus long
-// l'emporte) ; sinon aucune (la notification compte pour le service seulement).
+// l'emporte), de préférence du même côté (l'application d'IA pour ses notifications, un
+// navigateur pour les siennes : deux comptes, un de chaque côté) ; sinon aucune (la
+// notification compte pour le service seulement).
 export function sessionDeNotif(sessions, n) {
-  const dans = plier(`${n.titre} ${n.texte}`);
-  let meilleure = null;
+  const dans = plier(`${n.titre} ${n.texte}`), deLAppli = !!APPLIS[n.paquet];
+  let meilleure = null, score = 0;
   for (const s of Object.values(sessions || {})) {
     if (s.service !== n.service) continue;
     const t = plier(s.titre);
-    if (t.length >= 6 && dans.includes(t) && (!meilleure || t.length > plier(meilleure.titre).length)) meilleure = s;
+    if (t.length < 6 || !dans.includes(t)) continue;
+    const sc = t.length + (!!s.appli === deLAppli ? 1000 : 0);
+    if (sc > score) { meilleure = s; score = sc; }
   }
   return meilleure;
 }
@@ -169,7 +192,7 @@ export const attend = s => !!s.repondu && s.repondu > derniere(s)[1];
 
 export function texteDe(s) {
   const [debut] = derniere(s);
-  const l = [`**${echapper(s.service)}** · ${s.titre ? echapper(s.titre) : '*(titre pas encore lu)*'}`];
+  const l = [`**${echapper(s.service)}**${s.appli ? ' (appli)' : ''} · ${s.titre ? echapper(s.titre) : '*(titre pas encore lu)*'}`];
   if (attend(s)) l.push(`● A répondu à ${heure(s.repondu)}`);
   l.push(`Dernière visite : ${fmtJour.format(debut)}, ${heure(debut)}` + (s.navigateurs.length ? ` (${s.navigateurs.join(', ')})` : ''));
   if (s.visites.length > 1) l.push(`${s.visites.length} visites depuis le ${fmtJourCourt.format(s.visites[0][0])}`);
@@ -182,7 +205,7 @@ export function enSpica(s) {
   return {
     ecrit: true, session: true, cle: s.cle, lien: 'session:' + s.cle, t: debut, tPlantation: s.visites[0][0], fundus: false,
     texte: texteDe(s), titre: s.titre, service: s.service, adresse: s.adresse, navigateurs: s.navigateurs,
-    visites: s.visites, repondu: s.repondu || 0, attend: attend(s),
+    appli: s.appli || '', paquet: s.paquet || '', visites: s.visites, repondu: s.repondu || 0, attend: attend(s),
   };
 }
 
@@ -206,6 +229,13 @@ export function etat() {
   if (!p || typeof p.sessionsEtat !== 'function') return { onglets: false, notifications: false };
   try { const e = JSON.parse(p.sessionsEtat()); return { onglets: !!e.onglets, notifications: !!e.notifications }; }
   catch (_) { return { onglets: false, notifications: false }; }
+}
+// Rouvrir une session chez elle : dans le navigateur où on l'a vue, ou dans son application.
+// Rend false sans l'application Florilège (la page ouvre alors le lien elle-même).
+export function rouvrir(s) {
+  const p = pont();
+  if (!p || typeof p.ouvrirSession !== 'function') return false;
+  try { p.ouvrirSession(s.adresse || '', s.appli || s.paquet || ''); return true; } catch (_) { return false; }
 }
 export function permettreNotifications() { try { pont()?.permettreNotifications(); } catch (_) { /* rien */ } }
 export function ouvrirAccessibilite() { try { pont()?.ouvrirAccessibilite(); } catch (_) { /* rien */ } }
@@ -231,6 +261,7 @@ export function recevoir(passages, notifs = []) {
     ecartees: (garde.ecartees || []).filter(c => !r.visitees.has(c)),   // on y est retourné : elle revient
     notifs: [...(garde.notifs || []), ...notifs.map(({ service, app, titre, t }) => ({ service, app, titre: titre.slice(0, 120), t }))].slice(-MAX_NOTIFS),
     sansId: [...(garde.sansId || []), ...r.sansId].slice(-MAX_SANS_ID),
+    ...(r.appli ? { appli: r.appli } : {}),
   };
   garder();
   return { change: r.change || n.reconnues.length > 0, reconnues: n.reconnues };
@@ -249,8 +280,9 @@ export function reprendre(cle) {
 // Pour les Mesures : sessions par service, notifications par service, adresses sans conversation.
 export function bilan() {
   const par = new Map(), notifs = new Map();
-  for (const s of toutes()) par.set(s.service, (par.get(s.service) || 0) + 1);
+  let appli = 0;
+  for (const s of toutes()) { par.set(s.service, (par.get(s.service) || 0) + 1); if (s.appli) appli++; }
   for (const n of garde.notifs || []) notifs.set(n.service, (notifs.get(n.service) || 0) + 1);
   const der = (garde.notifs || []).slice(-1)[0];
-  return { sessions: toutes().length, par, notifs, derniereNotif: der || null, sansId: (garde.sansId || []).length, dernierSansId: (garde.sansId || []).slice(-1)[0] || null };
+  return { sessions: toutes().length, par, appli, dernierAppli: garde.appli || null, notifs, derniereNotif: der || null, sansId: (garde.sansId || []).length, dernierSansId: (garde.sansId || []).slice(-1)[0] || null };
 }

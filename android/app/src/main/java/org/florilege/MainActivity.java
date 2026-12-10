@@ -245,6 +245,25 @@ public class MainActivity extends Activity {
         } catch (Exception e) { /* rien pour l'ouvrir : on reste sur la carte */ }
     }
 
+    // Rouvrir une session tenue ailleurs (sessions.js) : dans le navigateur où on l'a vue,
+    // pas comme un lien (l'application d'IA l'attraperait, peut-être sur un autre compte) ;
+    // sans adresse (vue dans une application d'IA), cette application.
+    void rouvrirSession(String url, String paquet) {
+        boolean adresse = url != null && !url.isEmpty(), app = paquet != null && !paquet.isEmpty();
+        try {
+            Intent i = null;
+            if (adresse) {
+                i = new Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE);
+                if (app) i.setPackage(paquet);
+            } else if (app) i = getPackageManager().getLaunchIntentForPackage(paquet);
+            if (i == null) return;
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(i);
+        } catch (Exception e) {
+            if (adresse) ouvrirDehors(url);   // ce navigateur n'est plus là : comme un lien
+        }
+    }
+
     // ─── Le partage : un texte (ou un lien) envoyé par une autre application ─
     // Il est gardé ici (survit à une fermeture) jusqu'à ce que la page le prenne.
     @Override
@@ -399,6 +418,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String sessionsEtat() {
             return "{\"onglets\":" + Liseuse.active() + ",\"notifications\":" + Veilleur.permis(MainActivity.this) + "}";
         }
+        @JavascriptInterface public void ouvrirSession(String url, String paquet) { runOnUiThread(() -> rouvrirSession(url, paquet)); }
         @JavascriptInterface public void permettreNotifications() { runOnUiThread(() -> Veilleur.demander(MainActivity.this)); }
         @JavascriptInterface public void ouvrirAccessibilite() {
             runOnUiThread(() -> {

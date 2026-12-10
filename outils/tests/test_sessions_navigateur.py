@@ -6,8 +6,10 @@ passages dans des onglets d'IA (Claude, Kagi, un autre site) et des
 notifications inventées, comme Liseuse.java et Veilleur.java les noteraient.
 On vérifie : les cartes à l'heure de la dernière visite, la carte de Flora
 (Ouvrir › Sessions) et ses choix, la carte dorée après une notification et
-le mot de Flora, le lien « rouvrir chez Claude », la dorure qui s'efface à la
-visite suivante, et ce qui reste d'une ouverture à l'autre.
+le mot de Flora, le lien « rouvrir chez Claude » (dans le navigateur où on
+l'a vue), la dorure qui s'efface à la visite suivante, ce qui reste d'une
+ouverture à l'autre, et une conversation vue dans l'application Claude
+(carte « (appli) », qui ouvre l'application).
 
 Usage : python3 outils/tests/test_sessions_navigateur.py [chemin de Chrome]
 """
@@ -26,13 +28,14 @@ B = "https://kagi.com/assistant/bbbbbbbb-0002"
 
 PONT = """
 (() => {
-  window.__passages = []; window.__notifs = []; window.__notifsPermises = false; window.__accessibilite = 0;
+  window.__passages = []; window.__notifs = []; window.__notifsPermises = false; window.__accessibilite = 0; window.__ouvertes = [];
   const prendre = k => { const s = JSON.stringify(window[k]); window[k] = []; return s; };
   window.Florilege = {
     sessions: () => prendre('__passages'), notifsIA: () => prendre('__notifs'),
     sessionsEtat: () => JSON.stringify({ onglets: true, notifications: window.__notifsPermises }),
     permettreNotifications: () => { window.__notifsPermises = true; },
     ouvrirAccessibilite: () => { window.__accessibilite++; },
+    ouvrirSession: (u, p) => { window.__ouvertes.push([u, p]); },
     capturees: () => '[]', demander: () => {}, prioriser: () => {}, etat: () => '{}', cadence: () => {},
     version: () => 'essai', pastille: () => '', pastilleActive: () => false, partages: () => '[]',
     dossierChoisi: () => false, choisirDossier: () => {}, ecrireSauvegarde: () => {}, lireSauvegarde: () => '',
@@ -60,7 +63,7 @@ async def essai(port):
         await pg.evaluate(f"""(() => {{
           const H = 3600e3, m = Date.now();
           window.__passages.push(
-            {{ url: '{A}', titre: 'Recette du pain au levain - Claude', navigateur: 'Chrome', t: m - 2 * H }},
+            {{ url: '{A}', titre: 'Recette du pain au levain - Claude', navigateur: 'Chrome', paquet: 'com.android.chrome', t: m - 2 * H }},
             {{ url: '{B}', titre: 'Questions de jardinage | Kagi Assistant', navigateur: 'Chrome', t: m - H }},
             {{ url: 'https://claude.ai/new', titre: 'Claude', navigateur: 'Chrome', t: m - H }},
             {{ url: 'https://exemple.org/', titre: 'Autre chose', navigateur: 'Chrome', t: m - H }});
@@ -106,6 +109,11 @@ async def essai(port):
         page = await pg.evaluate("__essai.page()")
         assert page and page["lien"] == "rouvrir chez Claude" and page["href"] == A, page
         await pg.screenshot(path="/tmp/florilege-sessions-carte.png")
+        await pg.evaluate("document.querySelector('#page .lien').click()")
+        await pg.wait_for_timeout(300)
+        assert await pg.evaluate("window.__ouvertes") == [[A, "com.android.chrome"]], "rouverte dans Chrome, pas comme un lien"
+        assert len(ctx.pages) == 1, "pas d'onglet ouvert par la page"
+
 
         # on y retourne : elle descend avec le présent et n'attend plus
         await pg.evaluate(f"window.__passages.push({{ url: '{A}', titre: 'Recette du pain au levain - Claude', navigateur: 'Chrome', t: Date.now() }}); window.florilegeSessions()")
@@ -119,15 +127,29 @@ async def essai(port):
         await pg.wait_for_timeout(4000)
         assert sorted(x["titre"] for x in await pg.evaluate(cartes)) == ["Questions de jardinage", "Recette du pain au levain"]
 
+        # une conversation vue dans l'application Claude : le titre seul, la carte « (appli) »
+        await pg.evaluate("window.__passages.push({ appli: 'com.anthropic.claude', titre: 'Plan du potager', t: Date.now() - 600e3 }, { appli: 'com.anthropic.claude', titre: 'Chats', t: Date.now() - 300e3 }); window.florilegeSessions()")
+        await pg.wait_for_timeout(1500)
+        app = next(x for x in await pg.evaluate(cartes) if x["titre"] == "Plan du potager")
+        assert app["appli"] == "com.anthropic.claude" and not app["adresse"] and "(appli)" in app["texte"], app
+        await pg.evaluate(f"__essai.allerA({app['i']})")
+        await pg.wait_for_timeout(2500)
+        page = await pg.evaluate("__essai.page()")
+        assert page and page["lien"] == "ouvrir l'appli Claude", page
+        await pg.evaluate("window.__ouvertes = []; document.querySelector('#page .lien').click()")
+        await pg.wait_for_timeout(300)
+        assert await pg.evaluate("window.__ouvertes") == [["", "com.anthropic.claude"]]
+
         # la ligne des Mesures
         await pg.evaluate("document.getElementById('detail').click()")
         await pg.wait_for_timeout(1200)
         mes = await pg.evaluate("document.body.innerText")
-        assert "sessions ailleurs : 2 (" in mes and "Claude 1" in mes and "adresses d'IA sans conversation" in mes, mes[-1500:]
+        assert "sessions ailleurs : 3 (" in mes and "Claude 2" in mes and "dont 1 dans une appli" in mes and "adresses d'IA sans conversation" in mes, mes[-1500:]
+        assert "dernier titre lu dans l'appli Claude : « Chats » (pas pris pour une conversation)" in mes, mes[-1500:]
 
         assert not erreurs, erreurs
         await b.close()
-        print("sessions ailleurs dans la page : cartes à leur visite, Flora et ses choix, dorée après une notification, rouvrir, Mesures : bon")
+        print("sessions ailleurs dans la page : cartes à leur visite, Flora et ses choix, dorée après une notification, rouvrir dans le navigateur, l'appli, Mesures : bon")
 
 
 if __name__ == "__main__":

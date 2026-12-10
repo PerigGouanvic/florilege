@@ -25,8 +25,10 @@ import java.util.List;
 // De lui-même, il ne fait qu'une chose (Perig, 10 déc.) : dans un navigateur,
 // quand l'onglet est celui d'un service d'IA (Claude, ChatGPT, Kagi…, liste
 // dans Sessions.java), il note l'adresse et le titre de l'onglet, comme
-// l'historique du navigateur, pour que la session ait sa carte dans Florilège
-// (docs/app/sessions.js). Rien de la conversation ; rien pour les autres sites.
+// l'historique du navigateur ; dans l'application d'un service d'IA, le titre
+// de la conversation affiché en haut de l'écran. La session a ainsi sa carte
+// dans Florilège (docs/app/sessions.js). Rien de la conversation ; rien des
+// autres sites ni des autres applications.
 public class Liseuse extends AccessibilityService {
     static volatile Liseuse ici;
     static final int MAX_NOEUDS = 4000, MAX_NOEUDS_PAGE = 30000;
@@ -35,14 +37,14 @@ public class Liseuse extends AccessibilityService {
     @Override public void onInterrupt() { }
     @Override public void onDestroy() { if (ici == this) ici = null; attente.removeCallbacks(regarder); super.onDestroy(); }
 
-    // ─── Les onglets d'IA ────────────────────────────────────────────────
-    // Les événements d'un navigateur arrivent en rafale (une réponse qui
-    // s'écrit) : on regarde la barre d'adresse 1,2 s après le dernier, ou au
-    // plus tard 4 s après le premier.
+    // ─── Les onglets et les applications d'IA ────────────────────────────
+    // Les événements arrivent en rafale (une réponse qui s'écrit) : on regarde
+    // la barre d'adresse, ou le haut de l'application, 1,2 s après le dernier,
+    // ou au plus tard 4 s après le premier.
     final android.os.Handler attente = new android.os.Handler(android.os.Looper.getMainLooper());
     long premierEvenement;
     boolean enAttente;   // (Handler.hasCallbacks n'existe qu'à partir d'Android 10)
-    String derniereAdresse, dernierTitre;
+    String dernierVu;   // l'adresse (ou l'application) et le titre du dernier passage noté
     long dernierPassage;
     final Runnable regarder = this::regarderOnglet;
 
@@ -50,7 +52,7 @@ public class Liseuse extends AccessibilityService {
     public void onAccessibilityEvent(AccessibilityEvent e) {
         if (e == null || e.getPackageName() == null) return;
         String p = e.getPackageName().toString();
-        if (!Sessions.NAVIGATEURS.contains(p)) return;   // ni lu ni noté
+        if (!Sessions.NAVIGATEURS.contains(p) && !Sessions.APPLIS.contains(p)) return;   // ni lu ni noté
         long maintenant = System.currentTimeMillis();
         if (!enAttente) premierEvenement = maintenant;
         attente.removeCallbacks(regarder);
@@ -64,16 +66,57 @@ public class Liseuse extends AccessibilityService {
             AccessibilityNodeInfo racine = getRootInActiveWindow();
             if (racine == null || racine.getPackageName() == null) return;
             String p = racine.getPackageName().toString();
+            if (Sessions.APPLIS.contains(p)) {   // une application d'IA : le titre en haut, rien d'autre
+                String titre = titreAppli(racine, nomApp(this, p));
+                if (titre == null || !nouveau(p + "\n" + titre)) return;
+                Sessions.passageAppli(this, p, titre);
+                return;
+            }
             if (!Sessions.NAVIGATEURS.contains(p)) return;
             String url = chercherAdresse(racine, true);
             if (!Sessions.estIA(url)) return;   // un autre site : rien n'est gardé
             String titre = titreOnglet(racine);
-            long maintenant = System.currentTimeMillis();
-            boolean pareil = url.equals(derniereAdresse) && (titre == null ? dernierTitre == null : titre.equals(dernierTitre));
-            if (pareil && maintenant - dernierPassage < 60000) return;   // au plus une fois par minute sur le même onglet
-            derniereAdresse = url; dernierTitre = titre; dernierPassage = maintenant;
-            Sessions.passage(this, url, titre, nomApp(this, p));
+            if (!nouveau(url + "\n" + titre)) return;
+            Sessions.passage(this, url, titre, nomApp(this, p), p);
         } catch (Exception ex) { /* rien */ }
+    }
+    // au plus une fois par minute sur le même onglet, la même conversation
+    boolean nouveau(String vu) {
+        long maintenant = System.currentTimeMillis();
+        if (vu.equals(dernierVu) && maintenant - dernierPassage < 60000) return false;
+        dernierVu = vu; dernierPassage = maintenant;
+        return true;
+    }
+
+    // le titre d'une conversation dans une application d'IA : le texte le plus large de la
+    // barre du haut (le premier sixième de la fenêtre, et qui y tient), ni champ de saisie
+    // ni nom de l'application. Ce qui est plus bas (la conversation) n'est pas lu.
+    static String titreAppli(AccessibilityNodeInfo racine, String nomAppli) {
+        Rect fenetre = new Rect();
+        racine.getBoundsInScreen(fenetre);
+        int limite = fenetre.top + Math.max(1, fenetre.height() / 6);
+        int marge = limite + fenetre.height() / 30;
+        java.util.ArrayDeque<AccessibilityNodeInfo> file = new java.util.ArrayDeque<>();
+        file.add(racine);
+        String meilleur = null;
+        int haut = Integer.MAX_VALUE, large = 0, n = 0;
+        Rect r = new Rect();
+        while (!file.isEmpty() && n++ < 600) {
+            AccessibilityNodeInfo x = file.poll();
+            if (x == null) continue;
+            x.getBoundsInScreen(r);
+            if (r.isEmpty() || r.top >= limite) continue;   // plus bas : jamais lu
+            CharSequence t = x.getText();
+            if (t != null && r.bottom <= marge && !x.isEditable() && !x.isPassword()) {
+                String s = t.toString().trim();
+                if (s.length() >= 2 && s.length() <= 200 && !s.equalsIgnoreCase(nomAppli)
+                        && (r.width() > large || (r.width() == large && r.top < haut))) {
+                    meilleur = s; haut = r.top; large = r.width();
+                }
+            }
+            for (int k = 0; k < x.getChildCount(); k++) file.add(x.getChild(k));
+        }
+        return meilleur;
     }
 
     // le titre de la page : Chrome le donne au nœud racine du contenu web (WebView)

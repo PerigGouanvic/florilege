@@ -43,7 +43,7 @@ import * as corps from './corps.js?v=20261206-2300';
 import { reprendre } from './garde-export.js?v=11';
 import { creerVectorisationElements, magasinElements, texteVideo, cleVideo, texteAgenda, cleAgenda, versosVideosASoi, elementsEcrits, texteEcrit, cleEcrit } from './vecteurs-elements.js?v=20261209-7';
 import * as agenda from './agenda.js?v=20261210-0052';
-import * as sessionsAilleurs from './sessions.js?v=20261210-1617';
+import * as sessionsAilleurs from './sessions.js?v=20261210-1728';
 reglerImages(images.adresseLisible);
 
 const CLE_POS = 'florilege-flora-pos';
