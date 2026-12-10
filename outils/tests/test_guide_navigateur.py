@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Le guide de Flora, dans la page (11 déc.), sans réseau ni IA.
+"""Le guide de Flora, dans la page (10 déc.), sans réseau ni IA.
 
 - La première fois, Flora se présente d'elle-même (un non-lu) ; « Par le début »
   montre les fiches une à une, « Suivant » passe à la suivante.

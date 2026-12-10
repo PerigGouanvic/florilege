@@ -39,7 +39,7 @@ Flora montre elle-même ce qu'elle sait faire, une chose à la fois : **Flora �
 - Sans clé, une question comme « comment je plie le temps ? » reçoit la fiche qui en parle ; avec la clé, Flora relit son guide et répond dans ses mots.
 - La bulle seule a le guide aussi.
 
-*État : fait le 11 déc.*
+*État : fait le 10 déc.*
 
 ## Se déplacer dans l'espace
 
@@ -374,4 +374,4 @@ Choisir Florilège comme application d'assistance (Réglages du téléphone). Le
 ### 🟠 Les essais
 Pour le développement, et à retirer un jour : **Flora › tout › Outils › Essais**, ou dire « mode essais » à Flora. Le guide montre alors ce qui n'est pas encore vert, avec **✓ Ça marche**, **½ En partie**, **✗ Non** ou **… Plus tard**, et un mot si on veut. Remis à plus tard, c'est proposé de nouveau à l'ouverture suivante. **Bilan**, dans le guide, se copie et se colle dans la séance de développement, qui change les couleurs de ce manuel. « mode essais : non » l'éteint ; les résultats restent.
 
-*État : fait le 11 déc.*
+*État : fait le 10 déc.*
