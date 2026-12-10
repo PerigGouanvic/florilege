@@ -73,6 +73,18 @@ async def essai(port):
         assert vu["aMoi"] is None, "l'espace de la personne n'est pas lu"
         assert vu["guide"].get("favoris") == {"Le relief": True}, "l'état du guide est partagé"
         assert vu["cle"] == "cle-inventee", "la clé de Flora est partagée"
+        # le contenu inventé : conversations, notes et une fleur, agenda, photos dessinées
+        await pg.wait_for_function("window.__essai.conversations().length >= 7", timeout=15000)
+        contenu = await pg.evaluate("""() => ({ conv: window.__essai.conversations().length, notes: window.__essai.notes().map(n => n.texte),
+          agenda: window.__essai.agenda().map(a => a.titre), n: window.__essai.n() })""")
+        assert contenu["conv"] == 7, contenu
+        assert any(t.startswith("🌸 Fleur") for t in contenu["notes"]) and len(contenu["notes"]) == 4, contenu["notes"]
+        assert "Dîner chez Camille" in contenu["agenda"] and len(contenu["agenda"]) == 6, contenu["agenda"]
+        photos = await pg.evaluate("window.__essai.chercher('basilic.jpg').length")
+        assert photos >= 1, "les photos dessinées sont posées"
+        await pg.evaluate("window.__essai.allerA(window.__essai.conversations().at(-1).i)")
+        await pg.wait_for_timeout(1500)
+        await pg.screenshot(path=str(SORTIE / "1b-contenu.png"))
         # ce qu'on y fait
         await pg.evaluate("localStorage.setItem('florilege-dans-la-visite', 'oui')")
         await pg.wait_for_timeout(1500)

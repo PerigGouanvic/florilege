@@ -14,6 +14,8 @@
 //     au pixel près.
 // Les mesures s'affichent dans l'interface, jamais dans une console.
 
+// en premier : l'espace inventé de la visite pose son contenu avant que les modules ne lisent ce qui est gardé
+import { contenuPret, photosDeLaVisite } from './visite-contenu.js?v=1';
 import * as THREE from './lib/three.module.min.js';
 import { importerExportTikTok, lireFichierExport, GESTES } from './importeur-tiktok.js?v=11';
 import { enVideo, aResoudre } from './partages.js?v=1';
@@ -588,6 +590,7 @@ function dessinerAttente(ctx, w, h, s, { date = '', texte = true } = {}) {
 const enAttente = s => s.reelle && !s.capturee;
 
 // Pose un jeu de spicae dans l'espace, à la place du précédent.
+const photosVisite = photosDeLaVisite();
 let posees = [];   // ce qui a été ouvert (export, photos, jeu), sans les écrits
 function installer(spicae) {
   const t = performance.now();
@@ -604,6 +607,8 @@ function installer(spicae) {
   hasard = false; { const b = document.getElementById('hasard'); b.classList.remove('actif'); b.textContent = 'Z au hasard'; }
   modeTemps = 'resserre'; boutons.plisser.classList.remove('actif'); boutons.plisser.textContent = 'Temps resserré';
   posees = spicae.filter(s => !s.ecrit && !s.videoPartagee && !s.imageRecue && !s.conv && !s.agenda);
+  // l'espace inventé de la visite : ses photos dessinées, avec la vie inventée
+  if (photosVisite.length) { const deja = new Set(posees.map(s => s.lien)); posees = posees.concat(photosVisite.filter(p => !deja.has(p.lien))); }
   spicae = posees.concat(lireEcrits(), conversations.spicae(), agenda.spicae());
   S = spicae.map(s => ({ ...s, inf: s.conv ? infosConv(s) : s.ecrit ? infosEcrit(s) : s.photo ? infosPhoto(s) : s.tiktok ? infosTikTok(s) : infos(s.lien) }));
   N = S.length;
@@ -4469,7 +4474,7 @@ function reposerX() {
   derniereVue = '';
   oublierIndex();
 }
-const convPret = Promise.all([groupesPret, conversations.charger()]).then(([, n]) => {
+const convPret = Promise.all([groupesPret, contenuPret.then(() => conversations.charger())]).then(([, n]) => {
   if (params.get('conversations') === '1') montrerMessage(n ? `${f0(n)} conversations rangées dans le téléphone` : 'Aucune conversation dans ce fichier', 3500);
 }).catch(() => { /* rien de rangé */ });
 const reouvrir = params.get('versos') === '1' || params.get('conversations') === '1';
