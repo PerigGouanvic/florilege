@@ -99,15 +99,15 @@ TikTok ne donne plus d'image d'aperçu : l'application photographie elle-même c
 
 *État : en usage ; plus de mille captures faites.*
 
-### 🟠 Réparer l'image d'une vidéo
+### 🟡 Réparer l'image d'une vidéo
 Certaines vidéos refusent le lecteur caché, et leur image montre « Visiter TikTok pour voir la vidéo ». Il faut l'application du 9 déc. ou plus récente (voir « Installer l'application ») : dans une page ouverte au navigateur, le bouton n'existe pas.
 
 - S'approcher de la vidéo, toucher ↩ pour la retourner : **Réparer l'image** est tout en bas du dos, sous « Ce que tu en retiens… ». Il ouvre la vraie page TikTok par-dessus l'espace.
-- **Autre façon** essaie une autre adresse de la même vidéo (il y en a trois).
-- Arrêter la vidéo sur l'image voulue, puis **Garder cette image** : le milieu clair de l'écran remplace la capture.
+- **Autre façon** essaie une autre adresse de la même vidéo (il y en a trois) : la deuxième, le lecteur à intégrer, est celle qui marche.
+- Toucher **Garder cette image** au moment voulu : le milieu clair de l'écran remplace la capture. Ne pas toucher la vidéo pour l'arrêter : TikTok ouvre alors un menu publicitaire par-dessus.
 - Si TikTok demande de se connecter, on peut le faire là ; cette connexion reste à part, le capteur ne s'en sert pas.
 
-*État : fait le 9 déc. (nouvelle application).*
+*État : essayé le 10 déc., ça marche ; mais il faut viser le bon moment, la vidéo ne s'arrête pas.*
 
 ### 🟡 Les versos TikTok
 Un fichier de versos (résumé, description, paroles de chaque vidéo), préparé à part, se charge par **Flora › tout › Ouvrir › Versos TikTok**. Ils s'affichent au dos des cartes et servent à la recherche et au sens.
