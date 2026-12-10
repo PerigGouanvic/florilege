@@ -377,24 +377,50 @@ export function annoncer(g = guide) {
   return true;
 }
 
-// Ce qu'on dit à Flora et que le guide prend sans l'IA.
-const REPRENDRE = /(reprend|continu|relanc|poursui)\w*\s+(la |le |ma |ta |notre |cette )?(visite|guide|tour)|o[uù] (est-ce qu.)?on en [ée]tai|o[uù] en [ée]tai/i;
-const RECOMMENCER = /recommence\w*\s+(la |le |ma |ta |notre |cette )?(visite|guide|tour)/i;
+// Ce qu'on dit à Flora et que le guide prend sans l'IA (Perig, 10 déc. : « on refait la visite »
+// est parti à l'IA, qui a cherché une note). Un verbe, puis la visite ou le guide à trois mots au plus.
+const APRES = String.raw`\w*(?:-(?:moi|nous))?\s+(?:\S+\s+){0,3}?(?:la |le |ma |ta |notre |cette )?(?:visite|guide)\b`;
+const REPRENDRE = new RegExp(String.raw`(?:reprend|continu|relanc|poursui)${APRES}|la suite (?:de )?(?:la visite|du guide)|o[uù] (?:est-ce qu.)?on en [ée]tai|o[uù] en [ée]tai`, 'i');
+const RECOMMENCER = new RegExp(String.raw`(?:recommen[cç]|redémarr|redemarr|repart|rejou)${APRES}`, 'i');
+const REFAIRE = new RegExp(String.raw`(?:refai|re-fai)${APRES}`, 'i');
+// « la visite » seule, ou suivie de ce qui la dit (et pas « la visite chez Camille ») ; « visite guidée »
+const VISITE = /\bvisite guid[ée]e\b|\b(?:la|ta|cette|notre|une|ma) visite(?=\s*(?:guid|du guide|de flora|depuis|du début|au début|à zéro|de zéro|[.!?…,]|$))|\bfai\w*[- ]?moi visiter\b/i;
+const DU_DEBUT = /depuis le début|du début|au début|à zéro|de zéro/i;
+const ENCORE = /\b(?:reprend|continu|relanc|poursui)\w*|\bla suite\b/i;
 const DEMANDE_GUIDE = /(qu.?est.?ce que tu sais faire|que sais.?tu faire|tu sais faire quoi|tu peux faire quoi|qu.?est.?ce que tu peux faire|ton guide|le guide|fais.?moi (la |une )?visite|montre.?moi ce que tu sais)/i;
 const FAVORIS = /\b(mes|tes|les) favoris\b/i;
 const MODE_ESSAIS = /^\s*(mode )?essais?\s*:?\s*(oui|non|on|off)?\s*[.!]?\s*$/i;
+// Ce que demande la phrase : { quoi: essais | favoris | recommencer | refaire | reprendre | guide } ou null.
+export function commandeDuGuide(texte) {
+  const t = String(texte || '').trim();
+  const m = MODE_ESSAIS.exec(t);
+  if (m) return { quoi: 'essais', oui: m[2] ? /^(oui|on)$/i.test(m[2]) : undefined };
+  if (FAVORIS.test(t)) return { quoi: 'favoris' };
+  const court = t.split(/\s+/).length <= 10;
+  if (RECOMMENCER.test(t) || (court && VISITE.test(t) && DU_DEBUT.test(t))) return { quoi: 'recommencer' };
+  if (REFAIRE.test(t)) return { quoi: 'refaire' };   // le début, ou là où on s'était arrêté ? Flora demande
+  if (REPRENDRE.test(t) || (court && VISITE.test(t) && ENCORE.test(t))) return { quoi: 'reprendre' };
+  if (DEMANDE_GUIDE.test(t) || (court && VISITE.test(t))) return { quoi: 'guide' };
+  return null;
+}
 function intercepter(texte) {
   if (!guide) return false;
-  const m = MODE_ESSAIS.exec(texte);
-  if (m) { basculerEssais(m[2] ? /^(oui|on)$/i.test(m[2]) : undefined); return true; }
-  if (FAVORIS.test(texte)) {
+  const c = commandeDuGuide(texte);
+  if (c?.quoi === 'essais') { basculerEssais(c.oui); return true; }
+  if (c?.quoi === 'favoris') {
     if (favorites(guide).length) visiter(guide, 'favoris', 0);
     else dire('Tu n\'as pas encore de favori : dans le guide, touche **☆ Mettre en favori** sous une fiche qui te plaît.', [['sommaire', 'Tout le guide']]);
     return true;
   }
-  if (RECOMMENCER.test(texte)) { visiter(guide, 'section:0', 0); return true; }
-  if (REPRENDRE.test(texte)) { repondre(guide, 'reprendre'); return true; }
-  if (DEMANDE_GUIDE.test(texte)) { sommaire(guide); return true; }
+  if (c?.quoi === 'recommencer') { visiter(guide, 'section:0', 0); return true; }
+  if (c?.quoi === 'refaire') {
+    const o = ouReprendre(guide);
+    if (!o) visiter(guide, 'section:0', 0);
+    else dire(`On reprend à « ${o.f.titre} », ou on repart du début ?`, [['reprendre', `Reprendre à « ${o.f.titre} »`], ['liste:section:0:0', 'Depuis le début'], ['fin', MOT.pasMaintenant]]);
+    return true;
+  }
+  if (c?.quoi === 'reprendre') { repondre(guide, 'reprendre'); return true; }
+  if (c?.quoi === 'guide') { sommaire(guide); return true; }
   // sans IA, une question qui touche une fiche la reçoit (avec l'IA, elle lit le guide elle-même)
   if (!api.aUnCerveau() && /\?|comment|où|ou est|je (peux|voudrais|veux)|aide/i.test(texte)) {
     const r = chercher(guide, texte, 1);

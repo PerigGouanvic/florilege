@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { lireManuel } from '../../docs/app/manuel.js';
-import { assembler, chercher, pourIA, bilan, empreinte } from '../../docs/app/guide.js';
+import { assembler, chercher, pourIA, bilan, empreinte, commandeDuGuide } from '../../docs/app/guide.js';
 
 const lu = nom => readFileSync(new URL('../../docs/app/' + nom, import.meta.url), 'utf8');
 const guideMd = lu('guide.md'), manuelMd = lu('manuel.md');
@@ -64,6 +64,24 @@ const res = { 'Le relief': { r: 'oui' }, 'De dos': { r: 'partie', mot: 'désorie
 const b = bilan(a, { res }, Date.UTC(2026, 11, 11, 15)).split('\n');
 assert.match(b[0], /^Essais du guide \(11 décembre/);
 assert.deepEqual(b.slice(1), ['✓ Le relief', '½ De dos : désoriente', '✗ Chercher : rien', 'Plus tard : Debout']);
+
+// ce qu'on dit de la visite, sans l'IA (Perig, 10 déc. : « on refait la visite » était parti à l'IA)
+const attendu = {
+  recommencer: ['recommence la visite', 'On recommence la visite depuis le début', 'recommençons la visite', 'rejoue la visite',
+    'redémarre le guide', 'on repart de zéro pour la visite', 'la visite depuis le début', 'la visite à zéro'],
+  refaire: ['on refait la visite', 'On refait la visite !', 'refais-moi la visite', 'je veux refaire la visite'],
+  reprendre: ['reprends la visite', 'on reprend la visite', 'continue la visite', 'on continue la visite ?', 'relance le guide',
+    'reprends-moi la visite', 'on poursuit la visite', 'la suite de la visite', 'où on en était ?', 'on continue la visite guidée'],
+  guide: ['la visite', 'La visite ?', 'fais-moi la visite', 'visite guidée', 'je voudrais faire la visite', "c'est quoi la visite ?",
+    'ton guide', "qu'est-ce que tu sais faire ?", 'fais-moi visiter'],
+  favoris: ['mes favoris'],
+  essais: ['mode essais', 'essais : non'],
+};
+for (const [quoi, phrases] of Object.entries(attendu))
+  for (const ph of phrases) assert.equal(commandeDuGuide(ph)?.quoi, quoi, `« ${ph} » → ${quoi}`);
+for (const ph of ["j'ai rendu visite à ma mère", 'retrouve la visite chez Camille', 'la visite du musée en mai', 'quand ai-je visité Nantes ?',
+  'reprends cette photo', 'continue', 'plie le temps', 'refais le plein de basilic', 'on continue à parler de la guitare'])
+  assert.equal(commandeDuGuide(ph), null, `« ${ph} » : pas le guide`);
 
 // les mises en scène de la visite : guide.js connaît les titres de visite-scenes.js, chacun est une fiche
 const titresGuide = [...lu('guide.js').match(/TITRES_SCENES = new Set\((\[[^\]]*\])\)/)[1].matchAll(/'([^']+)'/g)].map(m => m[1]).sort();

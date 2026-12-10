@@ -129,6 +129,11 @@ async def essai(port):
         dit = await dire("recommence la visite")
         assert dit.startswith("Installer l'application"), dit
         await toucher("Suivant (3) ›")
+        # « on refait la visite » (Perig, 10 déc.) : Flora demande, la reprise ou le début
+        dit = await dire("On refait la visite")
+        assert dit.startswith("On reprend à « Une page toujours à jour », ou on repart du début ?"), dit
+        await toucher("Reprendre à « Une page toujours à jour »")
+        assert (await pg.text_content(DERNIERE)).startswith("Une page toujours à jour"), await pg.text_content(DERNIERE)
         # interrompue sans « Arrêter la visite » : à l'ouverture suivante, Flora propose de reprendre, une fois
         await pg.evaluate("localStorage.setItem('florilege-flora-nonlus', '0')")
         await pg.goto(base + "?jeu=petit&visite=non&guide=annonce")
@@ -178,7 +183,7 @@ async def essai(port):
 
         # ── ce qui est neuf : une fiche changée, annoncée une fois ──
         await pg.evaluate("""async () => {
-          const g = await import('./guide.js?v=20261210-0113'); const G = await g.charger();
+          const g = await import('./guide.js?v=20261210-1048'); const G = await g.charger();
           const e = { vus: {}, annonces: {} };
           for (const f of G.fiches) e.vus[f.titre] = e.annonces[f.titre] = f.empreinte;
           e.vus['Le relief'] = e.annonces['Le relief'] = 'autrefois';
