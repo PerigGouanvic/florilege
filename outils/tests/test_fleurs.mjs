@@ -28,6 +28,10 @@ assert.deepEqual(fleurs[1], { t: t(3, 16, 8), texte: '🌸 Fleur · 2026-12-03 1
 assert.equal(fleurs[2].t, t(3, 9, 30));
 assert.equal(fleurs[2].texte, '🌸 Fleur · 2026-12-03 09:30\nUne fleur du matin, écrite en gras par une autre IA.');
 
+// tout sur une ligne (un paragraphe rendu d'un bloc) : le bourgeon garde la sienne
+assert.equal(fleursDans('**4** 🌸 Fleur · 2026-12-03 17:27 Deux comptes. Bourgeon : lire l\'appli (à moi). 🌸').fleurs[0].texte,
+  '🌸 Fleur · 2026-12-03 17:27\nDeux comptes.\nBourgeon : lire l\'appli (à moi).');
+
 // deux têtes de suite : la première n'a pas sa fin
 assert.deepEqual(fleursDans('🌸 Fleur · 2026-12-03 10:00 sans fin 🌸 Fleur · 2026-12-03 11:00 fin. 🌸').fleurs.map(f => f.t), [t(3, 11)]);
 // rien, une fleur vide, une date impossible

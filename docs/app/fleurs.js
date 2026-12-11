@@ -21,6 +21,7 @@ export function fleursDans(texte) {
     if (fin < 0 || (k + 1 < tetes.length && fin === tetes[k + 1].index)) { coupees++; return; }
     const corps = s.slice(debut, fin)
       .replace(/^[\s—–:·-]+/, '')
+      .replace(/\s+(?=bourgeon\s*:)/giu, '\n')   // l'autre visage, sur sa ligne
       .split('\n').map(l => l.replace(/\s+/g, ' ').trim()).filter(Boolean).join('\n');
     if (!corps) return;
     const [a, mo, j, h, mi] = m.slice(1, 6).map(Number);
