@@ -147,9 +147,38 @@ async def essai(port):
         assert "sessions ailleurs : 3 (" in mes and "Claude 2" in mes and "dont 1 dans une appli" in mes and "adresses d'IA sans conversation" in mes, mes[-1500:]
         assert "dernier titre lu dans l'appli Claude : « Chats » (pas pris pour une conversation)" in mes, mes[-1500:]
 
+        # la liste dans Flora (« mes sessions ») : une ligne par carte, ✕ l'efface, Tout effacer ;
+        # effacées, elles ne reviennent pas quand on y retourne
+        await pg.evaluate("document.getElementById('detail').click()")
+        await pg.evaluate("document.getElementById('flora').click()")
+        await pg.wait_for_timeout(300)
+        if await pg.eval_on_selector("#bulle", "b => b.classList.contains('poser')"):
+            await pg.evaluate("document.getElementById('flora-bulle-mode').click()")
+        await pg.evaluate("document.getElementById('texte').value = 'mes sessions'")
+        await pg.evaluate("document.getElementById('poser').click()")
+        await pg.wait_for_timeout(800)
+        liste = pg.locator(".flora-bulle-fil li", has_text="Tes sessions ailleurs").last
+        lignes = await liste.locator("button.ligne").all_text_contents()
+        assert len(lignes) == 3 and lignes[2].startswith("Kagi · Questions de jardinage") and "Claude · Recette du pain au levain — " in lignes[0] + lignes[1], lignes
+        assert any(l.startswith("Claude (appli) · Plan du potager — ") for l in lignes), lignes
+        assert await liste.locator("button.croix").count() == 3
+        await pg.screenshot(path="/tmp/florilege-sessions-liste.png")
+        await liste.locator("button.croix").nth(2).click()
+        await pg.wait_for_timeout(1200)
+        assert sorted(x["titre"] for x in await pg.evaluate(cartes)) == ["Plan du potager", "Recette du pain au levain"]
+        assert len(await liste.locator("button.ligne").all_text_contents()) == 2
+        await liste.locator('button[data-choix="tout"]').click()
+        await pg.wait_for_timeout(1200)
+        assert await pg.evaluate(cartes) == []
+        assert "Effacées : 2 sessions" in await pg.locator(".flora-bulle-fil li").last.text_content()
+        await pg.evaluate(f"window.__passages.push({{ url: '{B}', titre: 'Questions de jardinage | Kagi Assistant', navigateur: 'Chrome', t: Date.now() }}); window.florilegeSessions()")
+        await pg.wait_for_timeout(1500)
+        assert await pg.evaluate(cartes) == [], "effacée, elle ne revient pas en y retournant"
+        assert len(await pg.evaluate("JSON.parse(localStorage.getItem('florilege-corbeille-v1'))")) == 3
+
         assert not erreurs, erreurs
         await b.close()
-        print("sessions ailleurs dans la page : cartes à leur visite, Flora et ses choix, dorée après une notification, rouvrir dans le navigateur, l'appli, Mesures : bon")
+        print("sessions ailleurs dans la page : cartes à leur visite, Flora et ses choix, dorée après une notification, rouvrir dans le navigateur, l'appli, Mesures, la liste et ses ✕ : bon")
 
 
 if __name__ == "__main__":

@@ -285,3 +285,11 @@ html.pardessus #flora-ouvrir-appli { display: none; }   /* on retrouve l'espace 
 /* le guide de Flora (guide.js) : un mot à écrire sous une fiche, en mode essais */
 .flora-choix-mot { display: block; box-sizing: border-box; width: 100%; margin: 8px 0 2px; padding: 7px 10px; border-radius: 10px;
   border: 1px solid rgba(232,230,223,0.18); background: rgba(255,255,255,0.05); color: inherit; font: inherit; font-size: 14px; }
+
+/* une liste dans le fil (les sessions) : une ligne par chose, son ✕ à droite, le reste en pied */
+.flora-choix-liste { display: grid; grid-template-columns: 1fr auto; align-items: stretch; row-gap: 0; }
+#bulle .flora-choix-liste button.ligne { text-align: left; font-weight: 400; color: rgba(232,230,223,0.92);
+  border-top: 1px solid rgba(232,230,223,0.08); border-radius: 0; line-height: 1.3; padding: 6px 8px; }
+#bulle .flora-choix-liste button.croix { border-top: 1px solid rgba(232,230,223,0.08); border-radius: 0; min-width: 2.6em;
+  color: rgba(232,230,223,0.55); font-size: 15px; }
+#bulle .flora-choix-liste button.pied { grid-column: 1 / -1; text-align: left; }

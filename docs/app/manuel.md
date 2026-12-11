@@ -149,10 +149,10 @@ Les conversations tenues avec Claude, ChatGPT, Kagi, Perplexity, Gemini, DeepSee
 - De près, **rouvrir chez Claude** (ou le service) la rouvre dans le navigateur où tu l'as vue, pas dans l'application d'IA, qui attraperait le lien (peut-être sur un autre compte). Au dos : les visites, le navigateur, **Écarter de l'espace** (elle revient si tu y retournes).
 - Une conversation vue dans une application porte « (appli) » ; elle n'a pas d'adresse : **ouvrir l'appli Claude** ouvre l'application, pas la conversation elle-même. Sa clé est son titre : renommée, elle fait une autre carte.
 - Son titre la place par le sens, comme une note.
-- **Flora › tout › Ouvrir › Sessions** : Flora dit combien il y en a et ce qui manque, avec de quoi le permettre.
+- **Flora › tout › Ouvrir › Sessions**, ou « mes sessions » dit à Flora : Flora dit combien il y en a et ce qui manque, puis les liste, une ligne par carte (le service, le titre, la dernière visite, le nombre de visites). Toucher une ligne y emmène ; **✕** l'efface ; **Tout effacer**, ou **Effacer celles pas revues depuis 7 jours**. Effacées, elles vont dans la corbeille et ne reviennent pas quand on y retourne (« ramène ce que j'ai effacé » les remet).
 - Deux comptes du même service dans le même navigateur ne se distinguent pas ; un compte dans le navigateur et un autre dans l'application, si.
 
-*État : fait le 10 déc. (nouvelle application). Essayé le 10 déc. au soir : Claude dans Chrome reconnu, adresse entière (2 sessions) ; l'application Claude notée (6 cartes « (appli) », dernier titre lu « JP³ » : à vérifier que ce sont bien des titres de conversations) ; Kagi : seulement « kagi.com », sans la conversation. Pas encore dit : si « rouvrir » reste dans Chrome.*
+*État : fait le 10 déc. (nouvelle application). La liste et ses ✕ : faite le 11 déc. (Perig : « une prolifération de fenêtres de session »), page seule. Essayé le 10 déc. au soir : Claude dans Chrome reconnu, adresse entière (2 sessions) ; l'application Claude notée (6 cartes « (appli) », dernier titre lu « JP³ » : à vérifier que ce sont bien des titres de conversations) ; Kagi : seulement « kagi.com », sans la conversation. Pas encore dit : si « rouvrir » reste dans Chrome.*
 
 ### 🟠 Les sessions qui ont répondu
 Avec la permission « Accès aux notifications » (Flora › tout › Ouvrir › Sessions › Permettre les notifications), Florilège écoute les notifications des applications d'IA, et celles qu'un navigateur montre pour un site d'IA ; toutes les autres sont laissées sans être lues ni gardées. Quand une notification nomme une session connue, sa carte devient **dorée** jusqu'à ta prochaine visite, et Flora te le dit en revenant dans Florilège. Une notification de l'application d'IA va d'abord à une conversation vue dans l'application, celle d'un navigateur à un onglet.
@@ -386,9 +386,9 @@ Dans YouTube (ou devant un lien YouTube ailleurs), entourer le titre d'une vidé
 - **Planter** pose au présent le titre, le lien et ce qu'en a dit Flora ;
 - **Laisser**.
 
-Sans clé, Flora montre les infos et la transcription, sans les juger. Sans transcription, elle ne juge pas non plus (elle inventerait) : elle le dit, avec ce qu'elle a essayé entre parenthèses, et propose **La description**.
+Dans un navigateur, Flora reconnaît une vidéo à ses vues et sa date ; un titre seul, elle ne le reconnaît pas : sous ce qu'elle a lu, **▶ Une vidéo YouTube ? Ce qu'elle vaut**. Sans clé, Flora montre les infos et la transcription, sans les juger. Sans transcription, elle ne juge pas non plus (elle inventerait) : elle le dit, avec ce qu'elle a essayé entre parenthèses, et propose **La description**.
 
-*État : fait le 11 déc. ; il faut la nouvelle application. Essayé le 11 déc. (Perig) : une vidéo lue ; pour d'autres, pas de transcription, et Flora avait inventé un résumé sur autre chose. Depuis : pas de jugement sans transcription ; quatre façons de demander la transcription, l'une après l'autre (page seule) ; une vidéo trouvée par son titre doit lui ressembler dans les deux sens.*
+*État : fait le 11 déc. ; il faut la nouvelle application. Essayé le 11 déc. (Perig) : une vidéo lue ; pour d'autres, pas de transcription, et Flora avait inventé un résumé sur autre chose. Depuis : pas de jugement sans transcription ; quatre façons de demander la transcription, l'une après l'autre (page seule) ; une vidéo trouvée par son titre doit lui ressembler dans les deux sens. Puis (Perig) : deux vidéos entourées, aucune trace d'essai : sans doute pas reconnues comme YouTube ; d'où le bouton et les vues.*
 
 ### 🟡 L'assistant du téléphone
 Choisir Florilège comme application d'assistance (Réglages du téléphone). Le geste de l'assistant ouvre Flora avec l'adresse, le titre et le texte de l'écran ; on peut lui demander un résumé, puis le planter.

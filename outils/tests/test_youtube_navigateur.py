@@ -42,13 +42,13 @@ XML = ('<?xml version="1.0" encoding="utf-8" ?><transcript>'
        '<text start="250" dur="2">à l&#39;aube surtout</text></transcript>')
 
 
-def pont(recherche=True, avec_chercher=True, transcription=True):
+def pont(recherche=True, avec_chercher=True, transcription=True, lasso=None):
     """Le pont Android simulé : le lasso (une fois), et chercher qui répond comme YouTube."""
     reponses = {"/youtubei/v1/search": RECHERCHE if recherche else {"contents": {"sectionListRenderer": {"contents": [{
                     "itemSectionRenderer": {"contents": [{"videoRenderer": {"videoId": "ccccccccccc",
                         "title": {"runs": [{"text": "Les volcans d'Islande"}]}, "ownerText": {"runs": [{"text": "Une Autre"}]}}}]}}]}}},
                 "/youtubei/v1/player": PLAYER, "/api/timedtext": XML if transcription else ""}
-    lasso = {"lasso": True, "app": "YouTube",
+    lasso = lasso or {"lasso": True, "app": "YouTube",
              "texte": "12:03\nPourquoi les mésanges chantent\nChaîne Inventée • 4,5 k vues • il y a 2 semaines\nPlus d'options"}
     chercher = """, chercher: (id, url, corps, entetes) => {
         window.__demandes.push({ url, corps, entetes });
@@ -180,6 +180,26 @@ async def essai(port):
         assert ecrits[-1] == f"▶ Pourquoi les mésanges chantent — Chaîne Inventée (12 min)\nhttps://www.youtube.com/watch?v={ID}", ecrits[-1]
         await st.close()
 
+        # ── un titre seul, dans un navigateur : rien ne dit YouTube ; le bouton sous le lasso ──
+        nav = await ctx.new_page()
+        nav.on("pageerror", lambda e: erreurs.append(str(e)))
+        await nav.add_init_script("localStorage.removeItem('florilege-flora-cle-openrouter');localStorage.removeItem('florilege-flora-bulle-fil');"
+                                  + pont(lasso={"lasso": True, "app": "Chrome", "texte": "Pourquoi les mésanges chantent"}))
+        await nav.goto(f"http://127.0.0.1:{port}/app/bulle.html")
+        await nav.wait_for_timeout(800)
+        assert await nav.evaluate("window.__demandes.length") == 0, "pas reconnue : rien cherché d'office"
+        await nav.eval_on_selector_all("button[data-choix=video]", "l => l.at(-1).click()")
+        await nav.wait_for_function("() => [...document.querySelectorAll('.flora-bulle-fil > li')].some(l => l.textContent.startsWith('▶'))", timeout=10000)
+        await nav.close()
+        # des vues et une date dans le lasso d'un navigateur : reconnue d'office
+        vu = await ctx.new_page()
+        vu.on("pageerror", lambda e: erreurs.append(str(e)))
+        await vu.add_init_script("localStorage.removeItem('florilege-flora-cle-openrouter');localStorage.removeItem('florilege-flora-bulle-fil');"
+                                 + pont(lasso={"lasso": True, "app": "Chrome", "texte": "Pourquoi les mésanges chantent\nChaîne Inventée · 4,5 k vues · il y a 2 ans"}))
+        await vu.goto(f"http://127.0.0.1:{port}/app/bulle.html")
+        await vu.wait_for_function("() => [...document.querySelectorAll('.flora-bulle-fil > li')].some(l => l.textContent.startsWith('▶'))", timeout=10000)
+        await vu.close()
+
         # ── l'application trop ancienne : pas de chercher ──
         vieux = await ctx.new_page()
         vieux.on("pageerror", lambda e: erreurs.append(str(e)))
@@ -202,7 +222,7 @@ async def essai(port):
 
         assert not erreurs, erreurs
         await b.close()
-    print("youtube (navigateur) : lasso, recherche, lecteur, transcription, ce qu'elle vaut, planter, regarder, sans clé, sans transcription, vieille application, introuvable : bon")
+    print("youtube (navigateur) : lasso, recherche, lecteur, transcription, ce qu'elle vaut, planter, regarder, sans clé, sans transcription, titre seul dans un navigateur, vieille application, introuvable : bon")
 
 
 if __name__ == "__main__":

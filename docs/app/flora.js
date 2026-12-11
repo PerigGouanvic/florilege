@@ -45,7 +45,7 @@ import { creerVectorisationElements, magasinElements, texteVideo, cleVideo, text
 import * as agenda from './agenda.js?v=20261210-0052';
 import * as sessionsAilleurs from './sessions.js?v=20261210-1728';
 import * as fleursVues from './fleurs.js?v=20261211-0231';
-import * as youtube from './youtube.js?v=20261211-1133';
+import * as youtube from './youtube.js?v=20261211-1708';
 import { chercher } from './chercher.js?v=20261211-0300';
 reglerImages(images.adresseLisible);
 
@@ -564,6 +564,11 @@ function montrerVideo(r) {
   if (juge) emettre('flora:dire', { texte: youtube.consigne(v.titre) });
 }
 ecouter('flora:choix', ({ id, source, cle } = {}) => {
+  if (source !== 'lasso-video' || cle !== 'video') return;
+  const m = messages.find(x => x.id === id);
+  if (m?.lasso && !regarderVideo(m.lasso, '')) ajouter({ de: 'flora', texte: 'Je ne vois pas de titre dans ce lasso : entoure le titre de la vidéo.' });
+});
+ecouter('flora:choix', ({ id, source, cle } = {}) => {
   if (source !== 'youtube') return;
   const m = messages.find(x => x.id === id), v = m?.video;
   if (!v) return;
@@ -725,7 +730,10 @@ function recevoirLasso(o) {
   } else if (o.texte.length <= 800) {
     // court : le texte brut, déplié (sans passer par le Markdown, où un texte lu à
     // l'écran peut s'effacer) ; long : une page repliée, qu'on touche pour la lire
-    ajouter({ de: 'flora', texte: `Voici ce que j'ai lu dans ton lasso${chez} :` });
+    // un titre de vidéo que je n'ai pas reconnu (Perig, 11 déc. : rien n'indiquait un essai) : on peut me le dire
+    if (o.texte.length <= 300) ajouter({ de: 'choix', source: 'lasso-video', etat: 'attente', lasso: { texte: o.texte, url: o.url || '', app: o.app || '' },
+      texte: `Voici ce que j'ai lu dans ton lasso${chez} :`, choix: [['video', '▶ Une vidéo YouTube ? Ce qu\'elle vaut']] });
+    else ajouter({ de: 'flora', texte: `Voici ce que j'ai lu dans ton lasso${chez} :` });
     ajouter({ de: 'page', texte: o.texte, titre: o.titre || 'Lasso', app: o.app, ouverte: true });
   } else {
     ajouter({ de: 'flora', texte: `J'ai lu ${o.texte.length} caractères dans ton lasso${chez}. Touche la page pour la lire.` });
@@ -844,8 +852,11 @@ function traiterLasso(id, quoi) {
 // de mot sans clore la carte, et part en 'flora:choix' { cle, mot : le mot montré, bascule }.
 // refermer le menu des commandes (⋯), pour que la carte qu'on vient de dire se voie
 export function fermerCommandes() { const d = bulle?.querySelector('.flora-bulle-commandes'); for (let k = 0; k < 2 && d?.open; k++) d.querySelector('summary').click(); }
-export function direChoix({ texte, choix = [], source = '', champ: mot = '', annonce = false } = {}) {
-  const m = ajouter({ de: 'choix', texte, choix, source, champ: mot, etat: choix.length ? 'attente' : 'dite' });
+// liste : une ligne par chose (« aller:<clé> » à gauche, « x:<clé> » ✕ à droite), le reste
+// en pied ; une ligne effacée (x:) disparaît, la carte reste ouverte (garde).
+export function direChoix({ texte, choix = [], source = '', champ: mot = '', annonce = false, liste = false, garde } = {}) {
+  const m = ajouter({ de: 'choix', texte, choix, source, champ: mot, etat: choix.length ? 'attente' : 'dite',
+    ...(liste ? { liste: true, garde: garde || ['aller:', 'x:'] } : garde ? { garde } : {}) });
   if (annonce) nouveauDeFlora(String(texte).replace(/[*_`]/g, '').split('\n')[0]);
   return m.id;
 }
@@ -861,10 +872,12 @@ function peindreChoix(li, m) {
       entree.addEventListener('click', e => e.stopPropagation());
       li.append(entree);
     }
-    const rang = document.createElement('div'); rang.className = 'flora-proposition-choix flora-lasso-choix';
+    const rang = document.createElement('div'); rang.className = 'flora-proposition-choix flora-lasso-choix' + (m.liste ? ' flora-choix-liste' : '');
     m.choix.forEach(([cle, mot, autre], k) => {
       if (m.faits?.includes(cle)) return;   // un choix qui garde la carte ouverte, déjà fait
+      if (m.liste && cle.startsWith('aller:') && m.faits?.includes('x:' + cle.slice(6))) return;   // sa ligne est effacée
       const b = document.createElement('button'); b.type = 'button'; b.dataset.choix = cle; b.textContent = mot;
+      if (m.liste) b.className = cle.startsWith('aller:') ? 'ligne' : cle.startsWith('x:') ? 'croix' : 'pied';
       if (autre) {
         b.classList.add('bascule');
         b.addEventListener('click', e => { e.stopPropagation(); basculer(m, k, b); });
@@ -890,7 +903,8 @@ function choisir(id, cle, mot = '') {
   const m = messages.find(x => x.de === 'choix' && x.id === id);
   if (!m || m.etat !== 'attente') return;
   // m.garde : les choix qui laissent les autres (lire la transcription, puis regarder)
-  if (m.garde?.includes(cle)) m.faits = [...new Set([...(m.faits || []), cle])];
+  const garde = m.garde?.some(g => cle === g || (g.endsWith(':') && cle.startsWith(g)));
+  if (garde) { if (!cle.startsWith('aller:')) m.faits = [...new Set([...(m.faits || []), cle])]; }
   else { m.etat = cle; if (mot) m.mot = mot; }
   ecrire(CLE_FIL, messages);
   const li = [...fil.children].find(x => x.dataset.id === id);

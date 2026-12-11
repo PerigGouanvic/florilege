@@ -15,6 +15,10 @@ assert.ok(y.estYouTube({ app: 'Chrome', url: 'https://m.youtube.com/' }));
 assert.ok(y.estYouTube({ app: 'Messages', texte: 'regarde https://youtu.be/abcdefghijk' }));
 assert.ok(!y.estYouTube({ app: 'Chrome', url: 'https://exemple.org/youtube-et-moi' }));
 assert.ok(!y.estYouTube({ app: 'Notes', texte: 'youtube en général' }));
+assert.ok(y.estYouTube({ app: 'Chrome', texte: 'Un titre\nUne chaîne · 4,5 k vues · il y a 2 ans' }));   // les marques d'une vidéo
+assert.ok(y.estYouTube({ app: 'Brave', texte: '12:03\nUn titre\n2 M de vues' }));
+assert.ok(!y.estYouTube({ app: 'Notes', texte: 'Une note sur les courges, 3 vues' }));
+assert.ok(!y.estYouTube({ app: 'Agenda', texte: 'Réunion à 10:30 demain' }));
 
 assert.equal(y.nettoyer('Pourquoi les mésanges chantent - Chaîne Inventée - 1,2 k vues - il y a 3 jours - 12 minutes et 3 secondes - lire la vidéo'),
   'Pourquoi les mésanges chantent - Chaîne Inventée');

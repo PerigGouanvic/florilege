@@ -39,7 +39,14 @@ export function idDe(texte) {
 }
 // un lasso dans YouTube (l'application, le site), ou autour d'une adresse de vidéo
 export function estYouTube({ app = '', url = '', texte = '' } = {}) {
-  return /youtube/i.test(app) || /(?:^|\/\/|\.)(?:youtube\.com|youtu\.be)(?:[/:?#]|$)/i.test(String(url)) || !!idDe(texte);
+  return /youtube/i.test(app) || /(?:^|\/\/|\.)(?:youtube\.com|youtu\.be)(?:[/:?#]|$)/i.test(String(url)) || !!idDe(texte) || ressembleAYouTube(texte);
+}
+// un lasso court qui porte les marques d'une vidéo (des vues, et une date ou une durée) :
+// dans un navigateur, l'application peut ne pas se nommer YouTube
+export function ressembleAYouTube(texte) {
+  const t = String(texte || '');
+  return t.length <= 600 && /\d[\d\s,.]*\s*(?:k|m|md|g|mille|millions?)?\.?\s*(?:de\s+)?(?:vues|views)\b/i.test(t)
+    && /\bil y a \d|\b\d+\s+\w+\s+ago\b|(?:^|\s)\d{1,2}:\d{2}(?::\d{2})?(?:\s|$)/im.test(t);
 }
 
 // Le titre, dans ce que le lasso a pris : sans la chaîne, les vues, la date, la durée,

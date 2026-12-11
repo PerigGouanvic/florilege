@@ -24,7 +24,7 @@ import { aApercevoir, pageALire, lireApercu, depuisMain, avecApercu } from './ap
 import { reprendreExport, reprendre, garder } from './garde-export.js?v=11';
 import { infos, dessiner, THEMES, hacher } from './vignettes.js?v=11';
 import * as photos from './photos.js?v=12';
-import * as flora from './flora.js?v=20261211-1133';
+import * as flora from './flora.js?v=20261211-1708';
 import './flora-cerveau.js?v=20261210-1120';   // le cerveau de Flora (sans clé, il se tait)
 import { brancherScene, sorteDe } from './flora-scene.js?v=20261210-1617';   // l'espace prêté à Flora
 import * as sauvegarde from './sauvegarde.js?v=20261210-0052';
@@ -3757,23 +3757,67 @@ function direSessions() {
     : 'Onglets et applications d\'IA : pas encore. Il me faut « Flora (lasso) » dans Réglages › Accessibilité › Applications installées (si c\'est grisé : Réglages › Applications › Florilège › ⋮ › Autoriser les paramètres restreints).');
   l.push(e.notifications ? 'Notifications des IA : je les écoute ; une session qui répond a sa carte dorée.'
     : 'Notifications des IA : pas encore permises. Avec elles, la carte d\'une session s\'allume quand elle a répondu.');
+  // la liste (Perig, 11 déc. : « une prolifération de fenêtres de session… lister toutes les
+  // fenêtres et les supprimer en bloc avec un X dans la conversation ») : une ligne par carte,
+  // toucher y va, ✕ l'efface (corbeille : elle ne revient pas, même si on y retourne)
+  const lignes = lignesSessions();
   const choix = [];
+  for (const s of lignes) choix.push(['aller:' + s.cle, nomSession(s)], ['x:' + s.cle, '✕']);
+  if (lignes.length) {
+    l.push(`Touche une session pour y aller, ✕ pour l'effacer (elle ira dans la corbeille, et ne reviendra pas si tu y retournes).`);
+    if (lignes.length > 1) choix.push(['tout', `Tout effacer (${lignes.length})`]);
+    const vieilles = lignes.filter(vieilleSession).length;
+    if (vieilles && vieilles < lignes.length) choix.push(['vieilles', `Effacer celles pas revues depuis 7 jours (${vieilles})`]);
+  }
   if (!e.onglets) choix.push(['accessibilite', 'Ouvrir l\'accessibilité']);
   if (!e.notifications) choix.push(['notifications', 'Permettre les notifications']);
-  if (b.sessions) choix.push(['derniere', 'Aller à la dernière']);
   flora.fermerCommandes();
-  flora.direChoix({ texte: l.join('\n\n'), choix, source: 'sessions' });
+  flora.direChoix({ texte: l.join('\n\n'), choix, source: 'sessions', liste: lignes.length > 0 });
   flora.ouvrir(true);
+}
+// les cartes de session de l'espace, par service (le plus récent d'abord), puis de la plus récente
+function lignesSessions() {
+  const l = S.filter(x => x.session && x.cle);
+  const recent = new Map();
+  for (const s of l) recent.set(s.service, Math.max(recent.get(s.service) || 0, s.t));
+  return l.sort((a, b) => a.service === b.service ? b.t - a.t : recent.get(b.service) - recent.get(a.service));
+}
+const vieilleSession = s => Date.now() - s.t > 7 * 864e5;
+const jourCourt = new Intl.DateTimeFormat('fr-CA', { day: 'numeric', month: 'short' });
+function nomSession(s) {
+  const n = s.visites?.length || 1;
+  return `${s.service}${s.appli ? ' (appli)' : ''} · ${courtTitre(s.titre || '(titre pas encore lu)', 70)} — ${jourCourt.format(s.t)}${n > 1 ? `, ${n} visites` : ''}`;
+}
+function effacerSessions(liste) {
+  const jetees = corbeille.jeter(liste.map(s => ({ lien: 'session:' + s.cle, titre: 'session, ' + nomSession(s), t: s.t })));
+  if (jetees.length) reposerCorbeille();
+  return jetees;
 }
 ecouterFlora('flora:choix', ({ source, cle } = {}) => {
   if (source !== 'sessions') return;
-  if (cle === 'accessibilite') sessions.ouvrirAccessibilite();
-  else if (cle === 'notifications') sessions.permettreNotifications();
-  else if (cle === 'derniere') {
-    let k = -1;
-    for (const x of S) if (x.session && (k < 0 || x.t > S[k].t)) k = x.i;
-    if (k >= 0) { flora.ouvrir(false); volerVers(cadrerSpica(k), 900); }
+  const c = String(cle || '');
+  if (c === 'accessibilite') sessions.ouvrirAccessibilite();
+  else if (c === 'notifications') sessions.permettreNotifications();
+  else if (c.startsWith('aller:')) {
+    const k = S.findIndex(x => x.session && x.cle === c.slice(6));
+    if (k >= 0) { flora.ouvrir(false); volerVers(cadrerSpica(k), 900); sceneFlora.montrerIndices([k], 4000); }
+    else direFlora('Elle n\'est plus dans l\'espace.');
+  } else if (c.startsWith('x:')) {
+    effacerSessions(S.filter(x => x.session && x.cle === c.slice(2)));
+  } else if (c === 'tout' || c === 'vieilles') {
+    const jetees = effacerSessions(lignesSessions().filter(s => c === 'tout' || vieilleSession(s)));
+    if (!jetees.length) { direFlora('Il n\'y en avait plus.'); return; }
+    flora.direChoix({
+      texte: `Effacées : ${jetees.length > 1 ? jetees.length + ' sessions' : 'une session'}, dans la corbeille. « Ramène ce que j'ai effacé » les remet.`,
+      choix: [['ramener:' + jetees[0].quand, 'Ramener']], source: 'corbeille',
+    });
   }
+});
+// « mes sessions », « liste des sessions », « efface les sessions » : la liste, sans l'IA
+flora.intercepter(texte => {
+  if (!/\b(?:mes|les|liste\w*|toutes? les|efface\w*(?: les)?)\s+(?:sessions?|fen[eê]tres? de sessions?)\b/i.test(texte) || !sessions.possible()) return false;
+  direSessions();
+  return true;
 });
 document.getElementById('sessions').addEventListener('click', direSessions);
 
