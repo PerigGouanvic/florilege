@@ -107,6 +107,8 @@ public class AssistantSession extends VoiceInteractionSessionService {
         @android.webkit.JavascriptInterface public void iaEffacer() { IaLocale.effacer(getContext()); }
         @android.webkit.JavascriptInterface public void iaDemander(String id, String json) { IaLocale.demander(getContext(), id, json, IaLocale.vers(vue)); }
         @android.webkit.JavascriptInterface public void iaAnnuler(String id) { IaLocale.annuler(id); }
+        // une adresse lue pour la page (YouTube : chercher.js, youtube.js)
+        @android.webkit.JavascriptInterface public void chercher(String id, String url, String corps, String entetes) { Chercheur.chercher(vue, id, url, corps, entetes); }
             @android.webkit.JavascriptInterface
             public void fermer() { if (vue != null) vue.post(() -> hide()); }
             @android.webkit.JavascriptInterface

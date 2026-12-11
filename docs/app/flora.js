@@ -45,6 +45,8 @@ import { creerVectorisationElements, magasinElements, texteVideo, cleVideo, text
 import * as agenda from './agenda.js?v=20261210-0052';
 import * as sessionsAilleurs from './sessions.js?v=20261210-1728';
 import * as fleursVues from './fleurs.js?v=20261211-0231';
+import * as youtube from './youtube.js?v=20261211-0300';
+import { chercher } from './chercher.js?v=20261211-0300';
 reglerImages(images.adresseLisible);
 
 const CLE_POS = 'florilege-flora-pos';
@@ -507,6 +509,71 @@ function planterFleurs(liste) {
     : `Plantée à ${fleursVues.heure(ts[0])}, dans l'espace.` });
   if (!seule) dispatchEvent(new CustomEvent('florilege-ecrits', { detail: { voler: true } }));
 }
+// YouTube (Perig, 11 déc.) : le titre d'une vidéo entouré au lasso de la pastille ; Flora
+// cherche la vidéo, lit ses infos et sa transcription (youtube.js), les montre, et dit ce
+// qu'elle vaut (le cerveau, avec la clé) : seulement là, on décide de la regarder.
+const videosLues = new Map();   // carte de Flora → ce qui a été lu (la transcription reste ici, pas dans le fil)
+const aCle = () => { try { return !!localStorage.getItem(CLES.cleIA) || /local/.test(localStorage.getItem(CLES.cerveau) || ''); } catch (_) { return false; } };
+function regarderVideo(o, ou) {
+  const id = youtube.idDe(o.url) || youtube.idDe(o.texte), titre = youtube.nettoyer(o.texte);
+  if (!id && !titre) return false;
+  const court = titre.length > 80 ? titre.slice(0, 79) + '…' : titre;
+  ajouter({ de: 'flora', texte: id ? `Je regarde cette vidéo${ou} pour toi…` : `Je cherche « ${court} »${ou}, et je la regarde pour toi…` });
+  ouvrir(true);
+  youtube.regarder({ texte: o.texte, url: o.url }, chercher)
+    .then(r => montrerVideo(r))
+    .catch(() => ajouter({ de: 'flora', texte: 'Je n\'ai pas pu lire cette vidéo.' }));
+  return true;
+}
+function montrerVideo(r) {
+  if (r.erreur === 'pont') { ajouter({ de: 'flora', texte: 'Pour lire une vidéo YouTube, il me faut la nouvelle application : installe-la, puis entoure encore le titre.' }); return; }
+  if (r.erreur === 'reseau') { ajouter({ de: 'flora', texte: `YouTube ne m'a pas répondu${r.statut ? ` (${r.statut})` : ''}. Hors ligne ? Réessaie dans un moment.` }); return; }
+  if (r.erreur === 'titre') { ajouter({ de: 'flora', texte: 'Je ne vois pas de titre dans ton lasso : entoure le titre de la vidéo.' }); return; }
+  if (r.erreur === 'introuvable') {
+    const proches = (r.proches || []).map(p => `- [${p.titre.replace(/[[\]]/g, '')}](${youtube.urlVideo(p.id)})${p.chaine ? ' — ' + p.chaine : ''}`).join('\n');
+    ajouter({ de: 'flora', texte: `Je ne retrouve pas de vidéo qui porte ce titre (« ${r.titre} »).` + (proches ? `\n\nLes plus proches :\n${proches}` : '') });
+    return;
+  }
+  if (r.erreur || !r.video) { ajouter({ de: 'flora', texte: 'YouTube ne me donne pas cette vidéo (privée, retirée, ou réservée ?).' }); return; }
+  const v = r.video, url = youtube.urlVideo(v.id);
+  const infos = [v.chaine, youtube.dureeLisible(v.secondes), v.vues ? v.vues.toLocaleString('fr-CA') + ' vues' : (r.trouvee?.vues || ''), v.direct ? 'en direct' : '']
+    .filter(Boolean).join(' · ');
+  const nMots = r.segments.reduce((n, s) => n + s.texte.split(/\s+/).length, 0);
+  const lu = r.segments.length
+    ? `Transcription : ${nMots.toLocaleString('fr-CA')} mots${r.piste?.auto ? ', automatique' : ''}${r.piste?.langue ? ' (' + r.piste.langue + ')' : ''}.`
+    : 'Pas de transcription : je n\'ai que le titre et la description.';
+  const cle = aCle();
+  const m = ajouter({
+    de: 'choix', source: 'youtube', etat: 'attente', garde: ['transcription', 'planter'],
+    video: { id: v.id, titre: v.titre, chaine: v.chaine, secondes: v.secondes },
+    texte: `▶ **[${v.titre.replace(/[[\]]/g, '')}](${url})**\n${infos}\n\n${lu}` + (cle ? '' : '\n\nAvec une clé (⋯ › Outils), je te dirais ce qu\'elle vaut ; en attendant, la transcription est là.'),
+    choix: [['regarder', 'Regarder'], ...(r.segments.length ? [['transcription', 'La transcription']] : []), ['planter', 'Planter'], ['laisser', 'Laisser']],
+  });
+  videosLues.set(m.id, r);
+  ouvrir(true);
+  // Flora la lit comme une page qu'on regarde, puis dit ce qu'elle vaut
+  const page = { titre: v.titre, app: 'YouTube', url, texte: youtube.pourFlora(r) };
+  try { localStorage.setItem('florilege-flora-ecran', JSON.stringify({ ...page, quand: Date.now() })); } catch (_) { /* trop grand */ }
+  emettre('flora:ecran', page);
+  if (cle) emettre('flora:dire', { texte: youtube.CONSIGNE });
+}
+ecouter('flora:choix', ({ id, source, cle } = {}) => {
+  if (source !== 'youtube') return;
+  const m = messages.find(x => x.id === id), v = m?.video;
+  if (!v) return;
+  const url = youtube.urlVideo(v.id);
+  if (cle === 'regarder') {   // l'application de YouTube (la bulle ouvre les autres sites hors d'elle)
+    const a = document.createElement('a'); a.href = url; a.rel = 'noopener'; document.body.append(a); a.click(); a.remove();
+  } else if (cle === 'transcription') {
+    const r = videosLues.get(id);
+    if (r?.segments?.length) ajouter({ de: 'page', texte: youtube.texteTranscription(r.segments), titre: v.titre, app: 'YouTube' });
+    else ajouter({ de: 'flora', texte: 'Je ne l\'ai plus sous la main : entoure encore le titre.' });
+  } else if (cle === 'planter') {   // avec ce que Flora en a dit : souvent, tout ce que la vidéo vaut
+    const k = messages.indexOf(m), dit = messages.slice(k + 1).find(x => x.de === 'flora')?.texte || '';
+    planter(`▶ ${v.titre}${v.chaine ? ' — ' + v.chaine : ''}${v.secondes ? ' (' + youtube.dureeLisible(v.secondes) + ')' : ''}\n${url}`
+      + (dit ? `\n\nFlora : ${dit}` : ''), Date.now());
+  }
+});
 ecouter('flora:choix', ({ id, source, cle } = {}) => {
   if (source !== 'fleurs-vues' || cle !== 'planter') return;
   const m = messages.find(x => x.id === id);
@@ -633,7 +700,10 @@ function recevoirLasso(o) {
     return;
   }
   const ou = o.app ? ` dans ${o.app}` : '';
-  // des fleurs marquées, prises au lasso : les planter, plutôt que dire le passage
+  // des fleurs marquées, prises au lasso : les planter, plutôt que dire le passage ;
+  // le titre d'une vidéo YouTube (sans fleur dedans) : la lire, puis dire ce qu'elle vaut
+  const avecFleur = /🌸[\s*_]*fleur\b/iu.test(o.texte);
+  if (!o.vu && !avecFleur && youtube.estYouTube(o) && regarderVideo(o, ou)) return;
   if (!o.vu && proposerFleurs(o.texte, ou)) {
     try { localStorage.setItem('florilege-flora-ecran', JSON.stringify({ url: o.url, titre: o.titre, app: o.app, texte: o.texte, quand: Date.now() })); } catch (_) { /* trop grand */ }
     emettre('flora:ecran', { url: o.url, titre: o.titre, app: o.app, texte: o.texte });
@@ -784,6 +854,7 @@ function peindreChoix(li, m) {
     }
     const rang = document.createElement('div'); rang.className = 'flora-proposition-choix flora-lasso-choix';
     m.choix.forEach(([cle, mot, autre], k) => {
+      if (m.faits?.includes(cle)) return;   // un choix qui garde la carte ouverte, déjà fait
       const b = document.createElement('button'); b.type = 'button'; b.dataset.choix = cle; b.textContent = mot;
       if (autre) {
         b.classList.add('bascule');
@@ -809,7 +880,9 @@ function basculer(m, k, b) {
 function choisir(id, cle, mot = '') {
   const m = messages.find(x => x.de === 'choix' && x.id === id);
   if (!m || m.etat !== 'attente') return;
-  m.etat = cle; if (mot) m.mot = mot;
+  // m.garde : les choix qui laissent les autres (lire la transcription, puis regarder)
+  if (m.garde?.includes(cle)) m.faits = [...new Set([...(m.faits || []), cle])];
+  else { m.etat = cle; if (mot) m.mot = mot; }
   ecrire(CLE_FIL, messages);
   const li = [...fil.children].find(x => x.dataset.id === id);
   if (li) peindreChoix(li, m);

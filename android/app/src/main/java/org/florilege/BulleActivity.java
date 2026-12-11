@@ -159,6 +159,10 @@ public class BulleActivity extends Activity {
         @JavascriptInterface
         public String imagePressePapiers() { return imagePresse; }
 
+        // une adresse lue pour la page (YouTube : chercher.js, youtube.js)
+        @JavascriptInterface
+        public void chercher(String id, String url, String corps, String entetes) { Chercheur.chercher(vue, id, url, corps, entetes); }
+
         @JavascriptInterface
         public String pressePapiers() {
             String s = presse;

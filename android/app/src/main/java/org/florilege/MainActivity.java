@@ -390,6 +390,8 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void reparer(String id, String auteur) { runOnUiThread(() -> reparation.ouvrir(id, auteur)); }
         // l'aperçu d'un lien noté (Apercu.java) ; revoir à la main ceux qu'il ne lit pas (Instagram)
         @JavascriptInterface public void apercu(String adresse, String page) { Apercu.lire(MainActivity.this, adresse, page); }
+        // une adresse lue pour la page (YouTube : chercher.js, youtube.js)
+        @JavascriptInterface public void chercher(String id, String url, String corps, String entetes) { Chercheur.chercher(vue, id, url, corps, entetes); }
         @JavascriptInterface public void apercuImage(String adresse, String image) { Apercu.image(MainActivity.this, adresse, image); }
         @JavascriptInterface public void revoir(String adresse) { runOnUiThread(() -> reparation.ouvrirLien(adresse)); }
         // Flora sur le téléphone (IaLocale) : l'état, le téléchargement, une demande, l'annulation
