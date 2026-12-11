@@ -4,8 +4,11 @@
 // les mots entourés sont rendus : { f, k, texte, portes } (la fenêtre, son tour, le
 // texte entouré, du premier au dernier mot pris dans la boucle, et les portes prises :
 // renvois [n] { n } et liens { url, texte }).
+// Sans mots pris, les cartes entourées (Perig, 11 déc. : effacer « passerait par
+// Flora avec le lasso ») : cartes(boucle) les trouve, entoure(liste) les reçoit.
 //
-//   const l = creerLasso({ fenetres: () => [f, …], choisi: ({ f, k, texte }) => …, rien: () => … });
+//   const l = creerLasso({ fenetres: () => [f, …], choisi: ({ f, k, texte }) => …, rien: () => …,
+//                          cartes: boucle => [i, …], entoure: [i, …] => … });
 //   l.debut(x, y) ; l.suivre(x, y) ; l.fin()
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -20,7 +23,7 @@ export function dedans(x, y, pts) {
   return oui;
 }
 
-export function creerLasso({ fenetres, choisi, rien = () => {} }) {
+export function creerLasso({ fenetres, choisi, rien = () => {}, cartes = () => [], entoure = () => {} }) {
   let svg = null, trace = null, pts = [];
 
   function debut(x, y) {
@@ -63,7 +66,9 @@ export function creerLasso({ fenetres, choisi, rien = () => {} }) {
     const s = svg; s.style.transition = 'opacity 0.18s'; requestAnimationFrame(() => { s.style.opacity = '0'; }); setTimeout(() => s.remove(), 260);
     svg = null;
     const choix = pts.length >= 3 ? lire(pts) : null;
-    if (choix) choisi(choix); else rien();
+    if (choix) { choisi(choix); return; }
+    const prises = pts.length >= 3 ? cartes(pts) : [];
+    if (prises.length) entoure(prises); else rien();
   }
 
   // les mots des fenêtres pris dans la boucle ; on garde le tour qui en a le plus

@@ -44,7 +44,7 @@ import { reprendre } from './garde-export.js?v=11';
 import { creerVectorisationElements, magasinElements, texteVideo, cleVideo, texteAgenda, cleAgenda, versosVideosASoi, elementsEcrits, texteEcrit, cleEcrit } from './vecteurs-elements.js?v=20261209-7';
 import * as agenda from './agenda.js?v=20261210-0052';
 import * as sessionsAilleurs from './sessions.js?v=20261210-1728';
-import * as fleursVues from './fleurs.js?v=20261210-1908';
+import * as fleursVues from './fleurs.js?v=20261211-0231';
 reglerImages(images.adresseLisible);
 
 const CLE_POS = 'florilege-flora-pos';
@@ -470,16 +470,19 @@ function planter(texte, t) {
 }
 
 // Des fleurs écrites ailleurs (une IA, une page : « 🌸 Fleur · AAAA-MM-JJ HH:MM »,
-// le texte, puis 🌸), vues à l'écran (fleurs.js) : Flora les nomme et propose de
-// les planter chacune à son heure. Celles déjà plantées ne reviennent pas ; une
-// fleur coupée par le bord de l'écran attend qu'on fasse défiler. false : aucune.
+// le texte, puis 🌸), prises au lasso de la pastille (fleurs.js) : Flora les nomme et
+// propose de les planter chacune à son heure. Celles déjà plantées ne reviennent pas ;
+// une fleur coupée par le lasso attend qu'on l'entoure entière. false : aucune.
+// Plus par « qu'est-ce que tu vois ? » (Perig, 11 déc. : « on devrait les enrouler dans un
+// lasso, ce serait plus simple et moins confus ») : lue en entier, une page de navigateur
+// rend dans le désordre ce qui a défilé plus haut, et une fleur s'y était mêlée au reste.
 function proposerFleurs(texte, ou = '') {
   const { fleurs, coupees } = fleursVues.fleursDans(texte);
   if (!fleurs.length && !coupees) return false;
   const neuves = fleursVues.nouvelles(fleurs, lireEcrits());
   const deja = fleurs.length - neuves.length, n = neuves.length;
   const reste = !coupees ? '' : (fleurs.length ? (coupees > 1 ? ` ${coupees} autres sont coupées` : ' Une autre est coupée') : (coupees > 1 ? ` Je vois ${coupees} fleurs${ou}, mais coupées` : ` Je vois une fleur${ou}, mais coupée`))
-    + " par le bord de l'écran : fais défiler, et touche-moi encore deux fois.";
+    + " par le lasso : entoure-la en entier, de « 🌸 Fleur » jusqu'au 🌸 de la fin.";
   if (!n) {
     const dit = deja > 1 ? `Les ${deja} fleurs que je vois${ou} sont déjà plantées.` : deja ? `La fleur que je vois${ou} est déjà plantée.` : '';
     ajouter({ de: 'flora', texte: (dit + reste).trim() });
@@ -630,8 +633,8 @@ function recevoirLasso(o) {
     return;
   }
   const ou = o.app ? ` dans ${o.app}` : '';
-  // des fleurs marquées : les planter, plutôt que résumer l'écran
-  if (proposerFleurs(o.texte, ou)) {
+  // des fleurs marquées, prises au lasso : les planter, plutôt que dire le passage
+  if (!o.vu && proposerFleurs(o.texte, ou)) {
     try { localStorage.setItem('florilege-flora-ecran', JSON.stringify({ url: o.url, titre: o.titre, app: o.app, texte: o.texte, quand: Date.now() })); } catch (_) { /* trop grand */ }
     emettre('flora:ecran', { url: o.url, titre: o.titre, app: o.app, texte: o.texte });
     return;
@@ -699,7 +702,7 @@ const CHOIX_LASSO_PLUS = [['premiere', 'La première fois'], ['frise', 'Au fil d
 const TRADUIRE = 'Traduis le passage entouré : en français, ou en anglais s\'il est déjà en français.';
 const SUITES_LASSO = { soeurs: 'Les sœurs viennent.', ailleurs: 'Je cherche hors des conversations.', planter: 'Plantée à son heure.', demander: 'Je t\'écoute.',
   premiere: 'Je cherche la première fois.', frise: 'Je suis l\'idée dans le temps.', traduire: 'Je traduis.', verso: 'Cité au verso.',
-  copier: 'Copié, avec sa source.', refs: 'Voici les références.', avancer: 'Avancée.', reculer: 'Reculée.', plier: 'Le temps se plie.' };
+  copier: 'Copié, avec sa source.', refs: 'Voici les références.', avancer: 'Avancée.', reculer: 'Reculée.', plier: 'Le temps se plie.', effacer: 'Effacer ?' };
 export function proposerLasso({ texte, titre = '', date = '', t, source = '', refs = 0, plierVers = '' } = {}) {
   const m = ajouter({ de: 'lasso', texte, titre, date, t, source, refs, plierVers, etat: 'attente' });
   ouvrir(true);
@@ -732,7 +735,7 @@ function peindreLasso(li, m) {
     }
     li.append(premiere);
     if (m.plus) li.append(rangee([...CHOIX_LASSO_PLUS, ...(m.refs ? [['refs', `Références (${m.refs})`]] : []),
-      ...(m.plierVers ? [['plier', `Plier jusqu'à « ${m.plierVers} »`]] : [])], true));
+      ...(m.plierVers ? [['plier', `Plier jusqu'à « ${m.plierVers} »`]] : []), ['effacer', 'Effacer la conversation']], true));
   } else {
     const suite = document.createElement('div'); suite.className = 'suite';
     suite.textContent = SUITES_LASSO[m.etat] || '';
@@ -750,7 +753,7 @@ function traiterLasso(id, quoi) {
   else if (quoi === 'demander') { changerMode('dire'); champ.placeholder = 'Ta question sur ce passage…'; champ.focus(); }
   else if (quoi === 'traduire') { changerMode('dire'); champ.value = TRADUIRE; dire(); }   // Flora a le passage (flora:ecran)
   else if (quoi === 'copier') copier(`« ${m.texte} »` + (m.titre ? `\n— ${m.titre}${m.date ? ', ' + m.date : ''}${m.source ? ', ' + m.source : ''}` : ''));
-  else if (quoi === 'refs' || quoi === 'avancer' || quoi === 'reculer') { /* ici même : on voit la carte, ou la liste */ }
+  else if (quoi === 'refs' || quoi === 'avancer' || quoi === 'reculer' || quoi === 'effacer') { /* ici même : on voit la carte, ou la liste */ }
   else ouvrir(false);   // les sœurs, ce qui vient d'ailleurs, la première fois, la frise : on regarde l'espace
   emettre('flora:lasso-choix', { id, quoi });
 }

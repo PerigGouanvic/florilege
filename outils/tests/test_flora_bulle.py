@@ -25,17 +25,21 @@ from test_epreuve_navigateur import servir, CHROME  # noqa: E402
 SORTIE = Path("/tmp/flora-bulle")
 
 # des écrans inventés, comme la Liseuse les rend (pont Android simulé)
-ECRAN_FLEURS = r"""window.__ecran = JSON.stringify({ lasso: true, vu: true, app: 'Une IA', texte: [
+ECRAN_FLEURS = r"""window.__ecran = JSON.stringify({ lasso: true, app: 'Une IA', texte: [
   'Une conversation inventée',
   '1 🌸 Fleur · 2026-12-03 16:04', 'Recadrage : le jardin se lit dans le carnet.', "Bourgeon : décider ce qu'on lit. 🌸",
   '2 🌸 Fleur · 2026-12-03 16:08', 'Décision : seulement le titre. 🌸',
   '3 🌸 Fleur · 2026-12-03 18:46', 'Coupée par le bas…'].join('\n') });
 window.FloraBulle = { prendreEcran: () => { const r = window.__ecran; window.__ecran = null; return r; }, pressePapiers: () => '' };"""
-ECRAN_SUITE = r"""window.__ecran = JSON.stringify({ lasso: true, vu: true, app: 'Une IA', texte:
+ECRAN_SUITE = r"""window.__ecran = JSON.stringify({ lasso: true, app: 'Une IA', texte:
   '2 🌸 Fleur · 2026-12-03 16:08\nDécision : seulement le titre. 🌸\n3 🌸 Fleur · 2026-12-03 18:46\nCoupée par le bas, maintenant entière. 🌸' });
 document.dispatchEvent(new Event('visibilitychange'));"""
-ECRAN_DEJA = r"""window.__ecran = JSON.stringify({ lasso: true, vu: true, app: 'Une IA', texte:
+ECRAN_DEJA = r"""window.__ecran = JSON.stringify({ lasso: true, app: 'Une IA', texte:
   '1 🌸 Fleur · 2026-12-03 16:08\nDécision : seulement  le titre.\n🌸' });
+document.dispatchEvent(new Event('visibilitychange'));"""
+# tout l'écran (deux touchers) : les fleurs ne s'y prennent plus, seulement au lasso (11 déc.)
+ECRAN_VU = r"""window.__ecran = JSON.stringify({ lasso: true, vu: true, app: 'Une IA', texte:
+  '🌸 Fleur · 2026-12-03 20:10\nUne fleur vue avec tout l écran.\n🌸' });
 document.dispatchEvent(new Event('visibilitychange'));"""
 
 
@@ -274,7 +278,7 @@ async def essai(port):
         assert len(await seule.inner_text("li.page .flora-page-corps")) > 10000
         await seule.screenshot(path=str(SORTIE / "7-ecran.png"))
 
-        # des fleurs écrites par une IA, vues à l'écran (« qu'est-ce que tu vois ? ») : Flora
+        # des fleurs écrites par une IA, entourées au lasso de la pastille : Flora
         # les nomme, propose de les planter à leur heure ; la coupée attend ; pas deux fois
         fl = await ctx.new_page()
         await fl.set_viewport_size({"width": 360, "height": 640})
@@ -305,6 +309,10 @@ async def essai(port):
         await fl.evaluate(ECRAN_DEJA)
         await fl.wait_for_timeout(300)
         assert "déjà plantée" in await fl.eval_on_selector_all(".flora-bulle-fil > li", "l => l.at(-1).textContent")
+        await fl.evaluate(ECRAN_VU)
+        await fl.wait_for_timeout(300)
+        fil = await fl.eval_on_selector_all(".flora-bulle-fil > li", "l => l.slice(-3).map(x => x.textContent).join(' | ')")
+        assert "Je vois" in fil and "20 h 10" not in fil, fil
         await fl.close()
 
         # le presse-papiers (pont Android simulé) : une adresse nouvelle est préparée, une seule fois

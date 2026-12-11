@@ -24,7 +24,7 @@ import { aApercevoir, pageALire, lireApercu, depuisMain, avecApercu } from './ap
 import { reprendreExport, reprendre, garder } from './garde-export.js?v=11';
 import { infos, dessiner, THEMES, hacher } from './vignettes.js?v=11';
 import * as photos from './photos.js?v=12';
-import * as flora from './flora.js?v=20261210-1908';
+import * as flora from './flora.js?v=20261211-0231';
 import './flora-cerveau.js?v=20261210-1120';   // le cerveau de Flora (sans clé, il se tait)
 import { brancherScene, sorteDe } from './flora-scene.js?v=20261210-1617';   // l'espace prêté à Flora
 import * as sauvegarde from './sauvegarde.js?v=20261210-0052';
@@ -42,7 +42,8 @@ import { reliefs, texteDuPassage } from './relief.js?v=20261206-1000';
 import * as corps from './corps.js?v=20261206-2300';
 import { creerParente } from './parente.js?v=20261204-1';
 import { chercheur, vecteurDuTexte } from './resonance.js?v=20261210-0052';
-import { creerLasso } from './lasso-carte.js?v=20261210-2000';
+import { creerLasso, dedans } from './lasso-carte.js?v=20261211-0231';
+import * as corbeille from './corbeille.js?v=20261211-0231';
 import { creerBallet, placesOrganiques } from './ballet.js?v=20261207-0100';
 import { creerFenetre, fournisseur, SANS, LARGEUR as L_FEN, HAUTEUR as H_FEN, TAILLE, INTERLIGNE } from './roulette.js?v=20261208-1530';
 reglerImages(images.adresseLisible);   // dans l'application, les images des fleurs sont gardées
@@ -665,6 +666,9 @@ function installer(spicae) {
   // l'espace inventé de la visite : ses photos dessinées, avec la vie inventée
   if (photosVisite.length) { const deja = new Set(posees.map(s => s.lien)); posees = posees.concat(photosVisite.filter(p => !deja.has(p.lien))); }
   spicae = posees.concat(lireEcrits(), conversations.spicae(), agenda.spicae(), sessions.spicae());
+  // ce qui est dans la corbeille n'est plus posé, même réimporté (corbeille.js)
+  const jetees = corbeille.liens();
+  if (jetees.size) spicae = spicae.filter(s => !jetees.has(s.lien));
   S = spicae.map(s => ({ ...s, inf: s.conv ? infosConv(s) : s.ecrit ? infosEcrit(s) : s.photo ? infosPhoto(s) : s.tiktok ? infosTikTok(s) : infos(s.lien) }));
   N = S.length;
   S.forEach((s, i) => { s.i = i; });
@@ -4298,8 +4302,10 @@ const piedFlora = !captures.dansLAppli ? `page ${datePage || '?'}`
 const lassoCarte = creerLasso({
   fenetres: () => [...fenetres.values()],
   choisi: lassoChoisi,
-  rien: () => montrerMessage('Entoure quelques mots dans une fenêtre de conversation : approche-toi d\'une conversation, puis promène Flora autour.', 3500),
+  rien: () => montrerMessage('Entoure une carte, ou quelques mots dans une fenêtre de conversation : promène Flora autour.', 3500),
+  cartes: cartesDans, entoure: proposerEffacer,
 });
+flora.intercepter(texte => { if (!corbeille.demande(texte)) return false; direCorbeille(); return true; });
 flora.initFlora({ lasso: lassoCarte, pied: piedFlora });
 // l'espace prêté à Flora (flora-scene.js) : ce que la personne regarde, lire et chercher
 // dans la carte, et les actions qu'elle accepte (voler, cadrer, montrer, rassembler, disperser)
@@ -4394,9 +4400,10 @@ function lassoChoisi({ f, k, texte, portes = [] }) {
   lassos.set(id, { uuid: sp.uuid, k, texte, refs, avant: avant ? avant.uuid : null });
 }
 ecouterFlora('flora:lasso-choix', ({ id, quoi }) => {
-  if (!['soeurs', 'ailleurs', 'premiere', 'frise', 'verso', 'refs', 'avancer', 'reculer', 'plier'].includes(quoi)) return;
+  if (!['soeurs', 'ailleurs', 'premiere', 'frise', 'verso', 'refs', 'avancer', 'reculer', 'plier', 'effacer'].includes(quoi)) return;
   const l = lassos.get(id), i = l && indiceConv(l.uuid);
   if (i === undefined || !S[i]) { direFlora('Ce lasso est d\'avant le dernier chargement : entoure à nouveau les mots.'); return; }
+  if (quoi === 'effacer') { proposerEffacer([i]); return; }
   if (quoi === 'ailleurs') { venirDAilleurs(i, l.texte); return; }
   if (quoi === 'premiere' || quoi === 'frise') { suivreIdee(i, l.texte, quoi); return; }
   if (quoi === 'verso') { auVerso(i, l.texte); return; }
@@ -4415,6 +4422,113 @@ ecouterFlora('flora:lasso-choix', ({ id, quoi }) => {
   if (appel) finirAppel();
   lancerAppel(i, l.k, { texte: l.texte });
 });
+// ─── Effacer, au lasso ; la corbeille ─────────────────────────────────────
+// Perig, 11 déc. : « On devrait avoir l'option d'effacer des choses. Ça passerait par
+// Flora avec le lasso. » Le lasso autour de cartes (sans mots pris dans une fenêtre) :
+// Flora les nomme et propose de les effacer. Toute carte peut l'être, même importée ;
+// elle va dans la corbeille (corbeille.js), d'où « ramène ce que j'ai effacé » la remet.
+// Les cartes prises : celles dont le centre est dans la boucle ; sinon celle, la plus
+// grande à l'écran, sous le milieu de la boucle (un lasso tracé dans une carte proche).
+function cartesDans(boucle) {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, cx = 0, cy = 0;
+  for (const [x, y] of boucle) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); cx += x; cy += y; }
+  cx /= boucle.length; cy /= boucle.length;
+  const prises = new Set();
+  let dessous = -1, hDessous = 0;
+  for (let k = 0; k < visibles.n; k++) {
+    const i = visibles.i[k], r = visibles.rects[k];
+    if (!S[i]) continue;
+    const mx = r.x + r.w / 2, my = r.y + r.h / 2;
+    if (mx >= x0 && mx <= x1 && my >= y0 && my <= y1 && dedans(mx, my, boucle)) prises.add(i);
+    else if (cx >= r.x && cx <= r.x + r.w && cy >= r.y && cy <= r.y + r.h && r.h > hDessous) { dessous = i; hDessous = r.h; }
+  }
+  if (!prises.size && dessous >= 0) prises.add(dessous);
+  if (!prises.size && pageI >= 0 && elPage.classList.contains('visible')) {   // la page vivante, qu'on lit
+    const b = elPage.getBoundingClientRect();
+    if (cx >= b.left && cx <= b.right && cy >= b.top && cy <= b.bottom) prises.add(pageI);
+  }
+  return [...prises];
+}
+// « fleur, 10 décembre 2026 : « Recadrage… » »
+function nomCarte(i) {
+  const s = S[i];
+  let titre = '';
+  if (s.conv || s.agenda || s.session) titre = s.titre || s.question || s.texte || '';
+  else if (s.ecrit && !s.imageRecue) {
+    const l = brut(String(s.note ?? s.texte ?? '')).split('\n').map(x => x.trim()).filter(Boolean);
+    titre = (s.fleur && l.length > 1 ? l[1] : l[0]) || '';
+  } else if (s.photo || s.imageRecue) titre = s.nom || '';
+  else if (s.tiktok) { const mv = machineDe(s); titre = (mv && (mv.resume || mv.description)) || (s.auteur ? '@' + s.auteur : ''); }
+  titre = courtTitre(titre, 60);
+  const quand = Number.isFinite(s.t) ? dateCourte.format(s.t) : '';
+  return `${s.fleur ? 'fleur' : sorteDe(s)[0]}${quand ? ', ' + quand : ''}${titre ? ` : « ${titre} »` : ''}`;
+}
+const aEffacer = new Map();   // carte de Flora → les cartes entourées { lien, titre, t }
+function proposerEffacer(ix) {
+  ix = [...new Set(ix)].filter(i => S[i]);
+  if (!ix.length) return;
+  const n = ix.length, plus = n - 6;
+  const liste = ix.slice(0, 6).map(i => '- ' + nomCarte(i)).join('\n') + (plus > 0 ? `\n- et ${plus} autre${plus > 1 ? 's' : ''}` : '');
+  sceneFlora.montrerIndices(ix);
+  flora.fermerCommandes();
+  const id = flora.direChoix({
+    texte: `Tu as entouré ${n > 1 ? n + ' cartes' : 'une carte'} :\n${liste}\n\n${n > 1 ? 'Je les efface ? Elles iront' : 'Je l\'efface ? Elle ira'} dans la corbeille ; « ramène ce que j'ai effacé » ${n > 1 ? 'les' : 'la'} remet à sa place.`,
+    choix: [['effacer', n > 1 ? `Effacer les ${n}` : 'Effacer'], ['laisser', 'Laisser']], source: 'effacer',
+  });
+  aEffacer.set(id, ix.map(i => ({ lien: S[i].lien, titre: nomCarte(i), t: S[i].t })));
+  flora.ouvrir(true);
+}
+// l'espace reposé sans ce qui est dans la corbeille (ou avec ce qui en revient), la vue gardée
+function reposerCorbeille() {
+  garderCamera();
+  const incl = vue.incl;
+  installer(posees);
+  if (S.some(x => x.reelle)) brancherCaptures();
+  vue.incl = incl;
+  sceneFlora.montrerIndices([], 0);
+}
+function direCorbeille() {
+  const l = corbeille.lire();
+  flora.fermerCommandes();
+  if (!l.length) { direFlora('La corbeille est vide : rien n\'a été effacé.'); flora.ouvrir(true); return; }
+  const recents = [...l].sort((a, b) => (b.quand || 0) - (a.quand || 0)), der = corbeille.dernieres(), plus = l.length - 6;
+  const liste = recents.slice(0, 6).map(e => '- ' + (e.titre || e.lien)).join('\n') + (plus > 0 ? `\n- et ${plus} autre${plus > 1 ? 's' : ''}` : '');
+  const choix = [['tout', l.length > 1 ? `Tout ramener (${l.length})` : 'La ramener']];
+  if (der.length < l.length) choix.push(['ramener:' + der[0].quand, der.length > 1 ? `Les ${der.length} dernières` : 'La dernière']);
+  choix.push(['laisser', 'Laisser']);
+  flora.direChoix({ texte: `Dans la corbeille, ${l.length > 1 ? l.length + ' cartes' : 'une carte'}, les dernières effacées d'abord :\n${liste}`, choix, source: 'corbeille' });
+  flora.ouvrir(true);
+}
+ecouterFlora('flora:choix', ({ id, source, cle } = {}) => {
+  if (source === 'effacer') {
+    const cartes = aEffacer.get(id);
+    aEffacer.delete(id);
+    if (cle !== 'effacer') { sceneFlora.montrerIndices([], 0); return; }
+    if (!cartes) { direFlora('Ce lasso est d\'avant le dernier chargement : entoure à nouveau les cartes.'); return; }
+    const jetees = corbeille.jeter(cartes), n = jetees.length;
+    if (!n) { direFlora('Elles étaient déjà dans la corbeille.'); return; }
+    reposerCorbeille();
+    flora.direChoix({
+      texte: `${n > 1 ? `Effacées : ${n} cartes` : 'Effacée'}, dans la corbeille. « Ramène ce que j'ai effacé » ${n > 1 ? 'les' : 'la'} remet à sa place.`,
+      choix: [['ramener:' + jetees[0].quand, 'Ramener']], source: 'corbeille',
+    });
+    return;
+  }
+  if (source !== 'corbeille' || cle === 'laisser') return;
+  let liens = null;
+  if (String(cle).startsWith('ramener:')) {
+    const q = Number(String(cle).slice(8));
+    liens = corbeille.lire().filter(e => e.quand === q).map(e => e.lien);
+    if (!liens.length) { direFlora('Elles ne sont plus dans la corbeille.'); return; }
+  } else if (cle !== 'tout') return;
+  const sorties = corbeille.ramener(liens), n = sorties.length;
+  if (!n) { direFlora('La corbeille est vide.'); return; }
+  reposerCorbeille();
+  direFlora(n > 1 ? `Ramenées : ${n} cartes, chacune à sa place.` : 'Ramenée à sa place.');
+  const i = n === 1 ? S.findIndex(s => s.lien === sorties[0].lien) : -1;
+  if (i >= 0) { flora.ouvrir(false); volerVers(cadrerSpica(i), 900); sceneFlora.montrerIndices([i], 5000); }
+});
+
 // Lasso, « Photos, TikTok, notes » : ce qui, hors des conversations, est du même moment
 // que la conversation entourée, ou du même sens que les mots ; ça vient près d'elle.
 async function venirDAilleurs(i, texte) {
@@ -4549,6 +4663,18 @@ window.__essai = {
   lacher: () => dernierLacher,
   geste: () => geste && { tire: geste.tire ? geste.tire.i : -1, fenetre: !!geste.fenetre },
   lasso: (i, k, texte, portes) => fenetres.get(i) && lassoChoisi({ f: fenetres.get(i), k, texte, portes }),
+  // le lasso tracé autour d'une carte à l'écran (ou de plusieurs), comme le doigt le ferait
+  lassoAutour: (is, marge = 0.15) => {
+    const rs = is.map(rectEcran).filter(Boolean);
+    if (!rs.length) return false;
+    const x0 = Math.max(2, Math.min(...rs.map(r => r.x - r.w * marge))), x1 = Math.min(innerWidth - 2, Math.max(...rs.map(r => r.x + r.w * (1 + marge))));
+    const y0 = Math.max(2, Math.min(...rs.map(r => r.y - r.h * marge))), y1 = Math.min(innerHeight - 2, Math.max(...rs.map(r => r.y + r.h * (1 + marge))));
+    lassoCarte.debut(x0, y0);
+    for (const [x, y] of [[x1, y0], [x1, y1], [x0, y1], [x0, y0 + 5]]) lassoCarte.suivre(x, y);
+    lassoCarte.fin();
+    return true;
+  },
+  corbeille: () => corbeille.lire(),
   fiche: () => fiche && { i: fiche.f.i, ...fiche.ref, rect: fiche.el.getBoundingClientRect().toJSON() },
   appel: () => appel && { i: appel.i, tour: appel.tour, reponses: [...appel.reponses] },
   aViser: () => aViser && { ...aViser },

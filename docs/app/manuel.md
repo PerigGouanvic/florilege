@@ -374,9 +374,9 @@ Toucher deux fois la pastille, hors de Florilège : Flora lit tout l'écran (tou
 *État : fait le 5 déc.*
 
 ### 🟠 Les fleurs vues à l'écran
-Quand une IA (ou une page) écrit des fleurs marquées, une ligne « 🌸 Fleur · AAAA-MM-JJ HH:MM », le texte, puis 🌸 pour finir, toucher deux fois la pastille : Flora les voit, les nomme et propose de les planter, chacune à son heure dans l'espace. Celles déjà plantées ne reviennent pas ; une fleur coupée par le bord de l'écran attend qu'on fasse défiler et qu'on touche encore deux fois la pastille.
+Quand une IA (ou une page) écrit des fleurs marquées, une ligne « 🌸 Fleur · AAAA-MM-JJ HH:MM », le texte, puis 🌸 pour finir, les entourer avec le lasso de la pastille (appui long, puis autour, de la tête au 🌸 de la fin) : Flora les nomme et propose de les planter, chacune à son heure dans l'espace. Celles déjà plantées ne reviennent pas ; une fleur coupée par le lasso attend qu'on l'entoure entière. Toucher deux fois la pastille ne les prend plus.
 
-*État : fait le 10 déc.*
+*État : fait le 10 déc. ; au lasso seulement depuis le 11 déc. (Perig : « plus simple et moins confus »). Le 10 déc., lues avec tout l'écran, une fleur remontée hors de l'écran s'était mêlée au reste de la page et plantée en double.*
 
 ### 🟡 L'assistant du téléphone
 Choisir Florilège comme application d'assistance (Réglages du téléphone). Le geste de l'assistant ouvre Flora avec l'adresse, le titre et le texte de l'écran ; on peut lui demander un résumé, puis le planter.
@@ -389,6 +389,13 @@ Choisir Florilège comme application d'assistance (Réglages du téléphone). Le
 **Flora › tout › Outils › Sauvegarde** : choisir un dossier du téléphone. Les captures et les images y sont copiées au fil de l'eau, la page y est gardée à chaque sortie, et tout revient après une réinstallation.
 
 *État : faite le 2 déc. ; pas encore essayée jusqu'à la réinstallation.*
+
+### 🟠 Effacer, la corbeille
+Appui long sur Flora, puis l'emmener autour d'une carte, ou de plusieurs : Flora les nomme et demande ; **Effacer** les enlève de l'espace. Toute carte peut l'être, même importée : une nouvelle importation ne la ramène pas. Une conversation ouverte s'efface aussi par son lasso de mots : **⋯ › Effacer la conversation**.
+
+Rien n'est perdu : les cartes effacées vont dans la corbeille. **Ramener**, juste après, ou dire à Flora « ramène ce que j'ai effacé » (ou « la corbeille ») les remet à leur place.
+
+*État : fait le 11 déc.*
 
 ## Outils
 

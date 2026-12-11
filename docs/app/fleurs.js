@@ -1,9 +1,9 @@
-// Les fleurs écrites ailleurs (une IA, une page), que Flora attrape à l'écran
-// quand on lui demande ce qu'elle voit (flora.js, recevoirLasso).
+// Les fleurs écrites ailleurs (une IA, une page), que Flora attrape quand on les
+// entoure avec le lasso de la pastille (flora.js, recevoirLasso).
 //
 // Une fleur commence par sa tête, « 🌸 Fleur · AAAA-MM-JJ HH:MM », et finit au
-// 🌸 suivant. Sans sa fin (coupée par le bord de l'écran), elle attend le
-// prochain regard : on ne plante pas un morceau. L'heure de la tête est celle
+// 🌸 suivant. Sans sa fin (coupée par le lasso), elle attend un lasso qui la
+// prenne entière : on ne plante pas un morceau. L'heure de la tête est celle
 // du téléphone ; c'est là que la fleur se pose dans l'espace.
 
 const TETE = /🌸[\s*_]*fleur\b[^\d\n]{0,12}(\d{4})-(\d{2})-(\d{2})[ T]+(\d{1,2})[:h](\d{2})[*_]*/giu;

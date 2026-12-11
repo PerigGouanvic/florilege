@@ -193,7 +193,7 @@ Dans n'importe quelle application, appuie longtemps sur moi et emmène-moi autou
 Hors de Florilège, touche-moi deux fois : je lis tout l'écran, je le résume et je cherche ce qui résonne dans ta carte.
 
 ### Les fleurs vues à l'écran
-Si une IA t'écrit des fleurs (une ligne « 🌸 Fleur · » avec la date et l'heure, le texte, puis 🌸 pour finir), touche-moi deux fois : je les vois, je te les nomme et je te propose de les planter, chacune à son heure. Celles qui sont déjà plantées, je les laisse ; une fleur coupée par le bord de l'écran, fais défiler et touche-moi encore deux fois.
+Si une IA t'écrit des fleurs (une ligne « 🌸 Fleur · » avec la date et l'heure, le texte, puis 🌸 pour finir), entoure-les avec mon lasso : un appui long sur moi, puis fais le tour, de la tête au 🌸 de la fin. Je te les nomme et je te propose de les planter, chacune à son heure. Celles qui sont déjà plantées, je les laisse ; une fleur que le lasso a coupée, entoure-la en entier.
 
 ### L'assistant du téléphone
 Choisis Florilège comme application d'assistance, dans les réglages du téléphone. Le geste de l'assistant m'ouvre avec ce qui est à l'écran : demande-moi un résumé, puis plante-le.
@@ -202,6 +202,9 @@ Choisis Florilège comme application d'assistance, dans les réglages du télép
 
 ### La sauvegarde
 **⋯ › tout › Outils › Sauvegarde**, puis choisis un dossier du téléphone. J'y copie tes images au fil de l'eau et ta carte à chaque sortie ; tout revient après une réinstallation.
+
+### Effacer, la corbeille
+Pour effacer une carte, ou plusieurs, entoure-les avec mon lasso : un appui long sur moi, puis fais le tour. Je te dis ce que tu as entouré et je te demande ; **Effacer**, et elles quittent l'espace. Dans une conversation ouverte, c'est **⋯ › Effacer la conversation**, après un lasso sur ses mots. Rien n'est perdu : je les garde dans la corbeille. Touche **Ramener**, ou dis-moi « ramène ce que j'ai effacé », et je les remets à leur place.
 
 ## Outils
 

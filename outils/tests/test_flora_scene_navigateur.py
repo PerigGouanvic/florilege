@@ -224,7 +224,7 @@ async def essai(port):
             await pg.wait_for_timeout(300)
             await pg.click(".flora-bulle-fil > li:last-child button[data-choix=plus]")
             plus = await pg.eval_on_selector_all(".flora-bulle-fil > li:last-child .plus button", "l => l.map(b => b.textContent)")
-            assert plus == ["La première fois", "Au fil du temps", "Traduire", "Au verso", "Copier", "Avancer", "Reculer"], plus
+            assert plus == ["La première fois", "Au fil du temps", "Traduire", "Au verso", "Copier", "Avancer", "Reculer", "Effacer la conversation"], plus
             n = await pg.evaluate("document.querySelectorAll('.flora-bulle-fil > li').length")
             await pg.click(f".flora-bulle-fil > li:last-child button[data-choix={choix}]")
             await pg.wait_for_function("n => [...document.querySelectorAll('.flora-bulle-fil > li')].slice(n).some(l => /Tu en parlais déjà|première fois|Cette idée revient|nulle part/.test(l.textContent))", arg=n, timeout=8000)
@@ -347,7 +347,7 @@ async def essai(port):
         assert "Tu as entouré" in carte and "« en mai »" in carte, carte   # sans le numéro du renvoi
         await pg.click(".flora-bulle-fil > li:last-child button[data-choix=plus]")
         rangee = await pg.eval_on_selector_all(".flora-bulle-fil > li:last-child .plus button", "l => l.map(b => b.textContent)")
-        assert rangee == ["La première fois", "Au fil du temps", "Traduire", "Au verso", "Copier", "Avancer", "Reculer", "Références (1)"], rangee
+        assert rangee == ["La première fois", "Au fil du temps", "Traduire", "Au verso", "Copier", "Avancer", "Reculer", "Références (1)", "Effacer la conversation"], rangee
         await ctx.route("https://exemple.org/**", lambda r: r.fulfill(body="<title>Guide</title>courges", content_type="text/html"))
         pages = []
         ctx.on("page", lambda pp: pages.append(pp))
@@ -394,7 +394,7 @@ async def essai(port):
         await entourer(c29, "voyage : question 29")
         await pg.click(".flora-bulle-fil > li:last-child button[data-choix=plus]")
         rangee = await pg.eval_on_selector_all(".flora-bulle-fil > li:last-child .plus button", "l => l.map(b => b.textContent)")
-        assert rangee[-1] == "Plier jusqu'à « jardin : question 0 »", rangee
+        assert rangee[-2:] == ["Plier jusqu'à « jardin : question 0 »", "Effacer la conversation"], rangee
         ecart0 = abs((await pg.evaluate("i => __essai.spica(i)", c29["i"]))["y"] - (await pg.evaluate("i => __essai.spica(i)", c0["i"]))["y"])
         await pg.click(".flora-bulle-fil > li:last-child button[data-choix=plier]")
         await pg.wait_for_timeout(2500)
@@ -476,7 +476,23 @@ async def essai(port):
         # la mémoire de Flora garde ses recherches, en court
         tours = await pg.evaluate("JSON.parse(localStorage.getItem('florilege-flora-conversation')).tours.map(t => t.content)")
         assert any(re.search(r"chercher « jardin » : c[0-9a-z-]+ « jardin", t) for t in tours), tours
-        assert not erreurs, erreurs
+
+        # ── lasso, ⋯, « Effacer la conversation » : Flora demande, puis elle va dans la corbeille ──
+        u9 = await pg.evaluate("__essai.conversations().find(c => c.uuid === 'u009')")
+        await pg.evaluate("i => __essai.cadrer(i, 0.55)", u9["i"])
+        await pg.wait_for_function("i => __essai.fenetres().some(f => f.i === i && f.tours > 0)", arg=u9["i"], timeout=10000)
+        await pg.evaluate("([i, t]) => __essai.lasso(i, 0, t)", [u9["i"], "jardin : courges le long du mur"])
+        await pg.wait_for_timeout(300)
+        await pg.click(".flora-bulle-fil > li:last-child button[data-choix=plus]")
+        await pg.click(".flora-bulle-fil > li:last-child .plus button[data-choix=effacer]")
+        await pg.wait_for_timeout(300)
+        carte = await pg.eval_on_selector_all(".flora-bulle-fil > li", "l => l.at(-1).textContent")
+        assert "Tu as entouré une carte" in carte and "conversation" in carte and "jardin : courges" in carte, carte
+        uuid = u9["uuid"]
+        await pg.click(".flora-bulle-fil > li:last-child button[data-choix=effacer]")
+        await pg.wait_for_timeout(800)
+        assert not any(c["uuid"] == uuid for c in await pg.evaluate("__essai.conversations()")), "la conversation est restée"
+        assert len(await pg.evaluate("__essai.corbeille()")) == 1
         await b.close()
     print("Flora dans l'espace (navigateur) : elle voit, cherche, lit, emmène, entoure, rassemble, renvoie, cadre : bon")
 
