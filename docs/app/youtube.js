@@ -12,13 +12,24 @@
 // sans réinstaller l'application.
 
 const API = 'https://www.youtube.com/youtubei/v1/';
-const VERSION_ANDROID = '20.10.38';
-const CLIENT_ANDROID = { clientName: 'ANDROID', clientVersion: VERSION_ANDROID, androidSdkVersion: 34, hl: 'fr', gl: 'CA' };
 const CLIENT_WEB = { clientName: 'WEB', clientVersion: '2.20251201.01.00', hl: 'fr', gl: 'CA' };
-const ENTETES_ANDROID = {
-  'Content-Type': 'application/json', 'User-Agent': `com.google.android.youtube/${VERSION_ANDROID} (Linux; U; Android 14) gzip`,
-  'X-YouTube-Client-Name': '3', 'X-YouTube-Client-Version': VERSION_ANDROID,
-};
+// Les clients de l'application de YouTube qu'on essaie pour une vidéo, l'un après l'autre :
+// tous ne donnent pas les sous-titres de toutes les vidéos (certaines pistes demandent un
+// jeton qu'on n'a pas ; un client trop ancien est refusé). Le premier qui donne une
+// transcription l'emporte ; la page de la vidéo vient en dernier.
+const client = (nom, c, ua, n) => ({
+  nom, client: { ...c, hl: 'fr', gl: 'CA' },
+  entetes: { 'Content-Type': 'application/json', 'User-Agent': ua, 'X-YouTube-Client-Name': n, 'X-YouTube-Client-Version': c.clientVersion },
+});
+export const CLIENTS = [
+  client('android', { clientName: 'ANDROID', clientVersion: '20.10.38', androidSdkVersion: 34, osName: 'Android', osVersion: '14' },
+    'com.google.android.youtube/20.10.38 (Linux; U; Android 14) gzip', '3'),
+  client('vr', { clientName: 'ANDROID_VR', clientVersion: '1.62.27', deviceMake: 'Oculus', deviceModel: 'Quest 3', androidSdkVersion: 32, osName: 'Android', osVersion: '12L' },
+    'com.google.android.apps.youtube.vr.oculus/1.62.27 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip', '28'),
+  client('ios', { clientName: 'IOS', clientVersion: '20.10.4', deviceMake: 'Apple', deviceModel: 'iPhone16,2', osName: 'iPhone', osVersion: '18.3.2.22D82' },
+    'com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)', '5'),
+  client('tv', { clientName: 'TVHTML5', clientVersion: '7.20250312.16.00' }, 'Mozilla/5.0 (ChromiumStylePlatform) Cobalt/Version', '7'),
+];
 export const urlVideo = id => 'https://www.youtube.com/watch?v=' + id;
 
 // l'identifiant d'une vidéo dans une adresse (watch, shorts, live, embed, youtu.be)
@@ -90,25 +101,28 @@ export function resultatsRecherche(o) {
   return sortie.filter(r => r.titre);
 }
 const mots = t => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(w => w.length >= 3);
-// la part des mots du titre trouvé qui sont dans ce que le lasso a pris
+// les mots communs, dans les deux sens (un titre court contenu dans un long lasso ne suffit pas)
 export function ressemblance(titre, texte) {
-  const a = mots(titre), b = new Set(mots(texte));
-  if (!a.length) return 0;
-  return a.filter(w => b.has(w)).length / a.length;
+  const a = new Set(mots(titre)), b = new Set(mots(texte));
+  if (!a.size || !b.size) return 0;
+  return 2 * [...a].filter(w => b.has(w)).length / (a.size + b.size);
 }
-// la vidéo dont le titre est dans le lasso ; null si aucune ne lui ressemble assez
-export function meilleur(resultats, texte, seuil = 0.6) {
+// la vidéo dont le titre est celui du lasso (ou le lasso entier) ; null si aucune ne lui ressemble assez
+export function meilleur(resultats, titre, texte = titre, seuil = 0.6) {
   let m = null, s = 0;
-  for (const r of resultats.slice(0, 12)) { const x = ressemblance(r.titre, texte); if (x > s) { s = x; m = r; } }
+  for (const r of resultats.slice(0, 12)) {
+    const x = Math.max(ressemblance(r.titre, titre), ressemblance(r.titre, texte));
+    if (x > s) { s = x; m = r; }
+  }
   return m && s >= seuil ? { ...m, ressemblance: s } : null;
 }
 
 // ── la vidéo : ses infos et ses pistes de sous-titres ──
-export function requetePlayer(id, cle = '') {
+export function requetePlayer(id, c = CLIENTS[0]) {
   return {
-    url: API + 'player?prettyPrint=false' + (cle ? '&key=' + encodeURIComponent(cle) : ''),
-    corps: JSON.stringify({ context: { client: CLIENT_ANDROID }, videoId: id, contentCheckOk: true, racyCheckOk: true }),
-    entetes: ENTETES_ANDROID,
+    url: API + 'player?prettyPrint=false',
+    corps: JSON.stringify({ context: { client: c.client }, videoId: id, contentCheckOk: true, racyCheckOk: true }),
+    entetes: c.entetes,
   };
 }
 // la réponse du lecteur (ou ytInitialPlayerResponse de la page) → { id, titre, chaine, … , pistes }
@@ -122,14 +136,10 @@ export function lirePlayer(o) {
   return {
     id: d.videoId, titre: d.title || texteDe(mf.title), chaine: d.author || texteDe(mf.ownerChannelName),
     secondes: Number(d.lengthSeconds) || 0, vues: Number(d.viewCount) || 0, description: d.shortDescription || texteDe(mf.description),
-    direct: !!d.isLiveContent, publiee: mf.publishDate || '', jouable: (o.playabilityStatus?.status || 'OK') === 'OK', pistes,
+    direct: !!d.isLiveContent, publiee: mf.publishDate || '', etat: o.playabilityStatus?.status || 'OK', pistes,
   };
 }
-// dans la page d'une vidéo : la clé de l'API, et ytInitialPlayerResponse
-export function cleDansPage(html) {
-  const m = String(html || '').match(/"INNERTUBE_API_KEY":\s*"([\w-]+)"/);
-  return m ? m[1] : '';
-}
+// dans la page d'une vidéo : ytInitialPlayerResponse
 export function playerDansPage(html) {
   const s = String(html || '');
   const i = s.indexOf('ytInitialPlayerResponse');
@@ -221,17 +231,21 @@ export function pourFlora({ video: v, piste, segments = [] }) {
   return [`Vidéo YouTube : « ${v.titre} »`, infos, 'Adresse : ' + urlVideo(v.id),
     v.description ? 'Description :\n' + v.description.slice(0, 1500) : '',
     segments.length ? `Transcription (${piste?.auto ? 'automatique' : 'sous-titres'}${piste?.langue ? ', ' + piste.langue : ''}) :\n` + resserrer(texteTranscription(segments))
-      : 'Pas de transcription : seulement le titre et la description.'].filter(Boolean).join('\n');
+      : 'Pas de transcription : tu ne sais pas ce que dit cette vidéo. Ne le devine pas, ne le résume pas : seuls le titre et la description sont là.'].filter(Boolean).join('\n');
 }
-// ce qu'on demande à Flora : ce que la vidéo dit vraiment, puis s'il faut la regarder
-export const CONSIGNE = "Je n'ai pas encore regardé cette vidéo YouTube : tu as son titre, ses infos et sa transcription sous les yeux. "
+// ce qu'on demande à Flora : ce que la vidéo dit vraiment, puis s'il faut la regarder.
+// Seulement avec une transcription : sans elle, Flora inventerait (Perig, 11 déc. : « un
+// résumé fictif sur autre chose qui avait l'air vrai »).
+export const consigne = titre => `Je n'ai pas encore regardé la vidéo YouTube « ${titre} » : sa transcription est jointe ci-dessous. `
+  + 'Ne t\'appuie que sur cette transcription : n\'ajoute rien qu\'elle ne dise pas, et si elle ne correspond pas au titre, dis-le. '
   + 'Dis-moi d\'abord, en une ou deux phrases, ce qu\'elle dit vraiment (pas ce que promet son titre). '
   + 'Puis, en une ligne : tient-elle la promesse de son titre ? Vaut-elle d\'être regardée, et par qui ? '
   + 'S\'il y a un moment qui vaut le détour, donne son minutage. Court, en français, sans formule d\'introduction.';
 
-// Du lasso à la vidéo lue : { video, piste, segments, trouvee? } ou { erreur, … }.
+// Du lasso à la vidéo lue : { video, piste, segments, trouvee?, essais } ou { erreur, … }.
 // erreur : 'titre' (rien à chercher), 'pont' (application trop ancienne), 'reseau',
 // 'introuvable' (aucun titre ne ressemble au lasso ; proches), 'video' (illisible).
+// essais : ce qui a été tenté pour la transcription, en mots courts (montré sans elle).
 export async function regarder({ texte = '', url = '' } = {}, chercher) {
   const json = t => { try { return JSON.parse(t); } catch (_) { return null; } };
   let id = idDe(url) || idDe(texte), trouvee = null;
@@ -243,42 +257,40 @@ export async function regarder({ texte = '', url = '' } = {}, chercher) {
     if (r.sansPont) return { erreur: 'pont' };
     if (r.statut !== 200) return { erreur: 'reseau', statut: r.statut };
     const res = resultatsRecherche(json(r.texte));
-    trouvee = meilleur(res, texte);
+    trouvee = meilleur(res, titre, texte);
     if (!trouvee) return { erreur: 'introuvable', titre, proches: res.slice(0, 3) };
     id = trouvee.id;
   }
-  const q = requetePlayer(id);
-  const r = await chercher(q.url, q);
-  if (r.sansPont) return { erreur: 'pont' };
-  let video = r.statut === 200 ? lirePlayer(json(r.texte)) : null;
-  let page = null;
-  const lirePage = async () => {
-    if (page) return page;
-    const p = await chercher(urlVideo(id) + '&hl=fr');
-    page = p.statut === 200 ? p.texte : '';
-    return page;
+  const essais = [];
+  let video = null, piste = null, segments = [], statut = 0, repondu = false;
+  // les sous-titres d'une réponse du lecteur : true s'ils se lisent
+  const sousTitres = async (v, nom, ua) => {
+    const p = choisirPiste(v.pistes);
+    if (!p) { essais.push(`${nom} : ${v.etat !== 'OK' ? v.etat + ', ' : ''}pas de piste`); return false; }
+    const t = await chercher(urlTranscription(p), ua ? { entetes: { 'User-Agent': ua } } : {});
+    const s = t.statut === 200 ? lireTranscription(t.texte) : [];
+    if (s.length) { piste = p; segments = s; return true; }
+    const n = v.pistes.length;
+    essais.push(`${nom} : ${n} piste${n > 1 ? 's' : ''}, ${t.statut !== 200 ? 'réponse ' + t.statut : t.texte ? 'illisible' : 'vide'}${/[?&]exp=xpe/.test(p.url) ? ' (jeton)' : ''}`);
+    return false;
   };
-  if (!video || !video.titre) {   // repli : la page de la vidéo
-    const h = await lirePage();
-    video = lirePlayer(playerDansPage(h));
-    if (!video && cleDansPage(h)) {
-      const q2 = requetePlayer(id, cleDansPage(h));
-      const r2 = await chercher(q2.url, q2);
-      video = r2.statut === 200 ? lirePlayer(json(r2.texte)) : null;
-    }
+  for (const c of CLIENTS) {
+    const q = requetePlayer(id, c);
+    const r = await chercher(q.url, q);
+    if (r.sansPont) return { erreur: 'pont' };
+    statut = r.statut; repondu ||= r.statut === 200;
+    const o = r.statut === 200 ? json(r.texte) : null;
+    const v = lirePlayer(o);
+    if (!v || !v.titre) { essais.push(`${c.nom} : ${r.statut !== 200 ? 'réponse ' + r.statut : o?.playabilityStatus?.status || 'illisible'}`); continue; }
+    if (!video) video = v;
+    if (await sousTitres(v, c.nom, c.entetes['User-Agent'])) break;
   }
-  if (!video || !video.titre) return { erreur: r.statut && r.statut !== 200 ? 'reseau' : 'video', id, trouvee };
-  let piste = choisirPiste(video.pistes), segments = [];
-  if (piste) {
-    const t = await chercher(urlTranscription(piste));
-    if (t.statut === 200) segments = lireTranscription(t.texte);
+  if (!segments.length) {   // la page de la vidéo : ses infos si aucun client n'en a donné, ses pistes
+    const p = await chercher(urlVideo(id) + '&hl=fr');
+    const v = p.statut === 200 ? lirePlayer(playerDansPage(p.texte)) : null;
+    if (v?.titre) { if (!video) video = v; await sousTitres(v, 'page'); }
+    else essais.push(`page : ${p.statut !== 200 ? 'réponse ' + p.statut : 'sans lecteur'}`);
   }
-  if (!segments.length && video.pistes.length) {   // les pistes de la page, si celles du lecteur ne répondent pas
-    const autre = choisirPiste(lirePlayer(playerDansPage(await lirePage()))?.pistes || []);
-    if (autre && autre.url !== piste?.url) {
-      const t = await chercher(urlTranscription(autre));
-      if (t.statut === 200) { segments = lireTranscription(t.texte); if (segments.length) piste = autre; }
-    }
-  }
-  return { video, piste: segments.length ? piste : null, segments, trouvee };
+  if (!video) return { erreur: !repondu && statut !== 200 ? 'reseau' : 'video', statut, id, trouvee, essais };
+  return { video, piste: segments.length ? piste : null, segments, trouvee, essais };
 }

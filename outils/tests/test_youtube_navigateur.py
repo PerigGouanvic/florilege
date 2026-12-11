@@ -42,12 +42,12 @@ XML = ('<?xml version="1.0" encoding="utf-8" ?><transcript>'
        '<text start="250" dur="2">à l&#39;aube surtout</text></transcript>')
 
 
-def pont(recherche=True, avec_chercher=True):
+def pont(recherche=True, avec_chercher=True, transcription=True):
     """Le pont Android simulé : le lasso (une fois), et chercher qui répond comme YouTube."""
     reponses = {"/youtubei/v1/search": RECHERCHE if recherche else {"contents": {"sectionListRenderer": {"contents": [{
                     "itemSectionRenderer": {"contents": [{"videoRenderer": {"videoId": "ccccccccccc",
                         "title": {"runs": [{"text": "Les volcans d'Islande"}]}, "ownerText": {"runs": [{"text": "Une Autre"}]}}}]}}]}}},
-                "/youtubei/v1/player": PLAYER, "/api/timedtext": XML}
+                "/youtubei/v1/player": PLAYER, "/api/timedtext": XML if transcription else ""}
     lasso = {"lasso": True, "app": "YouTube",
              "texte": "12:03\nPourquoi les mésanges chantent\nChaîne Inventée • 4,5 k vues • il y a 2 semaines\nPlus d'options"}
     chercher = """, chercher: (id, url, corps, entetes) => {
@@ -154,6 +154,32 @@ async def essai(port):
         assert len(recus) == n
         await sc.close()
 
+        # ── avec la clé, mais sans transcription : Flora ne juge pas (elle inventerait), elle dit ce qu'elle a essayé ──
+        st = await ctx.new_page()
+        st.on("pageerror", lambda e: erreurs.append(str(e)))
+        await st.add_init_script("localStorage.setItem('florilege-flora-cle-openrouter', 'sk-or-v1-essai');"
+                                 "localStorage.removeItem('florilege-flora-bulle-fil');" + pont(transcription=False))
+        await st.goto(f"http://127.0.0.1:{port}/app/bulle.html")
+        await st.wait_for_function("() => [...document.querySelectorAll('.flora-bulle-fil > li')].some(l => l.textContent.startsWith('▶'))",
+                                   timeout=10000)
+        await st.wait_for_timeout(800)
+        carte = await dernier(st)
+        assert "Pas de transcription : je ne te dis pas ce qu'elle vaut, je l'inventerais." in carte, carte
+        assert "(Essais : android : 1 piste, vide · vr : 1 piste, vide · ios : 1 piste, vide · tv : 1 piste, vide · page : réponse 404.)" in carte, carte
+        assert len(recus) == n, "pas d'IA sans transcription"
+        boutons = await st.eval_on_selector_all(".flora-bulle-fil > li button[data-choix]", "l => l.map(x => x.dataset.choix)")
+        assert boutons == ["regarder", "description", "planter", "laisser"], boutons
+        await st.screenshot(path=str(SORTIE / "4-sans-transcription.png"))
+        await st.eval_on_selector_all("button[data-choix=description]", "l => l.at(-1).click()")
+        await st.wait_for_timeout(200)
+        await st.click("li.page .flora-page-tete")
+        assert "Une description inventée." in await st.inner_text("li.page .flora-page-corps")
+        await st.eval_on_selector_all("button[data-choix=planter]", "l => l.at(-1).click()")
+        await st.wait_for_timeout(200)
+        ecrits = await st.evaluate("JSON.parse(localStorage.getItem('florilege-ecrits-v1')).map(e => e.texte)")
+        assert ecrits[-1] == f"▶ Pourquoi les mésanges chantent — Chaîne Inventée (12 min)\nhttps://www.youtube.com/watch?v={ID}", ecrits[-1]
+        await st.close()
+
         # ── l'application trop ancienne : pas de chercher ──
         vieux = await ctx.new_page()
         vieux.on("pageerror", lambda e: erreurs.append(str(e)))
@@ -176,7 +202,7 @@ async def essai(port):
 
         assert not erreurs, erreurs
         await b.close()
-    print("youtube (navigateur) : lasso, recherche, lecteur, transcription, ce qu'elle vaut, planter, regarder, sans clé, vieille application, introuvable : bon")
+    print("youtube (navigateur) : lasso, recherche, lecteur, transcription, ce qu'elle vaut, planter, regarder, sans clé, sans transcription, vieille application, introuvable : bon")
 
 
 if __name__ == "__main__":

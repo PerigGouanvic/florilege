@@ -378,7 +378,7 @@ Quand une IA (ou une page) écrit des fleurs marquées, une ligne « 🌸 Fleur 
 
 *État : fait le 10 déc. ; au lasso seulement depuis le 11 déc. (Perig : « plus simple et moins confus »). Le 10 déc., lues avec tout l'écran, une fleur remontée hors de l'écran s'était mêlée au reste de la page et plantée en double.*
 
-### 🟠 Ce que vaut une vidéo YouTube
+### 🟡 Ce que vaut une vidéo YouTube
 Dans YouTube (ou devant un lien YouTube ailleurs), entourer le titre d'une vidéo avec le lasso de la pastille : Flora retrouve la vidéo, lit ses infos et sa transcription, et dit en une ou deux phrases ce qu'elle dit vraiment, si elle tient la promesse de son titre, et le moment qui vaut le détour. Seulement là, on décide :
 
 - **Regarder** ouvre la vidéo dans YouTube ;
@@ -386,9 +386,9 @@ Dans YouTube (ou devant un lien YouTube ailleurs), entourer le titre d'une vidé
 - **Planter** pose au présent le titre, le lien et ce qu'en a dit Flora ;
 - **Laisser**.
 
-Sans clé, Flora montre les infos et la transcription, sans les juger.
+Sans clé, Flora montre les infos et la transcription, sans les juger. Sans transcription, elle ne juge pas non plus (elle inventerait) : elle le dit, avec ce qu'elle a essayé entre parenthèses, et propose **La description**.
 
-*État : fait le 11 déc. ; il faut la nouvelle application. Vérifié seulement avec des réponses inventées : YouTube lui-même n'a pas encore répondu.*
+*État : fait le 11 déc. ; il faut la nouvelle application. Essayé le 11 déc. (Perig) : une vidéo lue ; pour d'autres, pas de transcription, et Flora avait inventé un résumé sur autre chose. Depuis : pas de jugement sans transcription ; quatre façons de demander la transcription, l'une après l'autre (page seule) ; une vidéo trouvée par son titre doit lui ressembler dans les deux sens.*
 
 ### 🟡 L'assistant du téléphone
 Choisir Florilège comme application d'assistance (Réglages du téléphone). Le geste de l'assistant ouvre Flora avec l'adresse, le titre et le texte de l'écran ; on peut lui demander un résumé, puis le planter.

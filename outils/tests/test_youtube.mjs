@@ -40,6 +40,10 @@ assert.equal(res[1].vues, '4 512 vues');
 const lasso = 'Pourquoi les mésanges chantent\nChaîne Inventée • 4,5 k vues';
 assert.equal(y.meilleur(res, lasso).id, 'bbbbbbbbbbb');
 assert.equal(y.meilleur(res, 'Une tout autre chose sur les volcans'), null);
+assert.equal(y.meilleur(res, 'Pourquoi les mésanges chantent', lasso).id, 'bbbbbbbbbbb');
+// un titre court contenu dans un long lasso (d'autres vidéos autour) n'est pas pris pour lui
+const COURT = [{ id: 'ddddddddddd', titre: 'Les mésanges' }];
+assert.equal(y.meilleur(COURT, 'Pourquoi les mésanges chantent au printemps', 'Pourquoi les mésanges chantent au printemps\nLes volcans d\'Islande\nUne recette de courges'), null);
 
 // ── la vidéo, ses pistes ──
 const pistes = [
@@ -64,7 +68,6 @@ assert.equal(rq.entetes['X-YouTube-Client-Name'], '3');
 
 // la page de la vidéo : ytInitialPlayerResponse (avec des accolades dans les chaînes) et la clé
 const PAGE = `<html><script>var ytcfg={"INNERTUBE_API_KEY":"cle-inventee"};</script><script>var ytInitialPlayerResponse = ${JSON.stringify({ ...PLAYER, videoDetails: { ...PLAYER.videoDetails, shortDescription: 'avec { et } et "guillemets"' } })};var autre = {"x":1};</script>`;
-assert.equal(y.cleDansPage(PAGE), 'cle-inventee');
 assert.equal(y.lirePlayer(y.playerDansPage(PAGE)).description, 'avec { et } et "guillemets"');
 assert.equal(y.playerDansPage('<html>rien</html>'), null);
 
@@ -96,7 +99,7 @@ assert.ok(y.pourFlora({ video: v, segments: [] }).includes('Pas de transcription
 function reseau(reponses) {
   const vues = [];
   const f = async (url, o = {}) => {
-    vues.push({ url, corps: o.corps || '' });
+    vues.push({ url, corps: o.corps || '', entetes: o.entetes || null });
     for (const [motif, r] of reponses) if (url.includes(motif)) return typeof r === 'function' ? r(url, o) : r;
     return { statut: 404, texte: '' };
   };
@@ -131,6 +134,24 @@ r = await y.regarder({ url: 'https://youtu.be/bbbbbbbbbbb' }, net);
 assert.equal(r.video.id, 'bbbbbbbbbbb');
 assert.equal(r.segments.length, 0);
 assert.equal(r.piste, null);
+assert.deepEqual(r.essais, ['android : 2 pistes, vide', 'vr : 2 pistes, vide', 'ios : 2 pistes, vide', 'tv : 2 pistes, vide', 'page : sans lecteur']);
+
+// le premier client demande un jeton pour ses sous-titres (exp=xpe) : le suivant les donne
+const avecJeton = { ...PLAYER, captions: { playerCaptionsTracklistRenderer: { captionTracks: [{ ...pistes[0], baseUrl: pistes[0].baseUrl + '&exp=xpe' }] } } };
+const refuse = { playabilityStatus: { status: 'LOGIN_REQUIRED' }, videoDetails: PLAYER.videoDetails };
+const parClient = { ANDROID: ok(avecJeton), ANDROID_VR: ok(refuse), IOS: ok(PLAYER) };
+net = reseau([
+  ['/player', (u, o) => parClient[JSON.parse(o.corps).context.client.clientName] || ok(PLAYER)],
+  ['/timedtext', u => u.includes('exp=xpe') ? ok('') : ok(XML)],
+]);
+r = await y.regarder({ url: 'https://youtu.be/bbbbbbbbbbb' }, net);
+assert.equal(r.segments.length, 3);
+assert.deepEqual(r.essais, ['android : 1 piste, vide (jeton)', 'vr : LOGIN_REQUIRED, pas de piste']);
+const tt = net.vues.filter(x => x.url.includes('/timedtext'));
+assert.equal(tt.length, 2);
+assert.ok(tt[1].entetes['User-Agent'].includes('com.google.ios.youtube'), 'la transcription demandée comme le client qui l\'a donnée');
+assert.ok(y.consigne('Pourquoi les mésanges chantent').includes('« Pourquoi les mésanges chantent »'));
+assert.ok(y.consigne('x').includes('Ne t\'appuie que sur cette transcription'));
 
 // les échecs
 assert.equal((await y.regarder({ texte: lasso }, async () => ({ statut: 0, sansPont: true }))).erreur, 'pont');

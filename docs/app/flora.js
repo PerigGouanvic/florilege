@@ -45,7 +45,7 @@ import { creerVectorisationElements, magasinElements, texteVideo, cleVideo, text
 import * as agenda from './agenda.js?v=20261210-0052';
 import * as sessionsAilleurs from './sessions.js?v=20261210-1728';
 import * as fleursVues from './fleurs.js?v=20261211-0231';
-import * as youtube from './youtube.js?v=20261211-0300';
+import * as youtube from './youtube.js?v=20261211-1133';
 import { chercher } from './chercher.js?v=20261211-0300';
 reglerImages(images.adresseLisible);
 
@@ -534,20 +534,26 @@ function montrerVideo(r) {
     ajouter({ de: 'flora', texte: `Je ne retrouve pas de vidéo qui porte ce titre (« ${r.titre} »).` + (proches ? `\n\nLes plus proches :\n${proches}` : '') });
     return;
   }
-  if (r.erreur || !r.video) { ajouter({ de: 'flora', texte: 'YouTube ne me donne pas cette vidéo (privée, retirée, ou réservée ?).' }); return; }
+  // ce qui a été tenté, en petit : de quoi corriger la page sans console
+  const essais = r.essais?.length ? `\n\n(Essais : ${r.essais.join(' · ')}.)` : '';
+  if (r.erreur || !r.video) { ajouter({ de: 'flora', texte: 'YouTube ne me donne pas cette vidéo (privée, retirée, ou réservée ?).' + essais }); return; }
   const v = r.video, url = youtube.urlVideo(v.id);
   const infos = [v.chaine, youtube.dureeLisible(v.secondes), v.vues ? v.vues.toLocaleString('fr-CA') + ' vues' : (r.trouvee?.vues || ''), v.direct ? 'en direct' : '']
     .filter(Boolean).join(' · ');
   const nMots = r.segments.reduce((n, s) => n + s.texte.split(/\s+/).length, 0);
-  const lu = r.segments.length
+  // Sans transcription, Flora ne dit pas ce que vaut la vidéo : elle l'inventerait (Perig,
+  // 11 déc. : « un résumé fictif sur autre chose qui avait l'air vrai »).
+  const lue = r.segments.length > 0, cle = aCle(), juge = lue && cle;
+  const lu = lue
     ? `Transcription : ${nMots.toLocaleString('fr-CA')} mots${r.piste?.auto ? ', automatique' : ''}${r.piste?.langue ? ' (' + r.piste.langue + ')' : ''}.`
-    : 'Pas de transcription : je n\'ai que le titre et la description.';
-  const cle = aCle();
+      + (cle ? '' : '\n\nAvec une clé (⋯ › Outils), je te dirais ce qu\'elle vaut ; en attendant, la transcription est là.')
+    : 'Pas de transcription : je ne te dis pas ce qu\'elle vaut, je l\'inventerais.' + essais;
   const m = ajouter({
-    de: 'choix', source: 'youtube', etat: 'attente', garde: ['transcription', 'planter'],
+    de: 'choix', source: 'youtube', etat: 'attente', garde: ['transcription', 'description', 'planter'], juge,
     video: { id: v.id, titre: v.titre, chaine: v.chaine, secondes: v.secondes },
-    texte: `▶ **[${v.titre.replace(/[[\]]/g, '')}](${url})**\n${infos}\n\n${lu}` + (cle ? '' : '\n\nAvec une clé (⋯ › Outils), je te dirais ce qu\'elle vaut ; en attendant, la transcription est là.'),
-    choix: [['regarder', 'Regarder'], ...(r.segments.length ? [['transcription', 'La transcription']] : []), ['planter', 'Planter'], ['laisser', 'Laisser']],
+    texte: `▶ **[${v.titre.replace(/[[\]]/g, '')}](${url})**\n${infos}\n\n${lu}`,
+    choix: [['regarder', 'Regarder'], ...(lue ? [['transcription', 'La transcription']] : v.description ? [['description', 'La description']] : []),
+      ['planter', 'Planter'], ['laisser', 'Laisser']],
   });
   videosLues.set(m.id, r);
   ouvrir(true);
@@ -555,7 +561,7 @@ function montrerVideo(r) {
   const page = { titre: v.titre, app: 'YouTube', url, texte: youtube.pourFlora(r) };
   try { localStorage.setItem('florilege-flora-ecran', JSON.stringify({ ...page, quand: Date.now() })); } catch (_) { /* trop grand */ }
   emettre('flora:ecran', page);
-  if (cle) emettre('flora:dire', { texte: youtube.CONSIGNE });
+  if (juge) emettre('flora:dire', { texte: youtube.consigne(v.titre) });
 }
 ecouter('flora:choix', ({ id, source, cle } = {}) => {
   if (source !== 'youtube') return;
@@ -564,12 +570,15 @@ ecouter('flora:choix', ({ id, source, cle } = {}) => {
   const url = youtube.urlVideo(v.id);
   if (cle === 'regarder') {   // l'application de YouTube (la bulle ouvre les autres sites hors d'elle)
     const a = document.createElement('a'); a.href = url; a.rel = 'noopener'; document.body.append(a); a.click(); a.remove();
-  } else if (cle === 'transcription') {
-    const r = videosLues.get(id);
-    if (r?.segments?.length) ajouter({ de: 'page', texte: youtube.texteTranscription(r.segments), titre: v.titre, app: 'YouTube' });
+  } else if (cle === 'transcription' || cle === 'description') {
+    const r = videosLues.get(id), texte = cle === 'description'
+      ? (r?.video?.description ? 'Description de la vidéo (pas sa transcription) :\n' + r.video.description : '')
+      : r?.segments?.length ? youtube.texteTranscription(r.segments) : '';
+    if (texte) ajouter({ de: 'page', texte, titre: v.titre, app: 'YouTube' });
     else ajouter({ de: 'flora', texte: 'Je ne l\'ai plus sous la main : entoure encore le titre.' });
-  } else if (cle === 'planter') {   // avec ce que Flora en a dit : souvent, tout ce que la vidéo vaut
-    const k = messages.indexOf(m), dit = messages.slice(k + 1).find(x => x.de === 'flora')?.texte || '';
+  } else if (cle === 'planter') {   // avec ce que Flora en a dit (lue, juste après) : souvent, tout ce que la vidéo vaut
+    const k = messages.indexOf(m);
+    const dit = !m.juge ? '' : messages.slice(k + 1).find(x => x.de === 'flora' && x.quand - m.quand < 3 * 60000)?.texte || '';
     planter(`▶ ${v.titre}${v.chaine ? ' — ' + v.chaine : ''}${v.secondes ? ' (' + youtube.dureeLisible(v.secondes) + ')' : ''}\n${url}`
       + (dit ? `\n\nFlora : ${dit}` : ''), Date.now());
   }

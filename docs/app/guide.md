@@ -196,7 +196,7 @@ Hors de Florilège, touche-moi deux fois : je lis tout l'écran, je le résume e
 Si une IA t'écrit des fleurs (une ligne « 🌸 Fleur · » avec la date et l'heure, le texte, puis 🌸 pour finir), entoure-les avec mon lasso : un appui long sur moi, puis fais le tour, de la tête au 🌸 de la fin. Je te les nomme et je te propose de les planter, chacune à son heure. Celles qui sont déjà plantées, je les laisse ; une fleur que le lasso a coupée, entoure-la en entier.
 
 ### Ce que vaut une vidéo YouTube
-Un titre qui t'interpelle sur YouTube ? Avant de lui donner ton temps, entoure-le avec mon lasso. Je retrouve la vidéo, je lis sa transcription, et je te dis en une ou deux phrases ce qu'elle dit vraiment, si elle tient la promesse de son titre, et où est le moment qui vaut le détour. Ensuite c'est toi qui décides : la regarder, lire la transcription, la planter avec ce que j'en ai dit, ou la laisser.
+Un titre qui t'interpelle sur YouTube ? Avant de lui donner ton temps, entoure-le avec mon lasso. Je retrouve la vidéo, je lis sa transcription, et je te dis en une ou deux phrases ce qu'elle dit vraiment, si elle tient la promesse de son titre, et où est le moment qui vaut le détour. Ensuite c'est toi qui décides : la regarder, lire la transcription, la planter avec ce que j'en ai dit, ou la laisser. Si je n'arrive pas à avoir la transcription, je te le dis, et je ne devine pas ce qu'elle raconte : un titre seul, ça ne suffit pas pour juger.
 
 ### L'assistant du téléphone
 Choisis Florilège comme application d'assistance, dans les réglages du téléphone. Le geste de l'assistant m'ouvre avec ce qui est à l'écran : demande-moi un résumé, puis plante-le.
