@@ -43,7 +43,8 @@ import * as corps from './corps.js?v=20261206-2300';
 import { reprendre } from './garde-export.js?v=11';
 import { creerVectorisationElements, magasinElements, texteVideo, cleVideo, texteAgenda, cleAgenda, versosVideosASoi, elementsEcrits, texteEcrit, cleEcrit } from './vecteurs-elements.js?v=20261209-7';
 import * as agenda from './agenda.js?v=20261210-0052';
-import * as sessionsAilleurs from './sessions.js?v=20261210-1728';
+import * as sessionsAilleurs from './sessions.js?v=20261211-1810';
+import * as corbeille from './corbeille.js?v=20261211-0231';
 import * as fleursVues from './fleurs.js?v=20261211-0231';
 import * as youtube from './youtube.js?v=20261211-1708';
 import { chercher } from './chercher.js?v=20261211-0300';
@@ -852,6 +853,47 @@ function traiterLasso(id, quoi) {
 // de mot sans clore la carte, et part en 'flora:choix' { cle, mot : le mot montré, bascule }.
 // refermer le menu des commandes (⋯), pour que la carte qu'on vient de dire se voie
 export function fermerCommandes() { const d = bulle?.querySelector('.flora-bulle-commandes'); for (let k = 0; k < 2 && d?.open; k++) d.querySelector('summary').click(); }
+// Une carte de choix repeinte (les filtres d'une liste) : de nouveau en attente.
+export function remplacerChoix(id, changement = {}) {
+  const m = messages.find(x => x.de === 'choix' && x.id === id);
+  if (!m) return false;
+  // une nouvelle liste repart de zéro ; la même, rouverte, garde ses lignes effacées
+  Object.assign(m, changement, { etat: 'attente', faits: changement.choix ? [] : (m.faits || []) });
+  if (m.liste && !m.garde) m.garde = ['aller:', 'x:'];
+  ecrire(CLE_FIL, messages);
+  const li = [...fil.children].find(x => x.dataset.id === id);
+  if (li) peindreChoix(li, m);
+  return true;
+}
+// La liste des sessions dans la bulle par-dessus l'écran (sans l'espace) : ✕ et Copier se font
+// ici ; le reste (aller à une carte, les filtres, effacer en bloc) ouvre Florilège, qui le
+// reprend (florilege.js, choixEnAttente). Perig, 11 déc. : toucher une ligne n'y faisait rien.
+ecouter('flora:choix', ({ id, source, cle } = {}) => {
+  if (!seule || source !== 'sessions') return;
+  const m = messages.find(x => x.id === id), c = String(cle || '');
+  if (!m) return;
+  if (c.startsWith('x:')) {
+    const nom = (m.choix.find(x => x[0] === 'aller:' + c.slice(2)) || [])[1] || '';
+    corbeille.jeter([{ lien: 'session:' + c.slice(2), titre: 'session, ' + nom, t: null }]);
+    return;
+  }
+  if (c === 'copier') {
+    const cles = new Set(m.choix.filter(x => x[0].startsWith('aller:')).map(x => x[0].slice(6)));
+    const liste = Object.values(lire('florilege-sessions-v1', {}).sessions || {}).filter(s => cles.has(s.cle));
+    const texte = sessionsAilleurs.pourCopier(liste);
+    const z = document.createElement('textarea'); z.value = texte; document.body.append(z); z.select();
+    let ok = false; try { ok = document.execCommand('copy'); } catch (_) { /* rien */ }
+    z.remove();
+    if (!ok) navigator.clipboard?.writeText(texte).catch(() => {});
+    remplacerChoix(id);
+    ajouter({ de: 'flora', texte: `Copiée : ${liste.length > 1 ? liste.length + ' sessions' : 'une session'}, avec leurs visites. Colle-la où tu veux.` });
+    return;
+  }
+  if (c === 'accessibilite' || c === 'notifications') return;
+  try { localStorage.setItem('florilege-choix-en-attente', JSON.stringify({ id, source, cle: c, quand: Date.now() })); } catch (_) { /* rien */ }
+  if (!c.startsWith('aller:')) remplacerChoix(id);
+  window.FloraBulle?.ouvrirFlorilege?.();
+});
 // liste : une ligne par chose (« aller:<clé> » à gauche, « x:<clé> » ✕ à droite), le reste
 // en pied ; une ligne effacée (x:) disparaît, la carte reste ouverte (garde).
 export function direChoix({ texte, choix = [], source = '', champ: mot = '', annonce = false, liste = false, garde } = {}) {

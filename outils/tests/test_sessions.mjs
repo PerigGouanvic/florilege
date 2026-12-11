@@ -142,7 +142,11 @@ const pa = lirePassages(JSON.stringify([
 ]));
 assert.equal(pa.length, 4);
 assert.equal(enAppli(pa[0]).cle, 'Claude:appli:plan du potager');
-const ra = ranger({}, pa);
+// coupé depuis le 11 déc. (des sessions qui n'en étaient pas) : rien de l'application, seulement l'onglet
+const coupe = ranger({}, pa);
+assert.deepEqual(Object.keys(coupe.sessions), ['Claude:bbbbbbbb-0000-4000-8000-00000000000b']);
+assert.equal(coupe.appli.retenu, false);
+const ra = ranger({}, pa, { applis: true });
 const appli = ra.sessions['Claude:appli:plan du potager'], onglet = ra.sessions['Claude:bbbbbbbb-0000-4000-8000-00000000000b'];
 assert.equal(Object.keys(ra.sessions).length, 2);   // le même titre, deux comptes : deux sessions
 assert.equal(appli.appli, 'com.anthropic.claude');

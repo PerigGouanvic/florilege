@@ -8,8 +8,7 @@ On vérifie : les cartes à l'heure de la dernière visite, la carte de Flora
 (Ouvrir › Sessions) et ses choix, la carte dorée après une notification et
 le mot de Flora, le lien « rouvrir chez Claude » (dans le navigateur où on
 l'a vue), la dorure qui s'efface à la visite suivante, ce qui reste d'une
-ouverture à l'autre, et une conversation vue dans l'application Claude
-(carte « (appli) », qui ouvre l'application).
+ouverture à l'autre ; un titre lu dans l'application Claude ne fait plus de carte.
 
 Usage : python3 outils/tests/test_sessions_navigateur.py [chemin de Chrome]
 """
@@ -82,7 +81,7 @@ async def essai(port):
         await pg.wait_for_timeout(1000)
         carte = pg.locator(".flora-bulle-fil li", has_text="Tes sessions ailleurs").last
         texte = await carte.text_content()
-        assert "2 dans l'espace" in texte and "Claude 1" in texte and "Kagi 1" in texte, texte
+        assert "2 dans l'espace" in texte and "Claude (1)" in texte and "Kagi (1)" in texte, texte
         assert "pas encore permises" in texte, texte
         await pg.screenshot(path="/tmp/florilege-sessions-flora.png")
         await carte.locator('button[data-choix="notifications"]').click()
@@ -127,28 +126,21 @@ async def essai(port):
         await pg.wait_for_timeout(4000)
         assert sorted(x["titre"] for x in await pg.evaluate(cartes)) == ["Questions de jardinage", "Recette du pain au levain"]
 
-        # une conversation vue dans l'application Claude : le titre seul, la carte « (appli) »
+        # un titre lu dans l'application Claude : plus pris pour une conversation (11 déc. :
+        # la liste et les messages de l'appli devenaient des sessions qu'on n'avait pas ouvertes)
         await pg.evaluate("window.__passages.push({ appli: 'com.anthropic.claude', titre: 'Plan du potager', t: Date.now() - 600e3 }, { appli: 'com.anthropic.claude', titre: 'Chats', t: Date.now() - 300e3 }); window.florilegeSessions()")
         await pg.wait_for_timeout(1500)
-        app = next(x for x in await pg.evaluate(cartes) if x["titre"] == "Plan du potager")
-        assert app["appli"] == "com.anthropic.claude" and not app["adresse"] and "(appli)" in app["texte"], app
-        await pg.evaluate(f"__essai.allerA({app['i']})")
-        await pg.wait_for_timeout(2500)
-        page = await pg.evaluate("__essai.page()")
-        assert page and page["lien"] == "ouvrir l'appli Claude", page
-        await pg.evaluate("window.__ouvertes = []; document.querySelector('#page .lien').click()")
-        await pg.wait_for_timeout(300)
-        assert await pg.evaluate("window.__ouvertes") == [["", "com.anthropic.claude"]]
+        assert sorted(x["titre"] for x in await pg.evaluate(cartes)) == ["Questions de jardinage", "Recette du pain au levain"], "pas de carte d'appli"
 
         # la ligne des Mesures
         await pg.evaluate("document.getElementById('detail').click()")
         await pg.wait_for_timeout(1200)
         mes = await pg.evaluate("document.body.innerText")
-        assert "sessions ailleurs : 3 (" in mes and "Claude 2" in mes and "dont 1 dans une appli" in mes and "adresses d'IA sans conversation" in mes, mes[-1500:]
+        assert "sessions ailleurs : 2 (" in mes and "Claude 1" in mes and "dans une appli" not in mes and "adresses d'IA sans conversation" in mes, mes[-1500:]
         assert "dernier titre lu dans l'appli Claude : « Chats » (pas pris pour une conversation)" in mes, mes[-1500:]
 
-        # la liste dans Flora (« mes sessions ») : une ligne par carte, ✕ l'efface, Tout effacer ;
-        # effacées, elles ne reviennent pas quand on y retourne
+        # la liste dans Flora (« mes sessions ») : une ligne par carte, filtres, Copier, ✕ l'efface,
+        # Effacer ces N ; effacées, elles ne reviennent pas quand on y retourne
         await pg.evaluate("document.getElementById('detail').click()")
         await pg.evaluate("document.getElementById('flora').click()")
         await pg.wait_for_timeout(300)
@@ -159,26 +151,42 @@ async def essai(port):
         await pg.wait_for_timeout(800)
         liste = pg.locator(".flora-bulle-fil li", has_text="Tes sessions ailleurs").last
         lignes = await liste.locator("button.ligne").all_text_contents()
-        assert len(lignes) == 3 and lignes[2].startswith("Kagi · Questions de jardinage") and "Claude · Recette du pain au levain — " in lignes[0] + lignes[1], lignes
-        assert any(l.startswith("Claude (appli) · Plan du potager — ") for l in lignes), lignes
-        assert await liste.locator("button.croix").count() == 3
-        await pg.screenshot(path="/tmp/florilege-sessions-liste.png")
-        await liste.locator("button.croix").nth(2).click()
-        await pg.wait_for_timeout(1200)
-        assert sorted(x["titre"] for x in await pg.evaluate(cartes)) == ["Plan du potager", "Recette du pain au levain"]
+        assert len(lignes) == 2 and any(l.startswith("Kagi · Questions de jardinage") for l in lignes) and any(l.startswith("Claude · Recette du pain au levain — ") for l in lignes), lignes
+        assert await liste.locator("button.croix").count() == 2
+        pieds = await liste.locator("button.pied").all_text_contents()
+        assert any("1 mois" in p for p in pieds) and any("Kagi" in p for p in pieds) and any("Copier" in p for p in pieds), pieds
+        # filtre de provenance : Kagi seulement, la carte repeinte
+        await liste.locator('button[data-choix^="prov:Kagi"]').click()
+        await pg.wait_for_timeout(600)
+        liste = pg.locator(".flora-bulle-fil li", has_text="Tes sessions ailleurs").last
+        assert await liste.locator("button.ligne").all_text_contents() == [l for l in lignes if l.startswith("Kagi")]
+        await liste.locator('button[data-choix="prov:"]').click()
+        await pg.wait_for_timeout(600)
+        liste = pg.locator(".flora-bulle-fil li", has_text="Tes sessions ailleurs").last
         assert len(await liste.locator("button.ligne").all_text_contents()) == 2
+        await pg.evaluate("window.__copie = ''; navigator.clipboard.writeText = t => { window.__copie = t; return Promise.resolve(); }")
+        await liste.locator('button[data-choix="copier"]').click()
+        await pg.wait_for_timeout(600)
+        copie = await pg.evaluate("window.__copie")
+        assert "Recette du pain au levain" in copie and "visites :" in copie and "Kagi" in copie, copie
+        liste = pg.locator(".flora-bulle-fil li", has_text="Tes sessions ailleurs").last
+        await pg.screenshot(path="/tmp/florilege-sessions-liste.png")
+        await liste.locator("button.croix").nth([l.startswith("Kagi") for l in lignes].index(True)).click()
+        await pg.wait_for_timeout(1200)
+        assert sorted(x["titre"] for x in await pg.evaluate(cartes)) == ["Recette du pain au levain"]
+        assert len(await liste.locator("button.ligne").all_text_contents()) == 1
         await liste.locator('button[data-choix="tout"]').click()
         await pg.wait_for_timeout(1200)
         assert await pg.evaluate(cartes) == []
-        assert "Effacées : 2 sessions" in await pg.locator(".flora-bulle-fil li").last.text_content()
+        assert "Effacée" in await pg.locator(".flora-bulle-fil li").last.text_content()
         await pg.evaluate(f"window.__passages.push({{ url: '{B}', titre: 'Questions de jardinage | Kagi Assistant', navigateur: 'Chrome', t: Date.now() }}); window.florilegeSessions()")
         await pg.wait_for_timeout(1500)
         assert await pg.evaluate(cartes) == [], "effacée, elle ne revient pas en y retournant"
-        assert len(await pg.evaluate("JSON.parse(localStorage.getItem('florilege-corbeille-v1'))")) == 3
+        assert len(await pg.evaluate("JSON.parse(localStorage.getItem('florilege-corbeille-v1'))")) == 2
 
         assert not erreurs, erreurs
         await b.close()
-        print("sessions ailleurs dans la page : cartes à leur visite, Flora et ses choix, dorée après une notification, rouvrir dans le navigateur, l'appli, Mesures, la liste et ses ✕ : bon")
+        print("sessions ailleurs dans la page : cartes à leur visite, Flora et ses choix, dorée après une notification, rouvrir dans le navigateur, pas l'appli, Mesures, la liste, ses filtres, Copier et ses ✕ : bon")
 
 
 if __name__ == "__main__":

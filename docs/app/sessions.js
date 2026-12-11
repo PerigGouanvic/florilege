@@ -39,6 +39,12 @@ export const APPLIS = {
   'ai.mistral.chat': 'Le Chat', 'ai.x.grok': 'Grok', 'com.microsoft.copilot': 'Copilot',
 };
 export const hotes = () => SERVICES.flatMap(s => s.hotes);
+// Dans une application d'IA, l'adresse de la conversation n'est pas lisible : on prenait pour
+// titre le texte le plus large du haut de l'écran, et la liste des conversations ou le début
+// d'un message, passant par là, devenaient des sessions (Perig, 11 déc. : 152 cartes en deux
+// jours, « des choses qui ont été inscrites alors que je n'ai rien fait dedans »). Coupé
+// jusqu'à une lecture sûre ; les onglets du navigateur, eux, ont l'adresse.
+export const LIRE_APPLIS_IA = false;
 
 const sansWww = h => String(h || '').toLowerCase().replace(/^(www|m)\./, '');
 function enUrl(adresse) {
@@ -105,13 +111,14 @@ export function enAppli(p) {
 // sansId, les adresses d'un service sans conversation (la page d'accueil, ou une barre
 // d'adresse qui ne montre que le domaine) ; appli, le dernier titre lu dans une application
 // d'IA, retenu ou non (pour l'épreuve : ce que la Liseuse prend pour le titre).
-export function ranger(sessions, passages) {
+export function ranger(sessions, passages, { applis = LIRE_APPLIS_IA } = {}) {
   const res = { ...(sessions || {}) };
   let change = false, appli = null;
   const sansId = [], visitees = new Set();
   for (const p of passages) {
     const r = p.appli ? enAppli(p) : reconnaitre(p.url);
-    if (p.appli) appli = { service: APPLIS[p.appli], titre: p.titre.slice(0, 80), retenu: !!r, t: p.t };
+    if (p.appli) appli = { service: APPLIS[p.appli], titre: p.titre.slice(0, 80), retenu: !!r && applis, t: p.t };
+    if (p.appli && !applis) continue;
     if (!r) { if (!p.appli && serviceDe(p.url)) sansId.push({ url: p.url, t: p.t }); continue; }
     const avant = res[r.cle];
     const s = avant ? { ...avant, visites: avant.visites.map(v => v.slice()), navigateurs: avant.navigateurs.slice() }
@@ -207,6 +214,15 @@ export function enSpica(s) {
     texte: texteDe(s), titre: s.titre, service: s.service, adresse: s.adresse, navigateurs: s.navigateurs,
     appli: s.appli || '', paquet: s.paquet || '', visites: s.visites, repondu: s.repondu || 0, attend: attend(s),
   };
+}
+
+// Pour déboguer (Perig, 11 déc.) : tout ce que Florilège sait de chacune, en texte à coller.
+const fmtVisite = new Intl.DateTimeFormat('fr-CA', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+export function pourCopier(liste) {
+  return (liste || []).map(s => [`${s.service}${s.appli ? ' (appli ' + s.appli + ')' : ''} · ${s.titre || '(sans titre)'}`,
+    s.adresse ? '  ' + s.adresse : '', s.navigateurs?.length ? '  navigateur : ' + s.navigateurs.join(', ') : '',
+    '  visites : ' + (s.visites || []).map(([a, b]) => fmtVisite.format(a) + (b - a > 60e3 ? ` (${Math.round((b - a) / 60e3)} min)` : '')).join(' ; ')]
+    .filter(Boolean).join('\n')).join('\n\n');
 }
 
 // ─── Dans le téléphone ───────────────────────────────────────────────────
