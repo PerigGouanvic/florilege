@@ -209,6 +209,11 @@ De près, une conversation devient sa fenêtre : on fait défiler son texte, qui
 
 *État : en usage depuis le 4 déc.*
 
+### 🟠 Les fleurs sur la nuit
+Une fleur, c'est un texte dont la première ligne dit « Fleur » (par exemple « 🌸 Fleur · 2026-12-10 16:04 », comme celles que Flora attrape à l'écran ou qu'on partage). Elle s'écrit en blanc sur la nuit, sans papier ni cadre, sa tête en petit, dorée. De loin, c'est une étoile pâle, puis quelques traits, autant que le texte a de lignes ; de près, on la lit et on la fait défiler. Les notes écrites au présent gardent leur papier.
+
+*État : fait le 10 déc., d'après la maquette du 7 déc. ; une image dans une fleur n'est pas encore peinte.*
+
 ### 🟢 Le relief
 Dans une fenêtre appelée, le passage qui résonne est teinté, et ses mots qui résonnent le plus sont en or.
 

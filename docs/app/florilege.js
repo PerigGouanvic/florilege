@@ -272,9 +272,61 @@ async function charger() {
 // jusqu'à ce que sa petite image soit décodée.
 // Un texte écrit dans Florilège : une carte claire, sans thème (au milieu).
 function infosEcrit(s) {
-  return { h: hacher(s.lien), h2: hacher(s.lien + '#'), theme: { nom: 'écrit' }, legende: '', moyenne: s.session ? (s.attend ? [0.95, 0.89, 0.76] : [0.91, 0.89, 0.94]) : s.agenda ? [0.89, 0.93, 0.88] : s.partage ? [0.88, 0.91, 0.93] : [0.92, 0.89, 0.8] };
+  // une fleur, de loin : une étoile d'or pâle, sur la nuit
+  return { h: hacher(s.lien), h2: hacher(s.lien + '#'), theme: { nom: 'écrit' }, legende: '', moyenne: s.fleur ? [1, 0.94, 0.8] : s.session ? (s.attend ? [0.95, 0.89, 0.76] : [0.91, 0.89, 0.94]) : s.agenda ? [0.89, 0.93, 0.88] : s.partage ? [0.88, 0.91, 0.93] : [0.92, 0.89, 0.8] };
+}
+// Une fleur (estFleur) : du texte blanc sur la nuit, sans cadre ni papier (Perig, 7 déc. :
+// la maquette sur la nuit, « On y est arrivé » ; 10 déc. : sans cadre, une fleur peut être
+// de toute taille et tendre vers le lemme). Sa tête (« 🌸 Fleur · … ») en petit, dorée ;
+// le texte garde sa taille de lecture et prend la hauteur qu'il lui faut ; de loin, des
+// traits pâles, autant que le texte a de lignes. Ce qui n'est pas peint reste transparent.
+const POLICE_FLEUR = "'Cormorant Garamond', 'Liberation Serif', Georgia, serif";
+function dessinerFleur(ctx, w, h, s, { papier = false } = {}) {
+  ctx.clearRect(0, 0, w, h);
+  if (papier) return;   // la page vivante écrit elle-même, sur la nuit
+  const [tete, ...reste] = brut(s.note ?? s.texte).split('\n');
+  const paras = (reste.length ? reste : [tete]).map(p => p.replace(/\s+/g, ' ').trim()).filter(Boolean);
+  const corps = paras.join(' ');
+  const marge = w * 0.06;
+  ctx.textBaseline = 'top';
+  if (w < 60) {   // de loin : la tête dorée, puis des traits pâles
+    const ep = Math.max(1, h * 0.022);
+    ctx.fillStyle = 'rgba(255,214,120,0.85)'; ctx.fillRect(marge, h * 0.05, (w - 2 * marge) * 0.5, ep);
+    ctx.fillStyle = 'rgba(241,238,230,0.75)';
+    const n = Math.min(9, Math.max(1, Math.ceil(corps.length / 42)));
+    for (let k = 0; k < n; k++) ctx.fillRect(marge, h * (0.13 + k * 0.085), (w - 2 * marge) * (k === n - 1 && n > 1 ? 0.55 : 1), ep);
+    ctx.textBaseline = 'alphabetic';
+    return;
+  }
+  let fs = w * 0.066, lignes;
+  for (;;) {   // la taille de lecture ; plus petite seulement si le texte ne tient pas
+    ctx.font = `400 ${fs}px ${POLICE_FLEUR}`;
+    lignes = [];
+    for (const p of paras) {
+      let l = '';
+      for (const m of p.split(' ')) {
+        const essai = l ? l + ' ' + m : m;
+        if (ctx.measureText(essai).width > w - 2 * marge && l) { lignes.push(l); l = m; } else l = essai;
+      }
+      if (l) lignes.push(l);
+    }
+    if (fs * 1.2 + lignes.length * fs * 1.4 < h * 0.95 || fs < w * 0.03) break;
+    fs *= 0.9;
+  }
+  const ombre = w >= 200;   // net (de près) : l'ombre douce de la maquette ; dans les planches, sans
+  if (ombre) { ctx.shadowColor = 'rgba(0,0,0,0.9)'; ctx.shadowBlur = fs * 0.35; }
+  let y = h * 0.02;
+  if (reste.length) {
+    ctx.font = `600 ${fs * 0.62}px system-ui, sans-serif`; ctx.fillStyle = 'rgba(255,214,120,0.85)';
+    ctx.fillText(tete, marge, y); y += fs * 1.2;
+  }
+  ctx.font = `400 ${fs}px ${POLICE_FLEUR}`; ctx.fillStyle = '#f1eee6';
+  lignes.forEach((l, k) => { if (y + (k + 1) * fs * 1.4 <= h) ctx.fillText(l, marge, y + k * fs * 1.4); });
+  if (ombre) { ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; }
+  ctx.textBaseline = 'alphabetic';
 }
 function dessinerEcrit(ctx, w, h, s, { date = '', papier = false } = {}) {
+  if (s.fleur) { dessinerFleur(ctx, w, h, s, { papier }); return; }
   // partagé : un papier un peu bleuté ; agenda : un peu vert ; une session tenue ailleurs : un peu
   // mauve, doré quand elle a répondu depuis ta dernière visite (sessions.js)
   ctx.fillStyle = s.session ? (s.attend ? '#f3e3c3' : '#e8e4ef') : s.agenda ? '#e3ece0' : s.partage ? '#e6ecef' : '#efe9da'; ctx.fillRect(0, 0, w, h);
@@ -1099,6 +1151,8 @@ function construireListe() {
   geo.setAttribute('aIncl', aIncl);
   aInclX = new THREE.InstancedBufferAttribute(new Float32Array(N), 1);  // et dans un pli en X (autour de Y)
   geo.setAttribute('aInclX', aInclX);
+  // une fleur : sans cadre, ce que sa petite image ne peint pas laisse voir la nuit
+  geo.setAttribute('aNuit', new THREE.InstancedBufferAttribute(Float32Array.from(S, s => s.fleur ? 1 : 0), 1));
   for (const [k, pl] of planches.entries()) {
     pl.caseDe = new Int32Array(N).fill(-1);
     pl.aCase = new THREE.InstancedBufferAttribute(new Float32Array(N).fill(-1), 1);
@@ -1123,14 +1177,15 @@ function construireListe() {
       uCols: { value: new THREE.Vector2(petite.cols, fine.cols) }, uCote: { value: TAILLE_PLANCHE },
       uTuile0: { value: new THREE.Vector2(petite.tl, petite.th) }, uTuile1: { value: new THREE.Vector2(fine.tl, fine.th) },
       uTemps: { value: 0 }, uEcart: { value: 1 }, uDebout: { value: debout ? 1 : 0 }, uDos: { value: 0 },
+      uNette: { value: 64 * DPR },   // au-delà, l'image nette (servirNettes) peint la fleur : sa petite image s'efface
     },
     vertexShader: `
       attribute vec3 aPos; attribute vec3 aCouleur; attribute float aEchelle; attribute float aIncl; attribute float aInclX;
-      attribute float aCase0; attribute float aPret0; attribute float aCase1; attribute float aPret1;
+      attribute float aCase0; attribute float aPret0; attribute float aCase1; attribute float aPret1; attribute float aNuit;
       uniform vec2 uTaille; uniform float uHautEcran; uniform float uMinPx;
       uniform vec2 uCols; uniform float uCote; uniform vec2 uTuile0; uniform vec2 uTuile1;
-      uniform float uTemps; uniform float uEcart; uniform float uDebout; uniform float uDos;
-      varying vec3 vCouleur; varying vec2 vUv0; varying vec2 vUv1; varying float vM0; varying float vM1; varying float vPorte;
+      uniform float uTemps; uniform float uEcart; uniform float uDebout; uniform float uDos; uniform float uNette;
+      varying vec3 vCouleur; varying vec2 vUv0; varying vec2 vUv1; varying float vM0; varying float vM1; varying float vPorte; varying float vNuit; varying float vEfface;
       vec2 caseUv(float c, float cols, vec2 tuile) {
         float col = mod(c, cols), rang = floor(c / cols);
         return (vec2(col * tuile.x, rang * tuile.y) + vec2(uv.x, 1.0 - uv.y) * tuile) / uCote;
@@ -1153,7 +1208,9 @@ function construireListe() {
         // ce qui est dans un pli reste couché sur l'étoffe, même en vue debout
         gl_Position = mix(couche, droit, uDebout * (1.0 - step(0.01, abs(aIncl) + abs(aInclX))));
         vCouleur = uDos > 0.5 ? aCouleur * 0.3 + vec3(0.10, 0.11, 0.14) : aCouleur;
-        vM0 = 0.0; vM1 = 0.0;
+        vM0 = 0.0; vM1 = 0.0; vNuit = aNuit;
+        // sans cadre, deux images se verraient l'une à travers l'autre : de près, seule la nette
+        vEfface = aNuit * smoothstep(uNette, uNette * 1.4, hpx);
         if (aCase0 >= 0.0) {
           vUv0 = caseUv(aCase0, uCols.x, uTuile0);
           vM0 = clamp((uTemps - aPret0) / 0.25, 0.0, 1.0) * smoothstep(2.5, 5.0, hpx);
@@ -1165,17 +1222,20 @@ function construireListe() {
       }`,
     fragmentShader: `
       uniform sampler2D uPlanche0; uniform sampler2D uPlanche1;
-      varying vec3 vCouleur; varying vec2 vUv0; varying vec2 vUv1; varying float vM0; varying float vM1; varying float vPorte;
+      varying vec3 vCouleur; varying vec2 vUv0; varying vec2 vUv1; varying float vM0; varying float vM1; varying float vPorte; varying float vNuit; varying float vEfface;
       void main() {
-        if (vPorte < 0.999) {   // transparence par trame : pas besoin de trier
-          float bruit = fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.9898, 78.233))) * 43758.5453);
-          if (bruit >= vPorte) discard;
-        }
         vec3 c = vCouleur;
-        if (!gl_FrontFacing) c = vec3(0.10, 0.11, 0.14) + 0.12 * vCouleur;   // le dos : une carte sombre, teintée
+        float a = 1.0;   // une fleur : 0 là où sa petite image ne peint rien (la nuit), de loin un point plein
+        if (!gl_FrontFacing && vNuit < 0.5) c = vec3(0.10, 0.11, 0.14) + 0.12 * vCouleur;   // le dos : une carte sombre, teintée
         else {
-          if (vM0 > 0.0) c = mix(c, texture2D(uPlanche0, vUv0).rgb, vM0);
-          if (vM1 > 0.0) c = mix(c, texture2D(uPlanche1, vUv1).rgb, vM1);
+          if (vM0 > 0.0) { vec4 t0 = texture2D(uPlanche0, vUv0); c = mix(c, t0.rgb, vM0); a = mix(a, step(0.35, t0.a), vM0); }
+          if (vM1 > 0.0) { vec4 t1 = texture2D(uPlanche1, vUv1); c = mix(c, t1.rgb, vM1); a = mix(a, step(0.35, t1.a), vM1); }
+        }
+        float garde = vPorte * mix(1.0, a, vNuit) * (1.0 - vEfface);
+        if (garde < 0.004) discard;   // la trame seule laissait passer quelques points (essai sur la nuit)
+        if (garde < 0.999) {   // transparence par trame : pas besoin de trier
+          float bruit = fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.9898, 78.233))) * 43758.5453);
+          if (bruit >= garde) discard;
         }
         gl_FragColor = vec4(c, 1.0);
         #include <colorspace_fragment>
@@ -1377,6 +1437,7 @@ function remplirPage(i) {
   elPage.classList.toggle('fundus', !!s.fundus);
   elPage.classList.toggle('ecrit', !!s.ecrit || !!s.conv);   // une conversation se lit comme un texte
   elPage.classList.toggle('conv', !!s.conv);
+  elPage.classList.toggle('nuit', !!s.fleur);   // une fleur : sur la nuit, sans papier
   if (s.conv) {   // le titre, la question ; l'original s'ouvre par son adresse
     rendre(elPage.querySelector('.legende'), `**${s.titre.replace(/[*_\[\]]/g, '\\$&')}**` + (s.question ? '\n\n' + s.question.replace(/[*_\[\]]/g, '\\$&') : ''));
     const a = elPage.querySelector('.lien');
@@ -1389,7 +1450,16 @@ function remplirPage(i) {
     a.addEventListener('click', e => { if (sessions.rouvrir(s)) e.preventDefault(); else if (!s.adresse) e.preventDefault(); });
   }
   else if (s.ecrit) { const a = elPage.querySelector('.lien'); a.href = s.adresse; a.textContent = 'ouvrir le lien'; }
-  if (s.ecrit) {   // un texte : vivant, lisible de près, sélectionnable, qu'on fait défiler
+  if (s.fleur) {   // sa tête en petit, dorée ; puis le texte, sur la nuit
+    const [tete, ...reste] = s.texte.split('\n');
+    const lg = elPage.querySelector('.legende');
+    if (reste.join('').trim()) {
+      const d = document.createElement('div'); d.className = 'tete'; d.textContent = brut(tete).trim();
+      const c = document.createElement('div'); rendre(c, reste.join('\n').replace(/^\s*\n/, ''));
+      lg.replaceChildren(d, c);
+    } else rendre(lg, s.texte);
+  }
+  else if (s.ecrit) {   // un texte : vivant, lisible de près, sélectionnable, qu'on fait défiler
     rendre(elPage.querySelector('.legende'), s.texte);   // Markdown : gras, listes, liens, images
   }
   else if (!s.conv) { const a = elPage.querySelector('.lien'); if (a) a.href = s.lien; }   // une photo n'a pas de lien
@@ -1630,7 +1700,7 @@ function placerPage(r) {   // r : rectangle à l'écran, en pixels CSS
   elPage.style.width = r.w + 'px'; elPage.style.height = r.h + 'px';
   elPage.style.transform = `translate(${r.x}px, ${r.y}px)`;
   const fs = r.w * 0.075;
-  elPage.querySelector('.legende').style.fontSize = (S[pageI].photo ? fs * 0.6 : S[pageI].ecrit || S[pageI].conv ? fs * 0.62 : fs) + 'px';
+  elPage.querySelector('.legende').style.fontSize = (S[pageI].fleur ? fs * 0.88 : S[pageI].photo ? fs * 0.6 : S[pageI].ecrit || S[pageI].conv ? fs * 0.62 : fs) + 'px';
   elPage.querySelector('.date').style.fontSize = fs * 0.8 + 'px';
   const lien = elPage.querySelector('.lien');
   if (lien) lien.style.fontSize = fs * (S[pageI].ecrit || S[pageI].conv ? 0.42 : 0.7) + 'px';
@@ -2763,6 +2833,7 @@ function servirNettes(maintenant, dt) {
     const hd = (hauteurs.get(nt.i) || 0) * DPR, he = innerHeight * DPR;
     const porte = 1 - Math.min(1, Math.max(0, (hd - 1.3 * he) / (1.7 * he)));
     nt.maille.material.opacity = nt.alpha * porte * porte * (3 - 2 * porte);
+    if (S[nt.i].fleur && nt.i === pageI && elPage.classList.contains('visible')) nt.maille.material.opacity = 0;
     // de dos, l'image nette se pose derrière l'élément et regarde vers l'arrière
     nt.maille.position.set(S[nt.i].x * ex, S[nt.i].y, S[nt.i].z + (nt.dos ? -0.002 : 0.002) * S[nt.i].echelle);
     if (nt.dos) nt.maille.quaternion.setFromAxisAngle(axeY, Math.PI);
@@ -3875,6 +3946,12 @@ const premierLien = texte => {
   const sans = String(texte || '').replace(/!\[[^\]]*\]\([^)\s]+\)/g, ' ').replace(/https?:\/\/[^\s<>"]+\.(?:jpe?g|png|gif|webp|avif)(?:\?[^\s<>"]*)?/gi, ' ');
   return (/https?:\/\/[^\s<>")\]]+/.exec(sans) || [])[0];
 };
+// Une fleur : un texte qui se dit fleur en tête (« 🌸 Fleur · AAAA-MM-JJ HH:MM », « ✿ Fleur : … »),
+// écrit par une IA et attrapé par Flora, partagé, ou posé à la main. Elle s'écrit sur la nuit.
+function estFleur(texte) {
+  const l = String(texte || '').split('\n')[0];
+  return heureEnTete(String(texte || '')) !== null || /^[^\p{L}\p{N}]*fleur\s*(?:[·:—–-]|$)/iu.test(l);
+}
 function heureEnTete(texte) {
   const l = texte.split('\n')[0];
   const m = /fleur\b.*?(\d{4})-(\d{2})-(\d{2})[ T](\d{1,2})[:h](\d{2})/i.exec(l);
@@ -3887,7 +3964,8 @@ function lireEcrits() {
     return (JSON.parse(localStorage.getItem(CLE_ECRITS)) || []).map(e => ({
       ...e, ecrit: true, lien: 'ecrit:' + e.t + (e.n ? '-' + e.n : ''), tPlantation: e.recu || e.t, fundus: false,
       adresse: premierLien(e.texte), texte: avecApercu(e, images.urlImage), note: e.texte,   // avec l'aperçu de son lien (apercus.js)
-    })).map(enVideo).map(images.enImage);   // une vidéo TikTok partagée : une carte vidéo ; une image reçue : une photo
+    })).map(enVideo).map(images.enImage)   // une vidéo TikTok partagée : une carte vidéo ; une image reçue : une photo
+      .map(s => s.ecrit && !s.videoPartagee && !s.imageRecue && estFleur(s.note) ? { ...s, fleur: true } : s);
   } catch (_) { return []; }
 }
 // nouveaux : [{ texte, t, recu? }] ; rend vrai si tout est gardé
@@ -4462,7 +4540,7 @@ window.__essai = {
   videos: () => S.filter(s => s.tiktok).map(s => ({ i: s.i, id: s.idv || captures.idDe(s.lien), lien: s.lien, t: s.t, x: s.x, z: s.zBase })),
   bilanX: () => bilanX, mainsX: () => ({ ...mainsX }), glisseX: () => dernierGlisseX, saisie: () => saisie,
   agenda: () => S.filter(s => s.agenda).map(s => ({ i: s.i, lien: s.lien, titre: s.titre, texte: s.texte, t: s.t, x: s.x, y: s.y, z: s.z })),
-  notes: () => S.filter(s => s.ecrit && !s.agenda).map(s => ({ i: s.i, lien: s.lien, texte: s.texte, t: s.t, x: s.x, z: s.z })),
+  notes: () => S.filter(s => s.ecrit && !s.agenda).map(s => ({ i: s.i, lien: s.lien, texte: s.texte, t: s.t, x: s.x, z: s.z, fleur: !!s.fleur })),
   sessions: () => S.filter(s => s.session).map(s => ({ i: s.i, lien: s.lien, titre: s.titre, service: s.service, texte: s.texte, t: s.t, y: s.y, attend: s.attend, adresse: s.adresse, appli: s.appli, paquet: s.paquet })),
   page: () => elPage.classList.contains('visible') ? { lien: elPage.querySelector('.lien')?.textContent || '', href: elPage.querySelector('.lien')?.href || '' } : null,
   garderVerso: (lien, texte) => garderVerso(lien, texte),

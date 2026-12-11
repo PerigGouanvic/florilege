@@ -114,6 +114,14 @@
     color: #2b2a26; white-space: pre-wrap; overflow-wrap: anywhere; touch-action: pan-y; }
   #page.ecrit .legende a { color: #2a5d8f; }
   #page.ecrit .date { display: none; }
+  /* une fleur : du texte blanc sur la nuit, sans papier ni cadre (dessinerFleur, même mise en page) */
+  #page.nuit .legende { top: 2%; left: 6%; right: 6%; bottom: 6%; line-height: 1.4; color: #f1eee6;
+    font-family: 'Cormorant Garamond', 'Liberation Serif', Georgia, serif; text-shadow: 0 0 6px rgba(0,0,0,0.95), 0 1px 3px rgba(0,0,0,0.9); }
+  #page.nuit .legende .tete { font: 600 0.62em/1.9 system-ui, sans-serif; letter-spacing: 0.03em; color: rgba(255,214,120,0.85); white-space: normal; }
+  #page.nuit .legende a { color: #ffd678; }
+  #page.nuit .lien { background: rgba(255,214,120,0.18); color: #ffe6ad; }
+  #page.nuit { transition: none; }   /* elle remplace son image nette d'un coup : pas de fondu où l'on verrait les deux */
+  #page.nuit .retourner { left: auto; right: 4%; }   /* la tête de la fleur est en haut à gauche */
   #page.conv { background: #dfe9e6; }
   #page.conv .legende { top: 11%; color: #1e3430; }
   #page.ecrit.conv .lien { background: rgba(47,95,86,0.85); }
@@ -287,6 +295,6 @@
     d.textContent = 'Erreur : ' + (e.reason && e.reason.message || e.reason);
   });
 </script>
-<script type="module" src="florilege.js?v=20261210-1728"></script>
+<script type="module" src="florilege.js?v=20261210-2306"></script>
 </body>
 </html>

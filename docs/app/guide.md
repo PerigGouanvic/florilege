@@ -110,6 +110,9 @@ De près, ↩ retourne une carte : ce qu'on sait d'elle, et « Ce que tu en reti
 ### Les fenêtres à roulette
 De près, une conversation devient sa fenêtre : fais défiler son texte du doigt. Un appui long sur le texte permet de le sélectionner ; touche hors de la fenêtre pour en sortir.
 
+### Les fleurs sur la nuit
+Une fleur, c'est un texte dont la première ligne dit « Fleur » avec sa date. Elle s'écrit en blanc sur la nuit, sans cadre, sa tête dorée. De loin, tu vois une étoile pâle, puis quelques traits ; approche-toi et tu la lis. Tes notes, elles, gardent leur papier.
+
 ### Le relief
 Quand une conversation est appelée, le passage qui résonne est teinté, et ses mots les plus forts sont en or.
 
