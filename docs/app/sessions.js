@@ -26,7 +26,8 @@ export const SERVICES = [
   { nom: 'ChatGPT', hotes: ['chatgpt.com', 'chat.openai.com'], motifs: [/^\/(?:g\/[^/]+\/)?c\/([\w-]{8,})/i] },
   { nom: 'Gemini', hotes: ['gemini.google.com'], motifs: [/^\/(?:u\/\d+\/)?app\/([0-9a-f]{8,})/i] },
   { nom: 'Perplexity', hotes: ['perplexity.ai'], motifs: [/^\/search\/([^/?#]{6,})/i] },
-  { nom: 'Kagi', hotes: ['kagi.com'], motifs: [/^\/assistant\/([\w-]{6,})/i] },
+  // Kagi : kagi.com/assistant/<id>, et depuis déc. 2026 assistant.kagi.com/chat/<id> (Perig, 11 déc.)
+  { nom: 'Kagi', hotes: ['kagi.com', 'assistant.kagi.com'], motifs: [/^\/assistant\/([\w-]{6,})/i, /^\/chat\/([\w-]{6,})/i] },
   { nom: 'DeepSeek', hotes: ['chat.deepseek.com'], motifs: [/^\/(?:a\/)?chat\/s\/([\w-]{6,})/i] },
   { nom: 'Le Chat', hotes: ['chat.mistral.ai'], motifs: [/^\/chat\/([\w-]{6,})/i] },
   { nom: 'Grok', hotes: ['grok.com'], motifs: [/^\/(?:c|chat)\/([\w-]{6,})/i] },

@@ -23,7 +23,7 @@ final class Sessions {
 
     static final String[] HOTES = {
         "claude.ai", "chatgpt.com", "chat.openai.com", "gemini.google.com", "perplexity.ai",
-        "kagi.com", "chat.deepseek.com", "chat.mistral.ai", "grok.com", "copilot.microsoft.com",
+        "kagi.com", "assistant.kagi.com", "chat.deepseek.com", "chat.mistral.ai", "grok.com", "copilot.microsoft.com",
     };
     static final Set<String> APPLIS = new HashSet<>(Arrays.asList(
         "com.anthropic.claude", "com.openai.chatgpt", "com.google.android.apps.bard",

@@ -22,6 +22,8 @@ assert.equal(reconnaitre('https://chat.openai.com/c/6751a2b3-aaaa').service, 'Ch
 assert.equal(reconnaitre('https://gemini.google.com/u/1/app/9a8b7c6d5e4f').service, 'Gemini');
 assert.equal(reconnaitre('https://www.perplexity.ai/search/pourquoi-le-ciel-AbC.dEf').service, 'Perplexity');
 assert.equal(reconnaitre('https://kagi.com/assistant/0d1e2f3a-4b5c').service, 'Kagi');
+assert.equal(reconnaitre('https://assistant.kagi.com/chat/0d1e2f3a-4b5c-4d6e-8f70-000000000000').cle, 'Kagi:0d1e2f3a-4b5c-4d6e-8f70-000000000000');
+assert.equal(reconnaitre('assistant.kagi.com'), null);
 assert.equal(reconnaitre('https://chat.deepseek.com/a/chat/s/abcdef12').service, 'DeepSeek');
 assert.equal(reconnaitre('https://chat.mistral.ai/chat/abcdef12').service, 'Le Chat');
 assert.equal(reconnaitre('https://grok.com/c/abcdef12').service, 'Grok');
