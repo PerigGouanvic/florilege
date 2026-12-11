@@ -68,6 +68,9 @@ class Capteur {
     int cadence = 10000, seance = 0, vides = 0, videsDeSuite = 0, nbEchecs = 0;
     String enCours = null, bloque = null;
     boolean enPause = false, prevu = false;
+    // rien sans une demande de la page : en pause depuis le 11 déc. (TikTok refusait à répétition),
+    // la page n'en fait plus, et les anciennes captures ne se refont plus d'elles-mêmes au retour
+    boolean demande = false;
     int essai = 0;
 
     Capteur(Context ctx, FrameLayout racine, Consumer<String> annonce) {
@@ -139,6 +142,7 @@ class Capteur {
                     if (prioritaire) prioritaires.add(id); else fond.add(id);
                 }
             } catch (Exception e) { /* demande mal formée : ignorée */ }
+            demande = true;
         }
         h.post(this::prevoir);
     }
@@ -184,7 +188,7 @@ class Capteur {
     // ─── La boucle, sur le fil principal ─────────────────────────────────
     void prevoir() {
         synchronized (this) {
-            if (prevu || enCours != null || enPause || bloque != null) return;
+            if (!demande || prevu || enCours != null || enPause || bloque != null) return;
             prevu = true;
         }
         h.postDelayed(this::suivant, 500);
@@ -194,7 +198,7 @@ class Capteur {
         String id;
         synchronized (this) {
             prevu = false;
-            if (enCours != null || enPause || bloque != null) return;
+            if (!demande || enCours != null || enPause || bloque != null) return;
             id = prendre();
             if (id == null) return;
             enCours = id;

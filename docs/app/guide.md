@@ -58,7 +58,7 @@ Pour sentir ce que fait la profondeur : **⋯ › tout › Outils › Hasard** a
 Demande tes données à TikTok, au format JSON. Quand tu as reçu le fichier .zip : **⋯ › tout › Ouvrir › Export TikTok**, et choisis-le. Tes vidéos aimées, partagées et mises en favori se posent à leur heure.
 
 ### Les images des vidéos TikTok
-TikTok ne donne plus d'image des vidéos. L'application les photographie elle-même, lentement, celles que tu regardes d'abord. Tu vois le compte monter pendant qu'elles arrivent.
+TikTok ne donne plus d'image des vidéos. L'application les photographiait elle-même, lentement, celles que tu regardais d'abord ; c'est en pause, parce que TikTok s'est mis à refuser. Les images déjà faites restent, et tu peux toujours en refaire une toi-même, au dos de la vidéo.
 
 ### Réparer l'image d'une vidéo
 Si une vidéo montre « Visiter TikTok pour voir la vidéo », approche-toi d'elle et retourne-la avec ↩. Tout en bas du dos, **Réparer l'image** ouvre la vraie vidéo ; **Autre façon** essaie une autre adresse. Au bon moment, touche **Garder cette image**. Ne touche pas la vidéo : TikTok ouvrirait un menu par-dessus.

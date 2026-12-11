@@ -159,8 +159,8 @@ FAUSSE_APPLI = """
   window.__reparees = [];
   window.Florilege = {
     reparer: (id, auteur) => { window.__reparees.push([id, auteur]); },
-    capturees: () => '[]', demander: () => {}, prioriser: ids => { window.__priorisees.push(...JSON.parse(ids)); },
-    etat: () => '{}', cadence: () => {}, version: () => 'essai',
+    capturees: () => '[]', demander: ids => { window.__demandees = JSON.parse(ids); }, prioriser: ids => { window.__priorisees.push(...JSON.parse(ids)); },
+    etat: () => '{}', cadence: ms => { window.__cadence = ms; }, version: () => 'essai',
     partages: () => { if (envoyes) return '[]'; envoyes = true;
       return JSON.stringify([{ texte: 'https://vt.tiktok.com/ZSneuf22/', t: Date.now() - 60e3 }]); },
     resoudre: lien => setTimeout(() => window.florilegeResolu(lien,
@@ -183,7 +183,7 @@ async def essai_partages(port):
         await pg.wait_for_timeout(5000)
         ecrits = await pg.evaluate("JSON.parse(localStorage.getItem('florilege-ecrits-v1'))")
         videos = await pg.evaluate("__essai.partagees()")
-        priorisees = await pg.evaluate("window.__priorisees")
+        priorisees = await pg.evaluate("[window.__priorisees, window.__demandees || null, window.__cadence || 0]")
         trouve = await pg.evaluate("__essai.chercher('quelquun').length")
         # réparer l'image : au dos d'une vidéo, le bouton demande à l'application de la revoir ;
         # l'image gardée revient comme une capture et la carte se repeint
@@ -206,13 +206,14 @@ async def essai_partages(port):
     assert not visible, visible
     assert sorted(e.get("idv") for e in ecrits) == ["7300000000000000001", "7300000000000000002"], ecrits
     assert len(videos) == 2 and all(v["tiktok"] and not v["ecrit"] for v in videos), videos
-    assert "7300000000000000002" in priorisees, priorisees
+    # les images TikTok en pause depuis le 11 déc. : rien demandé, l'application mise en attente
+    assert priorisees == [[], None, 2147483647], priorisees
     assert trouve == 2, trouve
     assert reparees == [["7300000000000000002", "quelquun"]], reparees
     assert apres["capturee"] and "__capture/7300000000000000002.jpg" in apres["url"], apres
     print("réparer l'image : le dos de la vidéo appelle l'application, l'image gardée revient comme une capture")
     print("partages TikTok : deux liens courts suivis jusqu'au numéro, devenus cartes vidéo, "
-          "photographiées en tête de file, retrouvées par l'auteur")
+          "rien demandé à TikTok (images en pause), retrouvées par l'auteur")
 
 
 FAUSSE_APPLI_APERCUS = """

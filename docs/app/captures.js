@@ -29,6 +29,9 @@ export function capturees() {
 }
 export const demander = ids => appeler('demander', JSON.stringify(ids));
 export const prioriser = ids => appeler('prioriser', JSON.stringify(ids));
+// En pause : plus rien demandé à TikTok. L'application (depuis le 11 déc.) ne photographie
+// que si la page le demande ; une plus ancienne attend la prochaine capture des semaines.
+export const suspendre = () => appeler('cadence', 2147483647);
 export function etat() {
   try { return JSON.parse(appeler('etat') || 'null'); } catch (_) { return null; }
 }

@@ -19,7 +19,7 @@ import { contenuPret, photosDeLaVisite } from './visite-contenu.js?v=1';
 import * as THREE from './lib/three.module.min.js';
 import { importerExportTikTok, lireFichierExport, GESTES } from './importeur-tiktok.js?v=11';
 import { enVideo, aResoudre } from './partages.js?v=1';
-import * as captures from './captures.js?v=17';
+import * as captures from './captures.js?v=18';
 import { aApercevoir, pageALire, lireApercu, depuisMain, avecApercu } from './apercus.js?v=1';
 import { reprendreExport, reprendre, garder } from './garde-export.js?v=11';
 import { infos, dessiner, THEMES, hacher } from './vignettes.js?v=11';
@@ -49,6 +49,10 @@ import { creerFenetre, fournisseur, SANS, LARGEUR as L_FEN, HAUTEUR as H_FEN, TA
 reglerImages(images.adresseLisible);   // dans l'application, les images des fleurs sont gardées
 import { construireTemps, bPourNuit, dureeCourte } from './temps.js?v=1';
 import { plier as plierPoint, deplier, ajouter, ecart, angleDeLEcart, part, ouverture, ANGLE_MAX } from './plis.js?v=6';
+// Les images TikTok en pause (Perig, 11 déc. : « c'est des refus à répétition, je pense que
+// je suis en train de me faire bannir ») : celles qui sont faites restent, on n'en demande
+// plus ; réparer une image à la main reste possible.
+const CAPTURES_TIKTOK = false;
 
 // ─── Réglages ────────────────────────────────────────────────────────────
 const params = new URLSearchParams(location.search);
@@ -3449,7 +3453,7 @@ function afficherMesures() {
     txt += `mon export : ${f0(tk.n)} vidéos (❤️ ${f0(c.aimee)} · ⭐ ${f0(c.favori)} · 🔁 ${f0(c.repost)}) · ${f1(tk.mo)} Mo lus en ${f1(tk.lecture / 1000)} s · ignorées ${f0(tk.ignorees)}\n`;
     const ec = captures.etat();
     if (!captures.dansLAppli) txt += `captures : seulement dans l'application Florilège\n`;
-    else if (ec) txt += `captures : ${f0(ec.faites)} faites (${f0(ec.seance)} cette fois)${ec.aRefaire ? ' · ' + f0(ec.aRefaire) + ' anciennes à refaire en grand' : ''} · en attente ${f0(ec.attente)} · vides ${f0(ec.vides)} · échecs ${f0(ec.echecs)} · une toutes les ${f0(ec.cadence / 1000)} s${ec.bloque ? ' · ARRÊTÉ : ' + ec.bloque : ''}${ec.enCours ? ' · en cours' : ''}\n`;
+    else if (ec) txt += `captures : ${f0(ec.faites)} faites (${f0(ec.seance)} cette fois)${ec.aRefaire ? ' · ' + f0(ec.aRefaire) + ' anciennes à refaire en grand' : ''} · en attente ${f0(ec.attente)} · vides ${f0(ec.vides)} · échecs ${f0(ec.echecs)} · une toutes les ${f0(ec.cadence / 1000)} s${ec.bloque ? ' · ARRÊTÉ : ' + ec.bloque : ''}${CAPTURES_TIKTOK ? '' : ' · EN PAUSE'}${ec.enCours ? ' · en cours' : ''}\n`;
     txt += `vidéos montrées en image : ${f0(S.filter(x => x.capturee).length)}\n`;
     txt += `pose ${f1(ch.pose / 1000)} s · première image ${f1((ch.premiereImage || 0) / 1000)} s\n`;
   } else if (mesures.photos) {
@@ -3901,13 +3905,14 @@ function brancherCaptures() {
     parId.get(s.idv).push(k);
     if (deja.has(s.idv)) marquerCapturee(s); else attente.push(s.idv);
   }
+  captures.quandCapturee(id => {   // aussi une image réparée à la main
+    for (const k of parId.get(String(id)) || []) marquerCapturee(S[k], S[k].capturee ? Date.now() : 0);
+  });
+  if (!CAPTURES_TIKTOK) { captures.suspendre(); return; }
   // les vidéos partagées sur le moment passent en tête de file
   const partagees = attente.filter(id => parId.get(id).some(k => S[k].videoPartagee));
   if (partagees.length) captures.prioriser(partagees);
   captures.demander(attente);
-  captures.quandCapturee(id => {
-    for (const k of parId.get(String(id)) || []) marquerCapturee(S[k], S[k].capturee ? Date.now() : 0);
-  });
   // ce qui est à l'écran passe devant : les vidéos qui ont une case peinte
   minuteurPriorite = setInterval(() => {
     // les jamais capturées d'abord ; puis les déjà capturées, que l'application

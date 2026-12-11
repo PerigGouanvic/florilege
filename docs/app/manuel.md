@@ -106,10 +106,10 @@ Demander à TikTok ses données (format JSON), recevoir le .zip, puis **Flora �
 
 *État : en usage depuis le 30 nov.*
 
-### 🟢 Les images des vidéos TikTok
-TikTok ne donne plus d'image d'aperçu : l'application photographie elle-même chaque vidéo, lentement, dans un lecteur caché, celles à l'écran d'abord. Le nombre de vidéos qui ont déjà leur image s'affiche pendant l'arrivée.
+### 🔴 Les images des vidéos TikTok
+TikTok ne donne plus d'image d'aperçu : l'application photographiait elle-même chaque vidéo, lentement, dans un lecteur caché, celles à l'écran d'abord. Les images déjà faites restent ; **Réparer l'image d'une vidéo** marche toujours, à la main.
 
-*État : en usage ; plus de mille captures faites.*
+*État : en pause depuis le 11 déc. (Perig : « c'est des refus à répétition, je pense que je suis en train de me faire bannir »). Plus de mille captures faites avant. La page n'en demande plus ; une application plus ancienne fait au plus une capture en s'ouvrant, la nouvelle aucune. Reprendre : le demander.*
 
 ### 🟡 Réparer l'image d'une vidéo
 Certaines vidéos refusent le lecteur caché, et leur image montre « Visiter TikTok pour voir la vidéo ». Il faut l'application du 9 déc. ou plus récente (voir « Installer l'application ») : dans une page ouverte au navigateur, le bouton n'existe pas.
