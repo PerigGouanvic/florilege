@@ -102,9 +102,9 @@ async def essai(port):
         assert dit.startswith("Je peux te montrer ce que je sais faire, une chose à la fois. La visite reprend à « Écrire au dos d'une carte » : on y va ?"), dit
         assert await pg.eval_on_selector(DERNIERE + " button", "b => b.textContent") == "Reprendre (« Écrire au dos d'une carte »)"
         await toucher("Flora")
-        await toucher("Suivant (10) ›")
+        await toucher("Suivant (11) ›")
         fiche = await pg.text_content(DERNIERE)
-        assert fiche.startswith("Flora voit ce que tu regardes") and fiche.endswith("C'est tout neuf.‹ PrécédentSuivant (9) ›☆ Mettre en favoriArrêter la visite"), fiche
+        assert fiche.startswith("Flora voit ce que tu regardes") and fiche.endswith("C'est tout neuf.‹ PrécédentSuivant (10) ›☆ Mettre en favoriArrêter la visite"), fiche
 
         # ── ce qu'on lui demande, sans IA ──
         async def dire(texte):

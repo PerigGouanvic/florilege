@@ -189,6 +189,9 @@ Dans n'importe quelle application, appuie longtemps sur moi et emmène-moi autou
 ### « Qu'est-ce que tu vois ? »
 Hors de Florilège, touche-moi deux fois : je lis tout l'écran, je le résume et je cherche ce qui résonne dans ta carte.
 
+### Les fleurs vues à l'écran
+Si une IA t'écrit des fleurs (une ligne « 🌸 Fleur · » avec la date et l'heure, le texte, puis 🌸 pour finir), touche-moi deux fois : je les vois, je te les nomme et je te propose de les planter, chacune à son heure. Celles qui sont déjà plantées, je les laisse ; une fleur coupée par le bord de l'écran, fais défiler et touche-moi encore deux fois.
+
 ### L'assistant du téléphone
 Choisis Florilège comme application d'assistance, dans les réglages du téléphone. Le geste de l'assistant m'ouvre avec ce qui est à l'écran : demande-moi un résumé, puis plante-le.
 

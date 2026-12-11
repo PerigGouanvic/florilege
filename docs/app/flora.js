@@ -44,6 +44,7 @@ import { reprendre } from './garde-export.js?v=11';
 import { creerVectorisationElements, magasinElements, texteVideo, cleVideo, texteAgenda, cleAgenda, versosVideosASoi, elementsEcrits, texteEcrit, cleEcrit } from './vecteurs-elements.js?v=20261209-7';
 import * as agenda from './agenda.js?v=20261210-0052';
 import * as sessionsAilleurs from './sessions.js?v=20261210-1728';
+import * as fleursVues from './fleurs.js?v=20261210-1900';
 reglerImages(images.adresseLisible);
 
 const CLE_POS = 'florilege-flora-pos';
@@ -449,6 +450,7 @@ function dire() {
 // La bulle seule pose elle-même, dans la même liste que la carte
 // (florilege.js, CLE_ECRITS ; la carte la relit quand on y revient).
 const CLE_ECRITS = 'florilege-ecrits-v1';
+const lireEcrits = () => { const l = lire(CLE_ECRITS, []); return Array.isArray(l) ? l : []; };
 function poserSeule(texte, t = Date.now()) {
   let liste = [];
   try { liste = JSON.parse(localStorage.getItem(CLE_ECRITS)) || []; } catch (_) { /* rien */ }
@@ -466,6 +468,47 @@ function planter(texte, t) {
   if (!seule) dispatchEvent(new CustomEvent('florilege-ecrits', { detail: { voler: true } }));
   return true;
 }
+
+// Des fleurs écrites ailleurs (une IA, une page : « 🌸 Fleur · AAAA-MM-JJ HH:MM »,
+// le texte, puis 🌸), vues à l'écran (fleurs.js) : Flora les nomme et propose de
+// les planter chacune à son heure. Celles déjà plantées ne reviennent pas ; une
+// fleur coupée par le bord de l'écran attend qu'on fasse défiler. false : aucune.
+function proposerFleurs(texte, ou = '') {
+  const { fleurs, coupees } = fleursVues.fleursDans(texte);
+  if (!fleurs.length && !coupees) return false;
+  const neuves = fleursVues.nouvelles(fleurs, lireEcrits());
+  const deja = fleurs.length - neuves.length, n = neuves.length;
+  const reste = !coupees ? '' : (fleurs.length ? (coupees > 1 ? ` ${coupees} autres sont coupées` : ' Une autre est coupée') : (coupees > 1 ? ` Je vois ${coupees} fleurs${ou}, mais coupées` : ` Je vois une fleur${ou}, mais coupée`))
+    + " par le bord de l'écran : fais défiler, et touche-moi encore deux fois.";
+  if (!n) {
+    const dit = deja > 1 ? `Les ${deja} fleurs que je vois${ou} sont déjà plantées.` : deja ? `La fleur que je vois${ou} est déjà plantée.` : '';
+    ajouter({ de: 'flora', texte: (dit + reste).trim() });
+    return true;
+  }
+  const liste = neuves.map(f => `- **${fleursVues.heure(f.t)}** ${fleursVues.debut(f)}`).join('\n');
+  ajouter({
+    de: 'choix', source: 'fleurs-vues', etat: 'attente', fleurs: neuves,
+    texte: `Je vois ${n > 1 ? n + ' fleurs' : 'une fleur'}${ou}${deja ? ` (et ${deja} déjà plantée${deja > 1 ? 's' : ''})` : ''} :\n${liste}\n\n`
+      + `Je ${n > 1 ? 'les' : 'la'} plante à ${n > 1 ? 'leur' : 'son'} heure ?${reste}`,
+    choix: [['planter', 'Planter'], ['laisser', 'Laisser']],
+  });
+  return true;
+}
+function planterFleurs(liste) {
+  const neuves = fleursVues.nouvelles(Array.isArray(liste) ? liste : [], lireEcrits());
+  const plantees = neuves.filter(f => poserSeule(f.texte, f.t));
+  if (!plantees.length) { if (!neuves.length) ajouter({ de: 'flora', texte: 'Elles sont déjà plantées.' }); return; }
+  const ts = plantees.map(f => f.t).sort((a, b) => a - b);
+  ajouter({ de: 'flora', texte: plantees.length > 1
+    ? `Plantées : ${plantees.length} fleurs, de ${fleursVues.heure(ts[0])} à ${fleursVues.heure(ts.at(-1))}, chacune à son heure dans l'espace.`
+    : `Plantée à ${fleursVues.heure(ts[0])}, dans l'espace.` });
+  if (!seule) dispatchEvent(new CustomEvent('florilege-ecrits', { detail: { voler: true } }));
+}
+ecouter('flora:choix', ({ id, source, cle } = {}) => {
+  if (source !== 'fleurs-vues' || cle !== 'planter') return;
+  const m = messages.find(x => x.id === id);
+  if (m) planterFleurs(m.fleurs);
+});
 
 // Le fil a pu grandir ailleurs (la bulle seule et la carte le partagent).
 function relireFil() {
@@ -587,6 +630,12 @@ function recevoirLasso(o) {
     return;
   }
   const ou = o.app ? ` dans ${o.app}` : '';
+  // des fleurs marquées : les planter, plutôt que résumer l'écran
+  if (proposerFleurs(o.texte, ou)) {
+    try { localStorage.setItem('florilege-flora-ecran', JSON.stringify({ url: o.url, titre: o.titre, app: o.app, texte: o.texte, quand: Date.now() })); } catch (_) { /* trop grand */ }
+    emettre('flora:ecran', { url: o.url, titre: o.titre, app: o.app, texte: o.texte });
+    return;
+  }
   if (o.vu) {
     // « qu'est-ce que tu vois ? » : tout l'écran, en page repliée ; puis un résumé et ce qui résonne
     ajouter({ de: 'flora', texte: `Je vois${o.titre ? ` « ${o.titre} »` : ''}${ou} : ${o.texte.length} caractères. Touche la page pour la lire en entier.` });

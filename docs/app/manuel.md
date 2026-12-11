@@ -368,6 +368,11 @@ Toucher deux fois la pastille, hors de Florilège : Flora lit tout l'écran (tou
 
 *État : fait le 5 déc.*
 
+### 🟠 Les fleurs vues à l'écran
+Quand une IA (ou une page) écrit des fleurs marquées, une ligne « 🌸 Fleur · AAAA-MM-JJ HH:MM », le texte, puis 🌸 pour finir, toucher deux fois la pastille : Flora les voit, les nomme et propose de les planter, chacune à son heure dans l'espace. Celles déjà plantées ne reviennent pas ; une fleur coupée par le bord de l'écran attend qu'on fasse défiler et qu'on touche encore deux fois la pastille.
+
+*État : fait le 10 déc.*
+
 ### 🟡 L'assistant du téléphone
 Choisir Florilège comme application d'assistance (Réglages du téléphone). Le geste de l'assistant ouvre Flora avec l'adresse, le titre et le texte de l'écran ; on peut lui demander un résumé, puis le planter.
 

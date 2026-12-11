@@ -24,6 +24,20 @@ from test_epreuve_navigateur import servir, CHROME  # noqa: E402
 
 SORTIE = Path("/tmp/flora-bulle")
 
+# des écrans inventés, comme la Liseuse les rend (pont Android simulé)
+ECRAN_FLEURS = r"""window.__ecran = JSON.stringify({ lasso: true, vu: true, app: 'Une IA', texte: [
+  'Une conversation inventée',
+  '1 🌸 Fleur · 2026-12-03 16:04', 'Recadrage : le jardin se lit dans le carnet.', "Bourgeon : décider ce qu'on lit. 🌸",
+  '2 🌸 Fleur · 2026-12-03 16:08', 'Décision : seulement le titre. 🌸',
+  '3 🌸 Fleur · 2026-12-03 18:46', 'Coupée par le bas…'].join('\n') });
+window.FloraBulle = { prendreEcran: () => { const r = window.__ecran; window.__ecran = null; return r; }, pressePapiers: () => '' };"""
+ECRAN_SUITE = r"""window.__ecran = JSON.stringify({ lasso: true, vu: true, app: 'Une IA', texte:
+  '2 🌸 Fleur · 2026-12-03 16:08\nDécision : seulement le titre. 🌸\n3 🌸 Fleur · 2026-12-03 18:46\nCoupée par le bas, maintenant entière. 🌸' });
+document.dispatchEvent(new Event('visibilitychange'));"""
+ECRAN_DEJA = r"""window.__ecran = JSON.stringify({ lasso: true, vu: true, app: 'Une IA', texte:
+  '1 🌸 Fleur · 2026-12-03 16:08\nDécision : seulement  le titre.\n🌸' });
+document.dispatchEvent(new Event('visibilitychange'));"""
+
 
 async def essai(port):
     SORTIE.mkdir(exist_ok=True)
@@ -260,6 +274,39 @@ async def essai(port):
         assert len(await seule.inner_text("li.page .flora-page-corps")) > 10000
         await seule.screenshot(path=str(SORTIE / "7-ecran.png"))
 
+        # des fleurs écrites par une IA, vues à l'écran (« qu'est-ce que tu vois ? ») : Flora
+        # les nomme, propose de les planter à leur heure ; la coupée attend ; pas deux fois
+        fl = await ctx.new_page()
+        await fl.set_viewport_size({"width": 360, "height": 640})
+        fl.on("pageerror", lambda e: erreurs.append(str(e)))
+        await fl.add_init_script(ECRAN_FLEURS)
+        await fl.goto(f"http://127.0.0.1:{port}/app/bulle.html")
+        await fl.wait_for_timeout(800)
+        carte = await fl.eval_on_selector_all(".flora-bulle-fil > li", "l => l.at(-1).textContent")
+        assert "2 fleurs dans Une IA" in carte and "16 h 04" in carte and "Décision : seulement le titre." in carte, carte
+        assert "Une autre est coupée" in carte, carte
+        await fl.screenshot(path=str(SORTIE / "18-fleurs-vues.png"))
+        await fl.eval_on_selector_all(".flora-bulle-fil > li button[data-choix=planter]", "l => l.at(-1).click()")
+        await fl.wait_for_timeout(200)
+        ecrits = await fl.evaluate("JSON.parse(localStorage.getItem('florilege-ecrits-v1'))")
+        plantees = [e for e in ecrits if e["texte"].startswith("🌸 Fleur · 2026-12-03")]
+        assert len(plantees) == 2, plantees
+        assert plantees[0]["texte"] == ("🌸 Fleur · 2026-12-03 16:04\nRecadrage : le jardin se lit dans le carnet.\n"
+                                        "Bourgeon : décider ce qu'on lit."), plantees
+        assert await fl.evaluate("new Date(2026, 11, 3, 16, 4).getTime()") == plantees[0]["t"]
+        dit = await fl.eval_on_selector_all(".flora-bulle-fil > li", "l => l.at(-1).textContent")
+        assert "Plantées : 2 fleurs, de 3 déc., 16 h 04 à 3 déc., 16 h 08" in dit, dit
+        # la page a défilé : la coupée est entière, l'autre est déjà plantée
+        await fl.evaluate(ECRAN_SUITE)
+        await fl.wait_for_timeout(300)
+        carte = await fl.eval_on_selector_all(".flora-bulle-fil > li", "l => l.at(-1).textContent")
+        assert "une fleur dans Une IA" in carte and "18 h 46" in carte and "et 1 déjà plantée" in carte, carte
+        assert "coupée" not in carte.replace("Coupée par le bas", ""), carte
+        await fl.evaluate(ECRAN_DEJA)
+        await fl.wait_for_timeout(300)
+        assert "déjà plantée" in await fl.eval_on_selector_all(".flora-bulle-fil > li", "l => l.at(-1).textContent")
+        await fl.close()
+
         # le presse-papiers (pont Android simulé) : une adresse nouvelle est préparée, une seule fois
         pp = await ctx.new_page()
         await pp.set_viewport_size({"width": 360, "height": 640})
@@ -313,7 +360,7 @@ async def essai(port):
         assert not erreurs, erreurs
         await b.close()
         print("bulle : fil, réponse, fleur, commandes, poignée, état, replié, non-lus, propositions, clé, "
-              "tête dans l'espace, bulle seule, écran vu, presse-papiers, blocs, extraits : bon")
+              "tête dans l'espace, bulle seule, écran vu, fleurs vues, presse-papiers, blocs, extraits : bon")
 
 
 if __name__ == "__main__":
