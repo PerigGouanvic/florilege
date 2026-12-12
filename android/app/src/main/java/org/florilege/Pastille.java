@@ -47,7 +47,12 @@ import android.view.animation.OvershootInterpolator;
 //   glisser          l'emporter ; lâchée, elle se range au bord le plus proche.
 //                    Les zones de l'écran apparaissent pendant qu'on l'emporte :
 //                    en bas le × (la retirer), en haut la fleur (retrouver
-//                    l'espace, Florilège). Côtés : repos. Coins : réservés.
+//                    l'espace, Florilège), dans le coin en haut à droite les
+//                    applis (l'aperçu des applications du téléphone, pour les
+//                    allers-retours : il faut l'y pousser). Côtés : repos, jusque
+//                    sous la barre d'état. Autres coins : réservés.
+//                    Au-dessus d'une zone de saisie ou d'un bouton Copier, elle
+//                    s'allume avant qu'on la lâche (cadre doré, ce qu'elle fera).
 //                    Lâchée sur une zone de saisie (celle d'une IA) : Flora
 //                    propose quoi y écrire à ta place (Liseuse.saisieA) ;
 //                    sur le bouton Copier d'un message : elle le touche et
@@ -60,7 +65,8 @@ import android.view.animation.OvershootInterpolator;
 //                    d'accessibilité activé une fois) et le dit dans son fil.
 //
 // Au repos (5 déc., Perig : « le changement de taille servira à autre chose ») :
-// pincer et toucher deux fois ne font rien (changerTaille reste).
+// pincer et toucher deux fois ne font rien (changerTaille reste). Sans usage, elle
+// pâlit lentement (palir).
 // Dans Florilège même, elle se cache : une seule Flora, celle de la carte.
 public final class Pastille extends Service {
     static final String CANAL = "pastille";
@@ -107,8 +113,8 @@ public final class Pastille extends Service {
     WindowManager.LayoutParams lpRond;
     int taille;   // en px
 
-    Zone croix, fleur;   // en bas, en haut
-    WindowManager.LayoutParams lpCroix, lpFleur;
+    Zone croix, fleur, applis;   // en bas, en haut, en haut à droite
+    WindowManager.LayoutParams lpCroix, lpFleur, lpApplis;
 
     Trait trait;   // le lasso
     WindowManager.LayoutParams lpTrait;
@@ -144,6 +150,7 @@ public final class Pastille extends Service {
         lpRond.y = prefs.getInt("y", hauteurEcran / 3);
         gestes();
         wm.addView(rond, lpRond);
+        raviver();
 
         active = true;
         ici = this;
@@ -168,7 +175,9 @@ public final class Pastille extends Service {
         viderResultats();
         Agenda.oublier(this, observateurAgenda);
         retirerVue(phylactere);
-        retirerVue(croix); retirerVue(fleur); retirerVue(trait); retirerVue(rond);
+        montrerZones(false);
+        retirerVue(trait); retirerVue(rond);
+        if (sonde != null) sonde.quitSafely();
         super.onDestroy();
     }
 
@@ -227,6 +236,7 @@ public final class Pastille extends Service {
             phylactere.setOnClickListener(v -> { retirerVue(phylactere); ouvrirFlorilege(); });
         }
         phylactere.setText(texte);
+        raviver();
         retirerVue(phylactere);
         WindowManager.LayoutParams lp = parametres(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT, true);
         boolean aDroite = lpRond.x < largeurEcran / 2;
@@ -278,11 +288,37 @@ public final class Pastille extends Service {
         for (Puce v : puces) v.setVisibility(vis);
         if (rond != null) rond.setVisibility(vis);
         if (trait != null) trait.setVisibility(vis);
+        if (oui && rond != null) raviver();   // de retour de Florilège : on vient de se servir d'elle
+    }
+
+    // ─── Pâlir avec le temps (Perig, 12 déc. : « elle devrait devenir de plus en plus
+    // transparente à mesure que le temps passe et que l'on ne se sert pas d'elle ») ───
+    // Pleine une minute après le dernier usage, puis de plus en plus transparente pendant
+    // quinze minutes, jusqu'à un quart ; jamais invisible. Un toucher, un mot d'elle (bulle
+    // brève, résultats), le retour de Florilège la ravivent. Dépliée, elle reste pleine.
+    static final long PLEINE = 60_000, PALIR = 15 * 60_000, PAS_PALIR = 10_000;
+    static final float PLANCHER = 0.25f;
+    long dernierUsage;
+    final Runnable palir = this::palir;
+
+    void raviver() {
+        dernierUsage = System.currentTimeMillis();
+        rond.removeCallbacks(palir);
+        rond.animate().cancel();
+        rond.setAlpha(1f);
+        rond.postDelayed(palir, PLEINE);
+    }
+    void palir() {
+        if (filOuvert) { raviver(); return; }
+        float f = Math.max(0f, Math.min(1f, (System.currentTimeMillis() - dernierUsage - PLEINE) / (float) PALIR));
+        rond.animate().alpha(1f - (1f - PLANCHER) * f).setDuration(PAS_PALIR / 2).start();
+        if (f < 1f) rond.postDelayed(palir, PAS_PALIR);
     }
 
     // ─── Les gestes ───────────────────────────────────────────────────────
     float doigtX, doigtY;
     int departX, departY;
+    int retourX, retourY;   // où elle revient si on la lâche dans le coin des applis
     boolean glisse, lasso;
 
     void gestes() {
@@ -307,6 +343,7 @@ public final class Pastille extends Service {
             g.onTouchEvent(e);
             switch (e.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
+                    raviver();
                     montrerZones(false);   // un reste d'un geste qui n'a pas fini
                     doigtX = e.getRawX(); doigtY = e.getRawY();
                     departX = lpRond.x; departY = lpRond.y;
@@ -320,6 +357,8 @@ public final class Pastille extends Service {
                     if (!glisse && Math.hypot(dx, dy) > seuil) {
                         glisse = true;
                         effacerLasso();
+                        retourX = filOuvert ? avantX : departX;
+                        retourY = filOuvert ? avantY : departY;
                         if (filOuvert) fermerFil(false);   // on l'emporte : le fil se referme
                         montrerZones(true);
                     }
@@ -327,17 +366,25 @@ public final class Pastille extends Service {
                         lpRond.x = departX + Math.round(dx);
                         lpRond.y = departY + Math.round(dy);
                         maj(rond, lpRond);
-                        croix.allumer(sur(lpCroix));
-                        fleur.allumer(sur(lpFleur));
+                        Zone z = zoneSous();
+                        allumer(croix, z); allumer(fleur, z); allumer(applis, z);
+                        if (z != null) montrerCible(null);   // les zones d'abord, comme au lâcher
+                        else {
+                            sonder(lpRond.x + taille / 2, lpRond.y + taille / 2);
+                            if (cadre != null) cadre.suivre(lpRond.x + taille / 2, lpRond.y, taille);
+                        }
                     }
                     break;
                 case MotionEvent.ACTION_UP:
                 case MotionEvent.ACTION_CANCEL:
                     if (lasso) { finirLasso(); lasso = false; break; }
                     if (glisse) {
-                        boolean retirer = sur(lpCroix), espace = sur(lpFleur);
+                        Zone z = zoneSous();
+                        boolean retirer = z != null && z == croix, espace = z != null && z == fleur,
+                                versApplis = z != null && z == applis;
                         montrerZones(false);
                         if (retirer) { stopSelf(); return true; }
+                        if (versApplis) { allerA(retourX, retourY); ouvrirApplis(); glisse = false; break; }
                         if (espace) ouvrirFlorilege();
                         // lâchée sur une zone de saisie : Flora propose quoi y écrire (12 déc.)
                         int cx = lpRond.x + taille / 2, cy = lpRond.y + taille / 2;
@@ -362,6 +409,16 @@ public final class Pastille extends Service {
 
     void ouvrirFlorilege() {
         Intent i = new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try { startActivity(i); } catch (Exception e) { }
+    }
+
+    // le coin des applis : l'aperçu des applications du téléphone (Liseuse, action globale) ;
+    // sans le service d'accessibilité, Flora dit lequel activer et ouvre les réglages
+    void ouvrirApplis() {
+        rond.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY);
+        if (Liseuse.applis()) return;
+        rond.postDelayed(() -> direBref("Pour la liste des applis, active « Flora (lasso) » dans Réglages › Accessibilité."), 360);
+        Intent i = new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         try { startActivity(i); } catch (Exception e) { }
     }
 
@@ -501,6 +558,7 @@ public final class Pastille extends Service {
             puces.add(v); lpPuces.add(lp);
         }
         if (filOuvert) montrerRangee(true);
+        raviver();
     }
 
     void viderResultats() {
@@ -547,41 +605,127 @@ public final class Pastille extends Service {
         allerA(b[0], b[1]);
     }
 
-    // le bord le plus proche (et le retenir)
+    // le bord le plus proche (et le retenir) ; en haut, jusque sous la barre d'état, comme la
+    // bulle de Messenger (Perig, 12 déc. : 90 dp plus bas, elle restait « dans le chemin »)
     int[] bord() {
         int marge = px(6);
         int x = lpRond.x + taille / 2 < largeurEcran / 2 ? marge : largeurEcran - taille - marge;
-        int y = Math.max(barre + px(90), Math.min(hauteurEcran - taille - px(140), lpRond.y));
+        int y = Math.max(barre + px(2), Math.min(hauteurEcran - taille - px(140), lpRond.y));
         prefs.edit().putInt("x", x).putInt("y", y).apply();
         return new int[]{x, y};
     }
 
-    // ─── Les zones de l'écran : en bas le ×, en haut la fleur ─────────────
+    // ─── Les zones de l'écran : en bas le ×, en haut la fleur, en haut à droite les applis
     void montrerZones(boolean oui) {
         if (!oui) {
-            retirerVue(croix); retirerVue(fleur);
-            croix = fleur = null;
+            retirerVue(croix); retirerVue(fleur); retirerVue(applis);
+            croix = fleur = applis = null;
+            montrerCible(null);
             return;
         }
         if (croix != null) return;
         int t = px(64);
-        croix = new Zone(this, false);
+        croix = new Zone(this, Zone.CROIX);
         lpCroix = parametres(t, t, false);
         lpCroix.x = largeurEcran / 2 - t / 2;
         lpCroix.y = hauteurEcran - t - px(48);
-        wm.addView(croix, lpCroix);
-        fleur = new Zone(this, true);
+        ajouterVue(croix, lpCroix);
+        fleur = new Zone(this, Zone.FLEUR);
         lpFleur = parametres(t, t, false);
         lpFleur.x = largeurEcran / 2 - t / 2;
         lpFleur.y = barre + px(16);
-        wm.addView(fleur, lpFleur);
+        ajouterVue(fleur, lpFleur);
+        // les applis : un quart de disque dans l'angle, une poche où il faut pousser la pastille
+        // (rangée tout en haut à droite, elle n'y est pas : voir POCHE)
+        int tc = px(80);
+        applis = new Zone(this, Zone.APPLIS);
+        lpApplis = parametres(tc, tc, false);
+        lpApplis.x = largeurEcran - tc;
+        lpApplis.y = 0;
+        ajouterVue(applis, lpApplis);
+    }
+    // le centre de la pastille à moins de POCHE dp de l'angle de l'écran (rangée au plus haut à
+    // droite, elle en est à 65 dp au moins)
+    static final int POCHE = 52;
+
+    // la zone sous la pastille : la poche des applis, sinon la plus proche à moins de 70 dp
+    Zone zoneSous() {
+        if (croix == null) return null;
+        float cx = lpRond.x + taille / 2f, cy = lpRond.y + taille / 2f;
+        if (applis != null && Math.hypot(largeurEcran - cx, cy) < px(POCHE)) return applis;
+        Zone[] zones = {croix, fleur};
+        WindowManager.LayoutParams[] lps = {lpCroix, lpFleur};
+        Zone meilleure = null;
+        double dmin = px(70);
+        for (int k = 0; k < zones.length; k++) {
+            if (zones[k] == null || lps[k] == null) continue;
+            double d = Math.hypot(cx - (lps[k].x + lps[k].width / 2f), cy - (lps[k].y + lps[k].height / 2f));
+            if (d < dmin) { dmin = d; meilleure = zones[k]; }
+        }
+        return meilleure;
+    }
+    static void allumer(Zone z, Zone sous) { if (z != null) z.allumer(z == sous); }
+
+    // ─── Ce qu'il y a sous elle pendant qu'on l'emporte (12 déc.) ─────────
+    // Perig : la pastille lâchée agit selon ce qu'il y a dessous ; elle doit le dire avant
+    // qu'on la lâche. Pendant le glisser, un fil à part demande à la Liseuse ce qu'il y a
+    // sous son centre (une demande à la fois ; la suivante part de la dernière place
+    // voulue) ; une zone de saisie ou un bouton Copier s'entoure d'or, et une étiquette au-
+    // dessus de la pastille dit ce qu'elle fera. Une petite vibration à chaque cible neuve.
+    android.os.HandlerThread sonde;
+    android.os.Handler fileSonde;
+    int vouluX, vouluY;
+    boolean sondeEnCours;
+    Liseuse.Cible cible;
+    Cadre cadre;
+    WindowManager.LayoutParams lpCadre;
+
+    void sonder(int x, int y) {
+        vouluX = x; vouluY = y;
+        if (sondeEnCours || !Liseuse.active()) return;
+        if (sonde == null) {
+            sonde = new android.os.HandlerThread("sonde");
+            sonde.start();
+            fileSonde = new android.os.Handler(sonde.getLooper());
+        }
+        sondeEnCours = true;
+        final int sx = x, sy = y;
+        fileSonde.postDelayed(() -> {
+            Liseuse.Cible c = Liseuse.cibleA(this, sx, sy, px(16), px(24));
+            rond.post(() -> {
+                sondeEnCours = false;
+                if (!glisse || croix == null) return;   // lâchée entre-temps
+                if (zoneSous() == null) montrerCible(c);
+                if (vouluX != sx || vouluY != sy) sonder(vouluX, vouluY);
+            });
+        }, 50);
     }
 
-    boolean sur(WindowManager.LayoutParams z) {
-        if (z == null || croix == null) return false;
-        float cx = lpRond.x + taille / 2f, cy = lpRond.y + taille / 2f;
-        float kx = z.x + z.width / 2f, ky = z.y + z.height / 2f;
-        return Math.hypot(cx - kx, cy - ky) < px(70);
+    void montrerCible(Liseuse.Cible c) {
+        Liseuse.Cible avant = cible;
+        cible = c;
+        if (c == null) {
+            retirerVue(cadre); cadre = null;
+            if (rond != null) rond.allumer(false);
+            return;
+        }
+        if (cadre == null) {
+            cadre = new Cadre(this);
+            lpCadre = parametres(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT, false);
+            lpCadre.x = 0; lpCadre.y = 0;
+            ajouterVue(cadre, lpCadre);
+            final Cadre k = cadre;
+            k.post(() -> {
+                int[] l = new int[2];
+                k.getLocationOnScreen(l);
+                k.decalX = l[0]; k.decalY = l[1];
+                k.invalidate();
+            });
+        }
+        cadre.poser(c.r, "saisie".equals(c.quoi) ? "✎ Écrire ici" : "⧉ Prendre ce message");
+        cadre.suivre(lpRond.x + taille / 2, lpRond.y, taille);
+        rond.allumer(true);
+        if (!c.pareille(avant)) rond.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
     }
 
     // ─── Le lasso ─────────────────────────────────────────────────────────
@@ -677,6 +821,9 @@ public final class Pastille extends Service {
         final Bitmap image;
         final Matrix matrice = new Matrix();
         final BitmapShader shader;
+        boolean allume;   // au-dessus d'une cible : l'anneau s'avive et s'épaissit
+
+        void allumer(boolean oui) { if (oui != allume) { allume = oui; invalidate(); } }
 
         Rond(Context c, Bitmap image) {
             super(c);
@@ -695,8 +842,10 @@ public final class Pastille extends Service {
             matrice.setScale(e, e);
             matrice.postTranslate((t - image.getWidth() * e) / 2f, (t - image.getHeight() * e) / 2f);
             shader.setLocalMatrix(matrice);
+            if (allume) bord *= 2.2f;
             c.drawCircle(r, r, r - bord, peinture);
             anneau.setStrokeWidth(bord);
+            anneau.setColor(allume ? Color.rgb(255, 214, 120) : Color.argb(230, 232, 196, 104));
             c.drawCircle(r, r, r - bord / 2f, anneau);
         }
     }
@@ -731,20 +880,36 @@ public final class Pastille extends Service {
         }
     }
 
-    // une zone : le × (retirer) ou la fleur (retrouver l'espace) ; s'allume quand la pastille est dessus
+    // une zone : le × (retirer), la fleur (retrouver l'espace) ou les applis (l'aperçu des
+    // applications) ; s'allume quand la pastille est dessus
     static final class Zone extends View {
+        static final int CROIX = 0, FLEUR = 1, APPLIS = 2;
         final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        final boolean estFleur;
+        final int genre;
         boolean allume;
-        Zone(Context c, boolean fleur) { super(c); estFleur = fleur; }
+        Zone(Context c, int genre) { super(c); this.genre = genre; }
         void allumer(boolean oui) { if (oui != allume) { allume = oui; invalidate(); } }
         @Override protected void onDraw(Canvas c) {
             float t = getWidth(), r = t / 2f;
             p.setStyle(Paint.Style.FILL);
-            int fond = estFleur ? Color.argb(220, 120, 96, 40) : Color.argb(220, 200, 60, 60);
+            int fond = genre == FLEUR ? Color.argb(220, 120, 96, 40)
+                    : genre == APPLIS ? Color.argb(220, 64, 76, 118) : Color.argb(220, 200, 60, 60);
             p.setColor(allume ? fond : Color.argb(150, 30, 30, 40));
+            if (genre == APPLIS) {
+                // un quart de disque centré sur l'angle de l'écran, quatre petites applis dedans
+                c.drawCircle(t, 0, allume ? t : t * 0.85f, p);
+                p.setColor(Color.rgb(232, 196, 104));
+                float a = t * 0.11f, e = t * 0.045f, coin = t * 0.03f;
+                float mx = t * 0.62f, my = t * 0.38f;
+                for (int i = 0; i < 2; i++)
+                    for (int j = 0; j < 2; j++) {
+                        float x0 = mx - e / 2 - a + i * (a + e), y0 = my - e / 2 - a + j * (a + e);
+                        c.drawRoundRect(x0, y0, x0 + a, y0 + a, coin, coin, p);
+                    }
+                return;
+            }
             c.drawCircle(r, r, allume ? r : r * 0.85f, p);
-            if (estFleur) {
+            if (genre == FLEUR) {
                 // cinq pétales dorés autour d'un cœur : l'espace, Florilège
                 p.setColor(Color.rgb(232, 196, 104));
                 float d = t * 0.15f, rp = t * 0.11f;
@@ -762,6 +927,60 @@ public final class Pastille extends Service {
                 c.drawLine(r - k, r - k, r + k, r + k, p);
                 c.drawLine(r - k, r + k, r + k, r - k, p);
             }
+        }
+    }
+
+    // la cible sous la pastille : un cadre doré autour d'elle, et au-dessus de la pastille une
+    // étiquette qui dit ce qu'elle fera (fenêtre de tout l'écran, qui laisse passer le toucher)
+    static final class Cadre extends View {
+        final Paint ligne = new Paint(Paint.ANTI_ALIAS_FLAG);
+        final Paint fond = new Paint(Paint.ANTI_ALIAS_FLAG);
+        final Paint pastilleTexte = new Paint(Paint.ANTI_ALIAS_FLAG);
+        final Paint texte = new Paint(Paint.ANTI_ALIAS_FLAG);
+        final RectF r = new RectF(), boite = new RectF();
+        final float dp;
+        int decalX, decalY;
+        String etiquette = "";
+        float cx, haut;
+        int taille;
+
+        Cadre(Context c) {
+            super(c);
+            dp = c.getResources().getDisplayMetrics().density;
+            ligne.setStyle(Paint.Style.STROKE);
+            ligne.setStrokeWidth(2.5f * dp);
+            ligne.setColor(Color.rgb(255, 214, 120));
+            ligne.setShadowLayer(6 * dp, 0, 0, Color.argb(170, 255, 200, 100));
+            fond.setStyle(Paint.Style.FILL);
+            fond.setColor(Color.argb(30, 232, 196, 104));
+            pastilleTexte.setStyle(Paint.Style.FILL);
+            pastilleTexte.setColor(Color.argb(235, 26, 26, 46));
+            texte.setColor(Color.rgb(255, 214, 120));
+            texte.setTextSize(14 * dp);
+            texte.setTextAlign(Paint.Align.CENTER);
+        }
+        void poser(android.graphics.Rect zone, String quoi) {
+            r.set(zone);
+            r.inset(-5 * dp, -5 * dp);
+            etiquette = quoi;
+            invalidate();
+        }
+        void suivre(float cx, float haut, int taille) { this.cx = cx; this.haut = haut; this.taille = taille; invalidate(); }
+        @Override protected void onDraw(Canvas c) {
+            c.save();
+            c.translate(-decalX, -decalY);
+            float arrondi = 10 * dp;
+            c.drawRoundRect(r, arrondi, arrondi, fond);
+            c.drawRoundRect(r, arrondi, arrondi, ligne);
+            // l'étiquette au-dessus de la pastille (dessous, si elle est trop haut)
+            float l = texte.measureText(etiquette) + 24 * dp, h = 30 * dp;
+            float y = haut - 10 * dp - h;
+            if (y < 24 * dp) y = haut + taille + 10 * dp;
+            float x = Math.max(8 * dp, Math.min(getWidth() + decalX - 8 * dp - l, cx - l / 2));
+            boite.set(x, y, x + l, y + h);
+            c.drawRoundRect(boite, h / 2, h / 2, pastilleTexte);
+            c.drawText(etiquette, x + l / 2, y + h / 2 - (texte.descent() + texte.ascent()) / 2, texte);
+            c.restore();
         }
     }
 

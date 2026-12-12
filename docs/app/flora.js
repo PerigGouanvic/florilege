@@ -9,6 +9,9 @@
 // à côté d'elle le dernier mot de Flora (le toucher ouvre la bulle).
 // Lâchée sur la carte, elle le dit ('flora:lachee') ; l'espace peut alors
 // l'accrocher à un point ('flora:suivre') puis la rendre ('flora:decrocher').
+// Dans l'application, le coin en haut à droite paraît quand on l'emporte :
+// poussée dans l'angle, elle ouvre l'aperçu des applications du téléphone,
+// comme la pastille dehors (Pastille.java), et regagne sa place.
 //
 // La bulle : le fil de la conversation, la saisie en bas, et les commandes
 // d'aujourd'hui repliées entre les deux. Un seul champ sert à deux choses,
@@ -74,12 +77,46 @@ let depart = null;           // le doigt sur la tête
 const lire = (cle, defaut) => { try { return JSON.parse(localStorage.getItem(cle)) ?? defaut; } catch (_) { return defaut; } };
 const ecrire = (cle, v) => { try { localStorage.setItem(cle, JSON.stringify(v)); } catch (_) { /* rien */ } };
 
-function borner(x, y) {
-  return [Math.min(Math.max(x, MARGE), innerWidth - TAILLE - MARGE),
-    Math.min(Math.max(y, MARGE), innerHeight - TAILLE - MARGE)];
+// ── Le coin des applis (Perig, 12 déc. : « ça permettrait de faire des allers-retours
+// rapides ») : l'aperçu des applications du téléphone, par l'APK (pont Florilege.applis,
+// qui passe par le service d'accessibilité « Flora (lasso) »). Hors de l'APK, pas de coin.
+// Une poche dans l'angle : le centre de la tête à moins de POCHE px de l'angle ; rangée au
+// plus haut à droite, elle en est à 52 px : on l'y pousse (pendant qu'on l'emporte, elle
+// peut sortir à moitié de l'écran).
+const POCHE = 46;
+let coin = null;
+const coinPossible = () => typeof window.Florilege?.applis === 'function';
+function montrerCoin(oui) {
+  if (!oui) { coin?.remove(); coin = null; return; }
+  if (coin || !coinPossible()) return;
+  coin = document.createElement('div');
+  coin.className = 'flora-coin-applis';
+  coin.setAttribute('aria-label', 'Les applis');
+  for (let i = 0; i < 4; i++) coin.append(document.createElement('span'));
+  document.body.append(coin);
 }
-function placer(x, y) {
-  [x, y] = borner(x, y);
+// le centre de la tête est-il dans la poche (près de l'angle du coin) ?
+function surCoin(x, y) {
+  if (!coin) return false;
+  const r = coin.getBoundingClientRect();
+  return Math.hypot(x - r.right, y - r.top) < POCHE;
+}
+function ouvrirApplis() {
+  let r = '';
+  try { r = String(window.Florilege.applis()); } catch (_) { r = ''; }
+  if (r === 'ok') return;
+  ajouter({ de: 'flora', texte: 'Pour la liste des applis, il faut activer « Flora (lasso) » une fois, dans Réglages › Accessibilité. Ensuite, lâche-moi de nouveau dans le coin en haut à droite.' });
+  ouvrir(true);
+}
+
+// libre : pendant qu'on l'emporte, elle peut sortir à moitié de l'écran (vers la poche)
+function borner(x, y, libre = false) {
+  const m = libre ? -TAILLE / 2 : MARGE;
+  return [Math.min(Math.max(x, m), innerWidth - TAILLE - m),
+    Math.min(Math.max(y, m), innerHeight - TAILLE - m)];
+}
+function placer(x, y, libre = false) {
+  [x, y] = borner(x, y, libre);
   pastille.style.left = x + 'px'; pastille.style.top = y + 'px';
   if (ouverte()) placerBulle();
   if (replie?.classList.contains('visible')) placerReplie();
@@ -1684,10 +1721,12 @@ export function initFlora({ appuiLong = () => {}, lasso = null, pied = '', seule
     const dx = e.clientX - depart.px, dy = e.clientY - depart.py;
     if (!depart.glisse && Math.hypot(dx, dy) < SEUIL_GLISSE) return;
     clearTimeout(depart.minuteur);
-    if (!depart.glisse) { cacherReplie(); emettre('flora:levee', {}); }
+    if (!depart.glisse) { cacherReplie(); emettre('flora:levee', {}); montrerCoin(true); }
     depart.glisse = true;
     pastille.classList.add('portee');
-    placer(depart.x + dx, depart.y + dy);
+    placer(depart.x + dx, depart.y + dy, coin !== null);
+    const r = pastille.getBoundingClientRect();
+    coin?.classList.toggle('allume', surCoin(r.left + r.width / 2, r.top + r.height / 2));
   });
   const fin = e => {
     if (!depart) return;
@@ -1703,10 +1742,24 @@ export function initFlora({ appuiLong = () => {}, lasso = null, pied = '', seule
       lasso.fin();
       return;
     }
+    const { x: x0, y: y0 } = depart;
     depart = null;
     pastille.classList.remove('portee');
     try { pastille.releasePointerCapture(e.pointerId); } catch (_) { /* rien */ }
+    const r0 = pastille.getBoundingClientRect();
+    const versApplis = glisse && surCoin(r0.left + r0.width / 2, r0.top + r0.height / 2);
+    montrerCoin(false);
+    if (versApplis) {   // le coin des applis : elle regagne sa place, l'aperçu s'ouvre
+      pastille.style.transition = 'left 0.35s cubic-bezier(.3,1.4,.5,1), top 0.35s cubic-bezier(.3,1.4,.5,1)';
+      placer(x0, y0);
+      setTimeout(() => { pastille.style.transition = ''; }, 400);
+      ouvrirApplis();
+      return;
+    }
     if (glisse) {
+      // sortie à moitié vers la poche : elle revient dans l'écran (sa place, pas son rectangle,
+      // encore agrandi de « portee »)
+      placer(parseFloat(pastille.style.left), parseFloat(pastille.style.top));
       const r = pastille.getBoundingClientRect();
       ecrire(CLE_POS, { x: r.left, y: r.top });
       emettre('flora:lachee', { px: r.left + r.width / 2, py: r.top + r.height / 2 });

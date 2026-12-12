@@ -184,7 +184,10 @@ Je peux aussi penser sans réseau : **⋯ › tout › Outils › Cerveau : sur 
 J'apprends à regarder une vidéo TikTok. Pour l'instant, c'est un essai, dans **⋯ › tout › Outils**.
 
 ### La pastille par-dessus l'écran
-Quand tu quittes Florilège, je reste par-dessus tes autres applications (donne la permission une fois, par **⋯ › tout › Outils › Pastille**). Touche-moi pour ouvrir notre conversation. Emporte-moi sur le × pour me retirer, ou sur la fleur pour revenir dans l'espace.
+Quand tu quittes Florilège, je reste par-dessus tes autres applications (donne la permission une fois, par **⋯ › tout › Outils › Pastille**). Touche-moi pour ouvrir notre conversation. Emporte-moi sur le × pour me retirer, ou sur la fleur pour revenir dans l'espace. Range-moi sur un côté, aussi haut que tu veux. Si tu ne te sers pas de moi, je pâlis peu à peu ; touche-moi et je reviens.
+
+### Le coin des applis
+Pour passer vite d'une application à l'autre, pousse-moi dans le coin en haut à droite de l'écran, ici comme ailleurs : un quart de disque s'y allume, lâche-moi et je t'ouvre la liste de tes applications récentes. Lâchée juste en dessous, je me range en haut, tout simplement. Il me faut « Flora (lasso) » dans Réglages › Accessibilité.
 
 ### Le lasso hors de Florilège
 Dans n'importe quelle application, appuie longtemps sur moi et emmène-moi autour d'un passage : je le lis, et les conversations qui en parlent paraissent à côté de moi. Touche-en une pour l'ouvrir. Il faut activer « Flora (lasso) » une fois, dans Réglages › Accessibilité.
@@ -202,7 +205,7 @@ Une session dont tu ne te rappelles plus où elle en était ? Demande à l'IA, d
 Un titre qui t'interpelle sur YouTube ? Avant de lui donner ton temps, entoure-le avec mon lasso. Je retrouve la vidéo, je lis sa transcription, et je te dis en une ou deux phrases ce qu'elle dit vraiment, si elle tient la promesse de son titre, et où est le moment qui vaut le détour. Ensuite c'est toi qui décides : la regarder, lire la transcription, la planter avec ce que j'en ai dit, ou la laisser. Si je ne reconnais pas la vidéo (dans un navigateur, un titre seul), touche « ▶ Une vidéo YouTube ? » sous ce que j'ai lu. Si je n'arrive pas à avoir la transcription, je te le dis, et je ne devine pas ce qu'elle raconte : un titre seul, ça ne suffit pas pour juger.
 
 ### Écrire à ta place
-Emporte-moi et lâche-moi sur la zone où tu tapes ton message à une IA : je te propose ce que je peux y écrire pour toi. Pour l'instant, une seule chose : lui demander un sommaire de la conversation. Touche-la, je l'écris dans la zone ; c'est toi qui envoies. Lâche-moi sur le bouton Copier d'un message, et je le prends en entier.
+Emporte-moi et lâche-moi sur la zone où tu tapes ton message à une IA : je te propose ce que je peux y écrire pour toi. Pour l'instant, une seule chose : lui demander un sommaire de la conversation. Touche-la, je l'écris dans la zone ; c'est toi qui envoies. Lâche-moi sur le bouton Copier d'un message, et je le prends en entier. Pendant que tu m'emportes, je te montre avant de me lâcher ce que je vais faire : la zone s'entoure d'or et je te le dis au-dessus de moi.
 
 ### L'assistant du téléphone
 Choisis Florilège comme application d'assistance, dans les réglages du téléphone. Le geste de l'assistant m'ouvre avec ce qui est à l'écran : demande-moi un résumé, puis plante-le.

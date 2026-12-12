@@ -422,6 +422,9 @@ public class MainActivity extends Activity {
         }
         @JavascriptInterface public void ouvrirSession(String url, String paquet) { runOnUiThread(() -> rouvrirSession(url, paquet)); }
         @JavascriptInterface public void permettreNotifications() { runOnUiThread(() -> Veilleur.demander(MainActivity.this)); }
+        // la tête de Flora lâchée dans le coin en haut à droite : l'aperçu des applications
+        // (« ok », ou « acces » si « Flora (lasso) » n'est pas activée)
+        @JavascriptInterface public String applis() { return Liseuse.applis() ? "ok" : "acces"; }
         @JavascriptInterface public void ouvrirAccessibilite() {
             runOnUiThread(() -> {
                 try { startActivity(new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }

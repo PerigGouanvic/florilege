@@ -359,10 +359,16 @@ Toucher un message de Flora fait paraître ⧉ (copier) et ✿ (le planter dans 
 En quittant Florilège, la pastille de Flora reste par-dessus les autres applications (permission « par-dessus les autres applis », une fois, par **Flora › tout › Outils › Pastille**).
 
 - La toucher : elle monte en haut à gauche et le fil s'ouvre dessous ; la toucher de nouveau referme.
-- L'emporter en bas sur le × la retire (elle revient au prochain départ) ; en haut sur la fleur, elle ramène dans l'espace.
-- Lâchée sur un côté, elle s'y range.
+- L'emporter en bas sur le × la retire (elle revient au prochain départ) ; en haut sur la fleur, elle ramène dans l'espace ; poussée dans le coin en haut à droite, elle ouvre la liste des applis (voir « Le coin des applis »).
+- Lâchée sur un côté, elle s'y range, jusque tout en haut, sous la barre d'état.
+- Sans usage, elle pâlit lentement : pleine pendant une minute, puis de plus en plus transparente pendant un quart d'heure, jusqu'au quart de sa couleur. La toucher, ou un mot d'elle, la ravive.
 
-*État : en usage depuis le 5 déc. Le 10 déc., le × et la fleur sont restés à l'écran partout, même Florilège fermé (Perig) : ils étaient retirés avant d'être affichés quand on lâchait la pastille aussitôt emportée. Corrigé le 10 déc. (nouvelle application), à essayer.*
+*État : en usage depuis le 5 déc. Le 10 déc., le × et la fleur sont restés à l'écran partout, même Florilège fermé (Perig) : ils étaient retirés avant d'être affichés quand on lâchait la pastille aussitôt emportée. Corrigé le 10 déc. (nouvelle application), à essayer. Le 12 déc. (Perig : « elle n'arrive pas à monter assez haut contrairement à la bulle Messenger », et qu'elle pâlisse quand on ne s'en sert pas) : rangée, elle monte jusque sous la barre d'état (avant : 90 dp plus bas), et elle pâlit ; nouvelle application, à essayer.*
+
+### 🟠 Le coin des applis
+Pour passer vite d'une application à l'autre : emporter Flora et la pousser dans le coin en haut à droite de l'écran, dans Florilège comme ailleurs. Un quart de disque y paraît quand on l'emporte et s'allume quand elle est dedans ; lâchée là, elle ouvre la liste des applications récentes du téléphone, et regagne sa place. Lâchée juste en dessous, elle se range simplement en haut à droite. Il faut « Flora (lasso) » activé dans Réglages › Accessibilité (Flora le dit sinon).
+
+*État : fait le 12 déc. (Perig : « Ça permettrait de faire des allers-retours rapides »), nouvelle application, pas essayé. La fleur en haut reste le chemin vers Florilège. Les autres coins restent réservés.*
 
 ### 🟢 Le lasso hors de Florilège
 Appui long sur la pastille, puis l'emmener autour d'un passage, dans n'importe quelle application : Flora lit ce qu'il y a dedans, et les conversations qui résonnent paraissent en petites pastilles à côté d'elle. En toucher une ouvre l'espace par-dessus l'écran, sur cette conversation. Il faut activer « Flora (lasso) » une fois, dans Réglages › Accessibilité.
@@ -401,7 +407,9 @@ Emporter la pastille et la lâcher sur la zone de saisie d'une IA (là où l'on 
 
 Lâchée sur le **bouton Copier** d'un message (reconnu à son nom : « Copier », « Copy »), Flora le touche et prend le message entier, même ce qui dépasse l'écran, comme un lasso : le sommaire d'une session, des fleurs à planter, ou le texte. Le presse-papiers est vidé d'abord : si le bouton ne copie rien, elle le dit.
 
-*État : fait le 12 déc. (Perig : « si on déplace la pastille dans la zone de saisie Flora propose différentes choses qu'elle pourrait écrire à ma place ») ; essayé le 12 déc. dans Claude : ça marche. Le bouton Copier : fait le 12 déc. (« pourquoi pas faire la même chose qu'avec la zone de saisie mais cette fois avec le bouton pour copier ? »), nouvelle application, pas essayé ; inconnu : les IA dont le bouton ne se nomme pas.*
+Pendant qu'on l'emporte, elle s'allume avant qu'on la lâche : au-dessus d'une zone de saisie ou d'un bouton Copier, un cadre doré l'entoure, l'anneau de Flora s'avive, une étiquette au-dessus d'elle dit ce qu'elle fera (**✎ Écrire ici**, **⧉ Prendre ce message**), et le téléphone vibre un peu à chaque nouvelle cible. Rien ne s'allume : la lâcher là ne fera rien de plus que la ranger.
+
+*État : fait le 12 déc. (Perig : « si on déplace la pastille dans la zone de saisie Flora propose différentes choses qu'elle pourrait écrire à ma place ») ; essayé le 12 déc. dans Claude : ça marche. Le bouton Copier : fait le 12 déc. (« pourquoi pas faire la même chose qu'avec la zone de saisie mais cette fois avec le bouton pour copier ? »), nouvelle application, pas essayé ; inconnu : les IA dont le bouton ne se nomme pas. S'allumer avant de la lâcher : fait le 12 déc. (nouvelle application), pas essayé ; inconnu : si la recherche, faite pendant qu'on la déplace, reste assez rapide sur une page longue.*
 
 ### 🟡 L'assistant du téléphone
 Choisir Florilège comme application d'assistance (Réglages du téléphone). Le geste de l'assistant ouvre Flora avec l'adresse, le titre et le texte de l'écran ; on peut lui demander un résumé, puis le planter.

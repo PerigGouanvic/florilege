@@ -237,14 +237,85 @@ public class Liseuse extends AccessibilityService {
         if (r.isEmpty()) return;
         Rect large = new Rect(r);
         large.inset(-marge, -marge);
-        CharSequence nom = n.getContentDescription();
-        if (nom == null || nom.length() == 0) nom = n.getText();
-        if ((nom == null || nom.length() == 0) && android.os.Build.VERSION.SDK_INT >= 28) nom = n.getTooltipText();
-        if (large.contains(x, y) && nom != null && COPIER.matcher(nom.toString().trim()).find()) {
+        if (large.contains(x, y) && estCopier(n)) {
             double d = Math.hypot(r.centerX() - x, r.centerY() - y);
             if (d < dist[0]) { dist[0] = d; meilleur[0] = n; }
         }
         for (int k = 0; k < n.getChildCount(); k++) chercherCopier(n.getChild(k), x, y, marge, meilleur, dist, compte);
+    }
+    static boolean estCopier(AccessibilityNodeInfo n) {
+        CharSequence nom = n.getContentDescription();
+        if (nom == null || nom.length() == 0) nom = n.getText();
+        if ((nom == null || nom.length() == 0) && android.os.Build.VERSION.SDK_INT >= 28) nom = n.getTooltipText();
+        return nom != null && COPIER.matcher(nom.toString().trim()).find();
+    }
+
+    // ─── Ce qu'il y a sous la pastille pendant qu'on l'emporte (12 déc.) ──
+    // Pour qu'elle s'allume avant qu'on la lâche : une zone de saisie (Flora y écrira à ta
+    // place), un bouton Copier (elle prendra le message). Mêmes règles qu'au lâcher, mais
+    // une recherche bornée (seulement les nœuds qui contiennent le point, au plus
+    // MAX_NOEUDS), appelée hors du fil de l'écran (Pastille, sonder). Rien n'est lu : la
+    // place de la zone et son genre, c'est tout.
+    static final class Cible {
+        final String quoi; final Rect r;
+        Cible(String quoi, Rect r) { this.quoi = quoi; this.r = r; }
+        boolean pareille(Cible c) { return c != null && quoi.equals(c.quoi) && r.equals(c.r); }
+    }
+    static Cible cibleA(Context c, int x, int y, int margeSaisie, int margeCopier) {
+        Liseuse l = ici;
+        if (l == null) return null;
+        try {
+            for (AccessibilityWindowInfo w : l.getWindows()) {
+                if (w.getType() != AccessibilityWindowInfo.TYPE_APPLICATION) continue;
+                Rect bw = new Rect();
+                w.getBoundsInScreen(bw);
+                bw.inset(-margeCopier, -margeCopier);
+                if (!bw.contains(x, y)) continue;
+                AccessibilityNodeInfo racine = w.getRoot();
+                if (racine == null || racine.getPackageName() == null) continue;
+                if (c.getPackageName().contentEquals(racine.getPackageName())) continue;
+                AccessibilityNodeInfo[] m = {null};
+                long[] aire = {Long.MAX_VALUE};
+                int[] compte = {0};
+                chercherSaisie(racine, x, y, margeSaisie, m, aire, compte);
+                String quoi = "saisie";
+                if (m[0] == null) {
+                    double[] dist = {Double.MAX_VALUE};
+                    compte[0] = 0;
+                    chercherCopierPres(racine, x, y, margeCopier, m, dist, compte);
+                    quoi = "copier";
+                }
+                if (m[0] == null) continue;
+                Rect r = new Rect();
+                m[0].getBoundsInScreen(r);
+                return new Cible(quoi, r);
+            }
+        } catch (Exception e) { }
+        return null;
+    }
+    // comme chercherCopier, mais sans descendre là où le point n'est pas
+    static void chercherCopierPres(AccessibilityNodeInfo n, int x, int y, int marge, AccessibilityNodeInfo[] meilleur, double[] dist, int[] compte) {
+        if (n == null || ++compte[0] > MAX_NOEUDS) return;
+        Rect r = new Rect();
+        n.getBoundsInScreen(r);
+        if (r.isEmpty()) return;
+        Rect large = new Rect(r);
+        large.inset(-marge, -marge);
+        if (!large.contains(x, y)) return;
+        if (estCopier(n)) {
+            double d = Math.hypot(r.centerX() - x, r.centerY() - y);
+            if (d < dist[0]) { dist[0] = d; meilleur[0] = n; }
+        }
+        for (int k = 0; k < n.getChildCount(); k++) chercherCopierPres(n.getChild(k), x, y, marge, meilleur, dist, compte);
+    }
+
+    // L'aperçu des applications du téléphone (Perig, 12 déc. : « ça permettrait de faire des
+    // allers-retours rapides ») : la pastille lâchée dans le coin en haut à droite, dehors
+    // (Pastille) comme dans Florilège (la tête de Flora, pont applis de MainActivity).
+    // false si le service n'est pas activé.
+    static boolean applis() {
+        Liseuse l = ici;
+        return l != null && l.performGlobalAction(GLOBAL_ACTION_RECENTS);
     }
 
     // Écrire dans le champ retenu : on le touche (focus), puis on colle ; s'il refuse de
