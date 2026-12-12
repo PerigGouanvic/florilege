@@ -61,7 +61,7 @@ Demande tes données à TikTok, au format JSON. Quand tu as reçu le fichier .zi
 TikTok ne donne plus d'image des vidéos. L'application les photographiait elle-même, lentement, celles que tu regardais d'abord ; c'est en pause, parce que TikTok s'est mis à refuser. Les images déjà faites restent, et tu peux toujours en refaire une toi-même, au dos de la vidéo.
 
 ### Réparer l'image d'une vidéo
-Si une vidéo montre l'écran de refus de TikTok (noir, un peu de rouge, « Visiter TikTok »), emporte-moi au-dessus d'elle : elle s'entoure d'or ; lâche-moi, et je te propose de la réparer (le bouton est aussi au dos de la carte). La vraie vidéo s'ouvre ; pendant qu'elle joue, ses images arrivent en bas : touche la bonne, c'est fait. Ne touche pas la vidéo : TikTok ouvrirait un menu par-dessus.
+Si une vidéo montre l'écran de refus de TikTok (noir, le large bouton rose « Regarder maintenant »), emporte-moi au-dessus d'elle : je le reconnais, elle s'entoure d'or et je m'allume ; lâche-moi, et je te propose de la réparer (le bouton est aussi au dos de la carte). Sur une bonne image, je ne propose rien. La vraie vidéo s'ouvre ; pendant qu'elle joue, ses images arrivent en bas : touche la bonne, c'est fait. Ne touche pas la vidéo : TikTok ouvrirait un menu par-dessus.
 
 ### Les versos TikTok
 Un fichier de versos (le résumé, la description et les paroles de chaque vidéo) se charge par **⋯ › tout › Ouvrir › Versos TikTok**. Je les lis au dos des cartes, et ils m'aident à chercher et à placer par le sens.

@@ -20,7 +20,7 @@ import * as THREE from './lib/three.module.min.js';
 import { importerExportTikTok, lireFichierExport, GESTES } from './importeur-tiktok.js?v=11';
 import { enVideo, aResoudre } from './partages.js?v=1';
 import * as captures from './captures.js?v=18';
-import { imageARefaire } from './a-reparer.js?v=20261211-2130';
+import { imageARefaire, dejaLue } from './a-reparer.js?v=20261212-1030';
 import { aApercevoir, pageALire, lireApercu, depuisMain, avecApercu } from './apercus.js?v=1';
 import { reprendreExport, reprendre, garder } from './garde-export.js?v=11';
 import { infos, dessiner, THEMES, hacher } from './vignettes.js?v=11';
@@ -4643,47 +4643,74 @@ ecouterFlora('flora:choix', ({ id, source, cle } = {}) => {
 // qu'elle fera ; lâchée, elle le propose, et un oui le fait. Pour l'instant : réparer l'image
 // d'une vidéo TikTok (dans l'application). L'écran de refus de TikTok, elle le reconnaît
 // (a-reparer.js) et le dit.
+// Le 12 déc. au soir (Perig) : « pas de changement d'apparence », et la réparation proposée
+// « même quand l'image est bonne ». Le cadre suit maintenant la part visible de la carte
+// (une carte vue de près dépasse l'écran : son cadre et son mot n'y étaient pas), le mot va
+// au-dessus de la tête, la tête s'allume ; et une image n'est proposée que si c'est bien
+// l'écran de refus (ou s'il n'y a pas encore d'image).
 const elPosee = document.createElement('div');
 elPosee.className = 'flora-posee';
 elPosee.hidden = true;
-elPosee.append(document.createElement('span'));
 document.body.append(elPosee);
+const elMot = document.createElement('div');
+elMot.className = 'flora-posee-mot';
+elMot.hidden = true;
+document.body.append(elMot);
 let poseeSous = -1;
+// sans attendre : null tant que l'image n'est pas lue (la lecture part, le geste suivant saura)
 function offreDe(i) {
   const s = S[i];
   if (!s || !s.tiktok || !captures.peutReparer()) return null;
   const id = s.idv || captures.idDe(s.lien);
-  return id ? { quoi: 'reparer', id, mot: '⟳ Réparer l\'image' } : null;
+  if (!id) return null;
+  if (!s.capturee) return { quoi: 'reparer', id, mot: '⟳ Choisir son image', refus: false };
+  const url = s.urlPetite || s.url, vu = dejaLue(url);
+  if (vu === undefined) { imageARefaire(url); return null; }
+  return vu?.refus ? { quoi: 'reparer', id, mot: '⟳ Réparer l\'image', refus: true } : null;
 }
-function cacherPosee() { elPosee.hidden = true; poseeSous = -1; }
+async function offreLue(i) {
+  const s = S[i];
+  if (s?.capturee) await imageARefaire(s.urlPetite || s.url);
+  return offreDe(i);
+}
+function cacherPosee() {
+  elPosee.hidden = elMot.hidden = true; poseeSous = -1;
+  document.getElementById('flora')?.classList.remove('vise');
+}
 ecouterFlora('flora:portee', ({ px, py } = {}) => {
   const i = sousLeDoigt(px, py);
   const o = i >= 0 ? offreDe(i) : null;
   const r = o && rectEcran(i);
   if (!r) { cacherPosee(); return; }
   if (i !== poseeSous) { poseeSous = i; navigator.vibrate?.(8); }
+  // la part visible de la carte, un peu en retrait des bords de l'écran
+  const m = 4, x0 = Math.max(r.x - 5, m), y0 = Math.max(r.y - 5, m),
+    x1 = Math.min(r.x + r.w + 5, innerWidth - m), y1 = Math.min(r.y + r.h + 5, innerHeight - m);
   elPosee.hidden = false;
-  elPosee.classList.toggle('dessous', r.y < 50);
-  elPosee.style.transform = `translate(${r.x - 5}px, ${r.y - 5}px)`;
-  elPosee.style.width = r.w + 10 + 'px'; elPosee.style.height = r.h + 10 + 'px';
-  elPosee.firstChild.textContent = o.mot;
+  elPosee.style.transform = `translate(${x0}px, ${y0}px)`;
+  elPosee.style.width = Math.max(0, x1 - x0) + 'px'; elPosee.style.height = Math.max(0, y1 - y0) + 'px';
+  // le mot : au-dessus de la tête (en dessous si elle est tout en haut)
+  elMot.textContent = o.mot;
+  elMot.hidden = false;
+  const lm = elMot.offsetWidth, hm = elMot.offsetHeight, tete = 34;
+  const ym = py - tete - 10 - hm >= m ? py - tete - 10 - hm : py + tete + 10;
+  elMot.style.transform = `translate(${Math.min(Math.max(px - lm / 2, m), innerWidth - lm - m)}px, ${ym}px)`;
+  document.getElementById('flora')?.classList.add('vise');
 });
 const aReparer = new Map();   // carte de Flora → la vidéo { id, auteur }
 ecouterFlora('flora:lachee', async ({ px, py } = {}) => {
   cacherPosee();
   const i = sousLeDoigt(px, py);
-  const o = i >= 0 ? offreDe(i) : null;
+  const o = i >= 0 ? await offreLue(i) : null;
   if (!o) return;
   const s = S[i];
-  const vu = s.capturee ? await imageARefaire(s.urlPetite || s.url) : null;
   const nom = nomCarte(i);
-  const debut = !s.capturee ? `${nom} : pas encore d'image. Je t'ouvre la vidéo pour en choisir une ?`
-    : vu?.refus ? `${nom} : son image est l'écran de refus de TikTok (noir, un peu de rouge, « Visiter TikTok »). Je la répare ?`
-      : `${nom} : réparer son image ?`;
+  const debut = o.refus ? `${nom} : son image est l'écran de refus de TikTok (noir, le bouton rose « Regarder maintenant »). Je la répare ?`
+    : `${nom} : pas encore d'image. Je t'ouvre la vidéo pour en choisir une ?`;
   flora.fermerCommandes();
   const id = flora.direChoix({
     texte: debut + '\n\nLa vidéo s\'ouvre ; pendant qu\'elle joue, ses images arrivent en bas : touche la bonne, elle remplace celle-ci.',
-    choix: [['reparer', 'Réparer l\'image'], ['laisser', 'Laisser']], source: 'poser',
+    choix: [['reparer', o.refus ? 'Réparer l\'image' : 'Choisir une image'], ['laisser', 'Laisser']], source: 'poser',
   });
   aReparer.set(id, { id: o.id, auteur: machineDe(s)?.auteur || s.auteur || '' });
   sceneFlora.montrerIndices([i], 5000);
@@ -4847,7 +4874,8 @@ window.__essai = {
   corbeille: () => corbeille.lire(),
   rectCarte: i => rectEcran(i),
   capturer: i => { S[i].idv = S[i].idv || captures.idDe(S[i].lien); marquerCapturee(S[i]); },   // une capture arrivée (les jeux n'en ont pas)
-  posee: () => !elPosee.hidden && { mot: elPosee.firstChild.textContent, rect: elPosee.getBoundingClientRect().toJSON() },
+  posee: () => !elPosee.hidden && { mot: elMot.textContent, rect: elPosee.getBoundingClientRect().toJSON(), motRect: elMot.getBoundingClientRect().toJSON(),
+    vise: !!document.querySelector('#flora.vise') },
   fiche: () => fiche && { i: fiche.f.i, ...fiche.ref, rect: fiche.el.getBoundingClientRect().toJSON() },
   appel: () => appel && { i: appel.i, tour: appel.tour, reponses: [...appel.reponses] },
   aViser: () => aViser && { ...aViser },

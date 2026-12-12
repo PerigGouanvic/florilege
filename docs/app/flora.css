@@ -7,6 +7,7 @@
   transition: transform 0.15s, box-shadow 0.2s; }
 #flora.ouverte { transform: scale(0.94); box-shadow: 0 0 0 2.5px #ffd678, 0 0 24px rgba(255,200,100,0.6); }
 #flora.portee { transform: scale(1.1); }
+#flora.portee.vise { box-shadow: 0 0 0 3.5px #ffd678, 0 0 26px rgba(255,214,120,0.85); }
 /* le coin des applis : un quart de disque dans l'angle en haut à droite, quand on emporte la tête (dans l'application) */
 .flora-coin-applis { position: fixed; top: 0; right: 0; z-index: 19; width: 80px; height: 80px; box-sizing: border-box;
   border-bottom-left-radius: 80px; background: rgba(30,30,40,0.6); pointer-events: none;

@@ -5,7 +5,7 @@
 <meta name="color-scheme" content="dark">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Florilège</title>
-<link rel="stylesheet" href="flora.css?v=20261211-2035">
+<link rel="stylesheet" href="flora.css?v=20261212-1030">
 <script src="visite-isolement.js?v=2"></script>
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: #0d0f14; color: #e8e6df;
@@ -33,9 +33,10 @@
   /* Flora emportée au-dessus d'une carte où elle peut faire quelque chose (12 déc.) */
   .flora-posee { position: fixed; left: 0; top: 0; z-index: 18; pointer-events: none; box-sizing: border-box;
     border: 2.5px solid #ffd678; border-radius: 10px; box-shadow: 0 0 14px rgba(255,200,100,0.6), inset 0 0 0 999px rgba(232,196,104,0.08); }
-  .flora-posee span { position: absolute; left: 50%; bottom: calc(100% + 8px); transform: translateX(-50%); white-space: nowrap;
-    padding: 5px 12px; border-radius: 15px; background: rgba(26,26,46,0.92); color: #ffd678; font: 14px system-ui, sans-serif; }
-  .flora-posee.dessous span { bottom: auto; top: calc(100% + 8px); }
+  .flora-posee-mot { position: fixed; left: 0; top: 0; z-index: 21; pointer-events: none; white-space: nowrap;
+    padding: 5px 12px; border-radius: 15px; background: rgba(26,26,46,0.92); color: #ffd678; font: 600 14px system-ui, sans-serif;
+    box-shadow: 0 0 0 1.5px #ffd678; }
+  .flora-posee[hidden], .flora-posee-mot[hidden] { display: none; }
   #saisie { position: fixed; left: 0; top: 0; display: none; pointer-events: none; border: 2px dashed #ffd678;
     border-radius: 6px; box-shadow: 0 0 18px rgba(255,214,120,0.6); }
   #consigne { position: fixed; left: 50%; top: calc(60px + env(safe-area-inset-top)); transform: translateX(-50%); width: max-content;
@@ -301,6 +302,6 @@
     d.textContent = 'Erreur : ' + (e.reason && e.reason.message || e.reason);
   });
 </script>
-<script type="module" src="florilege.js?v=20261211-2130"></script>
+<script type="module" src="florilege.js?v=20261212-1030"></script>
 </body>
 </html>
