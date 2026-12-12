@@ -196,7 +196,7 @@ Pour passer vite d'une application à l'autre, pousse-moi dans le coin en haut �
 Pour revenir à l'application d'avant, pousse-moi dans le coin en bas à droite, ici comme ailleurs : le petit quart de disque aux deux flèches s'allume, lâche-moi, et elle revient là où tu l'avais laissée. Recommence, et tu retournes d'où tu viens : un va-et-vient. Ici, où je me range en bas à droite, pousse-moi tout au fond de l'angle. Il me faut « Flora (lasso) » : c'est lui qui me dit par où tu passes.
 
 ### Le lasso hors de Florilège
-Dans n'importe quelle application, appuie longtemps sur moi et emmène-moi autour d'un passage : je le lis, et les conversations qui en parlent paraissent à côté de moi. Touche-en une pour l'ouvrir. Il faut activer « Flora (lasso) » une fois, dans Réglages › Accessibilité.
+Dans n'importe quelle application, appuie longtemps sur moi et emmène-moi autour d'un passage : je le lis, et les conversations qui en parlent paraissent à côté de moi. Touche-en une pour l'ouvrir. Il faut activer « Flora (lasso) » une fois, dans Réglages › Accessibilité. Si je ne lis rien, je te dis en petit ce que j'ai vu : recommence, ou, pour un message qui dépasse l'écran, lâche-moi sur son bouton Copier.
 
 ### « Qu'est-ce que tu vois ? »
 Hors de Florilège, touche-moi deux fois : je lis tout l'écran, je le résume et je cherche ce qui résonne dans ta carte.

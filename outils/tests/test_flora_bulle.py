@@ -41,6 +41,10 @@ document.dispatchEvent(new Event('visibilitychange'));"""
 ECRAN_VU = r"""window.__ecran = JSON.stringify({ lasso: true, vu: true, app: 'Une IA', texte:
   '🌸 Fleur · 2026-12-03 20:10\nUne fleur vue avec tout l écran.\n🌸' });
 document.dispatchEvent(new Event('visibilitychange'));"""
+# un lasso qui ne prend rien : Flora dit en petit ce que la Liseuse a vu (12 déc.)
+ECRAN_VIDE = r"""window.__ecran = JSON.stringify({ lasso: true, texte: '',
+  essais: 'claude (812 nœuds) ; boucle 40,900 → 1000,1500 ; écran 1080×2340 ; textes touchés : 0 ; relu après avoir vidé le cache' });
+document.dispatchEvent(new Event('visibilitychange'));"""
 
 
 async def essai(port):
@@ -313,6 +317,10 @@ async def essai(port):
         await fl.wait_for_timeout(300)
         fil = await fl.eval_on_selector_all(".flora-bulle-fil > li", "l => l.slice(-3).map(x => x.textContent).join(' | ')")
         assert "Je vois" in fil and "20 h 10" not in fil, fil
+        await fl.evaluate(ECRAN_VIDE)
+        await fl.wait_for_timeout(300)
+        dit = await fl.eval_on_selector_all(".flora-bulle-fil > li", "l => l.at(-1).textContent")
+        assert "rien pu lire dans ton lasso" in dit and "bouton Copier" in dit and "claude (812 nœuds)" in dit and "relu après" in dit, dit
         await fl.close()
 
         # le presse-papiers (pont Android simulé) : une adresse nouvelle est préparée, une seule fois

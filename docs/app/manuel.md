@@ -382,10 +382,10 @@ Pour revenir à l'application d'avant, et en repartir : emporter Flora et la pou
 
 *État : fait le 12 déc. (Perig : « le plus utile en vérité ce sont le coin inférieur droit qui permettra de revenir à la précédente application »), nouvelle application, pas essayé. Inconnu : une appli qui ouvre plusieurs fenêtres à elle (deux conversations de Claude, par exemple) revient à sa dernière, pas forcément à celle qu'on avait. Essayé le 12 déc. (Perig) : « ce que tu as fait marche, c'est super », mais les quarts de disque étaient « presque deux fois trop gros » : 48 dp au lieu de 80 et 100, dehors comme dans Florilège (nouvelle application).*
 
-### 🟢 Le lasso hors de Florilège
-Appui long sur la pastille, puis l'emmener autour d'un passage, dans n'importe quelle application : Flora lit ce qu'il y a dedans, et les conversations qui résonnent paraissent en petites pastilles à côté d'elle. En toucher une ouvre l'espace par-dessus l'écran, sur cette conversation. Il faut activer « Flora (lasso) » une fois, dans Réglages › Accessibilité.
+### 🟡 Le lasso hors de Florilège
+Appui long sur la pastille, puis l'emmener autour d'un passage, dans n'importe quelle application : Flora lit ce qu'il y a dedans, et les conversations qui résonnent paraissent en petites pastilles à côté d'elle. En toucher une ouvre l'espace par-dessus l'écran, sur cette conversation. Il faut activer « Flora (lasso) » une fois, dans Réglages › Accessibilité. Si elle ne lit rien, elle dit en petit ce qu'elle a vu (les fenêtres, combien de nœuds, la boucle, les textes touchés) : de quoi réparer.
 
-*État : essayé le 5 déc.*
+*État : essayé le 5 déc. Le 12 déc., dans Claude, il revenait vide presque à chaque fois (Perig : « Il a réussi à l'instant et ensuite non ») : depuis, quand la boucle ne prend rien, Flora vide le cache d'Android (des positions d'avant un défilement) et relit ; elle lit autant de nœuds que « Qu'est-ce que tu vois ? », chaque fenêtre à part ; la boucle ne dépend plus de la taille d'écran notée au départ ; un texte que la boucle touche sans en couvrir la moitié est pris quand rien d'autre ne l'est. Nouvelle application, à essayer.*
 
 ### 🟠 « Qu'est-ce que tu vois ? »
 Toucher deux fois la pastille, hors de Florilège : Flora lit tout l'écran (toute la page, dans un navigateur), le résume et cherche ce qui y résonne.

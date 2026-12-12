@@ -830,9 +830,11 @@ function recevoirLasso(o) {
   // des caractères invisibles seulement : comme rien
   if (o.texte && !o.texte.replace(/[\s\u200b-\u200f\u2028\u2029\u2060\ufeff\u00ad]/g, '')) o.texte = '';
   if (!o.texte) {
-    ajouter({ de: 'flora', texte: o.vu
+    // ce que l'application a vu (les fenêtres, les nœuds), en petit : de quoi réparer sans console
+    const essais = o.essais ? `\n\n(Ce que j'ai vu : ${o.essais}.)` : '';
+    ajouter({ de: 'flora', texte: (o.vu
       ? `Je ne vois rien de lisible à l'écran${chez} : des images, ou une application qui me le cache.`
-      : `Je n'ai rien pu lire dans ton lasso${chez} : une image, ou une zone que l'application me cache.` });
+      : `Je n'ai rien pu lire dans ton lasso${chez} : une image, ou une zone que l'application me cache. Si c'est du texte, recommence ; s'il dépasse l'écran, lâche-moi sur le bouton Copier du message.`) + essais });
     return;
   }
   const ou = o.app ? ` dans ${o.app}` : '';

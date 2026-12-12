@@ -633,42 +633,23 @@ public class Liseuse extends AccessibilityService {
     }
 
     // Le texte dans la boucle (coordonnées de l'écran), en JSON pour la page
-    // ({ lasso, app, titre?, url?, texte }) ; null si le service n'est pas activé.
+    // ({ lasso, app, titre?, url?, texte, essais? }) ; null si le service n'est pas activé.
     // vu : toute la page (« qu'est-ce que tu vois ? »), même hors de l'écran quand
-    // l'application l'expose (Chrome, les pages web) ; pas de boucle
+    // l'application l'expose (Chrome, les pages web) ; pas de boucle.
+    // Rien dans la boucle (Perig, 12 déc. : « il a réussi à l'instant et ensuite non ») :
+    // Android peut garder des positions d'avant un défilement ; on vide son cache et on relit.
+    // Toujours rien : essais dit ce qui a été vu (les fenêtres, les nœuds), pour réparer.
     static String lire(Context c, Path boucle, int largeur, int hauteur, boolean vu) {
         Liseuse l = ici;
         if (l == null) return null;
         try {
-            Region zone = new Region();
-            zone.setPath(boucle, new Region(0, 0, largeur, hauteur));
-            Rect bz = zone.getBounds();
-            long aireZone = Math.max(1L, (long) bz.width() * bz.height());
-
-            List<Morceau> morceaux = new ArrayList<>();
-            String app = null, titre = null, url = null;
-            int[] compte = {0};
-            for (AccessibilityWindowInfo w : l.getWindows()) {
-                if (w.getType() != AccessibilityWindowInfo.TYPE_APPLICATION) continue;
-                AccessibilityNodeInfo racine = w.getRoot();
-                if (racine == null) continue;
-                CharSequence paquet = racine.getPackageName();
-                if (paquet == null || c.getPackageName().contentEquals(paquet)) continue;   // pas Florilège lui-même
-                Rect bw = new Rect();
-                w.getBoundsInScreen(bw);
-                if (!vu && !Rect.intersects(bw, bz)) continue;
-                int avant = morceaux.size();
-                parcourir(racine, vu ? null : zone, aireZone, morceaux, compte, vu ? MAX_NOEUDS_PAGE : MAX_NOEUDS);
-                if (morceaux.size() > avant && app == null) {
-                    app = nomApp(c, paquet.toString());
-                    if (w.getTitle() != null) titre = w.getTitle().toString();
-                    url = chercherAdresse(racine);
-                }
+            Lecture r = lireUneFois(l, c, boucle, vu);
+            if (!vu && r.morceaux.isEmpty() && android.os.Build.VERSION.SDK_INT >= 34) {
+                try { if (l.clearCache()) { r = lireUneFois(l, c, boucle, false); r.relu = true; } } catch (Throwable e) { }
             }
-            morceaux.sort((a, b) -> a.r.top != b.r.top ? Integer.compare(a.r.top, b.r.top) : Integer.compare(a.r.left, b.r.left));
             StringBuilder t = new StringBuilder();
             Morceau prec = null;
-            for (Morceau m : morceaux) {
+            for (Morceau m : r.morceaux) {
                 if (prec != null) t.append(Math.abs(m.r.top - prec.r.top) > Math.min(m.r.height(), prec.r.height()) / 2 ? "\n" : " ");
                 t.append(m.texte);
                 prec = m;
@@ -676,16 +657,91 @@ public class Liseuse extends AccessibilityService {
             JSONObject o = new JSONObject();
             o.put("lasso", true);
             if (vu) o.put("vu", true);
-            if (app != null) o.put("app", app);
-            if (titre != null) o.put("titre", titre);
-            if (url != null) o.put("url", url);
+            if (r.app != null) o.put("app", r.app);
+            if (r.titre != null) o.put("titre", r.titre);
+            if (r.url != null) o.put("url", r.url);
             String s = t.toString().trim();
             o.put("texte", s.length() > 100000 ? s.substring(0, 100000) : s);
+            if (s.isEmpty()) o.put("essais", r.essais(largeur, hauteur));
             o.put("t", System.currentTimeMillis());
             return o.toString();
-        } catch (Exception e) {
-            return vu ? "{\"lasso\":true,\"vu\":true,\"texte\":\"\"}" : "{\"lasso\":true,\"texte\":\"\"}";
+        } catch (Throwable e) {
+            String essais = JSONObject.quote("erreur " + e.getClass().getSimpleName());
+            return vu ? "{\"lasso\":true,\"vu\":true,\"texte\":\"\",\"essais\":" + essais + "}"
+                      : "{\"lasso\":true,\"texte\":\"\",\"essais\":" + essais + "}";
         }
+    }
+
+    // Une lecture : ce qui a été pris, et de quoi dire ce qui a été vu quand rien ne l'est
+    static final class Lecture {
+        final List<Morceau> morceaux = new ArrayList<>();
+        final List<Morceau> proches = new ArrayList<>();   // touchés par la boucle, sans la moitié
+        final StringBuilder fenetres = new StringBuilder();
+        String app, titre, url;
+        Rect zone;
+        int textes;   // des textes dont le cadre touche celui de la boucle
+        boolean relu;
+        String essais(int largeur, int hauteur) {
+            StringBuilder e = new StringBuilder();
+            e.append(fenetres.length() > 0 ? fenetres : "aucune fenêtre d'application");
+            if (zone != null) e.append(" ; boucle ").append(zone.left).append(',').append(zone.top)
+                    .append(" → ").append(zone.right).append(',').append(zone.bottom);
+            e.append(" ; écran ").append(largeur).append('×').append(hauteur);
+            if (zone != null) e.append(" ; textes touchés : ").append(textes);
+            if (relu) e.append(" ; relu après avoir vidé le cache");
+            return e.toString();
+        }
+    }
+
+    static Lecture lireUneFois(Liseuse l, Context c, Path boucle, boolean vu) {
+        Lecture r = new Lecture();
+        Region zone = null;
+        long aireZone = 1;
+        if (!vu) {
+            // le cadre de la boucle elle-même, pas la taille de l'écran notée au départ
+            // (périmée si l'écran a tourné, ou fausse selon l'appareil)
+            android.graphics.RectF b = new android.graphics.RectF();
+            boucle.computeBounds(b, true);
+            zone = new Region();
+            zone.setPath(boucle, new Region((int) Math.floor(b.left) - 1, (int) Math.floor(b.top) - 1,
+                    (int) Math.ceil(b.right) + 1, (int) Math.ceil(b.bottom) + 1));
+            r.zone = zone.getBounds();
+            aireZone = Math.max(1L, (long) r.zone.width() * r.zone.height());
+            if (zone.isEmpty()) { r.fenetres.append("boucle vide"); return r; }
+        }
+        for (AccessibilityWindowInfo w : l.getWindows()) {
+            if (w.getType() != AccessibilityWindowInfo.TYPE_APPLICATION) continue;
+            AccessibilityNodeInfo racine = w.getRoot();
+            String nom = racine != null && racine.getPackageName() != null ? court(racine.getPackageName().toString()) : "?";
+            if (r.fenetres.length() > 0) r.fenetres.append(", ");
+            r.fenetres.append(nom);
+            if (racine == null) { r.fenetres.append(" (fermée)"); continue; }
+            CharSequence paquet = racine.getPackageName();
+            if (paquet == null || c.getPackageName().contentEquals(paquet)) { r.fenetres.append(" (la nôtre)"); continue; }   // pas Florilège lui-même
+            Rect bw = new Rect();
+            w.getBoundsInScreen(bw);
+            if (zone != null && !Rect.intersects(bw, r.zone)) { r.fenetres.append(" (hors de la boucle)"); continue; }
+            int avant = r.morceaux.size(), proches = r.proches.size();
+            int[] compte = {0};   // par fenêtre : une autre, grande, ne mange pas la part de celle qu'on entoure
+            parcourir(racine, zone, aireZone, r, compte, MAX_NOEUDS_PAGE);
+            // rien n'a la moitié dans la boucle, mais des textes la touchent : ceux-là
+            if (zone != null && r.morceaux.size() == avant && r.proches.size() > proches)
+                r.morceaux.addAll(r.proches.subList(proches, r.proches.size()));
+            r.fenetres.append(" (").append(Math.min(compte[0], MAX_NOEUDS_PAGE)).append(compte[0] > MAX_NOEUDS_PAGE ? "+" : "").append(" nœuds)");
+            if (r.morceaux.size() > avant && r.app == null) {
+                r.app = nomApp(c, paquet.toString());
+                if (w.getTitle() != null) r.titre = w.getTitle().toString();
+                r.url = chercherAdresse(racine);
+            }
+        }
+        r.morceaux.sort((a, b) -> a.r.top != b.r.top ? Integer.compare(a.r.top, b.r.top) : Integer.compare(a.r.left, b.r.left));
+        return r;
+    }
+
+    // le nom court d'un paquet, pour les essais (com.anthropic.claude → claude)
+    static String court(String paquet) {
+        int k = paquet.lastIndexOf('.');
+        return k >= 0 && k < paquet.length() - 1 ? paquet.substring(k + 1) : paquet;
     }
 
     static final class Morceau {
@@ -695,11 +751,12 @@ public class Liseuse extends AccessibilityService {
 
     // en profondeur : le texte le plus fin l'emporte (pas de doublon parent / enfant)
     // zone null : tout (la page entière), sans regarder où sont les nœuds
-    static boolean parcourir(AccessibilityNodeInfo n, Region zone, long aireZone, List<Morceau> sortie, int[] compte, int max) {
+    static boolean parcourir(AccessibilityNodeInfo n, Region zone, long aireZone, Lecture sortie, int[] compte, int max) {
         if (n == null || ++compte[0] > max) return false;
         Rect r = new Rect();
         n.getBoundsInScreen(r);
-        if (zone != null && (r.isEmpty() || !Rect.intersects(r, zone.getBounds()))) return false;
+        Rect bz = zone == null ? null : zone.getBounds();
+        if (zone != null && (r.isEmpty() || !Rect.intersects(r, bz))) return false;
         boolean enfants = false;
         for (int k = 0; k < n.getChildCount(); k++)
             enfants |= parcourir(n.getChild(k), zone, aireZone, sortie, compte, max);
@@ -710,14 +767,15 @@ public class Liseuse extends AccessibilityService {
         if (cs == null) return false;
         String texte = cs.toString().trim();
         if (texte.isEmpty()) return false;
-        if (zone == null) { sortie.add(new Morceau(r, texte)); return true; }
+        if (zone == null) { sortie.morceaux.add(new Morceau(r, texte)); return true; }
+        sortie.textes++;
         // dans la boucle : la moitié du morceau, ou la moitié de la boucle (un paragraphe plus grand qu'elle)
         Region dedans = new Region(r);
         if (!dedans.op(zone, Region.Op.INTERSECT)) return false;
         Rect bi = dedans.getBounds();
         long aire = (long) bi.width() * bi.height(), aireNoeud = Math.max(1L, (long) r.width() * r.height());
-        if (aire * 2 < aireNoeud && aire * 2 < aireZone) return false;
-        sortie.add(new Morceau(r, texte));
+        if (aire * 2 < aireNoeud && aire * 2 < aireZone) { sortie.proches.add(new Morceau(r, texte)); return false; }
+        sortie.morceaux.add(new Morceau(r, texte));
         return true;
     }
 
