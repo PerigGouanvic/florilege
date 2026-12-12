@@ -51,6 +51,7 @@ import * as corbeille from './corbeille.js?v=20261211-0231';
 import * as fleursVues from './fleurs.js?v=20261211-0231';
 import * as youtube from './youtube.js?v=20261211-1708';
 import { chercher } from './chercher.js?v=20261211-0300';
+import { lireLegendes, texteLegende } from './legendes.js?v=1';
 reglerImages(images.adresseLisible);
 
 const CLE_POS = 'florilege-flora-pos';
@@ -1335,11 +1336,15 @@ const GENRES_ELEMENTS = {
       const v = await reprendre('versos-tiktok').catch(() => null), machine = (v && v.donnees) || {};
       let aSoi = new Map();   // les versos écrits par la personne au dos des cartes (florilege.js)
       try { aSoi = versosVideosASoi(JSON.parse(localStorage.getItem('florilege-versos-v1'))); } catch (_) { /* rien */ }
-      return [...new Set([...Object.keys(machine), ...aSoi.keys()])]
-        .map(id => ({ cle: cleVideo(id), texte: texteVideo(machine[id], aSoi.get(id)) })).filter(e => e.texte);
+      // les vidéos partagées sans verso de machine : leur légende et leur auteur (legendes.js)
+      const legendes = lireLegendes();
+      const texteDe = id => machine[id] && !machine[id].erreur ? machine[id] : legendes[id] && !legendes[id].vide ? { description: texteLegende(legendes[id]) } : machine[id];
+      return [...new Set([...Object.keys(machine), ...aSoi.keys(), ...Object.keys(legendes)])]
+        .map(id => ({ cle: cleVideo(id), texte: texteVideo(texteDe(id), aSoi.get(id)) })).filter(e => e.texte);
     },
-    // après le premier oui, quelques versos changés (le tien, écrit au dos d'une carte) se font d'eux-mêmes
-    auto: e => e.restants <= 20, quand: ['flora:verso'],
+    // après le premier oui, quelques versos changés (le tien, écrit au dos d'une carte) et les
+    // légendes des vidéos partagées (quelques dizaines, une fraction de cent) se font d'eux-mêmes
+    auto: e => e.restants <= 60, quand: ['flora:verso', 'flora:legendes'],
     premier: e => `Vidéos : ${n0(e.total)} ont un verso (description, paroles). Les vectoriser les place par le sens, près des conversations qui leur ressemblent. Le premier toucher fait un paquet et dit le prix du reste.`,
     bouton: 'Vectoriser les vidéos',
     proposer: e => e.faits

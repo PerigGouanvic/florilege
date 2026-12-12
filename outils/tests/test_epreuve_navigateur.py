@@ -179,6 +179,7 @@ async def essai_partages(port):
         erreurs = []
         pg.on("pageerror", lambda e: erreurs.append(str(e)))
         await pg.add_init_script(FAUSSE_APPLI)
+        await pg.route("https://www.tiktok.com/**", lambda r: r.abort())   # leur légende : rien ici (essai_legendes)
         await pg.goto(f"http://127.0.0.1:{port}/app/?jeu=petit")
         await pg.wait_for_timeout(5000)
         ecrits = await pg.evaluate("JSON.parse(localStorage.getItem('florilege-ecrits-v1'))")
@@ -297,8 +298,80 @@ async def essai_apercus(port):
     print("aperçus : un article lu (titre, description, image gardée), Instagram vide puis revu à la main ; la fleur laissée")
 
 
+FAUSSE_APPLI_LEGENDES = """
+(() => {
+  // trois vidéos TikTok partagées (inventées), sans verso de machine ; l'application lit les pages
+  const maintenant = Date.now();
+  localStorage.setItem('florilege-ecrits-v1', JSON.stringify([
+    { t: maintenant - 5 * 3600e3, recu: maintenant - 5 * 3600e3, texte: 'https://www.tiktok.com/@personne/video/7300000000000000013', partage: true },
+    { t: maintenant - 4 * 3600e3, recu: maintenant - 4 * 3600e3, texte: 'https://www.tiktok.com/@un.chercheur/video/7300000000000000012', partage: true },
+    { t: maintenant - 3 * 3600e3, recu: maintenant - 3 * 3600e3, texte: 'https://www.tiktok.com/@une.autrice/video/7300000000000000011', partage: true }]));
+  window.__pages = [];
+  const PAGES = {
+    'https://www.tiktok.com/@un.chercheur/video/7300000000000000012': '<title>TikTok - Make Your Day</title>'
+      + '<meta name="description" content="12 J&#39;aime. Vidéo TikTok de Un Chercheur (@un.chercheur) : « Les machines qui lisent ». son original.">',
+    'https://www.tiktok.com/@personne/video/7300000000000000013': '<title>TikTok - Make Your Day</title><meta name="description" content="TikTok - trends start here.">',
+  };
+  window.Florilege = {
+    capturees: () => '[]', demander: () => {}, prioriser: () => {}, etat: () => '{}', cadence: () => {}, version: () => 'essai',
+    partages: () => '[]',
+    apercu: (adresse, page) => { window.__pages.push(page); setTimeout(() => window.florilegeApercu(adresse,
+      { statut: 200, url: page, type: 'text/html', html: PAGES[page] || '' }), 100); },
+  };
+})();
+"""
+
+
+async def essai_legendes(port):
+    """Les vidéos TikTok partagées ont leur légende : par oEmbed, sinon par la page de la vidéo."""
+    async with async_playwright() as p:
+        b = await p.chromium.launch(executable_path=CHROME, args=[
+            "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
+        ctx = await b.new_context(viewport={"width": 412, "height": 860}, device_scale_factor=1, has_touch=True)
+        demandes = []
+
+        async def oembed(route):
+            u = route.request.url
+            demandes.append(u)
+            if "7300000000000000011" in u:   # une réponse pleine : la légende dans le titre
+                await route.fulfill(json={"title": "Pourquoi le temps a une flèche #physique", "author_unique_id": "une.autrice"},
+                                    headers={"Access-Control-Allow-Origin": "*"})
+            elif "7300000000000000012" in u:   # comme en novembre : un lecteur, sans titre
+                await route.fulfill(json={"html": '<iframe src="https://www.tiktok.com/player/v1/7300000000000000012"></iframe>'},
+                                    headers={"Access-Control-Allow-Origin": "*"})
+            else:
+                await route.fulfill(status=404, body="", headers={"Access-Control-Allow-Origin": "*"})
+        await ctx.route("https://www.tiktok.com/oembed*", oembed)
+        await ctx.add_init_script(FAUSSE_APPLI_LEGENDES)
+        pg = await ctx.new_page()
+        erreurs = []
+        pg.on("pageerror", lambda e: erreurs.append(str(e)))
+        await pg.goto(f"http://127.0.0.1:{port}/app/?jeu=petit")
+        await pg.wait_for_function("Object.keys(JSON.parse(localStorage.getItem('florilege-legendes-tiktok-v1') || '{}')).length === 3", timeout=30000)
+        legendes = await pg.evaluate("JSON.parse(localStorage.getItem('florilege-legendes-tiktok-v1'))")
+        pages = await pg.evaluate("window.__pages")
+        trouve = await pg.evaluate("__essai.chercher('flèche').length + __essai.chercher('machines lisent').length")
+        # Flora les compte avec les vidéos à vectoriser (Outils)
+        await pg.wait_for_function("(document.querySelector('.flora-videos-etat') || {}).textContent?.includes('2 ont un verso')", timeout=15000)
+        await b.close()
+    assert not erreurs, erreurs
+    # les plus récentes d'abord, avec leur auteur
+    assert [u.split("%2Fvideo%2F")[1][:19] for u in demandes] == ["7300000000000000011", "7300000000000000012", "7300000000000000013"], demandes
+    assert "%40une.autrice" in demandes[0], demandes
+    a, c, e = legendes["7300000000000000011"], legendes["7300000000000000012"], legendes["7300000000000000013"]
+    assert a["legende"] == "Pourquoi le temps a une flèche #physique" and a["source"] == "oembed" and a["auteur"] == "une.autrice", a
+    assert c["legende"] == "Les machines qui lisent" and c["source"] == "page" and c["auteur"] == "un.chercheur", c
+    assert e.get("vide") and e["statut"] == 200, e
+    # la page n'est lue que si oEmbed ne dit rien
+    assert pages == ["https://www.tiktok.com/@un.chercheur/video/7300000000000000012", "https://www.tiktok.com/@personne/video/7300000000000000013"], pages
+    assert trouve == 2, trouve
+    print("légendes : une par oEmbed, une par la page de la vidéo, une sans rien (redemandée dans une semaine) ; "
+          "retrouvées par Chercher, comptées par Flora avec les vidéos")
+
+
 if __name__ == "__main__":
     s = servir()
+    asyncio.run(essai_legendes(s.server_address[1]))
     asyncio.run(essai_apercus(s.server_address[1]))
     asyncio.run(essai_partages(s.server_address[1]))
     asyncio.run(essai(s.server_address[1]))

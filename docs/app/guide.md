@@ -91,7 +91,7 @@ Dans ma bulle, le bouton à gauche du champ passe de 💬 (me parler) à ✎ (po
 Depuis n'importe quelle application : **Partager › Florilège**. Un texte ou un lien devient une note, à l'heure du partage ; une image devient une photo, à l'heure où elle a été prise.
 
 ### Les vidéos TikTok partagées
-Partage une vidéo depuis TikTok vers Florilège : l'application suit le lien jusqu'à la vidéo, et elle devient une vraie carte vidéo, avec son image.
+Partage une vidéo depuis TikTok vers Florilège : l'application suit le lien jusqu'à la vidéo, et elle devient une vraie carte vidéo, avec son image. Ensuite, je cherche ce que son auteur a écrit dessous, sa légende, une vidéo à la fois : tu la lis au dos de la carte, et elle me sert à la placer par le sens.
 
 ### L'aperçu des liens
 Comme une messagerie, l'application lit la page de chaque lien que tu notes ou partages : la carte reçoit le titre, la description et l'image. Ça m'aide aussi à la placer par le sens.
@@ -164,7 +164,7 @@ Ce qui compte pour toi peut avancer. Appuie longtemps sur une carte, puis pose d
 **⋯ › tout › Outils › Vectoriser les notes** : ce que tu écris, partages ou plantes se place par le sens. Ensuite, chaque nouvelle note se place toute seule.
 
 ### Lire le passé récent
-Dis-moi « lis le passé récent », ou **⋯ › tout › Voir › Passé récent** : je cherche comment ce que tu as déposé depuis le 1er décembre s'agglomère, entre les cartes elles-mêmes, et je te dis les amas que j'y vois. Touche-en un : je le cadre et j'entoure ses cartes d'or, pour que tu voies où il est éparpillé aujourd'hui ; rien ne bouge. **Plus fin** ou **Plus large** si mes amas sont trop gros ou trop petits : un amas de plus, ou de moins, à chaque fois. **Copier l'analyse** te donne la liste, pour la montrer à qui t'aide.
+Dis-moi « lis le passé récent », ou **⋯ › tout › Voir › Passé récent** : je cherche comment ce que tu as déposé ces derniers temps s'agglomère (les deux mille cartes les plus récentes dont je lis le sens), entre les cartes elles-mêmes, et je te dis les amas que j'y vois. Touche-en un : je le cadre et j'entoure ses cartes d'or, pour que tu voies où il est éparpillé aujourd'hui ; rien ne bouge. **Plus fin** ou **Plus large** si mes amas sont trop gros ou trop petits : un amas de plus, ou de moins, à chaque fois. **Copier l'analyse** te donne la liste, pour la montrer à qui t'aide.
 
 ## Flora
 

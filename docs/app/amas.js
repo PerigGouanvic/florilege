@@ -257,6 +257,8 @@ const date = t => { const d = new Date(t); return `${d.getFullYear()}-${deux(d.g
 const virgule = (x, k = 2) => x.toFixed(k).replace('.', ',');
 const signe = x => (x > 0 ? '+' : '') + x;
 const compte = o => Object.entries(o).sort((a, b) => b[1] - a[1]).map(([g, k]) => `${g} ${k}`).join(', ');
+// au plus, par amas : les plus proches du centre et les moins proches ; les isolées les plus récentes
+export const LIGNES_AMAS = 20, LIGNES_BORD = 8, LIGNES_ISOLEES = 40;
 export function texteAnalyse(r, { depuis, maintenant = Date.now(), sans = new Map(), noms = null } = {}) {
   const l = [];
   const nom = a => (noms && noms[a.n]) || a.nom || `amas ${a.n}`;
@@ -274,12 +276,19 @@ export function texteAnalyse(r, { depuis, maintenant = Date.now(), sans = new Ma
     l.push('');
     l.push(`Amas ${a.n} · ${nom(a)} · ${a.cartes.length} cartes (${compte(a.genres)}) · X de ${signe(a.x.min)} à ${signe(a.x.max)}, `
       + `90 % entre ${signe(a.x.bas)} et ${signe(a.x.haut)} (${a.x.etendue} couloirs), médiane ${signe(a.x.mediane)} · mêlé à ${a.meles} autre${a.meles > 1 ? 's' : ''} amas`);
-    for (const x of a.cartes) l.push(ligne(x));
+    if (a.cartes.length <= LIGNES_AMAS + LIGNES_BORD) { for (const x of a.cartes) l.push(ligne(x)); continue; }
+    // un gros amas (deux mille cartes en tout) : les plus proches du centre, puis les moins proches
+    const parRessemblance = [...a.cartes].sort((x, y) => (y.ressemblance ?? 0) - (x.ressemblance ?? 0));
+    l.push(`  les ${LIGNES_AMAS} plus proches du centre :`);
+    for (const x of parRessemblance.slice(0, LIGNES_AMAS)) l.push(ligne(x));
+    l.push(`  … ${a.cartes.length - LIGNES_AMAS - LIGNES_BORD} autres …`);
+    l.push(`  les ${LIGNES_BORD} moins proches :`);
+    for (const x of parRessemblance.slice(-LIGNES_BORD)) l.push(ligne(x));
   }
   if (r.isolees.length) {
     l.push('');
-    l.push(`Isolées · ${r.isolees.length}`);
-    for (const x of r.isolees) l.push(ligne(x));
+    l.push(`Isolées · ${r.isolees.length}` + (r.isolees.length > LIGNES_ISOLEES ? ` (les ${LIGNES_ISOLEES} plus récentes)` : ''));
+    for (const x of r.isolees.slice(-LIGNES_ISOLEES)) l.push(ligne(x));
   }
   return l.join('\n');
 }

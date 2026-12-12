@@ -22,10 +22,11 @@ import { enVideo, aResoudre } from './partages.js?v=1';
 import * as captures from './captures.js?v=18';
 import { imageARefaire, dejaLue } from './a-reparer.js?v=20261212-1030';
 import { aApercevoir, pageALire, lireApercu, depuisMain, avecApercu } from './apercus.js?v=1';
+import { lireLegendes, garderLegende, aDemander, depuisOembed, depuisPage, enVerso, adresseVideo, adresseOembed } from './legendes.js?v=1';
 import { reprendreExport, reprendre, garder } from './garde-export.js?v=11';
 import { infos, dessiner, THEMES, hacher } from './vignettes.js?v=11';
 import * as photos from './photos.js?v=12';
-import * as flora from './flora.js?v=20261212-2130';
+import * as flora from './flora.js?v=20261212-1342';
 import './flora-cerveau.js?v=20261212-2130';   // le cerveau de Flora (sans clé, il se tait)
 import { brancherScene, sorteDe } from './flora-scene.js?v=20261212-1800';   // l'espace prêté à Flora
 import * as sauvegarde from './sauvegarde.js?v=20261210-0052';
@@ -49,7 +50,7 @@ import { creerBallet, placesOrganiques } from './ballet.js?v=20261207-0100';
 import { creerFenetre, fournisseur, SANS, LARGEUR as L_FEN, HAUTEUR as H_FEN, TAILLE, INTERLIGNE } from './roulette.js?v=20261208-1530';
 reglerImages(images.adresseLisible);   // dans l'application, les images des fleurs sont gardées
 import { construireTemps, bPourNuit, dureeCourte } from './temps.js?v=1';
-import { lireAmas, texteAnalyse, seuilVoisin, DEPUIS_DEFAUT } from './amas.js?v=20261212-2130';   // le passé récent, lu par Flora
+import { lireAmas, texteAnalyse, seuilVoisin, VECTEURS_MAX } from './amas.js?v=20261212-1400';   // le passé récent, lu par Flora
 import { plier as plierPoint, deplier, ajouter, ecart, angleDeLEcart, part, ouverture, ANGLE_MAX } from './plis.js?v=6';
 // Les images TikTok en pause (Perig, 11 déc. : « c'est des refus à répétition, je pense que
 // je suis en train de me faire bannir ») : celles qui sont faites restent, on n'en demande
@@ -1517,20 +1518,23 @@ const versoDe = lien => versos[lien]?.texte || '';
 // chaque vidéo TikTok, préparés à part (dépôt transcriptions) et rangés dans
 // le téléphone (Flora → Ouvrir → Versos TikTok). Distincts de ce que la
 // personne en retient elle-même.
-let versosMachine = {};
+// Sans verso de machine, la légende d'une vidéo partagée (legendes.js) en tient lieu.
+let versosMachine = {}, versosMachineLus = false;
+let legendes = lireLegendes();
 function machineDe(s) {
   if (!s.tiktok) return null;
   const id = s.idv || captures.idDe(s.lien);
   const m = id && versosMachine[id];
-  return m && !m.erreur ? m : null;
+  return m && !m.erreur ? m : (id && enVerso(legendes[id])) || null;
 }
 reprendre('versos-tiktok').then(v => {
   versosMachine = (v && v.donnees) || {};
+  versosMachineLus = true;
   oublierIndex();
   const n = Object.keys(versosMachine).length;
   if (params.get('versos') === '1') montrerMessage(n ? `Versos de ${f0(n)} vidéos rangés dans le téléphone` : 'Aucun verso dans ce fichier', 3500);
   if (n && coteDos) changerCote(true);   // de dos : repeindre avec les résumés
-}).catch(() => { /* rien de rangé */ });
+}).catch(() => { /* rien de rangé */ }).finally(() => { versosMachineLus = true; chercherLegendes(4000); });
 
 const SOURCES_DATE = { exif: 'date de la prise de vue', nom: 'date lue dans le nom du fichier', jour: 'jour lu dans le nom du fichier', fichier: 'date du fichier' };
 function faitsDe(s) {
@@ -3897,23 +3901,34 @@ document.getElementById('sessions').addEventListener('click', direSessions);
 // rien déplacer. Toucher un amas : la vue le cadre et ses cartes s'entourent d'or, pour voir
 // où il est éparpillé aujourd'hui. Plus fin, plus large ; Copier l'analyse, pour la séance.
 const CLE_LECTURE = 'florilege-lecture-recente-v1';   // { id de la carte de Flora, seuil }
-let lecture = null;   // { id, depuis, elements, fusions, sans, r, noms, tour }
+let lecture = null;   // { id, depuis, elements, fusions, sans, r, noms, tour, limite }
 const jourDuMois = new Intl.DateTimeFormat('fr-CA', { day: 'numeric', month: 'long' });
-async function elementsRecents(depuis) {
+const jourEtAnnee = new Intl.DateTimeFormat('fr-CA', { day: 'numeric', month: 'long', year: 'numeric' });
+// Les cartes dont on lit le sens, des plus récentes aux plus anciennes, jusqu'à
+// VECTEURS_MAX sens distincts (Perig, 12 déc. : « 5b », plus loin que le 1er déc., là où
+// sont les vidéos de l'export). Rend { elements, sans, depuis (la plus ancienne lue), limite }.
+async function elementsRecents() {
   const fin = Date.now();
   const conv = await magasinTelephone().tous().catch(() => new Map());
   const autres = await magasinElements().tous().catch(() => new Map());
-  const parCle = new Map(), sans = new Map();
-  for (const s of S) {
-    if (!(s.t >= depuis && s.t <= fin)) continue;   // l'agenda à venir n'est pas du passé
+  const parCle = new Map(), sansVecteur = [];
+  let depuis = fin, limite = false;
+  for (const s of S.filter(x => x.t <= fin).sort((a, b) => b.t - a.t)) {   // l'agenda à venir n'est pas du passé
     const genre = sorteDe(s)[0], k = cleSens(s);
     const v = k ? (s.conv ? conv.get(k) : autres.get(k)) : null;
-    if (!v) { sans.set(genre, (sans.get(genre) || 0) + 1); continue; }
-    if (!parCle.has(k)) parCle.set(k, { cle: k, v, cartes: [] });
+    if (!v) { sansVecteur.push([s.t, genre]); continue; }
+    if (!parCle.has(k)) {
+      if (parCle.size >= VECTEURS_MAX) { limite = true; break; }
+      parCle.set(k, { cle: k, v, cartes: [] });
+    }
     const d = sceneFlora.decrire(s.i, true);
     parCle.get(k).cartes.push({ i: s.i, lien: s.lien, t: s.t, genre, titre: courtTitre(d.titre || '', 90), extrait: courtTitre(String(d.texte || d.titre || '').replace(/\s+/g, ' '), 160), x: Math.round(s.x / (L * 1.12)) });
+    depuis = s.t;
   }
-  return { elements: [...parCle.values()], sans };
+  // sans vecteur : celles de la même période seulement
+  const sans = new Map();
+  for (const [t, g] of sansVecteur) if (t >= depuis) sans.set(g, (sans.get(g) || 0) + 1);
+  return { elements: [...parCle.values()], sans, depuis, limite };
 }
 const nomAmas = (a, noms) => (noms && noms[a.n]) || a.nom || `amas ${a.n}`;
 const etenduePhrase = a => a.x.etendue + 1 > 1 ? `sur ${f0(a.x.etendue + 1)} couloirs` : 'dans un seul couloir';
@@ -3921,9 +3936,12 @@ function carteLecture(lu) {
   const { r, sans, depuis } = lu;
   const nSans = [...sans.values()].reduce((a, b) => a + b, 0);
   const pasLus = nSans ? ` ; je ne lis pas ${f0(nSans)} autres (${[...sans].sort((a, b) => b[1] - a[1]).map(([g, k]) => `${g} ${f0(k)}`).join(', ')})` : '';
-  const debut = `**Le passé récent**, depuis le ${new Date(depuis).getDate() === 1 ? '1er ' + jourDuMois.format(depuis).replace(/^1 /, '') : jourDuMois.format(depuis)}`;
-  if (!r) return { texte: `${debut} : trop peu de cartes dont je lis le sens pour y voir des amas${pasLus}. Il me faut leurs vecteurs : Outils › Vectoriser les notes, l'agenda, les vidéos.`, choix: [] };
-  const l = [`${debut} : ${f0(r.cartes)} cartes dont je lis le sens${pasLus}.`];
+  const jour = (new Date(depuis).getFullYear() === new Date().getFullYear() ? jourDuMois : jourEtAnnee).format(depuis);
+  const debut = `**Le passé récent**, depuis le ${new Date(depuis).getDate() === 1 ? jour.replace(/^1 /, '1er ') : jour}`;
+  if (!r) return { texte: `**Le passé récent** : trop peu de cartes dont je lis le sens pour y voir des amas${pasLus}. Il me faut leurs vecteurs : Outils › Vectoriser les notes, l'agenda, les vidéos.`, choix: [] };
+  const l = [`${debut} : ${f0(r.cartes)} cartes dont je lis le sens${lu.limite ? ` (les ${f0(r.vecteurs)} sens les plus récents ; au-delà, je ne lis pas)` : ''}${pasLus}.`];
+  const lg = bilanLegendes();
+  if (lg.total) l.push(`Vidéos partagées : ${f0(lg.lues)} sur ${f0(lg.total)} ont leur légende${lg.attente ? `, ${f0(lg.attente)} l'attendent` : ''}${lg.vides ? `, ${f0(lg.vides)} sans rien de lisible` : ''} ; une légende compte une fois vectorisée avec les vidéos.`);
   const xs = [...r.amas.flatMap(a => a.cartes), ...r.isolees].map(x => x.x);
   const signe = x => (x > 0 ? '+' : '') + f0(x);
   const x0 = Math.min(...xs), x1 = Math.max(...xs);
@@ -3952,15 +3970,16 @@ function apresLecture(lu) {
 }
 async function direLecture() {
   flora.fermerCommandes();
-  const depuis = DEPUIS_DEFAUT;
-  const { elements, sans } = await elementsRecents(depuis);
-  const lu = { id: null, depuis, elements, fusions: null, sans, r: null, noms: null };
-  lireLecture(lu);
-  const c = carteLecture(lu);
-  lu.id = flora.direChoix({ texte: c.texte, choix: c.choix, source: 'lecture', liste: c.choix.length > 0, garde: ['aller:', 'isolees', 'fin', 'large', 'copier'] });
-  lecture = lu;
-  apresLecture(lu);
+  // jusqu'à deux mille cartes : quelques secondes sur le téléphone ; la carte le dit d'abord
+  const id = flora.direChoix({ texte: '**Le passé récent** : je lis…', choix: [], source: 'lecture' });
   flora.ouvrir(true);
+  await new Promise(ok => setTimeout(ok, 60));
+  const { elements, sans, depuis, limite } = await elementsRecents();
+  const lu = { id, depuis, elements, fusions: null, sans, r: null, noms: null, limite };
+  lireLecture(lu);
+  lecture = lu;
+  repeindreLecture();
+  apresLecture(lu);
 }
 function repeindreLecture() {
   if (!lecture) return;
@@ -4237,6 +4256,7 @@ function ajouterEcrits(nouveaux) {
   ecritsVus = localStorage.getItem(CLE_ECRITS);
   emettreFlora('flora:ecrits', {});   // une note nouvelle se place par le sens (flora.js)
   apercevoirLiens();   // et son lien, s'il y en a un, a son aperçu
+  chercherLegendes();   // une vidéo TikTok partagée : sa légende
   const dernier = nouveaux[nouveaux.length - 1];
   const incl = vue.incl;
   installer(posees);
@@ -4339,6 +4359,7 @@ captures.quandResolu((lien, id, auteur) => {
   }
   if (!change) return;
   try { localStorage.setItem(CLE_ECRITS, JSON.stringify(liste)); } catch (_) { return; }
+  if (id) chercherLegendes();   // sa légende, ensuite
   // plusieurs réponses coup sur coup : on ne repose l'espace qu'une fois
   clearTimeout(minuteurResolus);
   minuteurResolus = setTimeout(() => {
@@ -4414,6 +4435,7 @@ function garderApercu(adresse, a, main = false) {
 }
 captures.quandApercu(
   (adresse, rep) => {
+    if (legendeLue(adresse, rep)) return;   // la page d'une vidéo partagée, lue pour sa légende (plus bas)
     if (!rep || !rep.statut) { apercuFini(adresse); return; }   // hors ligne : à la prochaine ouverture
     const a = lireApercu(rep, adresse);
     if (a.imageAdresse) { apercusImages.set(adresse, a); captures.apercuImage(adresse, a.imageAdresse); return; }
@@ -4431,6 +4453,105 @@ captures.quandApercu(
   },
   (adresse, info) => garderApercu(adresse, depuisMain(info, adresse), true),
 );
+
+// ─── Les légendes des vidéos TikTok partagées (legendes.js) ──────────────
+// Une vidéo partagée n'a que son lien : sans texte, elle n'a pas de sens (Perig, 12 déc. :
+// « Ces TikToks sont-ils pris en compte ? »). On demande sa légende et son auteur, une
+// vidéo à la fois, les plus récentes d'abord, lentement : d'abord à oEmbed (la porte
+// publique de TikTok, que la page lit elle-même), sinon l'application lit la page de la
+// vidéo. Gardée dans le téléphone ; elle devient son verso de machine (machineDe), et
+// Flora la vectorise avec les vidéos (flora.js).
+const legendesEssayees = new Set(), legendesParAdresse = new Map();
+let legendeEnCours = null, minuteurLegendes = 0, minuteurLegendePerdue = 0, minuteurLegendesLues = 0;
+const PAS_LEGENDES = 2500;   // entre deux vidéos
+function videosPartagees() {
+  let liste = [];
+  try { liste = JSON.parse(localStorage.getItem(CLE_ECRITS)) || []; } catch (_) { return []; }
+  const vus = new Set(), res = [];
+  for (let k = liste.length - 1; k >= 0; k--) {
+    const e = liste[k], v = e && e.partage && !e.sansVideo ? enVideo(e) : null;
+    if (!v || !v.videoPartagee || vus.has(v.idv)) continue;
+    vus.add(v.idv);
+    res.push({ id: v.idv, auteur: v.auteur || '' });
+  }
+  return res;
+}
+// Le bilan, pour la lecture du passé récent : { total, lues, vides, attente }.
+function bilanLegendes() {
+  const b = { total: 0, lues: 0, vides: 0, attente: 0 };
+  for (const v of videosPartagees()) {
+    const m = versosMachine[v.id];
+    if (m && !m.erreur) continue;   // elle a son verso de machine
+    b.total++;
+    const l = legendes[v.id];
+    if (l && !l.vide) b.lues++; else if (l) b.vides++; else b.attente++;
+  }
+  return b;
+}
+function chercherLegendes(delai = PAS_LEGENDES) {
+  if (window.florilegeVisite || !versosMachineLus) return;   // l'espace inventé ne demande rien à TikTok
+  clearTimeout(minuteurLegendes);
+  minuteurLegendes = setTimeout(legendeSuivante, delai);
+}
+async function legendeSuivante() {
+  if (legendeEnCours) return;
+  const maintenant = Date.now();
+  const v = videosPartagees().find(x => !legendesEssayees.has(x.id) && !(versosMachine[x.id] && !versosMachine[x.id].erreur)
+    && aDemander(legendes[x.id], maintenant));
+  if (!v) return;
+  legendesEssayees.add(v.id);
+  legendeEnCours = v.id;
+  let statut = 0;
+  // 1. oEmbed, avec l'auteur s'il est connu, sinon sans (TikTok trouve la vidéo par son numéro)
+  try {
+    const arret = new AbortController(), minuteur = setTimeout(() => arret.abort(), 15e3);
+    const r = await fetch(adresseOembed(v.id, v.auteur), { signal: arret.signal, credentials: 'omit' });
+    clearTimeout(minuteur);
+    statut = r.status;
+    const l = r.ok ? depuisOembed(await r.json()) : null;
+    if (l) { finirLegende(v.id, { ...l, source: 'oembed' }); return; }
+  } catch (_) { /* hors ligne, refusé */ }
+  // 2. la page de la vidéo, lue par l'application (comme l'aperçu d'un lien)
+  if (captures.peutApercu()) {
+    const adresse = adresseVideo(v.id, v.auteur);
+    legendesParAdresse.set(adresse, v.id);
+    clearTimeout(minuteurLegendePerdue);   // une réponse perdue ne bloque pas la file
+    minuteurLegendePerdue = setTimeout(() => {
+      if (legendesParAdresse.delete(adresse)) finirLegende(v.id, null, 0);
+    }, 60e3);
+    captures.apercu(adresse, adresse);
+    return;
+  }
+  finirLegende(v.id, null, statut);
+}
+// La réponse de l'application pour une page de vidéo : rend vrai si c'en était une.
+function legendeLue(adresse, rep) {
+  const id = legendesParAdresse.get(adresse);
+  if (id == null) return false;
+  legendesParAdresse.delete(adresse);
+  clearTimeout(minuteurLegendePerdue);
+  const l = depuisPage(rep);
+  finirLegende(id, l && { ...l, source: 'page' }, rep && rep.statut || 0);
+  return true;
+}
+function finirLegende(id, l, statut = 0) {
+  if (legendeEnCours !== id) return;
+  legendeEnCours = null;
+  // hors ligne (rien n'a répondu) : on ne garde rien, on réessaiera à la prochaine ouverture
+  if (l || statut) {
+    garderLegende(id, l || { vide: true, statut });
+    legendes = lireLegendes();
+  }
+  if (l) {
+    oublierIndex();
+    clearTimeout(minuteurLegendesLues);   // plusieurs légendes coup sur coup : Flora et le dos de cartes, une fois
+    minuteurLegendesLues = setTimeout(() => {
+      emettreFlora('flora:legendes', {});   // leur texte se vectorise avec les vidéos (flora.js)
+      if (coteDos) changerCote(true);
+    }, 3000);
+  }
+  chercherLegendes(l || statut ? PAS_LEGENDES : 30e3);
+}
 
 // ─── Chercher (lot 5) ────────────────────────────────────────────────────
 // Dans Flora : quelques mots, cherchés dans tout ce qu'on sait des éléments

@@ -174,4 +174,22 @@ assert.match(t, /mêlé à \d+ autres? amas/);
 assert.match(t, /\nIsolées · 4\n {2}2026-12-\d\d \d\d:\d\d · agenda · Rendez-vous 0 · X \+60/);
 assert.match(t, / · X \+\d+ · 0,\d\d/, 'la ressemblance au centre');
 
+// 6b. deux mille cartes : un gros amas ne donne que ses plus proches et ses moins proches,
+// les isolées les plus récentes (le texte se colle dans la séance, depuis le téléphone)
+{
+  const carte = (k, r) => ({ t: Date.UTC(2026, 10, 1) + k * 36e5, genre: 'note', titre: 'carte ' + k, x: 0, ressemblance: r });
+  const gros = Array.from({ length: 60 }, (_, k) => carte(k, 0.3 + k / 100));
+  const seules = Array.from({ length: 50 }, (_, k) => carte(100 + k));
+  const r = { seuil: 0.5, seuilDefaut: 0.5, vecteurs: 110, cartes: 110, isolees: seules,
+    amas: [{ n: 1, nom: 'gros', cartes: gros, genres: { note: 60 }, x: { min: 0, max: 0, bas: 0, haut: 0, mediane: 0, etendue: 0 }, meles: 0 }] };
+  const t2 = texteAnalyse(r, { depuis: Date.UTC(2026, 10, 1), maintenant: Date.UTC(2026, 11, 12) });
+  const lignes = t2.split('\n');
+  assert.equal(lignes.filter(x => / · carte \d+ · X/.test(x)).length, 20 + 8 + 40);
+  assert.ok(t2.includes('  les 20 plus proches du centre :\n') && t2.includes('  … 32 autres …') && t2.includes('  les 8 moins proches :'));
+  const i = lignes.indexOf('  les 20 plus proches du centre :');
+  assert.match(lignes[i + 1], /carte 59 · X 0 · 0,89$/, 'la plus proche d\'abord');
+  assert.match(lignes.at(-41), /^Isolées · 50 \(les 40 plus récentes\)$/);
+  assert.match(lignes.at(-1), /carte 149 /);
+}
+
 console.log(`amas : ok (${lu.amas.length} amas, seuil ${lu.seuil.toFixed(2)})`);

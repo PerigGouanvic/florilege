@@ -178,9 +178,13 @@ Depuis n'importe quelle application : **Partager › Florilège**. Un texte ou u
 *État : en usage.*
 
 ### 🟠 Les vidéos TikTok partagées
-Une vidéo partagée depuis TikTok n'arrive qu'avec un lien court : l'application le suit jusqu'au numéro de la vidéo, et la note devient une vraie carte vidéo, photographiée en premier.
+Une vidéo partagée depuis TikTok n'arrive qu'avec un lien court : l'application le suit jusqu'au numéro de la vidéo, et la note devient une vraie carte vidéo, photographiée en premier. Puis Florilège cherche sa légende (ce que l'auteur a écrit sous la vidéo) et son auteur, une vidéo à la fois, les plus récentes d'abord, lentement : d'abord par la porte publique de TikTok (oEmbed), sinon l'application lit la page de la vidéo.
 
-*État : fait le 2 déc.*
+- La légende se lit au dos de la carte et se trouve par **Chercher**.
+- Flora la vectorise avec les vidéos (après le premier oui, d'elle-même) : la vidéo se place par le sens, et compte dans **Lire le passé récent**.
+- Rien trouvé : redemandé une semaine plus tard. Hors ligne : à l'ouverture suivante.
+
+*État : fait le 2 déc. ; la légende, le 12 déc. (Perig : « Ces TikToks sont-ils pris en compte ? Je ne le vois pas. C'est là l'essentiel. »). En novembre, la porte publique de TikTok ne donnait plus de titre ; la lecture de la page n'est pas encore essayée sur le téléphone.*
 
 ### 🟠 L'aperçu des liens
 Comme une messagerie : l'application lit la page de chaque lien noté ou partagé, un à la fois, les plus récents d'abord, et la carte reçoit le titre, la description et l'image. Ce texte compte aussi pour placer la note par le sens. Pas pour les fleurs, ni les vidéos TikTok. Hors ligne, c'est réessayé à l'ouverture suivante.
@@ -306,7 +310,7 @@ Appui long pour la saisir, puis deux doigts : écartés, elle avance ; rapproch�
 *État : fait le 30 nov.*
 
 ### 🟡 Les vidéos par le sens
-**Flora › tout › Outils › Vectoriser les vidéos** (ou la carte que Flora propose dans le fil) : chaque vidéo qui a un verso se place par son texte (description, paroles, ce qu'on a écrit au dos) ; sans verso, près de ses voisines dans le temps.
+**Flora › tout › Outils › Vectoriser les vidéos** (ou la carte que Flora propose dans le fil) : chaque vidéo qui a un verso se place par son texte (description, paroles, ce qu'on a écrit au dos ; pour une vidéo partagée, sa légende) ; sans verso, près de ses voisines dans le temps.
 
 *État : premier essai coupé par le réseau ; un paquet qui échoue est maintenant réessayé.*
 
@@ -321,14 +325,14 @@ Appui long pour la saisir, puis deux doigts : écartés, elle avance ; rapproch�
 *État : fait le 9 déc.*
 
 ### 🟡 Lire le passé récent
-Pour voir comment ce qui s'est déposé ces derniers temps s'agglomère, avant de rien ranger : **Flora › tout › Voir › Passé récent**, ou dire « lis le passé récent » à Flora. Depuis le 1er déc., Flora cherche les amas entre les cartes elles-mêmes (sessions, notes, fleurs, agenda passé, vidéos, conversations), toutes sortes ensemble, par leurs vecteurs, sans passer par les grands groupes de l'entrevue ; ce qui ne ressemble à rien reste isolé. Sa carte dit combien d'amas et de cartes isolées, ce qu'elle ne lit pas (les cartes sans vecteur : photos, liens seuls…), entre quels couloirs tout ça tient aujourd'hui, et l'amas le plus éparpillé. Avec la clé, l'IA nomme les amas ; sans, Flora les nomme par leurs mots.
+Pour voir comment ce qui s'est déposé ces derniers temps s'agglomère, avant de rien ranger : **Flora › tout › Voir › Passé récent**, ou dire « lis le passé récent » à Flora. Dans les 2 000 cartes les plus récentes dont elle lit le sens (au-delà du 1er déc. : les vidéos de l'export, les conversations…), Flora cherche les amas entre les cartes elles-mêmes (sessions, notes, fleurs, agenda passé, vidéos, conversations), toutes sortes ensemble, par leurs vecteurs, sans passer par les grands groupes de l'entrevue ; ce qui ne ressemble à rien reste isolé. Sa carte dit depuis quand elle lit, combien d'amas et de cartes isolées, ce qu'elle ne lit pas (les cartes sans vecteur : photos, liens seuls…), combien de vidéos partagées ont leur légende, entre quels couloirs tout ça tient aujourd'hui, et l'amas le plus éparpillé. Avec la clé, l'IA nomme les amas ; sans, Flora les nomme par leurs mots.
 
 - Toucher un amas : la bulle se ferme, la vue le cadre en entier, ses cartes s'entourent d'or pendant vingt secondes, son nom en haut. Rien ne bouge.
 - **Les isolées** : de même, pour les cartes seules.
 - **Plus fin**, **Plus large** : un amas de plus (un amas se partage) ; ou de moins (deux se réunissent). Le bouton n'est là que s'il y a une coupe plus fine, ou plus large.
-- **Copier l'analyse** : chaque amas avec ses cartes (date, sorte, titre, couloir d'aujourd'hui, ressemblance au centre de l'amas), à coller dans la séance de développement.
+- **Copier l'analyse** : chaque amas avec ses cartes (date, sorte, titre, couloir d'aujourd'hui, ressemblance au centre de l'amas), à coller dans la séance de développement. D'un gros amas, les 20 cartes les plus proches du centre et les 8 moins proches ; des isolées, les 40 plus récentes.
 
-*État : fait le 12 déc. (Perig : « pour vraiment avoir des amas et les repousser en Z, il faut d'abord analyser l'espace, qui est extrêmement homogène présentement » ; depuis le 1er déc. : son choix). Essayé le 12 déc. : un amas de 142 cartes sur 149 (presque tout), un autre de cinq liens ; et les amas, sans ✕ à côté, se mettaient deux par rangée, le premier tassé lettre par lettre. Corrigé depuis : chaque amas sur sa ligne ; la coupe par défaut cherche plusieurs amas de tailles comparables, sans trop d'isolées, plutôt que le plus grand saut (qui coupait tout en haut de l'arbre) ; une carte bien moins proche de son amas que les autres en ressort, isolée ; Plus fin, Plus large : un amas à la fois. Essayé de nouveau le 12 déc. : des amas réussis, d'autres pleins d'intrus ; presque rien des vrais centres d'intérêt ; après Plus fin, des amas sans nom. Corrigé : les noms donnés par l'IA pour une lecture précédente (Plus large, puis Plus fin) arrivaient après et effaçaient ceux d'aujourd'hui ; l'IA lit maintenant le début du texte des cartes (« 🌸 Fleur · date » ne disait rien) ; une session qui a un sommaire n'avait pas de vecteur. Pas encore lues : les vidéos TikTok partagées, qui n'ont aucun texte. Première étape : ensuite, dire à Flora comment on voit ces amas, puis les resserrer chacun à sa place et faire reculer les terriers.*
+*État : fait le 12 déc. (Perig : « pour vraiment avoir des amas et les repousser en Z, il faut d'abord analyser l'espace, qui est extrêmement homogène présentement » ; depuis le 1er déc. : son choix). Essayé le 12 déc. : un amas de 142 cartes sur 149 (presque tout), un autre de cinq liens ; et les amas, sans ✕ à côté, se mettaient deux par rangée, le premier tassé lettre par lettre. Corrigé depuis : chaque amas sur sa ligne ; la coupe par défaut cherche plusieurs amas de tailles comparables, sans trop d'isolées, plutôt que le plus grand saut (qui coupait tout en haut de l'arbre) ; une carte bien moins proche de son amas que les autres en ressort, isolée ; Plus fin, Plus large : un amas à la fois. Essayé de nouveau le 12 déc. : des amas réussis, d'autres pleins d'intrus ; presque rien des vrais centres d'intérêt ; après Plus fin, des amas sans nom. Corrigé : les noms donnés par l'IA pour une lecture précédente (Plus large, puis Plus fin) arrivaient après et effaçaient ceux d'aujourd'hui ; l'IA lit maintenant le début du texte des cartes (« 🌸 Fleur · date » ne disait rien) ; une session qui a un sommaire n'avait pas de vecteur. Depuis : les vidéos TikTok partagées ont leur légende (voir plus haut), et la lecture va au-delà du 1er déc., jusqu'à 2 000 cartes (Perig : « 5b »). Première étape : ensuite, dire à Flora comment on voit ces amas, puis les resserrer chacun à sa place et faire reculer les terriers.*
 
 ## Flora
 

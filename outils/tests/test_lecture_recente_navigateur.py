@@ -42,7 +42,7 @@ for sujet, textes in SUJETS.items():
 for t in EGAREES:
     NOTES.append({"t": MAINTENANT - (k + 1) * 3 * 3600000, "recu": MAINTENANT, "texte": t, "sujet": t})
     k += 1
-# une note d'avant le 1er décembre : hors de la lecture
+# une note du 20 novembre : la lecture va maintenant au-delà du 1er décembre (les 2 000 plus récentes)
 NOTES.append({"t": int(time.mktime((2026, 11, 20, 12, 0, 0, 0, 0, -1)) * 1000), "recu": MAINTENANT, "texte": "Soccer : un vieux match", "sujet": "soccer"})
 
 
@@ -96,9 +96,9 @@ async def essai(port):
         await pg.wait_for_timeout(250)
         await pg.fill("#texte", "Lis le passé récent")
         await pg.click("#poser")
-        await pg.wait_for_function("[...document.querySelectorAll('.flora-bulle-fil > li')].some(l => l.textContent.includes('Le passé récent'))", timeout=8000)
+        await pg.wait_for_function("[...document.querySelectorAll('.flora-bulle-fil > li')].some(l => l.textContent.includes('Le passé récent') && l.textContent.includes('dont je lis le sens'))", timeout=8000)
         carte = await pg.evaluate("[...document.querySelectorAll('.flora-bulle-fil > li')].find(l => l.textContent.includes('Le passé récent')).textContent")
-        assert "depuis le 1er décembre : 18 cartes dont je lis le sens" in carte, carte
+        assert "depuis le 20 novembre : 19 cartes dont je lis le sens" in carte, carte
         assert "tout ça tient dans le couloir 0" in carte or "entre les couloirs" in carte, carte
         assert "J'y vois 3 amas et 3 cartes isolées" in carte, carte
         assert "Touche un amas" in carte, carte
@@ -107,7 +107,7 @@ async def essai(port):
         lignes = await pg.eval_on_selector_all(".flora-bulle-fil button.ligne", "l => l.map(b => b.textContent)")
         assert lignes[0].startswith("1 · Le jardin — 6 cartes"), lignes
         assert any(x.startswith("2 · La physique — 5 cartes") for x in lignes), lignes
-        assert any(x.startswith("3 · Le soccer — 4 cartes") for x in lignes), lignes
+        assert any(x.startswith("3 · Le soccer — 5 cartes") for x in lignes), lignes
         assert len(nommes) == 1 and "Arroser les courges du potager" in nommes[0], nommes
         pied = await pg.eval_on_selector_all(".flora-bulle-fil button.pied", "l => l.map(b => b.textContent)")
         # (Plus fin seulement s'il y a une coupe qui ajoute un amas : ici, trois sujets nets, non)
@@ -171,10 +171,10 @@ async def essai(port):
         await pg.click(".flora-bulle-fil button.pied:has-text(\"Copier l'analyse\")")
         await pg.wait_for_function("window.__copie.length > 0", timeout=5000)
         copie = await pg.evaluate("window.__copie")
-        assert copie.startswith("Florilège · le passé récent, lu par Flora · depuis le 2026-12-01"), copie[:200]
+        assert copie.startswith("Florilège · le passé récent, lu par Flora · depuis le 2026-11-20"), copie[:200]
         assert "\nAmas 1 · " in copie and "Arroser les courges du potager · X " in copie, copie
         assert "Isolées · 3" in copie and "Acheter du pain" in copie, copie
-        assert "un vieux match" not in copie, "avant le 1er décembre : hors de la lecture"
+        assert "un vieux match" in copie, "le 20 novembre : dans la lecture"
         await pg.wait_for_function("[...document.querySelectorAll('.flora-bulle-fil > li')].some(l => l.textContent.includes('Copiée : la lecture du passé récent'))", timeout=5000)
         assert await pg.eval_on_selector_all(".flora-bulle-fil button.pied", "l => l.map(b => b.textContent).includes(\"Copier l'analyse\")"), "le bouton reste"
 
