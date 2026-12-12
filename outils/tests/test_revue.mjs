@@ -3,7 +3,7 @@
 // qu'on a renvoyé), le reste libre ; l'ordre de la revue. Vecteurs inventés.
 import assert from 'node:assert/strict';
 import { lireGroupesAmas, ecrireGroupesAmas, nouveauGroupe, nouveauCentre, ajouterAuGroupe, partager, centreEtSeuil, ordreDeRevue,
-  sansLaSorte, CLE_GROUPES_AMAS, PROPOSEES } from '../../docs/app/revue.js';
+  sansLaSorte, retirerDuGroupe, effacerGroupe, CLE_GROUPES_AMAS, PROPOSEES } from '../../docs/app/revue.js';
 
 // des sujets : un axe chacun, un peu de bruit (déterministe)
 let graine = 7;
@@ -42,6 +42,10 @@ const part2 = partager(tous, g);
 assert.equal(part2.groupes[0].membres.length, 7);
 assert.equal(part2.groupes[0].candidats.length, 0);
 assert.ok(part2.libres.some(e => e.cle === physique[7].cle));
+// la ressemblance de chaque membre, alignée, du plus central au moins central (pour le nettoyer)
+const rm = part2.groupes[0].rMembres;
+assert.equal(rm.length, 7);
+assert.ok(rm.every((r, k) => !k || r <= rm[k - 1]) && rm[0] > 0.5, 'rMembres : ' + rm);
 
 // un second groupe : un candidat va à celui dont il est le plus proche
 const j2 = nouveauGroupe(g, { nom: 'Le jardin', elements: jardin.slice(0, 4) });
@@ -71,10 +75,13 @@ assert.equal(centreEtSeuil([]), null);
 const seul = centreEtSeuil([vecteur(3, 0)]);
 assert.ok(Math.abs(seul.seuil - 0.9) < 1e-6);
 
-// ─── l'ordre de la revue : la plus centrale d'abord, puis les plus douteuses ───
-const o = ordreDeRevue([{ n: 'a', ressemblance: 0.7 }, { n: 'b', ressemblance: 0.95 }, { n: 'c', ressemblance: 0.4 }, { n: 'd', ressemblance: 0.8 }]);
+// ─── l'ordre de la revue : la plus centrale d'abord, puis les plus proches (ou, pour
+// nettoyer, les plus douteuses) ───
+const cartesOrdre = [{ n: 'a', ressemblance: 0.7 }, { n: 'b', ressemblance: 0.95 }, { n: 'c', ressemblance: 0.4 }, { n: 'd', ressemblance: 0.8 }];
+const o = ordreDeRevue(cartesOrdre);
 assert.equal(o.centrale.n, 'b');
-assert.deepEqual(o.suite.map(x => x.n), ['c', 'a', 'd']);
+assert.deepEqual(o.suite.map(x => x.n), ['d', 'a', 'c']);
+assert.deepEqual(ordreDeRevue(cartesOrdre, { douteuses: true }).suite.map(x => x.n), ['c', 'a', 'd']);
 assert.deepEqual(ordreDeRevue([]), { centrale: null, suite: [] });
 
 // ─── un centre d'intérêt : nommé, il cherche les plus proches de son nom ───
@@ -111,6 +118,27 @@ assert.ok(pc3.groupes[0].candidats.length >= 1 && pc3.groupes[0].candidats.every
 const faux = JSON.parse(JSON.stringify(gc));
 faux.groupes[0].centre = Array.from(vecteur(1, 0));   // celui du jardin
 assert.ok(partager(tous, faux).groupes[0].candidats.every(c => c.e.cle.startsWith('ecrit:physique')));
+
+// ─── nettoyer un groupe : une intruse en sort, et ne lui est plus proposée ; effacer ───
+const gn = { groupes: [] };
+const intruse = jardin[0];
+nouveauGroupe(gn, { nom: 'Physique', elements: [...physique.slice(0, 5), intruse] });
+assert.equal(partager(tous, gn).groupes[0].membres.length, 6);
+const seuilAvant = gn.groupes[0].seuil;
+retirerDuGroupe(gn, 1, { elements: [intruse], restantes: [...physique.slice(0, 5), intruse] });
+assert.equal(gn.groupes[0].cles.length, 5);
+assert.ok(!gn.groupes[0].liens.includes(intruse.cartes[0].lien));
+assert.ok(gn.groupes[0].exclues.includes(intruse.cle));
+assert.ok(gn.groupes[0].seuil > seuilAvant, [seuilAvant, gn.groupes[0].seuil]);   // plus net, plus exigeant
+const pn = partager(tous, gn);
+assert.equal(pn.groupes[0].membres.length, 5);
+assert.ok(!pn.groupes[0].candidats.some(c => c.e.cle === intruse.cle));
+assert.equal(retirerDuGroupe(gn, 99, { elements: [] }), null);
+assert.ok(effacerGroupe(gn, 1));
+assert.deepEqual(gn.groupes, []);
+assert.equal(effacerGroupe(gn, 1), false);
+// sans la sorte : le vecteur d'avant reste (v0), pour chercher le passage d'une conversation
+assert.ok(sansLaSorte(tous).every((e, k) => e.v0 && Math.abs(e.v0[0] - tous[k].v[0] / Math.hypot(...tous[k].v)) < 1e-5));
 
 // ─── sans ce que chaque sorte a en commun ───
 // des vidéos et des conversations : chaque sorte a son axe commun (fort), le sujet un autre

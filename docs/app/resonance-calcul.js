@@ -35,13 +35,16 @@ export function indexer(passages) {
 // q : Float32Array(DIM), de longueur 1 → les max conversations les plus proches,
 // chacune par son meilleur passage : [{ uuid, score, tour, part }], la meilleure d'abord
 // (part : le numéro du passage dans son tour, pour le relief).
-// exclure : un uuid, ou un ensemble d'uuid.
-export function chercher(index, q, { max = 3, exclure = null } = {}) {
+// exclure : un uuid, ou un ensemble d'uuid. dans : seulement ces conversations (une
+// liste ou un ensemble d'uuid ; la revue des amas y cherche le passage qui les fait venir).
+export function chercher(index, q, { max = 3, exclure = null, dans = null } = {}) {
   const exclues = exclure instanceof Set ? exclure : new Set(exclure ? [exclure] : []);
   const { uuids, debut, q: Q, e, tours, parts } = index;
+  const cs = dans ? [...new Set(dans)].map(u => index.rang.get(u)).filter(c => c !== undefined) : null;
   const meilleurs = [];   // tas simple : on garde les max meilleurs (max est petit)
   let seuil = -Infinity;
-  for (let c = 0; c < uuids.length; c++) {
+  for (let k = 0, n = cs ? cs.length : uuids.length; k < n; k++) {
+    const c = cs ? cs[k] : k;
     if (exclues.has(uuids[c])) continue;
     let best = -Infinity, bi = -1;
     for (let i = debut[c], fin = debut[c + 1]; i < fin; i++) {

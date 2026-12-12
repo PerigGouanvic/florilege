@@ -7,12 +7,12 @@
 // où elle répond. Les vecteurs ne disent que le voisinage.
 
 import { vectoriserPaquet, normaliserA, magasinTelephone, DIM, ErreurVecteurs } from './vecteurs.js?v=20261205-2000';
-import { indexer, chercher, vecteurDe } from './resonance-calcul.js?v=20261206-1000';
+import { indexer, chercher, vecteurDe } from './resonance-calcul.js?v=20261212-1601';
 
 // Le chercheur : un fil de calcul qui garde les passages en mémoire
 // (resonance-travail.js) ; à défaut, le même calcul dans la page.
 //   chercheur().charger()                       → { conversations, passages }
-//   chercheur().chercher(q, { max, exclure })    → [{ uuid, score, tour }]
+//   chercheur().chercher(q, { max, exclure, dans }) → [{ uuid, score, tour, part }]
 //   chercheur().parents(uuid, tour, { max })     → [{ uuid, score, tour, part }] | null
 //   chercheur().vecteur(uuid, tour)              → Float32Array(DIM) | null
 let unique = null;
@@ -22,7 +22,7 @@ export function chercheur({ magasin = magasinTelephone() } = {}) {
   try {
     // l'espace inventé : pas de fil de calcul (le sien lirait les vrais vecteurs, hors de visite-isolement.js)
     if (typeof Worker === 'function' && !globalThis.florilegeVisite)
-      travail = new Worker(new URL('./resonance-travail.js?v=20261206-1000', import.meta.url), { type: 'module' });
+      travail = new Worker(new URL('./resonance-travail.js?v=20261212-1601', import.meta.url), { type: 'module' });
   } catch (_) { travail = null; }
   if (travail) {
     let n = 0;
@@ -36,7 +36,7 @@ export function chercheur({ magasin = magasinTelephone() } = {}) {
     const demander = m => new Promise((ok, ko) => { const id = ++n; attente.set(id, { ok, ko }); travail.postMessage({ ...m, id }); });
     unique = {
       charger: () => demander({ type: 'charger' }),
-      chercher: (q, { max = 3, exclure = null } = {}) => demander({ type: 'chercher', q, max, exclure }),
+      chercher: (q, { max = 3, exclure = null, dans = null } = {}) => demander({ type: 'chercher', q, max, exclure, dans: dans && [...dans] }),
       parents: (uuid, tour, { max = 10 } = {}) => demander({ type: 'parents', uuid, tour, max }),
       vecteur: (uuid, tour) => demander({ type: 'vecteur', uuid, tour }),
       oublier: () => demander({ type: 'oublier' }),

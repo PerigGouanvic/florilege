@@ -31,6 +31,11 @@ r = chercher(ix, axe(3), { max: 3, exclure: 'B' });
 assert.equal(r[0].uuid, 'C'); assert.equal(r.length, 2);
 r = chercher(ix, axe(3), { max: 3, exclure: new Set(['B', 'C']) });
 assert.deepEqual(r.map(x => x.uuid), ['A']);
+// dans : seulement ces conversations (la revue des amas y cherche le passage qui les fait venir)
+r = chercher(ix, axe(3), { max: 5, dans: ['A', 'C', 'Z'] });
+assert.deepEqual(r.map(x => x.uuid).sort(), ['A', 'C']);
+r = chercher(ix, axe(3), { max: 5, dans: new Set(['B']) });
+assert.equal(r[0].uuid, 'B'); assert.equal(r[0].tour, 5); assert.equal(r.length, 1);
 
 // le vecteur d'un tour : moyenne de ses passages ; une question (tour 4, non rangée) prend le tour suivant
 let v = vecteurDe(ix, 'B', 5);

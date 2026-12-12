@@ -42,12 +42,15 @@
 .flora-bulle-fil li.note { align-self: center; max-width: 92%; background: none; padding: 2px 6px; text-align: center;
   font-size: 12px; color: rgba(232,230,223,0.5); }
 .flora-bulle-fil li.vide { align-self: center; background: none; color: rgba(232,230,223,0.45); font-size: 13px; text-align: center; }
-/* discret : le dialogue d'abord, les commandes derrière un ⋯ pâle */
+/* le dialogue d'abord, les commandes derrière un ⋯ ; le ⋯ se voit sur tout fond (Perig, 12 déc. :
+   « parfois invisibles à cause de ce que l'on a derrière ») : un rond sombre, bordé de clair */
 .flora-bulle-commandes { flex: 0 0 auto;   /* jamais écrasé par un long fil */ min-height: 0; max-height: 60%; overflow-y: auto; }
-.flora-bulle-commandes summary { list-style: none; align-self: flex-end; width: max-content; margin-left: auto; padding: 0 6px;
-  font: 18px/1 system-ui, sans-serif; color: rgba(232,230,223,0.28); cursor: pointer; }
+.flora-bulle-commandes summary { list-style: none; align-self: flex-end; width: max-content; min-width: 34px; height: 26px; box-sizing: border-box;
+  margin: 3px 0 3px auto; padding: 0 9px; display: flex; align-items: center; justify-content: center;
+  font: 600 13px/1 system-ui, sans-serif; color: rgba(232,230,223,0.95); background: rgba(14,16,22,0.92);
+  border: 1.5px solid rgba(232,230,223,0.7); border-radius: 13px; cursor: pointer; }
 .flora-bulle-commandes summary::-webkit-details-marker { display: none; }
-.flora-bulle-commandes[open] summary { color: rgba(255,214,120,0.6); }
+.flora-bulle-commandes[open] summary { color: #ffd678; border-color: rgba(255,214,120,0.8); }
 /* ouvert, le bouton reste où il était (sous les commandes) : ⋯ puis tout d'un double toucher */
 .flora-bulle-commandes[open] { display: flex; flex-direction: column-reverse; }
 .flora-bulle-commandes[open]::details-content { width: 100%; min-width: 0; min-height: 0; flex: 0 1 auto; overflow-y: auto; }   /* le contenu défile, le bouton reste en vue */
@@ -176,7 +179,7 @@ html.seule, html.seule body { margin: 0; height: 100%; background: #181b23; colo
 #bulle.poser:not(.seule) .flora-bulle-saisie textarea { background: rgba(243,236,220,0.95); }   /* ✎ : le papier reste papier sur la carte */
 #bulle:not(.seule) .flora-bulle-commandes[open] { background: rgba(24,27,35,0.88); border-radius: 12px; padding: 0 8px 6px; }
 #bulle:not(.seule) .flora-bulle-commandes[open] summary { margin-right: -8px; margin-bottom: -6px; }   /* compense le rembourrage : le bouton ne bouge pas */
-#bulle:not(.seule) .flora-bulle-commandes summary { color: rgba(232,230,223,0.55); text-shadow: 0 1px 4px #000; }
+#bulle:not(.seule) .flora-bulle-commandes summary { box-shadow: 0 1px 6px rgba(0,0,0,0.5); }   /* son rond sombre le détache des cartes */
 #bulle:not(.seule) .flora-bulle-saisie button { opacity: 0.7; text-shadow: 0 1px 4px #000; }
 #bulle:not(.seule) .flora-bulle-poignee span { background: rgba(255,214,120,0.55); }
 
@@ -240,7 +243,7 @@ html.seule, html.seule body { margin: 0; height: 100%; background: #181b23; colo
 #bulle .flora-bulle-commandes.frequents > section, #bulle .flora-bulle-commandes.frequents > .pied { display: none; }
 #bulle .flora-bulle-commandes #jeu { font: 500 12px system-ui, sans-serif; padding: 4px 8px; margin: 4px; border-radius: 8px; height: auto; }
 #bulle .flora-bulle-commandes #cherche { font-size: 14px; padding: 8px 12px; }
-#bulle .flora-bulle-commandes summary { font: 600 12px/1 system-ui, sans-serif; letter-spacing: 0.04em; padding: 6px 6px; min-width: 38px; text-align: center; box-sizing: border-box; }   /* largeur fixe : ⋯, tout et × au même endroit */
+#bulle .flora-bulle-commandes summary { font: 600 13px/1 system-ui, sans-serif; letter-spacing: 0.04em; padding: 0 8px; min-width: 40px; height: 28px; text-align: center; box-sizing: border-box; }   /* largeur fixe : ⋯, tout et × au même endroit */
 
 /* Le texte riche (texte-riche.js) : fleurs, messages, page d'un écrit */
 .md { white-space: normal; }
@@ -266,7 +269,8 @@ html.seule, html.seule body { margin: 0; height: 100%; background: #181b23; colo
 .flora-lasso-texte { font-style: italic; white-space: pre-wrap; }
 .flora-lasso-choix { flex-wrap: wrap; }
 .flora-lasso-choix.plus { margin-top: 5px; }
-.flora-lasso-choix button[data-choix=plus] { min-width: 2.6em; }
+#bulle .flora-lasso-choix button[data-choix=plus] { min-width: 2.6em; color: rgba(232,230,223,0.92); background: rgba(14,16,22,0.92);
+  border: 1.5px solid rgba(232,230,223,0.7); border-radius: 999px; }
 .flora-bulle-fil li.lasso .suite,
 .flora-bulle-fil li.adresse .suite { margin-top: 4px; font-size: 12.5px; color: rgba(232,230,223,0.5); }
 .flora-bulle-fil li.extrait.parti { opacity: 0.55; }

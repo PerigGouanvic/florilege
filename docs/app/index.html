@@ -5,7 +5,7 @@
 <meta name="color-scheme" content="dark">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Florilège</title>
-<link rel="stylesheet" href="flora.css?v=20261212-2030">
+<link rel="stylesheet" href="flora.css?v=20261212-2031">
 <script src="visite-isolement.js?v=2"></script>
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: #0d0f14; color: #e8e6df;
@@ -71,7 +71,7 @@
     background: rgba(35,39,51,0.92); padding: 8px 14px; border-radius: 10px; font-size: 13px; text-align: center;
     transition: opacity 0.6s; pointer-events: none; width: max-content; max-width: 86%; }
   #import { position: fixed; left: 50%; top: 40%; transform: translateX(-50%); background: rgba(35,39,51,0.95);
-    padding: 12px 18px; border-radius: 10px; display: none; font-size: 15px; }
+    padding: 12px 18px; border-radius: 10px; display: none; font-size: 15px; pointer-events: none; }   /* un mot passager : le doigt passe au travers */
   #choix-photos { position: fixed; left: 8%; right: 8%; bottom: calc(140px + env(safe-area-inset-bottom)); display: none;
     background: #1b1e27; border: 1px solid #3a4050; border-radius: 12px; padding: 12px; }
   #choix-photos.visible { display: flex; flex-direction: column; gap: 8px; }
@@ -307,6 +307,6 @@
     d.textContent = 'Erreur : ' + (e.reason && e.reason.message || e.reason);
   });
 </script>
-<script type="module" src="florilege.js?v=20261212-1448"></script>
+<script type="module" src="florilege.js?v=20261212-1610"></script>
 </body>
 </html>

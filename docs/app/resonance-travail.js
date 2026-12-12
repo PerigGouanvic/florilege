@@ -2,12 +2,12 @@
 // les passages vectorisés du téléphone (environ 51 Mo), les garde en mémoire,
 // et répond sans figer la page.
 //   { id, type: 'charger' }                         → { conversations, passages }
-//   { id, type: 'chercher', q, max, exclure }       → [{ uuid, score, tour }]
+//   { id, type: 'chercher', q, max, exclure, dans } → [{ uuid, score, tour, part }]
 //   { id, type: 'parents', uuid, tour, max }        → [{ uuid, score, tour }] | null (pas de passages)
 //   { id, type: 'vecteur', uuid, tour }             → Float32Array(DIM) | null (le vecteur d'un tour rangé)
 //   { id, type: 'oublier' }                         → true (les vecteurs ont changé)
 
-import { indexer, chercher, vecteurDe } from './resonance-calcul.js?v=20261206-1000';
+import { indexer, chercher, vecteurDe } from './resonance-calcul.js?v=20261212-1601';
 import { magasinTelephone } from './vecteurs.js?v=20261205-2000';
 
 let index = null, chargement = null;
@@ -21,7 +21,7 @@ onmessage = async ({ data: m }) => {
     else {
       const ix = await pret();
       if (m.type === 'charger') r = { conversations: ix.uuids.length, passages: ix.total };
-      else if (m.type === 'chercher') r = chercher(ix, m.q, { max: m.max, exclure: m.exclure });
+      else if (m.type === 'chercher') r = chercher(ix, m.q, { max: m.max, exclure: m.exclure, dans: m.dans });
       else if (m.type === 'vecteur') r = vecteurDe(ix, m.uuid, m.tour);
       else if (m.type === 'parents') {
         const q = vecteurDe(ix, m.uuid, m.tour);

@@ -4,14 +4,17 @@
 Des notes inventées en trois sujets (le potager, la physique, le soccer), trois
 égarées, et une intruse : « Acheter des crampons », dont le vecteur est celui de la
 physique. On lit le passé récent ; sur la ligne de la physique, Revoir : ses cartes
-accourent autour de la plus centrale ; on lance l'intruse vers le haut (geste vif à la
-souris) : elle sort du groupe. « C'est un groupe » : Flora propose un nom, on en écrit
-un autre, Garder. La lecture suivante montre le groupe gardé, sans l'intruse. Une
-nouvelle note de physique arrive : la lecture la propose au groupe ; Revoir, « Elles y
-entrent » : le groupe la prend. Les notes, avancées en Z, ne passent pas devant la
-grille (elle vient devant elles). Puis un centre d'intérêt nommé (« centre d'intérêt : le
-jardin ») : Flora fait venir les notes du potager, les plus proches d'abord ; « Elles y
-entrent » ne prend que celles qu'on a vues. Captures dans /tmp/revue/.
+accourent autour de la plus centrale ; toucher une carte dit ce que Flora en lit ; on lance
+l'intruse vers le haut (geste vif au doigt) : elle sort du groupe. « ✓ Garder ces 5, fin » :
+Flora propose un nom, on en écrit un autre, Garder. La lecture suivante montre le groupe
+gardé, sans l'intruse ; le toucher ouvre son menu (Voir ses cartes, Nettoyer, Effacer).
+Une nouvelle note de physique arrive : la lecture la propose au groupe ; Revoir, « ✓ Garder
+ces 1 » : le groupe la prend. Fin sans rien garder : rien n'est gardé. Nettoyer : les
+cartes du groupe viennent, les moins proches d'abord ; celle qu'on lance en sort. Les
+notes, avancées en Z, ne passent pas devant la grille (elle vient devant elles). Puis un
+centre d'intérêt nommé (« centre d'intérêt : le jardin ») : Flora fait venir les notes du
+potager, les plus proches d'abord, page par page ; on garde la première, Fin ; puis on
+l'efface. Captures dans /tmp/revue/.
 
 Usage : python3 outils/tests/test_revue_navigateur.py [chemin de Chrome]
 """
@@ -123,6 +126,8 @@ async def essai(port):
         await pg.reload()
         await pg.wait_for_timeout(3000)
         await pg.evaluate("__essai.lenteur(0.15)")
+        # (la proposition de largeur, en bas, couvrirait la dernière case de la grille)
+        await pg.evaluate("document.getElementById('proposition').classList.remove('visible')")
 
         # ── la lecture : chaque amas a son Revoir ──
         await lire(pg)
@@ -152,11 +157,28 @@ async def essai(port):
         rv = await pg.evaluate("__essai.revue()")
         assert rv and rv["sorte"] == "amas" and rv["nom"] == "La physique" and rv["total"] == 6 and len(rv["page"]) == 5, rv
         barre = await pg.evaluate("document.getElementById('revue').textContent")
-        assert "« La physique » · 6 vues sur 6" in barre and "C'est un groupe (6)" in barre and "Arrêter" in barre, barre
-        assert "Les suivantes" not in await pg.evaluate("[...document.querySelectorAll('#revue button')].filter(b => !b.hidden).map(b => b.textContent).join('|')")
+        assert "« La physique » · 6 vues sur 6" in barre and "✓ Garder ces 6, fin" in barre and "Fin · 0 gardée" in barre, barre
+        assert rv["pages"] == 1 and rv["gardees"] == 0 and rv["q"], rv
         await pg.wait_for_function("__essai.ballet().mobiles.length >= 5", timeout=5000)
         await pg.wait_for_timeout(4500)   # elles arrivent
         await pg.screenshot(path=str(SORTIE / "2-revue.png"))
+        # des notes : leur face montre déjà le texte que Flora en lit (rien par-dessus ; une
+        # vidéo, une image ou un verso l'auraient)
+        assert not await pg.evaluate("__essai.textesLus()")
+        notes = await pg.evaluate("__essai.notes()")
+        texteDe = {n["i"]: n["texte"] for n in notes}
+        # une vidéo : sa face (une image, ou rien) ne dit pas ce que Flora en lit ; on le montre
+        videos = await pg.evaluate("__essai.videos()")
+        assert videos, "l'espace inventé a des vidéos"
+        lu = await pg.evaluate(f"__essai.texteLu({videos[0]['i']})")
+        assert lu["cache"] is True, lu
+        assert (await pg.evaluate(f"__essai.texteLu({rv['page'][0]})"))["cache"] is False
+        # toucher une carte : tout ce que Flora en lit
+        r = await pg.evaluate(f"__essai.rect({rv['page'][0]})")
+        await pg.touchscreen.tap(r["x"] + r["w"] / 2, r["y"] + r["h"] * 0.25)
+        await pg.wait_for_timeout(300)
+        assert await pg.evaluate("document.getElementById('import').textContent") == texteDe[rv["page"][0]]
+        assert await pg.evaluate("!!__essai.revue()")
         # la grille vient devant : aucune carte, chez elle sous la grille, n'est entre elle et l'œil
         rv = await pg.evaluate("__essai.revue()")
         assert rv["z"] > zAvant, (rv["z"], zAvant)
@@ -173,7 +195,6 @@ async def essai(port):
         assert await pg.evaluate("!!__essai.revue()"), "deux touchers dans le vide : la revue reste"
 
         # ── l'intruse, lancée vers le haut : hors du groupe, elle rentre chez elle ──
-        notes = await pg.evaluate("__essai.notes()")
         intruse = next(n["i"] for n in notes if n["texte"] == INTRUSE)
         assert intruse in rv["page"], (intruse, rv)
         await lancer(pg, cdp, intruse)
@@ -182,10 +203,10 @@ async def essai(port):
         assert len(rv2["exclues"]) == 1, (rv2, await pg.evaluate("__essai.lacher()"))
         assert await pg.evaluate("__essai.lacher().revue") is True
         barre = await pg.evaluate("document.getElementById('revue').textContent")
-        assert "1 renvoyée" in barre and "C'est un groupe (5)" in barre, barre
+        assert "1 renvoyée" in barre and "✓ Garder ces 5, fin" in barre, barre
 
-        # ── C'est un groupe : Flora propose un nom, on en écrit un autre, Garder ──
-        await pg.click("#revue button[data-quoi=groupe]")
+        # ── ✓ Garder ces 5, fin : Flora propose un nom, on en écrit un autre, Garder ──
+        await pg.click("#revue button[data-quoi=garder]")
         await pg.wait_for_timeout(500)
         assert not await pg.evaluate("__essai.revue()") and await pg.evaluate("getComputedStyle(document.getElementById('revue')).display") == "none"
         assert await pg.evaluate("document.getElementById('bulle').classList.contains('visible')")
@@ -203,10 +224,15 @@ async def essai(port):
         lignes = await pg.evaluate(f"[...{CARTE}.querySelectorAll('button.ligne')].map(b => b.textContent)")
         assert lignes[0].startswith("✓ Physique fondamentale — 5 cartes") and "pourraient" not in lignes[0], lignes
         assert "Dans le reste, j'y vois" in carte and "trouvés seule : des suggestions" in carte, carte
+        assert "Touche un groupe pour le voir, le nettoyer ou l'effacer" in carte, carte
         assert not any("La physique" in x for x in lignes), lignes   # elle n'est plus un amas
         await pg.screenshot(path=str(SORTIE / "3-groupe-garde.png"))
-        # toucher le groupe : ses cartes en or
+        # toucher le groupe : son menu ; Voir ses cartes : ses cartes en or
         await pg.click(".flora-bulle-fil button.ligne:has-text('Physique fondamentale') >> nth=-1")
+        await pg.wait_for_timeout(300)
+        menu = await pg.evaluate("[...document.querySelectorAll('.flora-bulle-fil > li')].at(-1).textContent")
+        assert "Voir ses cartes" in menu and "Nettoyer" in menu and "Effacer ce groupe" in menu and "En ajouter" not in menu, menu
+        await pg.click(".flora-bulle-fil button[data-choix=voir] >> nth=-1")
         await pg.wait_for_timeout(1200)
         anneaux = await pg.evaluate("[...document.querySelectorAll('.flora-montre')].filter(d => d.style.display === 'block').length")
         assert anneaux == 5, anneaux
@@ -217,6 +243,7 @@ async def essai(port):
         await pg.reload()
         await pg.wait_for_timeout(3000)
         await pg.evaluate("__essai.lenteur(0.15)")
+        await pg.evaluate("document.getElementById('proposition').classList.remove('visible')")
         await lire(pg)
         lignes = await pg.evaluate(f"[...{CARTE}.querySelectorAll('button.ligne')].map(b => b.textContent)")
         assert lignes[0] == "✓ Physique fondamentale — 5 cartes · 1 pourraient y entrer", lignes
@@ -225,8 +252,8 @@ async def essai(port):
         rv = await pg.evaluate("__essai.revue()")
         assert rv["sorte"] == "groupe" and len(rv["page"]) == 1, rv
         barre = await pg.evaluate("document.getElementById('revue').textContent")
-        assert "Pour « Physique fondamentale »" in barre and "Elles y entrent (1)" in barre, barre
-        await pg.click("#revue button[data-quoi=groupe]")
+        assert "Pour « Physique fondamentale »" in barre and "✓ Garder ces 1, fin" in barre, barre
+        await pg.click("#revue button[data-quoi=garder]")
         await pg.wait_for_function(f"(({CARTE}) || {{}}).textContent?.includes('✓ Physique fondamentale — 6 cartes')", timeout=8000)
         g = await pg.evaluate("JSON.parse(localStorage.getItem('florilege-groupes-amas-v1'))")
         assert len(g["groupes"][0]["cles"]) == 6, g
@@ -242,35 +269,73 @@ async def essai(port):
         assert "\nGroupe gardé · Physique fondamentale · 6 cartes · 0 pourraient y entrer\n" in copie, copie
         assert "\nDans le reste :\n" in copie, copie
 
-        # ── Arrêter : rien n'est gardé ──
+        # ── Fin sans rien garder : rien n'est gardé ──
         lignes = await pg.evaluate(f"[...{CARTE}.querySelectorAll('button.croix')].map(b => b.dataset.choix)")
         await pg.click(f".flora-bulle-fil button[data-choix='{lignes[0]}'] >> nth=-1")
         await pg.wait_for_timeout(300)
         assert await pg.evaluate("!!__essai.revue()")
-        await pg.click("#revue button[data-quoi=arreter]")
+        await pg.click("#revue button[data-quoi=fin]")
         await pg.wait_for_timeout(300)
         assert not await pg.evaluate("__essai.revue()")
+        assert "rien n'est gardé" in await pg.evaluate("[...document.querySelectorAll('.flora-bulle-fil > li')].at(-1).textContent")
         assert len(json.loads(await pg.evaluate("localStorage.getItem('florilege-groupes-amas-v1')"))["groupes"]) == 1
         # la centrale est rentrée chez elle, derrière
         await pg.wait_for_function("!__essai.ballet().actif", timeout=8000)
 
+        # ── Nettoyer le groupe : ses cartes, les moins proches d'abord ; celle qu'on lance en sort ──
+        if not await pg.evaluate("document.getElementById('bulle').classList.contains('visible')"):
+            await pg.click("#flora")
+            await pg.wait_for_timeout(250)
+        await pg.click(".flora-bulle-fil button.ligne:has-text('Physique fondamentale') >> nth=-1")
+        await pg.wait_for_timeout(300)
+        await pg.click(".flora-bulle-fil button[data-choix=nettoyer] >> nth=-1")
+        await pg.wait_for_timeout(300)
+        rv = await pg.evaluate("__essai.revue()")
+        assert rv["sorte"] == "nettoyer" and rv["total"] == 6 and len(rv["page"]) == 5, rv
+        assert rv["ordre"][1:] == sorted(rv["ordre"][1:]) and rv["ordre"][0] >= max(rv["ordre"]), rv["ordre"]   # la plus centrale, puis les moins proches
+        barre = await pg.evaluate("document.getElementById('revue').textContent")
+        assert "Nettoyer « Physique fondamentale »" in barre and "✓ Ces 5 restent, fin" in barre, barre
+        await pg.wait_for_timeout(3500)
+        douteuse = rv["page"][0]
+        await lancer(pg, cdp, douteuse)
+        await pg.wait_for_timeout(400)
+        barre = await pg.evaluate("document.getElementById('revue').textContent")
+        assert "1 sortie" in barre and "✓ Ces 4 restent, fin" in barre, barre
+        await pg.click("#revue button[data-quoi=garder]")
+        await pg.wait_for_function(f"(({CARTE}) || {{}}).textContent?.includes('✓ Physique fondamentale — 5 cartes')", timeout=8000)
+        g = await pg.evaluate("JSON.parse(localStorage.getItem('florilege-groupes-amas-v1'))")
+        assert len(g["groupes"][0]["cles"]) == 5 and len(g["groupes"][0]["exclues"]) == 2, g
+        assert "cartes en sortent" in await pg.evaluate("document.querySelector('.flora-bulle-fil').textContent")
+        await pg.wait_for_function("!__essai.ballet().actif", timeout=8000)
+
         # ── un centre d'intérêt : on le nomme à Flora, les plus proches viennent d'abord ──
-        await pg.click("#flora")
-        await pg.wait_for_timeout(250)
+        if not await pg.evaluate("document.getElementById('bulle').classList.contains('visible')"):
+            await pg.click("#flora")
+            await pg.wait_for_timeout(250)
         await pg.fill("#texte", "Centre d'intérêt : le jardin")
         await pg.click("#poser")
         await pg.wait_for_function("!!__essai.revue()", timeout=8000)
         assert demandes and demandes[-1] == ["Centre d'intérêt : le jardin"][0:0] + ["le jardin"], demandes
         rv = await pg.evaluate("__essai.revue()")
-        assert rv["sorte"] == "groupe" and rv["nom"] == "le jardin" and rv["seulesVues"], rv
+        assert rv["sorte"] == "groupe" and rv["nom"] == "le jardin" and rv["total"] > 6, rv
         assert rv["ordre"] == sorted(rv["ordre"], reverse=True), rv["ordre"]   # les plus proches d'abord
+        notes = await pg.evaluate("__essai.notes()")
         jardin = {n["i"] for n in notes if "otager" in n["texte"]}
         assert rv["i0"] in jardin and set(rv["page"]) <= jardin and len(rv["page"]) == 5, (rv, jardin)
         barre = await pg.evaluate("document.getElementById('revue').textContent")
-        assert "Pour « le jardin »" in barre and "Elles y entrent (6)" in barre and "Les suivantes" in barre, barre
+        assert "Pour « le jardin »" in barre and "✓ Garder ces 6, la suite" in barre, barre
         await pg.wait_for_timeout(3500)
         await pg.screenshot(path=str(SORTIE / "4-centre.png"))
-        await pg.click("#revue button[data-quoi=groupe]")
+        # la première page gardée : gardée dans le téléphone tout de suite ; la page suivante vient
+        await pg.click("#revue button[data-quoi=garder]")
+        await pg.wait_for_timeout(300)
+        rv = await pg.evaluate("__essai.revue()")
+        assert rv["pages"] == 2 and rv["gardees"] == 6 and not set(rv["page"]) & jardin, rv
+        g = await pg.evaluate("JSON.parse(localStorage.getItem('florilege-groupes-amas-v1'))")
+        assert len(next(x for x in g["groupes"] if x["nom"] == "le jardin")["cles"]) == 6, g
+        barre = await pg.evaluate("document.getElementById('revue').textContent")
+        assert "Fin · 6 gardées" in barre, barre
+        await pg.click("#revue button[data-quoi=fin]")
         await pg.wait_for_function(f"(({CARTE}) || {{}}).textContent?.includes('✓ le jardin — 6 cartes')", timeout=8000)
         g = await pg.evaluate("JSON.parse(localStorage.getItem('florilege-groupes-amas-v1'))")
         jg = next(x for x in g["groupes"] if x["nom"] == "le jardin")
@@ -289,12 +354,28 @@ async def essai(port):
         assert len(demandes) == n
         assert len(json.loads(await pg.evaluate("localStorage.getItem('florilege-groupes-amas-v1')"))["groupes"]) == 2
         if await pg.evaluate("!!__essai.revue()"):
-            await pg.click("#revue button[data-quoi=arreter]")
+            await pg.click("#revue button[data-quoi=fin]")
+            await pg.wait_for_timeout(1500)
+
+        # ── effacer un groupe (avec confirmation) : ses cartes redeviennent libres ──
+        if not await pg.evaluate("document.getElementById('bulle').classList.contains('visible')"):
+            await pg.click("#flora")
+            await pg.wait_for_timeout(250)
+        await pg.click(".flora-bulle-fil button.ligne:has-text('le jardin') >> nth=-1")
+        await pg.wait_for_timeout(300)
+        await pg.click(".flora-bulle-fil button[data-choix=effacer] >> nth=-1")
+        await pg.wait_for_timeout(300)
+        assert "Effacer « le jardin » ?" in await pg.evaluate("[...document.querySelectorAll('.flora-bulle-fil > li')].at(-1).textContent")
+        assert len(json.loads(await pg.evaluate("localStorage.getItem('florilege-groupes-amas-v1')"))["groupes"]) == 2
+        await pg.click(".flora-bulle-fil button[data-choix=effacer] >> nth=-1")
+        await pg.wait_for_function("JSON.parse(localStorage.getItem('florilege-groupes-amas-v1')).groupes.length === 1", timeout=5000)
+        await pg.wait_for_function(f"!(({CARTE}) || {{}}).textContent?.includes('✓ le jardin')", timeout=8000)
 
         assert not erreurs, erreurs
         await b.close()
-    print("revue des amas : revoir, lancer l'intruse, garder le groupe avec son nom, "
-          "proposer et prendre ce qui peut y entrer, copier, arrêter ; la grille devant ; un centre d'intérêt nommé : ok")
+    print("revue des amas : revoir, toucher une carte, lancer l'intruse, garder page par page, le nom, "
+          "le menu d'un groupe, proposer et prendre ce qui peut y entrer, copier, fin, nettoyer, effacer ; "
+          "la grille devant ; un centre d'intérêt nommé : ok")
 
 
 if __name__ == "__main__":

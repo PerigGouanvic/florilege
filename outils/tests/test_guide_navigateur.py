@@ -215,15 +215,15 @@ async def essai(port):
         await pg.click(f"{DERNIERE} button:text-is('{a_essayer}')")
         await pg.wait_for_timeout(150)
         premiere = await pg.text_content(DERNIERE)
-        assert premiere.startswith("🟠 Le guide de Flora"), premiere
+        assert premiere.startswith("🟡 Flora, la pastille et sa bulle"), premiere
         assert await pg.eval_on_selector_all(DERNIERE + " button", "l => l.map(b => b.textContent)") == ["✓ Ça marche", "½ En partie", "✗ Non", "… Plus tard", "☆ Mettre en favori", "Arrêter"]
         await pg.fill(DERNIERE + " input.flora-choix-mot", "le bouton est loin")
         await pg.screenshot(path=str(SORTIE / "4-essai.png"))
         await toucher("½ En partie")
         assert (await pg.text_content(".flora-bulle-fil > li:nth-last-child(2) .suite")) == "½ En partie : « le bouton est loin »"
-        assert (await pg.text_content(DERNIERE)).startswith("🟠 Vue normale et Tout voir")
+        assert (await pg.text_content(DERNIERE)).startswith("🟠 Le guide de Flora")
         await toucher("… Plus tard")
-        assert (await pg.text_content(DERNIERE)).startswith("🟠 Le temps resserré")
+        assert (await pg.text_content(DERNIERE)).startswith("🟠 Vue normale et Tout voir")
         await toucher("✓ Ça marche")
         await toucher("Arrêter")
         assert (await pg.text_content(DERNIERE)).startswith("D'accord. Les essais reprennent quand tu veux")
@@ -234,7 +234,7 @@ async def essai(port):
         await toucher("Bilan (2)")
         bloc = await pg.text_content(DERNIERE + " .flora-bloc-texte")
         lignes = bloc.split("\n")
-        assert lignes[1:] == ["✓ Le temps resserré", "½ Le guide de Flora : le bouton est loin", "Plus tard : Vue normale et Tout voir"], lignes
+        assert lignes[1:] == ["✓ Vue normale et Tout voir", "½ Flora, la pastille et sa bulle : le bouton est loin", "Plus tard : Le guide de Flora"], lignes
         await toucher("Copier")
         assert (await pg.evaluate("window.__copie")).split("\n")[1:] == lignes[1:]
         await pg.screenshot(path=str(SORTIE / "5-bilan.png"))

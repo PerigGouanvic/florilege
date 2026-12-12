@@ -101,12 +101,12 @@ export function ajouterAuGroupe(g, id, { elements = [], exclues = [], membres = 
 // moyenne de chaque sorte de SORTE_MIN cartes au moins (sinon celle de toutes), ôtée de
 // chaque vecteur, qui est renormé. Une projection plutôt qu'une soustraction de la moyenne : une
 // carte qui ne ressemble à rien n'y gagne pas de ressemblance avec les autres qui ne
-// ressemblent à rien. Rend des éléments neufs ({ ...e, v }) ; la sorte, celle de leur
-// première carte (genre).
+// ressemblent à rien. Rend des éléments neufs ({ ...e, v, v0 : le vecteur d'avant, pour
+// chercher le passage d'une conversation) ; la sorte, celle de leur première carte (genre).
 export const SORTE_MIN = 30;
 export function sansLaSorte(elements, { min = SORTE_MIN } = {}) {
   const ws = elements.map(e => tronquer(e.v, DIM_CENTRE));
-  if (ws.length < 2) return elements.map((e, k) => ({ ...e, v: ws[k] }));
+  if (ws.length < 2) return elements.map((e, k) => ({ ...e, v: ws[k], v0: ws[k] }));
   const d = ws[0].length;
   const parSorte = new Map(), tout = new Float32Array(d);
   elements.forEach((e, k) => {
@@ -130,7 +130,7 @@ export function sansLaSorte(elements, { min = SORTE_MIN } = {}) {
   return elements.map((e, k) => {
     const r = Float32Array.from(ws[k]);
     for (const b of base) { const p = scal(r, b); for (let j = 0; j < d; j++) r[j] -= p * b[j]; }
-    return { ...e, v: scal(r, r) > 1e-6 ? tronquer(r, d) : ws[k] };
+    return { ...e, v: scal(r, r) > 1e-6 ? tronquer(r, d) : ws[k], v0: ws[k] };
   });
 }
 
@@ -138,7 +138,7 @@ export function sansLaSorte(elements, { min = SORTE_MIN } = {}) {
 // libres assez proches de son centre, du plus proche au moins proche ; un candidat ne va
 // qu'au groupe dont il est le plus proche, jamais à celui qui l'a renvoyé) ; le reste,
 // libre, cherchera de nouveaux amas. Rend { groupes: [{ groupe, membres (du plus central),
-// candidats: [{ e, ressemblance }] }], libres }.
+// rMembres (leur ressemblance), candidats: [{ e, ressemblance }], cherche }], libres }.
 // Un groupe qui a assez de cartes dans la lecture est jugé par elles (son centre et son
 // seuil refaits, dans l'espace de cette lecture) ; sinon par son centre gardé. Un centre
 // d'intérêt sans seuil encore (cherche) : ses PROPOSEES libres les plus proches.
@@ -175,16 +175,48 @@ export function partager(elements, g, { proposees = PROPOSEES } = {}) {
   }
   for (const x of parGroupe) {
     x.candidats.sort((a, b) => b.ressemblance - a.ressemblance);
-    // les membres aussi, du plus central au moins central (le plus central accueille la revue)
-    if (x.centre) x.membres = x.membres.map(e => [e, scal(tronquer(e.v, DIM_CENTRE), x.centre)]).sort((a, b) => b[1] - a[1]).map(([e]) => e);
+    // les membres aussi, du plus central au moins central (le plus central accueille la revue ;
+    // rMembres, leur ressemblance au centre, pour nettoyer le groupe : les moins proches d'abord)
+    const t = x.centre ? x.membres.map(e => [e, scal(tronquer(e.v, DIM_CENTRE), x.centre)]).sort((a, b) => b[1] - a[1]) : x.membres.map(e => [e, 0]);
+    x.membres = t.map(([e]) => e);
+    x.rMembres = t.map(([, r]) => Math.round(r * 100) / 100);
   }
   return { groupes: parGroupe.map(({ centre, seuil, ...x }) => x), libres };
 }
 
 // L'ordre de la revue : la plus centrale reste dans la première case (on sait de quoi il
-// s'agit), les autres viennent par pages, les plus douteuses d'abord (les intrus sont là).
+// s'agit), les autres viennent par pages, les plus proches d'abord (on garde page par page,
+// et l'on s'arrête quand elles n'en sont plus : Perig, 12 déc.) ; pour nettoyer un groupe
+// (douteuses), les moins proches d'abord (les intrus sont là).
 // cartes : [{ ressemblance, … }] ; rend { centrale, suite }.
-export function ordreDeRevue(cartes) {
+export function ordreDeRevue(cartes, { douteuses = false } = {}) {
   const t = [...cartes].sort((a, b) => (b.ressemblance ?? 0) - (a.ressemblance ?? 0));
-  return { centrale: t[0] || null, suite: t.slice(1).reverse() };
+  return { centrale: t[0] || null, suite: douteuses ? t.slice(1).reverse() : t.slice(1) };
+}
+
+// Nettoyer un groupe : ses cartes lancées pendant la revue en sortent (et ne lui sont plus
+// proposées) ; restantes : les vecteurs de celles qui y restent (dans la lecture), pour
+// refaire le centre et le seuil.
+export function retirerDuGroupe(g, id, { elements = [], restantes = [] }) {
+  const groupe = g.groupes.find(x => x.id === id);
+  if (!groupe) return null;
+  const cles = new Set(elements.map(e => e.cle)), liens = new Set(elements.flatMap(e => e.cartes.map(c => c.lien)));
+  groupe.cles = groupe.cles.filter(k => !cles.has(k));
+  groupe.liens = groupe.liens.filter(l => !liens.has(l));
+  groupe.exclues = [...new Set([...groupe.exclues, ...cles])];
+  const vs = restantes.filter(e => !cles.has(e.cle)).map(e => e.v).filter(v => v && v.length);
+  if (groupe.requete && vs.length < MEMBRES_SEUIL) { groupe.centre = arrondir(centreAvecRequete(groupe.requete, vs)); groupe.seuil = null; }
+  else {
+    const cs = centreEtSeuil(vs);
+    if (cs) { groupe.centre = arrondir(cs.centre); groupe.seuil = Math.round(cs.seuil * 1e4) / 1e4; }
+  }
+  groupe.quand = Date.now();
+  return groupe;
+}
+// Effacer un groupe : ses cartes redeviennent libres.
+export function effacerGroupe(g, id) {
+  const k = g.groupes.findIndex(x => x.id === id);
+  if (k < 0) return false;
+  g.groupes.splice(k, 1);
+  return true;
 }
