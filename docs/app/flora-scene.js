@@ -244,7 +244,8 @@ export function brancherScene(m) {
     }
     for (; k < anneaux.length; k++) anneaux[k].style.display = 'none';
   }
-  function montrer(is, duree = DUREE_MONTRER) { montres = is.slice(0, 40); jusqua = performance.now() + duree; }
+  // max : 40 d'ordinaire ; plus pour faire voir un amas entier (le passé récent, florilege.js)
+  function montrer(is, duree = DUREE_MONTRER, max = 40) { montres = is.slice(0, max); jusqua = performance.now() + duree; }
   const aLEcran = i => { const r = m.rectEcran(i); return !!(r && r.x < innerWidth && r.y < innerHeight && r.x + r.w > 0 && r.y + r.h > 0 && r.h >= 1); };
 
   // ── les actions acceptées ──

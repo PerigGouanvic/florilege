@@ -26,8 +26,8 @@ import { reprendreExport, reprendre, garder } from './garde-export.js?v=11';
 import { infos, dessiner, THEMES, hacher } from './vignettes.js?v=11';
 import * as photos from './photos.js?v=12';
 import * as flora from './flora.js?v=20261212-0137';
-import './flora-cerveau.js?v=20261210-1120';   // le cerveau de Flora (sans clé, il se tait)
-import { brancherScene, sorteDe } from './flora-scene.js?v=20261210-1617';   // l'espace prêté à Flora
+import './flora-cerveau.js?v=20261212-1800';   // le cerveau de Flora (sans clé, il se tait)
+import { brancherScene, sorteDe } from './flora-scene.js?v=20261212-1800';   // l'espace prêté à Flora
 import * as sauvegarde from './sauvegarde.js?v=20261210-0052';
 import { initPastille } from './pastille.js?v=20261212-1330';
 import { rendre, brut, reglerImages } from './texte-riche.js?v=20261203-0400';
@@ -49,6 +49,7 @@ import { creerBallet, placesOrganiques } from './ballet.js?v=20261207-0100';
 import { creerFenetre, fournisseur, SANS, LARGEUR as L_FEN, HAUTEUR as H_FEN, TAILLE, INTERLIGNE } from './roulette.js?v=20261208-1530';
 reglerImages(images.adresseLisible);   // dans l'application, les images des fleurs sont gardées
 import { construireTemps, bPourNuit, dureeCourte } from './temps.js?v=1';
+import { lireAmas, texteAnalyse, DEPUIS_DEFAUT, PAS_SEUIL } from './amas.js?v=20261212-1800';   // le passé récent, lu par Flora
 import { plier as plierPoint, deplier, ajouter, ecart, angleDeLEcart, part, ouverture, ANGLE_MAX } from './plis.js?v=6';
 // Les images TikTok en pause (Perig, 11 déc. : « c'est des refus à répétition, je pense que
 // je suis en train de me faire bannir ») : celles qui sont faites restent, on n'en demande
@@ -3887,6 +3888,132 @@ flora.intercepter(texte => {
   return true;
 });
 document.getElementById('sessions').addEventListener('click', direSessions);
+
+// ─── Le passé récent, lu par Flora (Perig, 12 déc. : « 4b ») ─────────────
+// Perig : « pour vraiment avoir des amas et les repousser en Z, il faut d'abord analyser
+// l'espace, qui est extrêmement homogène présentement ». Flora › tout › Voir › Passé récent,
+// ou « lis le passé récent » : les amas de ce qui s'est déposé depuis le 1er déc., trouvés
+// entre les cartes elles-mêmes (amas.js), toutes sortes ensemble, sans les grands groupes ni
+// rien déplacer. Toucher un amas : la vue le cadre et ses cartes s'entourent d'or, pour voir
+// où il est éparpillé aujourd'hui. Plus fin, plus large ; Copier l'analyse, pour la séance.
+const CLE_LECTURE = 'florilege-lecture-recente-v1';   // { id de la carte de Flora, seuil }
+let lecture = null;   // { id, depuis, elements, fusions, sans, r, noms }
+const jourDuMois = new Intl.DateTimeFormat('fr-CA', { day: 'numeric', month: 'long' });
+async function elementsRecents(depuis) {
+  const fin = Date.now();
+  const conv = await magasinTelephone().tous().catch(() => new Map());
+  const autres = await magasinElements().tous().catch(() => new Map());
+  const parCle = new Map(), sans = new Map();
+  for (const s of S) {
+    if (!(s.t >= depuis && s.t <= fin)) continue;   // l'agenda à venir n'est pas du passé
+    const genre = sorteDe(s)[0], k = cleSens(s);
+    const v = k ? (s.conv ? conv.get(k) : autres.get(k)) : null;
+    if (!v) { sans.set(genre, (sans.get(genre) || 0) + 1); continue; }
+    if (!parCle.has(k)) parCle.set(k, { cle: k, v, cartes: [] });
+    parCle.get(k).cartes.push({ i: s.i, lien: s.lien, t: s.t, genre, titre: courtTitre(sceneFlora.decrire(s.i).titre || '', 90), x: Math.round(s.x / (L * 1.12)) });
+  }
+  return { elements: [...parCle.values()], sans };
+}
+const nomAmas = (a, noms) => (noms && noms[a.n]) || a.nom || `amas ${a.n}`;
+const etenduePhrase = a => a.x.etendue + 1 > 1 ? `sur ${f0(a.x.etendue + 1)} couloirs` : 'dans un seul couloir';
+function carteLecture(lu) {
+  const { r, sans, depuis } = lu;
+  const nSans = [...sans.values()].reduce((a, b) => a + b, 0);
+  const pasLus = nSans ? ` ; je ne lis pas ${f0(nSans)} autres (${[...sans].sort((a, b) => b[1] - a[1]).map(([g, k]) => `${g} ${f0(k)}`).join(', ')})` : '';
+  const debut = `**Le passé récent**, depuis le ${new Date(depuis).getDate() === 1 ? '1er ' + jourDuMois.format(depuis).replace(/^1 /, '') : jourDuMois.format(depuis)}`;
+  if (!r) return { texte: `${debut} : trop peu de cartes dont je lis le sens pour y voir des amas${pasLus}. Il me faut leurs vecteurs : Outils › Vectoriser les notes, l'agenda, les vidéos.`, choix: [] };
+  const l = [`${debut} : ${f0(r.cartes)} cartes dont je lis le sens${pasLus}.`];
+  const xs = [...r.amas.flatMap(a => a.cartes), ...r.isolees].map(x => x.x);
+  const signe = x => (x > 0 ? '+' : '') + f0(x);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs);
+  l.push(`J'y vois **${r.amas.length} amas**${r.isolees.length ? ` et ${f0(r.isolees.length)} cartes isolées` : ''}. Aujourd'hui, tout ça tient ${x0 === x1 ? `dans le couloir ${signe(x0)}` : `entre les couloirs ${signe(x0)} et ${signe(x1)}`} (0 est le milieu de l'espace).`);
+  const epars = [...r.amas].sort((a, b) => b.x.etendue - a.x.etendue)[0];
+  if (epars && epars.x.etendue > 2) l.push(`Le plus éparpillé, « ${nomAmas(epars, lu.noms)} », s'étend ${etenduePhrase(epars)}${epars.meles ? ` et se mêle à ${epars.meles} autre${epars.meles > 1 ? 's' : ''}` : ''}.`);
+  l.push('Touche un amas : je le cadre et j\'entoure ses cartes d\'or. Rien ne bouge.');
+  const choix = r.amas.map(a => ['aller:' + a.n, `${a.n} · ${nomAmas(a, lu.noms)} — ${f0(a.cartes.length)} cartes, ${etenduePhrase(a)}`]);
+  if (r.isolees.length) choix.push(['isolees', `Les isolées (${f0(r.isolees.length)})`]);
+  choix.push(['fin', 'Plus fin'], ['large', 'Plus large'], ['copier', 'Copier l\'analyse']);
+  return { texte: l.join('\n\n'), choix };
+}
+// lire (ou relire, à un autre seuil : l'arbre est gardé), puis demander les noms à l'IA
+function lireLecture(lu, seuil = null) {
+  lu.r = lireAmas(lu.elements, { seuil, fusions: lu.fusions });
+  if (lu.r) lu.fusions = lu.r.fusions;
+  lu.noms = null;
+}
+function apresLecture(lu) {
+  try { localStorage.setItem(CLE_LECTURE, JSON.stringify({ id: lu.id, seuil: lu.r ? lu.r.seuil : null })); } catch (_) { /* rien */ }
+  if (lu.r && lu.r.amas.length) emettreFlora('flora:nommer-amas', { id: lu.id, amas: lu.r.amas.map(a => ({ n: a.n, taille: a.cartes.length, titres: a.titres })) });
+}
+async function direLecture() {
+  flora.fermerCommandes();
+  const depuis = DEPUIS_DEFAUT;
+  const { elements, sans } = await elementsRecents(depuis);
+  const lu = { id: null, depuis, elements, fusions: null, sans, r: null, noms: null };
+  lireLecture(lu);
+  const c = carteLecture(lu);
+  lu.id = flora.direChoix({ texte: c.texte, choix: c.choix, source: 'lecture', liste: c.choix.length > 0, garde: ['aller:', 'isolees', 'fin', 'large', 'copier'] });
+  lecture = lu;
+  apresLecture(lu);
+  flora.ouvrir(true);
+}
+function repeindreLecture() {
+  if (!lecture) return;
+  const c = carteLecture(lecture);
+  flora.remplacerChoix(lecture.id, { texte: c.texte, choix: c.choix, liste: c.choix.length > 0, garde: ['aller:', 'isolees', 'fin', 'large', 'copier'] });
+}
+// cadrer des cartes : toute leur étendue, en X et dans le temps
+function cadrerCartes(is) {
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (const i of is) { const s = S[i], y = yDe(s.t); x0 = Math.min(x0, s.x); x1 = Math.max(x1, s.x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  return { x: (x0 + x1) / 2, z: 0, y: (y0 + y1) / 2, incl: 0,
+    dist: Math.max((y1 - y0 + H) * 1.25, (x1 - x0 + 2 * L) * 1.08 / camera.aspect, H * 6) / (2 * TAN) };
+}
+function montrerLecture(cartes, titre) {
+  const ici = new Map(S.map(s => [s.lien, s.i]));
+  const is = cartes.map(x => ici.get(x.lien)).filter(i => i !== undefined);
+  if (!is.length) { direFlora('Ces cartes ne sont plus dans l\'espace.'); return; }
+  flora.ouvrir(false);
+  volerVers(cadrerCartes(is), 900);
+  sceneFlora.montrerIndices(is, 20000, 400);
+  montrerMessage(titre, 4500);
+}
+async function choixLecture({ id, cle } = {}) {
+  const c = String(cle || '');
+  if (!lecture || lecture.id !== id) {   // une carte d'avant (rechargée, ou une lecture plus ancienne)
+    flora.remplacerChoix(id, { texte: 'Cette lecture est ancienne : je relis le passé récent.', choix: [] });
+    await direLecture();
+    return;
+  }
+  const r = lecture.r;
+  if (c.startsWith('aller:')) {
+    const a = r && r.amas.find(x => x.n === +c.slice(6));
+    if (a) montrerLecture(a.cartes, `${nomAmas(a, lecture.noms)} · ${f0(a.cartes.length)} cartes · ${etenduePhrase(a)}`);
+  } else if (c === 'isolees') {
+    if (r) montrerLecture(r.isolees, `Les isolées · ${f0(r.isolees.length)} cartes`);
+    repeindreLecture();
+  } else if (c === 'fin' || c === 'large') {
+    if (r) { lireLecture(lecture, r.seuil + (c === 'fin' ? PAS_SEUIL : -PAS_SEUIL)); apresLecture(lecture); }
+    repeindreLecture();
+  } else if (c === 'copier') {
+    const ok = r && await copierTexte(texteAnalyse(r, { depuis: lecture.depuis, sans: lecture.sans, noms: lecture.noms }));
+    direFlora(ok ? `Copiée : la lecture du passé récent (${r.amas.length} amas, ${f0(r.cartes)} cartes, avec leur place en X). Colle-la dans la séance.` : 'Je n\'ai pas pu copier.');
+    repeindreLecture();
+  }
+}
+ecouterFlora('flora:choix', m => { if (m?.source === 'lecture') choixLecture(m); });
+// les noms donnés par l'IA (flora-cerveau.js), s'ils arrivent pour cette lecture
+ecouterFlora('flora:amas-nommes', ({ id, noms } = {}) => {
+  if (!lecture || lecture.id !== id || !noms || typeof noms !== 'object') return;
+  lecture.noms = Object.fromEntries(Object.entries(noms).map(([k, v]) => [k, courtTitre(String(v || ''), 50)]).filter(([, v]) => v));
+  repeindreLecture();
+});
+flora.intercepter(texte => {
+  if (!/\bpass[ée]s? r[ée]cents?\b|\b(?:les|mes|tes) amas\b/i.test(texte)) return false;
+  direLecture().catch(e => direFlora('Je n\'ai pas pu lire le passé récent : ' + (e?.message || e)));
+  return true;
+});
+document.getElementById('passe-recent').addEventListener('click', () => direLecture().catch(e => direFlora('Je n\'ai pas pu lire le passé récent : ' + (e?.message || e))));
 
 // ─── Mes photos : lues sur place, rien n'est envoyé ──────────────────────
 const elChoix = document.getElementById('choix-photos');

@@ -163,6 +163,9 @@ Ce qui compte pour toi peut avancer. Appuie longtemps sur une carte, puis pose d
 ### Les notes par le sens
 **⋯ › tout › Outils › Vectoriser les notes** : ce que tu écris, partages ou plantes se place par le sens. Ensuite, chaque nouvelle note se place toute seule.
 
+### Lire le passé récent
+Dis-moi « lis le passé récent », ou **⋯ › tout › Voir › Passé récent** : je cherche comment ce que tu as déposé depuis le 1er décembre s'agglomère, entre les cartes elles-mêmes, et je te dis les amas que j'y vois. Touche-en un : je le cadre et j'entoure ses cartes d'or, pour que tu voies où il est éparpillé aujourd'hui ; rien ne bouge. **Plus fin** ou **Plus large** si mes amas sont trop gros ou trop petits.
+
 ## Flora
 
 ### Parler à Flora

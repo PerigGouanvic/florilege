@@ -478,6 +478,16 @@ export function demarrerCerveau({
     }),
     ecouter('flora:levee', () => { posee = null; }),
     ecouter('flora:entrevue', e => { enFile(() => ouvrirEntrevue(e)); }),
+    // Le passé récent, lu par Flora (florilege.js, amas.js) : nommer les amas, en un appel, sans
+    // passer par la conversation ; sans clé, ils gardent les mots trouvés dans le téléphone.
+    ecouter('flora:nommer-amas', ({ id, amas } = {}) => {
+      const p = prise();
+      if (!p || !Array.isArray(amas) || !amas.length) return;
+      p.envoyer([
+        { role: 'system', content: 'Tu nommes des amas de cartes déposées par une personne ces dernières semaines (sessions avec des IA, notes, vidéos, événements d\'agenda). Pour chaque amas, un nom court (deux à quatre mots, en français) qui dit le sujet commun des titres, sans jugement. Réponds seulement par un objet JSON : {"1": "nom", "2": "nom", …}.' },
+        { role: 'user', content: amas.map(a => `Amas ${a.n} (${a.taille} cartes) :\n` + (a.titres || []).map(t => '- ' + court(t, 100)).join('\n')).join('\n\n') },
+      ]).then(rep => { const noms = lireJson(rep); if (noms && typeof noms === 'object') emettre('flora:amas-nommes', { id, noms }); }).catch(() => { /* les mots suffisent */ });
+    }),
     ecouter('flora:entrevue-fin', () => { if (entrevue) { entrevue = { ...entrevue, actif: false }; garderEntrevue(); } }),
     ecouter('flora:ecran', e => {
       if (!e || !(e.texte || e.url)) return;

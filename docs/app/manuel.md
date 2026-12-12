@@ -320,6 +320,16 @@ Appui long pour la saisir, puis deux doigts : écartés, elle avance ; rapproch�
 
 *État : fait le 9 déc.*
 
+### 🟠 Lire le passé récent
+Pour voir comment ce qui s'est déposé ces derniers temps s'agglomère, avant de rien ranger : **Flora › tout › Voir › Passé récent**, ou dire « lis le passé récent » à Flora. Depuis le 1er déc., Flora cherche les amas entre les cartes elles-mêmes (sessions, notes, fleurs, agenda passé, vidéos, conversations), toutes sortes ensemble, par leurs vecteurs, sans passer par les grands groupes de l'entrevue ; ce qui ne ressemble à rien reste isolé. Sa carte dit combien d'amas et de cartes isolées, ce qu'elle ne lit pas (les cartes sans vecteur : photos, liens seuls…), entre quels couloirs tout ça tient aujourd'hui, et l'amas le plus éparpillé. Avec la clé, l'IA nomme les amas ; sans, Flora les nomme par leurs mots.
+
+- Toucher un amas : la bulle se ferme, la vue le cadre en entier, ses cartes s'entourent d'or pendant vingt secondes, son nom en haut. Rien ne bouge.
+- **Les isolées** : de même, pour les cartes seules.
+- **Plus fin**, **Plus large** : plus d'amas, plus petits ; ou moins, plus grands.
+- **Copier l'analyse** : chaque amas avec ses cartes (date, sorte, titre, couloir d'aujourd'hui, ressemblance au centre de l'amas), à coller dans la séance de développement.
+
+*État : fait le 12 déc. (Perig : « pour vraiment avoir des amas et les repousser en Z, il faut d'abord analyser l'espace, qui est extrêmement homogène présentement » ; depuis le 1er déc. : son choix). Pas encore essayé. Première étape : ensuite, dire à Flora comment on voit ces amas, puis les resserrer chacun à sa place et faire reculer les terriers.*
+
 ## Flora
 
 ### 🟢 Parler à Flora
