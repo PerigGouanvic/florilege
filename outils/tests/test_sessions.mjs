@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import {
   avecSommaire, sommaire,
   reconnaitre, serviceDe, nettoyerTitre, lirePassages, ranger, lireNotifs, serviceDeNotif, sessionDeNotif,
-  noter, enSpica, texteDe, attend, enAppli, SERVICES, APPLIS, hotes, ECART,
+  noter, enSpica, texteDe, attend, enAppli, SERVICES, APPLIS, hotes, ECART, pourCopier, RE_PHOTO,
 } from '../../docs/app/sessions.js';
 
 const t = (j, h, m = 0) => new Date(2026, 11, j, h, m).getTime();
@@ -193,6 +193,39 @@ assert.equal(SERVICES.length, 9);
   assert.match(texteDe(r2.sessions[r2.cle]), /Sommaire du .*\n\nUn second sommaire inventé\./);
   assert.equal(avecSommaire({}, 'https://claude.ai/', '', 'rien'), null, 'pas une conversation');
   assert.equal(avecSommaire({}, U, '', '   '), null, 'rien à poser');
+}
+
+// ─── la photo d'une session (12 déc., choix 4b) ──────────────────────────
+{
+  const U = 'https://claude.ai/chat/dddddddd-0000-4000-8000-000000000004';
+  const P1 = '0123456789abcdef-mj2k8f0a.jpg', P2 = '0123456789abcdef-mj2k9z1b.jpg';
+  const lus = lirePassages(JSON.stringify([
+    { url: U, titre: 'Essai inventé - Claude', t: t(12, 21) },
+    { url: U, photo: P1, t: t(12, 21, 1) },
+    { url: U, photo: '../../etc/passwd', t: t(12, 21, 2) },
+    { url: U, photo: P2, t: t(12, 21, 3) },
+  ]));
+  assert.equal(lus[1].photo, P1);
+  assert.equal(lus[2].photo, undefined, 'un nom qui n\'est pas celui d\'une photo est laissé');
+  assert.ok(RE_PHOTO.test(P2) && !RE_PHOTO.test('x.jpg'));
+  const r1 = ranger({}, lus);
+  const s1 = r1.sessions['Claude:dddddddd-0000-4000-8000-000000000004'];
+  assert.equal(s1.photo, P2); assert.equal(s1.photoT, t(12, 21, 3));
+  assert.equal(s1.visites.length, 1, 'une photo est un passage de la même visite');
+  // une photo plus ancienne, arrivée en retard, ne remplace pas la plus récente
+  const r2 = ranger(r1.sessions, lirePassages([{ url: U, photo: P1, t: t(12, 21, 2) }]));
+  assert.equal(r2.sessions[s1.cle].photo, P2);
+  // une photo neuve repose l'espace (la carte change de visage)
+  const r3 = ranger(r1.sessions, lirePassages([{ url: U, photo: '0123456789abcdef-mj2kaaaa.jpg', t: t(12, 21, 5) }]));
+  assert.ok(r3.change);
+  // la face : la photo en haut, puis le titre (et le sommaire s'il y en a un)
+  const tx = texteDe(s1);
+  assert.match(tx, /^!\[\]\(\.\.\/__session\/0123456789abcdef-mj2k9z1b\.jpg\)\n\n\*\*Claude\*\* · Essai inventé/);
+  const sp = enSpica(s1);
+  assert.equal(sp.photoSession, P2); assert.ok(!sp.photo, "pas une photo du téléphone");
+  assert.match(pourCopier([s1]), /photo : /);
+  // sans photo, rien ne change
+  assert.ok(!texteDe({ ...s1, photo: '' }).includes('__session'));
 }
 
 console.log('test_sessions : ok');

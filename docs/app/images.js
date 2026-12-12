@@ -23,7 +23,8 @@ export const urlImage = nom => new URL(`../__image/${nom}`, location.href).href;
 export const urlDistante = adresse => new URL(`../__distante/?u=${encodeURIComponent(adresse)}`, location.href).href;
 // L'adresse à laquelle la page peut lire une image d'une fleur : gardée par
 // l'application, sinon telle quelle (affichable, mais pas peinte dans la carte).
-export const adresseLisible = u => (dansLAppli && /^https?:\/\//i.test(u) && !u.includes('/__image/') ? urlDistante(u) : u);
+// Les images et les photos de sessions de l'application (…/__image/, …/__session/) : telles quelles.
+export const adresseLisible = u => (dansLAppli && /^https?:\/\//i.test(u) && !/\/__(?:image|session)\//.test(u) ? urlDistante(u) : u);
 export const peutPeindreDistante = () => dansLAppli;
 
 // Ce que l'image dit d'elle-même : la date de prise de vue, l'orientation, la taille.

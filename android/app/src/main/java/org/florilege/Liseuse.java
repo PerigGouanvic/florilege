@@ -29,6 +29,9 @@ import java.util.List;
 // de la conversation affiché en haut de l'écran. La session a ainsi sa carte
 // dans Florilège (docs/app/sessions.js). Rien de la conversation ; rien des
 // autres sites ni des autres applications.
+// Et il photographie (12 déc.) la fenêtre de l'appli devant, pour la liste des fenêtres
+// (Fenetres, en mémoire), et dans un navigateur la page d'une conversation d'IA, pour la
+// carte de sa session (photoDeSession, gardée dans le téléphone) : des images, rien de lu.
 public class Liseuse extends AccessibilityService {
     static volatile Liseuse ici;
     static final int MAX_NOEUDS = 4000, MAX_NOEUDS_PAGE = 30000;
@@ -84,6 +87,7 @@ public class Liseuse extends AccessibilityService {
             String titre = titreOnglet(racine);
             if (!nouveau(url + "\n" + titre)) return;
             Sessions.passage(this, url, titre, nomApp(this, p), p);
+            programmerPhoto(p, 1500);   // une autre conversation dans le même onglet : sa photo
         } catch (Exception ex) { /* rien */ }
     }
     // au plus une fois par minute sur le même onglet, la même conversation
@@ -438,7 +442,25 @@ public class Liseuse extends AccessibilityService {
         if (p == null || (!saisie && Pastille.occupee())) return;
         synchronized (recentes) { if (recentes.isEmpty() || !recentes.get(0).equals(p)) return; }   // plus devant
         // hors du fil de l'écran : chercher la fenêtre de l'appli demande quelques allers-retours
-        A_PART.execute(() -> {
+        A_PART.execute(() -> { try { photographierAPart(p); } catch (Throwable e) { /* jamais faire tomber l'application */ } });
+    }
+    void photographierAPart(final String p) {
+        {
+            // Android 14 et plus : la fenêtre de l'appli seule. Un navigateur sur une conversation
+            // d'IA : son adresse et le cadre de la page, pour la photo de la session
+            AccessibilityWindowInfo w = android.os.Build.VERSION.SDK_INT >= 34 ? fenetreDe(p) : null;
+            final Rect cadre = new Rect();
+            Rect page = null;
+            String url = null;
+            if (w != null && Sessions.NAVIGATEURS.contains(p)) {
+                try {
+                    AccessibilityNodeInfo racine = w.getRoot();
+                    String u = racine == null ? null : chercherAdresse(racine, true);
+                    if (Sessions.estIA(u)) { url = u; w.getBoundsInScreen(cadre); page = cadrePage(racine); }
+                } catch (Throwable e) { url = null; }
+            }
+            final String adresse = url;
+            final Rect cadrePage = page;
             TakeScreenshotCallback recevoir = new TakeScreenshotCallback() {
                 @Override public void onSuccess(ScreenshotResult r) {
                     android.hardware.HardwareBuffer hb = r.getHardwareBuffer();
@@ -448,6 +470,7 @@ public class Liseuse extends AccessibilityService {
                         android.graphics.Bitmap logiciel = hw.copy(android.graphics.Bitmap.Config.ARGB_8888, false);
                         hw.recycle();
                         if (logiciel == null) return;
+                        if (adresse != null) photoDeSession(adresse, logiciel, cadre, cadrePage);
                         int h = Math.max(1, Math.round((float) LARGEUR_PHOTO * logiciel.getHeight() / logiciel.getWidth()));
                         android.graphics.Bitmap petite = android.graphics.Bitmap.createScaledBitmap(logiciel, LARGEUR_PHOTO, h, true);
                         if (petite != logiciel) logiciel.recycle();
@@ -460,25 +483,111 @@ public class Liseuse extends AccessibilityService {
             try {
                 // Android 14 et plus : la fenêtre de l'appli seule (Perig, 12 déc. : « les pastilles de
                 // Messenger et Flora apparaissent sur la capture ») ; avant : tout l'écran
-                int fenetre = android.os.Build.VERSION.SDK_INT >= 34 ? fenetreDe(p) : -1;
-                if (fenetre >= 0) takeScreenshotOfWindow(fenetre, A_PART, recevoir);
+                if (w != null) takeScreenshotOfWindow(w.getId(), A_PART, recevoir);
                 else if (android.os.Build.VERSION.SDK_INT < 34) takeScreenshot(android.view.Display.DEFAULT_DISPLAY, A_PART, recevoir);
             } catch (Throwable e) { /* le service ne peut pas photographier */ }
-        });
+        }
     }
-    // la fenêtre d'application de ce paquet (l'active d'abord) ; -1 s'il n'y en a pas
-    int fenetreDe(String p) {
-        int trouvee = -1;
+    // la fenêtre d'application de ce paquet (l'active d'abord) ; null s'il n'y en a pas
+    AccessibilityWindowInfo fenetreDe(String p) {
+        AccessibilityWindowInfo trouvee = null;
         try {
             for (AccessibilityWindowInfo w : getWindows()) {
                 if (w.getType() != AccessibilityWindowInfo.TYPE_APPLICATION) continue;
                 AccessibilityNodeInfo racine = w.getRoot();
                 if (racine == null || racine.getPackageName() == null || !p.contentEquals(racine.getPackageName())) continue;
-                if (w.isActive() || w.isFocused()) return w.getId();
-                if (trouvee < 0) trouvee = w.getId();
+                if (w.isActive() || w.isFocused()) return w;
+                if (trouvee == null) trouvee = w;
             }
-        } catch (Exception e) { /* aucune */ }
+        } catch (Throwable e) { /* aucune */ }
         return trouvee;
+    }
+    // le cadre de la page dans un navigateur (le contenu web, sans les barres du navigateur), ou null
+    static Rect cadrePage(AccessibilityNodeInfo racine) {
+        java.util.ArrayDeque<AccessibilityNodeInfo> file = new java.util.ArrayDeque<>();
+        file.add(racine);
+        int n = 0;
+        while (!file.isEmpty() && n++ < 400) {
+            AccessibilityNodeInfo x = file.poll();
+            if (x == null) continue;
+            CharSequence classe = x.getClassName();
+            if (classe != null && "android.webkit.WebView".contentEquals(classe)) {
+                Rect r = new Rect();
+                x.getBoundsInScreen(r);
+                return r.isEmpty() ? null : r;
+            }
+            for (int k = 0; k < x.getChildCount(); k++) file.add(x.getChild(k));
+        }
+        return null;
+    }
+
+    // ─── La photo d'une session (Perig, 12 déc. : « Ce sont ces miniatures-là qui devraient
+    // servir pour les aperçus dans Florilège », puis 4b : la photo en haut de la carte, le titre
+    // et le début du sommaire dessous) ───
+    // Un navigateur sur une conversation d'IA : la page seule (sans les barres du navigateur),
+    // 480 points de large, gardée dans le téléphone (files/sessions/<clé>-<heure>.jpg ; la clé
+    // tirée de l'adresse), la dernière et l'avant-dernière de chaque adresse ; la page la prend
+    // avec les passages (Sessions.photo) et la lit à …/__session/<nom> (Images.intercepter).
+    static final int LARGEUR_SESSION = 480, MAX_PHOTOS_SESSIONS = 1200;
+    static java.io.File dossierSessions(Context c) {
+        java.io.File d = new java.io.File(c.getFilesDir(), "sessions");
+        d.mkdirs();
+        return d;
+    }
+    // l'hôte (sans www. ni m.) et le chemin, sans ce qui suit ? ou #
+    static String cleSession(String adresse) {
+        try {
+            String a = adresse.trim();
+            if (!a.matches("^[a-zA-Z]+://.*")) a = "https://" + a;
+            java.net.URL u = new java.net.URL(a);
+            String h = u.getHost().toLowerCase(java.util.Locale.ROOT).replaceFirst("^(www|m)\\.", "");
+            byte[] d = java.security.MessageDigest.getInstance("SHA-1").digest((h + u.getPath()).getBytes("UTF-8"));
+            StringBuilder s = new StringBuilder();
+            for (int k = 0; k < 8; k++) s.append(String.format("%02x", d[k]));
+            return s.toString();
+        } catch (Exception e) { return null; }
+    }
+    void photoDeSession(String adresse, android.graphics.Bitmap b, Rect cadre, Rect page) {
+        String cle = cleSession(adresse);
+        if (cle == null) return;
+        android.graphics.Bitmap coupee = b, petite = null;
+        try {
+            if (page != null && cadre.width() > 0) {
+                float k = (float) b.getWidth() / cadre.width();
+                int x = Math.max(0, Math.round((page.left - cadre.left) * k)), y = Math.max(0, Math.round((page.top - cadre.top) * k));
+                int l = Math.min(b.getWidth() - x, Math.round(page.width() * k)), h = Math.min(b.getHeight() - y, Math.round(page.height() * k));
+                if (l > b.getWidth() * 0.6f && h > b.getHeight() * 0.4f) coupee = android.graphics.Bitmap.createBitmap(b, x, y, l, h);
+            }
+            int h = Math.max(1, Math.round((float) LARGEUR_SESSION * coupee.getHeight() / coupee.getWidth()));
+            petite = android.graphics.Bitmap.createScaledBitmap(coupee, LARGEUR_SESSION, h, true);
+            long t = System.currentTimeMillis();
+            String nom = cle + "-" + Long.toString(t, 36) + ".jpg";
+            java.io.File d = dossierSessions(this), tmp = new java.io.File(d, nom + ".tmp");
+            try (java.io.FileOutputStream o = new java.io.FileOutputStream(tmp)) {
+                petite.compress(android.graphics.Bitmap.CompressFormat.JPEG, 78, o);
+            }
+            if (!tmp.renameTo(new java.io.File(d, nom))) { tmp.delete(); return; }
+            ranger(d, cle);
+            Sessions.photo(this, adresse, nom, t);
+        } catch (Throwable e) { /* pas de photo cette fois */ }
+        finally {
+            if (petite != null && petite != coupee && petite != b) petite.recycle();
+            if (coupee != b) coupee.recycle();
+        }
+    }
+    // de chaque adresse, la dernière et l'avant-dernière (la page peut ne connaître encore que
+    // celle-ci) ; au-delà de MAX_PHOTOS_SESSIONS, les plus vieilles partent
+    static void ranger(java.io.File d, String cle) {
+        java.io.File[] siennes = d.listFiles((x, n) -> n.startsWith(cle + "-") && n.endsWith(".jpg"));
+        if (siennes != null && siennes.length > 2) {
+            java.util.Arrays.sort(siennes, (a, b) -> b.getName().compareTo(a.getName()));
+            for (int k = 2; k < siennes.length; k++) siennes[k].delete();
+        }
+        java.io.File[] toutes = d.listFiles();
+        if (toutes != null && toutes.length > MAX_PHOTOS_SESSIONS) {
+            java.util.Arrays.sort(toutes, (a, b) -> Long.compare(a.lastModified(), b.lastModified()));
+            for (int k = 0; k < toutes.length - MAX_PHOTOS_SESSIONS; k++) toutes[k].delete();
+        }
     }
     static void garderPhoto(String p, android.graphics.Bitmap b) {
         synchronized (photos) {

@@ -148,6 +148,21 @@ final class Images {
         } catch (Exception e) { return absente(); }
     }
 
+    // la photo d'une session (Liseuse.photoDeSession) : le nom porte l'heure, il ne change jamais
+    static WebResourceResponse servirSession(Context c, String nom) {
+        if (nom == null || !nom.matches("[0-9a-f]{16}-[0-9a-z]{6,12}\\.jpg")) return absente();
+        File f = new File(Liseuse.dossierSessions(c), nom);
+        if (!f.exists()) return absente();
+        try {
+            WebResourceResponse r = new WebResourceResponse("image/jpeg", null, new FileInputStream(f));
+            java.util.Map<String, String> e = new java.util.HashMap<>();
+            e.put("Cache-Control", "max-age=31536000, immutable");
+            e.put("Access-Control-Allow-Origin", "*");
+            r.setResponseHeaders(e);
+            return r;
+        } catch (Exception e) { return absente(); }
+    }
+
     static WebResourceResponse absente() {
         WebResourceResponse r = new WebResourceResponse("text/plain", "utf-8", new java.io.ByteArrayInputStream(new byte[0]));
         r.setStatusCodeAndReasonPhrase(404, "absente");
@@ -155,13 +170,14 @@ final class Images {
     }
 
     // Pour toutes les WebView de l'application (carte, bulle, assistant) : rend
-    // la réponse pour …/__image/ et …/__distante/, ou null pour le reste.
+    // la réponse pour …/__image/, …/__distante/ et …/__session/, ou null pour le reste.
     static WebResourceResponse intercepter(Context c, WebResourceRequest q) {
         Uri u = q.getUrl();
         if (!"periggouanvic.github.io".equals(u.getHost())) return null;
         String chemin = u.getPath();
         if (chemin == null) return null;
         if (chemin.contains("/__image/")) return servir(c, u.getLastPathSegment());
+        if (chemin.contains("/__session/")) return servirSession(c, u.getLastPathSegment());
         if (chemin.contains("/__distante/")) {
             String adresse = u.getQueryParameter("u");
             if (adresse == null) return absente();

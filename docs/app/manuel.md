@@ -144,7 +144,7 @@ Un fichier de versos (résumé, description, paroles de chaque vidéo), prépar�
 *État : essayé ; le choix des agendas, ajouté ensuite, ne l'est pas.*
 
 ### 🟡 Les sessions ailleurs
-Les conversations tenues avec Claude, ChatGPT, Kagi, Perplexity, Gemini, DeepSeek, Le Chat, Grok ou Copilot, dans un navigateur, chacune chez elle, avec ton abonnement. Florilège ne lit pas ces conversations (les fournisseurs l'interdisent) : comme l'historique du navigateur, il note seulement l'**adresse** et le **titre** de l'onglet d'IA où tu passes.
+Les conversations tenues avec Claude, ChatGPT, Kagi, Perplexity, Gemini, DeepSeek, Le Chat, Grok ou Copilot, dans un navigateur, chacune chez elle, avec ton abonnement. Florilège ne lit pas ces conversations (les fournisseurs l'interdisent) : comme l'historique du navigateur, il note seulement l'**adresse** et le **titre** de l'onglet d'IA où tu passes, et garde une photo de la page (voir « La photo d'une session »).
 
 - Il faut « Flora (lasso) » dans Réglages › Accessibilité (le même réglage que le lasso).
 - Chaque session devient une carte au papier mauve (◇), à l'heure de ta **dernière visite** : tant que tu y reviens, elle descend avec le présent. Sa première visite est sa plantation.
@@ -161,6 +161,11 @@ Les conversations tenues avec Claude, ChatGPT, Kagi, Perplexity, Gemini, DeepSee
 Avec la permission « Accès aux notifications » (Flora › tout › Ouvrir › Sessions › Permettre les notifications), Florilège écoute les notifications des applications d'IA, et celles qu'un navigateur montre pour un site d'IA ; toutes les autres sont laissées sans être lues ni gardées. Quand une notification nomme une session connue, sa carte devient **dorée** jusqu'à ta prochaine visite, et Flora te le dit en revenant dans Florilège. Une notification de l'application d'IA va d'abord à une conversation vue dans l'application, celle d'un navigateur à un onglet.
 
 *État : fait le 10 déc. (nouvelle application) ; pas essayé. Inconnu : quelles applications d'IA préviennent vraiment ; Outils › Mesures les compte, par service.*
+
+### 🟠 La photo d'une session
+La carte mauve d'une session montre en haut la photo de sa page, telle que tu l'as quittée, et dessous le titre et le début du sommaire ; de près, la même chose, le texte se lisant sous la photo. La photo est prise dans le navigateur quand un onglet de conversation d'IA est devant : en arrivant, puis toutes les vingt secondes au plus quand la page change, quand on passe à une autre conversation, et quand on saisit Flora. La page seule (ni les barres du navigateur, ni les pastilles par-dessus), 480 points de large. Elle reste dans le téléphone, pas dans la sauvegarde : la dernière de chaque session ; une plus récente la remplace au retour dans Florilège. Il faut « Flora (lasso) » activé, et Android 14 ou plus. Rien n'est lu de la conversation : c'est une image ; le titre et le sommaire restent le texte de la carte (le sens, la recherche). **Copier la liste** (« mes sessions ») dit l'heure de la dernière photo.
+
+*État : fait le 12 déc. (Perig : « Ce sont ces miniatures-là qui devraient servir pour les aperçus dans Florilège », puis « avoir ça changerait complètement mon utilisation de l'espace », choix 4b : la photo en haut, le titre et le début du sommaire dessous), nouvelle application, pas essayé. Inconnu : si la photo de la fenêtre de Chrome montre bien la page (le contenu web y est dessiné à part).*
 
 ### 🟢 Écrire au présent
 Dans la bulle, le bouton à gauche du champ passe de 💬 (parler à Flora) à ✎ (poser un texte). En ✎, ce qu'on écrit se pose dans l'espace, maintenant, et la vue y va. Une fleur dont la première ligne porte une heure (« Fleur · 2026-12-01 13:40 ») se pose à cette heure-là.

@@ -101,5 +101,25 @@ final class Sessions {
             ajouter(c, "sessions", o, MAX_PASSAGES);
         } catch (Exception e) { }
     }
+    // la photo d'une conversation (Liseuse.photoDeSession) : une seule en attente par adresse,
+    // la plus récente (la page prend la dernière ; les photos ne poussent pas les passages dehors)
+    static synchronized void photo(Context c, String url, String nom, long t) {
+        try {
+            JSONArray a = new JSONArray(prefs(c).getString("sessions", "[]")), b = new JSONArray();
+            for (int k = 0; k < a.length(); k++) {
+                JSONObject x = a.optJSONObject(k);
+                if (x != null && x.has("photo") && url.equals(x.optString("url"))) continue;
+                b.put(a.get(k));
+            }
+            JSONObject o = new JSONObject();
+            o.put("url", url);
+            o.put("photo", nom);
+            o.put("t", t);
+            b.put(o);
+            JSONArray r = new JSONArray();
+            for (int k = Math.max(0, b.length() - MAX_PASSAGES); k < b.length(); k++) r.put(b.get(k));
+            prefs(c).edit().putString("sessions", r.toString()).apply();
+        } catch (Exception e) { /* pas de photo */ }
+    }
     static String court(String t) { return t.length() > 300 ? t.substring(0, 300) : t; }
 }

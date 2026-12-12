@@ -31,10 +31,10 @@ import { brancherScene, sorteDe } from './flora-scene.js?v=20261210-1617';   // 
 import * as sauvegarde from './sauvegarde.js?v=20261210-0052';
 import { initPastille } from './pastille.js?v=20261212-1330';
 import { rendre, brut, reglerImages } from './texte-riche.js?v=20261203-0400';
-import * as images from './images.js?v=20261203-0400';
+import * as images from './images.js?v=20261212-2350';
 import * as conversations from './conversations.js?v=20261203-0500';
 import * as agenda from './agenda.js?v=20261210-0052';
-import * as sessions from './sessions.js?v=20261211-1959';
+import * as sessions from './sessions.js?v=20261212-2350';
 import { lireGroupes, magasinTelephone } from './vecteurs.js?v=20261205-2000';
 import { sensDesConversations, etendue, couloirsParSens, parLeTemps } from './sens-x.js?v=20261209-3';
 import { magasinElements, cleVideo, cleAgenda, texteAgenda, cleEcrit, texteEcrit, echantillonPassages } from './vecteurs-elements.js?v=20261209-7';
@@ -1447,6 +1447,7 @@ function remplirPage(i) {
   elPage.classList.toggle('ecrit', !!s.ecrit || !!s.conv);   // une conversation se lit comme un texte
   elPage.classList.toggle('conv', !!s.conv);
   elPage.classList.toggle('nuit', !!s.fleur);   // une fleur : sur la nuit, sans papier
+  elPage.classList.remove('avec-photo');
   if (s.conv) {   // le titre, la question ; l'original s'ouvre par son adresse
     rendre(elPage.querySelector('.legende'), `**${s.titre.replace(/[*_\[\]]/g, '\\$&')}**` + (s.question ? '\n\n' + s.question.replace(/[*_\[\]]/g, '\\$&') : ''));
     const a = elPage.querySelector('.lien');
@@ -1467,6 +1468,14 @@ function remplirPage(i) {
       const c = document.createElement('div'); rendre(c, reste.join('\n').replace(/^\s*\n/, ''));
       lg.replaceChildren(d, c);
     } else rendre(lg, s.texte);
+  }
+  else if (s.session && s.photoSession) {   // la photo de la page en haut, comme sur la face (choix 4b), le texte dessous
+    const img = document.createElement('img');
+    img.className = 'photo-session'; img.alt = ''; img.src = sessions.urlPhoto(s.photoSession);
+    img.addEventListener('error', () => { img.remove(); elPage.classList.remove('avec-photo'); }, { once: true });
+    elPage.querySelector('canvas').after(img);
+    elPage.classList.add('avec-photo');
+    rendre(elPage.querySelector('.legende'), s.texte.replace(/^!\[\]\([^)]*\)\s*/, ''));
   }
   else if (s.ecrit) {   // un texte : vivant, lisible de près, sélectionnable, qu'on fait défiler
     rendre(elPage.querySelector('.legende'), s.texte);   // Markdown : gras, listes, liens, images
@@ -4882,8 +4891,10 @@ window.__essai = {
   bilanX: () => bilanX, mainsX: () => ({ ...mainsX }), glisseX: () => dernierGlisseX, saisie: () => saisie,
   agenda: () => S.filter(s => s.agenda).map(s => ({ i: s.i, lien: s.lien, titre: s.titre, texte: s.texte, t: s.t, x: s.x, y: s.y, z: s.z })),
   notes: () => S.filter(s => s.ecrit && !s.agenda).map(s => ({ i: s.i, lien: s.lien, texte: s.texte, t: s.t, x: s.x, z: s.z, fleur: !!s.fleur })),
-  sessions: () => S.filter(s => s.session).map(s => ({ i: s.i, lien: s.lien, titre: s.titre, service: s.service, texte: s.texte, t: s.t, y: s.y, attend: s.attend, adresse: s.adresse, appli: s.appli, paquet: s.paquet })),
+  sessions: () => S.filter(s => s.session).map(s => ({ i: s.i, lien: s.lien, titre: s.titre, service: s.service, texte: s.texte, t: s.t, y: s.y, attend: s.attend, adresse: s.adresse, appli: s.appli, paquet: s.paquet, photo: !!s.photo, photoSession: s.photoSession || '' })),
   page: () => elPage.classList.contains('visible') ? { lien: elPage.querySelector('.lien')?.textContent || '', href: elPage.querySelector('.lien')?.href || '' } : null,
+  // la face d'une carte telle que l'espace la peint (pour regarder, dans les essais)
+  face: (i, largeur = 270) => { const c = document.createElement('canvas'); c.width = largeur; c.height = Math.round(largeur * H / L); dessinerEcrit(c.getContext('2d'), c.width, c.height, S[i], { date: dateFr.format(S[i].t) }); return c.toDataURL('image/png'); },
   garderVerso: (lien, texte) => garderVerso(lien, texte),
   fenetres: () => [...fenetres.entries()].map(([i, f]) => ({ i, uuid: S[i].uuid, visee: f.visee(), defilement: f.defilement(), tours: f.tours() ? f.tours().length : -1, rect: f.el.getBoundingClientRect().toJSON() })),
   appeler: (i, k) => lancerAppel(i, k), finirAppel: () => finirAppel(),

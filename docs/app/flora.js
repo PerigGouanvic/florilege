@@ -37,7 +37,7 @@ import { emettre, ecouter, laScene, CLES, MODELE_PAR_DEFAUT } from './flora-cont
 import { initMenu } from './flora-menu.js?v=20261209-1828';
 import * as iaLocale from './flora-ia-locale.js?v=20261208-1400';
 import { rendre, reglerImages } from './texte-riche.js?v=20261203-0400';
-import * as images from './images.js?v=20261203-0400';
+import * as images from './images.js?v=20261212-2350';
 import * as conversations from './conversations.js?v=20261203-0500';
 import { creerVectorisation, magasinTelephone, dollars, lireGroupes, ecrireGroupes } from './vecteurs.js?v=20261205-2000';
 import { debroussailler } from './groupes.js?v=20261205-1800';
@@ -46,7 +46,7 @@ import * as corps from './corps.js?v=20261206-2300';
 import { reprendre } from './garde-export.js?v=11';
 import { creerVectorisationElements, magasinElements, texteVideo, cleVideo, texteAgenda, cleAgenda, versosVideosASoi, elementsEcrits, texteEcrit, cleEcrit } from './vecteurs-elements.js?v=20261209-7';
 import * as agenda from './agenda.js?v=20261210-0052';
-import * as sessionsAilleurs from './sessions.js?v=20261211-1959';
+import * as sessionsAilleurs from './sessions.js?v=20261212-2350';
 import * as corbeille from './corbeille.js?v=20261211-0231';
 import * as fleursVues from './fleurs.js?v=20261211-0231';
 import * as youtube from './youtube.js?v=20261211-1708';

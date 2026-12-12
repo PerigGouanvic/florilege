@@ -76,10 +76,13 @@ Un fichier de versos (le résumé, la description et les paroles de chaque vidé
 **⋯ › tout › Ouvrir › Agenda** : accepte la permission une fois, puis coche les agendas qui entrent. Leurs événements se posent à leur heure, d'il y a un an à dans un an, et suivent l'agenda. Quand tu ajoutes un événement, je te demande s'il reste dans l'espace.
 
 ### Les sessions ailleurs
-Tes conversations avec Claude, ChatGPT, Kagi et les autres, dans ton navigateur, deviennent des cartes mauves (◇), à l'heure de ta dernière visite. Je note seulement l'adresse et le titre de l'onglet, comme l'historique. Dans leurs applications, je ne note plus rien : j'y prenais pour des sessions ce qui passait en haut de l'écran. Un deuxième compte ? Ouvre-le dans un deuxième navigateur. **Rouvrir**, sur une carte, la rouvre où tu l'as vue. « Mes sessions » te les liste, les deux derniers jours d'abord : élargis, garde une provenance, touche une ligne pour y aller, **✕** pour l'effacer, efface en bloc, ou **copie la liste**. Effacée, une session ne revient pas ; « ramène ce que j'ai effacé » la remet.
+Tes conversations avec Claude, ChatGPT, Kagi et les autres, dans ton navigateur, deviennent des cartes mauves (◇), à l'heure de ta dernière visite. Je note seulement l'adresse et le titre de l'onglet, comme l'historique, et une photo de la page. Dans leurs applications, je ne note plus rien : j'y prenais pour des sessions ce qui passait en haut de l'écran. Un deuxième compte ? Ouvre-le dans un deuxième navigateur. **Rouvrir**, sur une carte, la rouvre où tu l'as vue. « Mes sessions » te les liste, les deux derniers jours d'abord : élargis, garde une provenance, touche une ligne pour y aller, **✕** pour l'effacer, efface en bloc, ou **copie la liste**. Effacée, une session ne revient pas ; « ramène ce que j'ai effacé » la remet.
 
 ### Les sessions qui ont répondu
 Si tu me laisses écouter les notifications (**⋯ › tout › Ouvrir › Sessions**), la carte d'une session qui t'a répondu devient dorée jusqu'à ta prochaine visite, et je te le dis quand tu reviens. Je n'écoute que celles des IA ; les autres, je ne les lis pas.
+
+### La photo d'une session
+La carte d'une session montre en haut la photo de sa page, telle que tu l'as quittée, et dessous son titre et le début de son sommaire : tu la reconnais d'un coup d'œil. Je la prends dans le navigateur quand une conversation d'IA est devant (« Flora (lasso) » activé, Android 14 ou plus). Elle reste dans ton téléphone ; la plus récente remplace l'ancienne. Je ne lis rien de la conversation : c'est une image.
 
 ### Écrire au présent
 Dans ma bulle, le bouton à gauche du champ passe de 💬 (me parler) à ✎ (poser un texte). En ✎, ce que tu écris se pose dans l'espace, maintenant, et la vue y va.

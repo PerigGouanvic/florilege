@@ -5,7 +5,9 @@
 // seulement, comme l'historique d'un navigateur, l'adresse et le titre de
 // l'onglet d'IA où l'on passe (Liseuse.java, par l'accessibilité), et il
 // écoute les notifications des applications d'IA (Veilleur.java), avec la
-// permission de la personne. Dans une application d'IA, il note le titre de la
+// permission de la personne. Depuis le 12 déc. (Perig, choix 4b), l'application garde aussi
+// une photo de la page telle qu'on l'a quittée (Liseuse.photoDeSession), dans le téléphone :
+// une image en haut de la carte, rien de lu. Dans une application d'IA, il note le titre de la
 // conversation affiché en haut de l'écran (Perig, 10 déc., choix 4a) : elle n'a
 // pas d'adresse, sa clé est son titre. Chaque session devient une carte à
 // l'heure de la dernière visite : tant qu'on y revient, elle descend avec le
@@ -88,14 +90,19 @@ export function nettoyerTitre(titre) {
 }
 
 // ─── Les passages, venus de l'application ────────────────────────────────
-// [{ url, titre?, navigateur?, paquet?, t }] d'un navigateur (paquet : le navigateur, pour y
-// rouvrir), ou [{ appli, titre, t }] d'une application d'IA (texte JSON) → liste propre, triée.
+// [{ url, titre?, navigateur?, paquet?, photo?, t }] d'un navigateur (paquet : le navigateur,
+// pour y rouvrir ; photo : la photo de la page à cette heure, Liseuse.photoDeSession), ou
+// [{ appli, titre, t }] d'une application d'IA (texte JSON) → liste propre, triée.
+export const RE_PHOTO = /^[0-9a-f]{16}-[0-9a-z]{6,12}\.jpg$/;
+// La photo d'une session, gardée par l'application (Images.servirSession).
+export const urlPhoto = nom => (typeof location !== 'undefined' ? new URL(`../__session/${nom}`, location.href).href : `../__session/${nom}`);
 export function lirePassages(texte) {
   let d;
   try { d = typeof texte === 'string' ? JSON.parse(texte) : texte; } catch (_) { return []; }
   return (Array.isArray(d) ? d : []).filter(p => p && (p.url || APPLIS[p.appli]) && Number.isFinite(+p.t)).map(p => ({
     url: String(p.url || ''), appli: APPLIS[p.appli] ? String(p.appli) : '', titre: String(p.titre || ''),
     navigateur: String(p.navigateur || '').trim(), paquet: String(p.paquet || ''), t: +p.t,
+    ...(RE_PHOTO.test(String(p.photo || '')) ? { photo: String(p.photo) } : {}),
   })).sort((a, b) => a.t - b.t);
 }
 // Une conversation vue dans une application d'IA : pas d'adresse, sa clé est son titre.
@@ -129,6 +136,8 @@ export function ranger(sessions, passages, { applis = LIRE_APPLIS_IA } = {}) {
     if (titre && titre !== s.titre) { s.titre = titre; change = true; }
     if (!p.appli && p.navigateur && !s.navigateurs.includes(p.navigateur)) s.navigateurs.push(p.navigateur);
     if (!p.appli && p.paquet) s.paquet = p.paquet;   // le dernier navigateur où on l'a vue : on l'y rouvrira
+    // sa photo, telle qu'on l'a quittée (Perig, 12 déc., 4b) : la plus récente
+    if (p.photo && !(s.photoT >= p.t)) { s.photo = p.photo; s.photoT = p.t; change = true; }
     s.adresse = r.adresse;
     const der = s.visites[s.visites.length - 1];
     if (der && p.t <= der[1] + ECART) { if (p.t > der[1]) der[1] = p.t; if (p.t < der[0]) der[0] = p.t; }
@@ -198,6 +207,8 @@ export const derniere = s => s.visites[s.visites.length - 1];
 // La session attend-elle ? Une réponse annoncée après la fin de la dernière visite.
 export const attend = s => !!s.repondu && s.repondu > derniere(s)[1];
 
+// La face de la carte (Perig, 12 déc., choix 4b) : la photo de la page telle qu'on l'a quittée en
+// haut, puis le titre et le début du sommaire ; de près, la même chose, et le reste.
 export function texteDe(s) {
   const [debut] = derniere(s);
   const l = [`**${echapper(s.service)}**${s.appli ? ' (appli)' : ''} · ${s.titre ? echapper(s.titre) : '*(titre pas encore lu)*'}`];
@@ -206,6 +217,7 @@ export function texteDe(s) {
   if (s.visites.length > 1) l.push(`${s.visites.length} visites depuis le ${fmtJourCourt.format(s.visites[0][0])}`);
   const som = sommaire(s);
   if (som) l.splice(1, 0, `*Sommaire du ${fmtJourCourt.format(som.t)}, ${heure(som.t)} :*`, som.texte);
+  if (s.photo) l.unshift(`![](${urlPhoto(s.photo)})`);
   return l.join('\n\n');
 }
 // Le sommaire d'une session (Perig, 12 déc.) : demandé par Perig à l'IA elle-même (« où on en
@@ -234,6 +246,7 @@ export function enSpica(s) {
     texte: texteDe(s), titre: s.titre, service: s.service, adresse: s.adresse, navigateurs: s.navigateurs,
     appli: s.appli || '', paquet: s.paquet || '', visites: s.visites, repondu: s.repondu || 0, attend: attend(s),
     sommaires: s.sommaires || [],
+    photoSession: s.photo || '', photoT: s.photoT || 0,   // (pas « photo » : dans l'espace, c'est une photo du téléphone)
   };
 }
 
@@ -243,7 +256,8 @@ export function pourCopier(liste) {
   return (liste || []).map(s => [`${s.service}${s.appli ? ' (appli ' + s.appli + ')' : ''} · ${s.titre || '(sans titre)'}`,
     s.adresse ? '  ' + s.adresse : '', s.navigateurs?.length ? '  navigateur : ' + s.navigateurs.join(', ') : '',
     '  visites : ' + (s.visites || []).map(([a, b]) => fmtVisite.format(a) + (b - a > 60e3 ? ` (${Math.round((b - a) / 60e3)} min)` : '')).join(' ; '),
-    s.sommaires?.length ? `  sommaires : ${s.sommaires.length}, le dernier du ${fmtVisite.format(sommaire(s).t)}` : '']
+    s.sommaires?.length ? `  sommaires : ${s.sommaires.length}, le dernier du ${fmtVisite.format(sommaire(s).t)}` : '',
+    s.photo ? `  photo : ${fmtVisite.format(s.photoT)}` : '']
     .filter(Boolean).join('\n')).join('\n\n');
 }
 
