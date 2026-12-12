@@ -166,12 +166,22 @@ export function partager(elements, g, { proposees = PROPOSEES } = {}) {
     if (meilleur) meilleur.candidats.push({ e, ressemblance: Math.round(r0 * 100) / 100 });
     else libres.push(e);
   }
+  // Un centre d'intérêt cherche parmi toutes les cartes qui ne sont d'aucun groupe, même
+  // celles qu'un autre groupe pourrait prendre : ce ne sont que des propositions (Perig,
+  // 12 déc. : « astrologie » ne trouvait que neuf cartes sans rapport, aucune des dizaines
+  // d'astrologie ; un groupe trop large, 1 622 candidates, les lui cachait). Celles qu'il
+  // prend ne sont plus proposées ailleurs.
+  const prisCentres = new Set();
   for (const x of parGroupe) {
     if (!x.cherche || !x.centre) continue;
-    const t = libres.filter(e => !x.groupe.exclues.includes(e.cle)).map(e => ({ e, r: scal(ws.get(e), x.centre) })).sort((a, b) => b.r - a.r).slice(0, proposees);
-    const pris = new Set(t.map(y => y.e));
+    const t = restants.filter(e => !prisCentres.has(e) && !x.groupe.exclues.includes(e.cle)).map(e => ({ e, r: scal(ws.get(e), x.centre) }))
+      .sort((a, b) => b.r - a.r).slice(0, proposees);
+    for (const y of t) prisCentres.add(y.e);
     x.candidats = t.map(y => ({ e: y.e, ressemblance: Math.round(y.r * 100) / 100 }));
-    libres = libres.filter(e => !pris.has(e));
+  }
+  if (prisCentres.size) {
+    for (const x of parGroupe) if (!x.cherche) x.candidats = x.candidats.filter(c => !prisCentres.has(c.e));
+    libres = libres.filter(e => !prisCentres.has(e));
   }
   for (const x of parGroupe) {
     x.candidats.sort((a, b) => b.ressemblance - a.ressemblance);

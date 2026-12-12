@@ -351,12 +351,12 @@ Dans la carte de **Lire le passé récent**, chaque amas a son **Revoir** : sa c
 ### 🟠 Les centres d'intérêt
 Pour faire un groupe à partir de ce qui compte, plutôt que des amas trouvés par Flora seule : dans la carte de **Lire le passé récent**, **Nommer un centre d'intérêt** (ou dire à Flora « centre d'intérêt : physique fondamentale »). Après deux-points, quelques mots peuvent le décrire (« théorie de l'IA : apprentissage, représentations, agents ») ; le nom est ce qui précède.
 
-- Flora demande à l'IA le sens de ces mots (une seule question, du même modèle que les cartes), puis fait venir, par la revue, les 30 cartes du passé récent qui en sont le plus proches, les plus proches d'abord.
+- Flora demande à l'IA le sens de ces mots (une seule question, du même modèle que les cartes), puis fait venir, par la revue, les 30 cartes du passé récent qui en sont le plus proches, les plus proches d'abord, parmi toutes celles qui ne sont d'aucun groupe (même celles qu'un autre groupe pourrait prendre : ce ne sont que des propositions).
 - Lancer vers le haut ou le bas celles qui n'en sont pas, puis **✓ Garder ces N, la suite** ; **Fin** quand elles n'en sont plus. Chaque conversation venue s'ouvre au passage qui a le sens du nom, ses mots en or.
 - Le centre est gardé comme un groupe (✓ dans la carte) ; ses cartes le précisent. Tant qu'il en a moins de trois, il propose les 30 plus proches qu'on n'a ni prises ni renvoyées ; ensuite, ce qui lui ressemble autant que ses cartes se ressemblent entre elles. **Revoir** à côté de sa ligne : la passe suivante.
 - Redire un nom déjà gardé : sa revue reprend, sans nouvelle question à l'IA.
 
-*État : fait le 12 déc. (Perig, après la revue : les amas sont mal faits, « 5a » ; il pensait à la physique fondamentale et à la théorie de l'IA). Essayé le 12 déc. : un centre proposait 1 622 cartes (ses premières cartes gardées mêlaient des intrus ; il peut maintenant se nettoyer) ; on garde maintenant page par page. Les centres ne déplacent encore rien dans l'espace.*
+*État : fait le 12 déc. (Perig, après la revue : les amas sont mal faits, « 5a » ; il pensait à la physique fondamentale et à la théorie de l'IA). Essayé le 12 déc. : un centre proposait 1 622 cartes (ses premières cartes gardées mêlaient des intrus ; il peut maintenant se nettoyer) ; on garde maintenant page par page. Essayé de nouveau : un nouveau centre ne trouvait que neuf cartes sans rapport, aucune des dizaines qui en ont le sens ; il ne cherchait que parmi les cartes qu'aucun groupe ne pouvait prendre, et le groupe aux 1 622 les lui cachait. Corrigé : il cherche parmi toutes celles qui ne sont d'aucun groupe ; pas encore essayé. Les centres ne déplacent encore rien dans l'espace.*
 
 ## Flora
 

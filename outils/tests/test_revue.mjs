@@ -119,6 +119,25 @@ const faux = JSON.parse(JSON.stringify(gc));
 faux.groupes[0].centre = Array.from(vecteur(1, 0));   // celui du jardin
 assert.ok(partager(tous, faux).groupes[0].candidats.every(c => c.e.cle.startsWith('ecrit:physique')));
 
+// un groupe trop large (des cartes mêlées : son seuil tombe, il voudrait tout prendre) ne
+// cache pas à un nouveau centre ce qui en a le sens (Perig, 12 déc., « astrologie »)
+const gl = { groupes: [] };
+const astro = Array.from({ length: 6 }, () => element('astro', 7));
+const melange = [physique[0], jardin[0], egaree, astro[0]];
+const large = nouveauGroupe(gl, { nom: 'Mêlé', elements: melange });
+large.seuil = -1;   // (comme celui des 1 622 candidates)
+const toutes = [...tous, ...astro];
+assert.ok(partager(toutes, gl).groupes[0].candidats.some(c => c.e.cle.startsWith('ecrit:astro')), 'le groupe large prend l\'astrologie');
+nouveauCentre(gl, { nom: 'astrologie', vecteur: vecteur(7, 0.05) });
+const pl = partager(toutes, gl, { proposees: 5 });
+assert.deepEqual(pl.groupes[1].candidats.map(c => c.e.cle).sort(), astro.slice(1).map(e => e.cle).sort(), pl.groupes[1].candidats.map(c => c.e.cle));
+assert.ok(!pl.groupes[0].candidats.some(c => c.e.cle.startsWith('ecrit:astro')), 'proposées au centre, plus au groupe large');
+assert.ok(!pl.libres.some(e => e.cle.startsWith('ecrit:astro')));
+// deux centres : une carte n'est proposée qu'à un
+nouveauCentre(gl, { nom: 'astres', vecteur: vecteur(7, 0.05) });
+const pl2 = partager(toutes, gl, { proposees: 5 });
+assert.ok(!pl2.groupes[2].candidats.some(c => pl2.groupes[1].candidats.some(d => d.e === c.e)));
+
 // ─── nettoyer un groupe : une intruse en sort, et ne lui est plus proposée ; effacer ───
 const gn = { groupes: [] };
 const intruse = jardin[0];
