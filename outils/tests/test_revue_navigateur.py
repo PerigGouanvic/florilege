@@ -325,26 +325,22 @@ async def essai(port):
         await pg.wait_for_function("!!__essai.revue()", timeout=8000)
         assert demandes and demandes[-1] == ["Centre d'intérêt : le jardin"][0:0] + ["le jardin"], demandes
         rv = await pg.evaluate("__essai.revue()")
-        assert rv["sorte"] == "groupe" and rv["nom"] == "le jardin" and rv["total"] > 6, rv
+        # seules celles qui ressortent du fond de leur sorte : les six notes du potager, pas
+        # d'autres pour faire le compte
+        assert rv["sorte"] == "groupe" and rv["nom"] == "le jardin" and rv["total"] == 6, rv
         assert rv["ordre"] == sorted(rv["ordre"], reverse=True), rv["ordre"]   # les plus proches d'abord
+        assert all(e is not None and e >= 2 for e in rv["ecarts"]), rv["ecarts"]
         notes = await pg.evaluate("__essai.notes()")
         jardin = {n["i"] for n in notes if "otager" in n["texte"]}
         assert rv["i0"] in jardin and set(rv["page"]) <= jardin and len(rv["page"]) == 5, (rv, jardin)
         barre = await pg.evaluate("document.getElementById('revue').textContent")
-        assert "Pour « le jardin »" in barre and "✓ Garder ces 6, la suite" in barre, barre
+        assert "Pour « le jardin »" in barre and "✓ Garder ces 6, fin" in barre, barre
         await pg.wait_for_timeout(3500)
         await pg.screenshot(path=str(SORTIE / "4-centre.png"))
-        # la première page gardée : gardée dans le téléphone tout de suite ; la page suivante vient
+        # gardée : la page affine le centre ; plus rien ne ressort, la revue finit
         await pg.click("#revue button[data-quoi=garder]")
-        await pg.wait_for_timeout(300)
-        rv = await pg.evaluate("__essai.revue()")
-        assert rv["pages"] == 2 and rv["gardees"] == 6 and not set(rv["page"]) & jardin, rv
-        g = await pg.evaluate("JSON.parse(localStorage.getItem('florilege-groupes-amas-v1'))")
-        assert len(next(x for x in g["groupes"] if x["nom"] == "le jardin")["cles"]) == 6, g
-        barre = await pg.evaluate("document.getElementById('revue').textContent")
-        assert "Fin · 6 gardées" in barre, barre
-        await pg.click("#revue button[data-quoi=fin]")
         await pg.wait_for_function(f"(({CARTE}) || {{}}).textContent?.includes('✓ le jardin — 6 cartes')", timeout=8000)
+        assert not await pg.evaluate("__essai.revue()")
         g = await pg.evaluate("JSON.parse(localStorage.getItem('florilege-groupes-amas-v1'))")
         jg = next(x for x in g["groupes"] if x["nom"] == "le jardin")
         assert len(jg["cles"]) == 6 and jg["seuil"] is not None and jg["requete"], jg
