@@ -8,7 +8,10 @@ accourent autour de la plus centrale ; on lance l'intruse vers le haut (geste vi
 souris) : elle sort du groupe. « C'est un groupe » : Flora propose un nom, on en écrit
 un autre, Garder. La lecture suivante montre le groupe gardé, sans l'intruse. Une
 nouvelle note de physique arrive : la lecture la propose au groupe ; Revoir, « Elles y
-entrent » : le groupe la prend. Captures dans /tmp/revue/.
+entrent » : le groupe la prend. Les notes, avancées en Z, ne passent pas devant la
+grille (elle vient devant elles). Puis un centre d'intérêt nommé (« centre d'intérêt : le
+jardin ») : Flora fait venir les notes du potager, les plus proches d'abord ; « Elles y
+entrent » ne prend que celles qu'on a vues. Captures dans /tmp/revue/.
 
 Usage : python3 outils/tests/test_revue_navigateur.py [chemin de Chrome]
 """
@@ -97,6 +100,17 @@ async def essai(port):
                 rep = json.dumps(noms)
             await route.fulfill(json={"choices": [{"message": {"content": rep}}], "usage": {"prompt_tokens": 10, "completion_tokens": 5}})
         await ctx.route("https://openrouter.ai/api/v1/chat/completions", chat)
+
+        # le vecteur d'un nom : l'axe du potager (le premier), comme les notes de POSER
+        demandes = []
+
+        async def embeddings(route):
+            d = json.loads(route.request.post_data)
+            demandes.append(d["input"])
+            v = [0.0] * 256
+            v[0 if "jardin" in d["input"][0] else 1] = 1.0
+            await route.fulfill(json={"data": [{"embedding": v}], "model": d["model"], "usage": {"prompt_tokens": 3}})
+        await ctx.route("https://openrouter.ai/api/v1/embeddings", embeddings)
         pg = await ctx.new_page()
         cdp = await ctx.new_cdp_session(pg)
         erreurs = []
@@ -121,7 +135,15 @@ async def essai(port):
         r1 = await pg.evaluate(f"{CARTE}.querySelector('button[data-choix=\"{phys}\"]').getBoundingClientRect().toJSON()")
         r2 = await pg.evaluate(f"{CARTE}.querySelector('button[data-choix=\"revoir:{phys[6:]}\"]').getBoundingClientRect().toJSON()")
         assert abs(r1["top"] - r2["top"]) < 2 and r2["left"] >= r1["right"] - 1, (r1, r2)
+        assert "Nommer un centre d'intérêt" in await pg.evaluate(f"{CARTE}.textContent")
         await pg.screenshot(path=str(SORTIE / "1-carte.png"))
+
+        # toutes les notes avancent en Z : sous la grille, celles qui restent chez elles (et
+        # celles qu'on renverra) seraient entre elle et l'œil si elle ne venait pas devant
+        notes = await pg.evaluate("__essai.notes()")
+        for n in notes:
+            await pg.evaluate(f"__essai.reglerProfondeur({n['i']}, 1.5)")
+        zAvant = max([(await pg.evaluate(f"__essai.zDe({n['i']})"))["z"] for n in notes])
 
         # ── Revoir : la plus centrale au milieu, les autres accourent ──
         await pg.click(f".flora-bulle-fil button[data-choix=\"revoir:{phys[6:]}\"] >> nth=-1")
@@ -132,9 +154,16 @@ async def essai(port):
         barre = await pg.evaluate("document.getElementById('revue').textContent")
         assert "« La physique » · 6 vues sur 6" in barre and "C'est un groupe (6)" in barre and "Arrêter" in barre, barre
         assert "Les suivantes" not in await pg.evaluate("[...document.querySelectorAll('#revue button')].filter(b => !b.hidden).map(b => b.textContent).join('|')")
-        await pg.wait_for_function("__essai.ballet().mobiles.length === 5", timeout=5000)
+        await pg.wait_for_function("__essai.ballet().mobiles.length >= 5", timeout=5000)
         await pg.wait_for_timeout(4500)   # elles arrivent
         await pg.screenshot(path=str(SORTIE / "2-revue.png"))
+        # la grille vient devant : aucune carte, chez elle sous la grille, n'est entre elle et l'œil
+        rv = await pg.evaluate("__essai.revue()")
+        assert rv["z"] > zAvant, (rv["z"], zAvant)
+        z0 = await pg.evaluate(f"__essai.zDe({rv['i0']})")
+        assert abs(z0["z"] - rv["z"]) < 1e-3, (z0, rv["z"])   # la centrale est venue devant aussi
+        for i in rv["page"]:
+            assert abs((await pg.evaluate(f"__essai.zDe({i})"))["z"] - rv["z"]) < 0.05, (i, rv["z"])
 
         # un toucher dans le vide ne finit pas la revue
         await pg.touchscreen.tap(10, 300)
@@ -173,7 +202,7 @@ async def essai(port):
         assert "Gardé : « Physique fondamentale »" in await pg.evaluate("document.querySelector('.flora-bulle-fil').textContent")
         lignes = await pg.evaluate(f"[...{CARTE}.querySelectorAll('button.ligne')].map(b => b.textContent)")
         assert lignes[0].startswith("✓ Physique fondamentale — 5 cartes") and "pourraient" not in lignes[0], lignes
-        assert "Dans le reste, j'y vois" in carte, carte
+        assert "Dans le reste, j'y vois" in carte and "trouvés seule : des suggestions" in carte, carte
         assert not any("La physique" in x for x in lignes), lignes   # elle n'est plus un amas
         await pg.screenshot(path=str(SORTIE / "3-groupe-garde.png"))
         # toucher le groupe : ses cartes en or
@@ -222,11 +251,50 @@ async def essai(port):
         await pg.wait_for_timeout(300)
         assert not await pg.evaluate("__essai.revue()")
         assert len(json.loads(await pg.evaluate("localStorage.getItem('florilege-groupes-amas-v1')"))["groupes"]) == 1
+        # la centrale est rentrée chez elle, derrière
+        await pg.wait_for_function("!__essai.ballet().actif", timeout=8000)
+
+        # ── un centre d'intérêt : on le nomme à Flora, les plus proches viennent d'abord ──
+        await pg.click("#flora")
+        await pg.wait_for_timeout(250)
+        await pg.fill("#texte", "Centre d'intérêt : le jardin")
+        await pg.click("#poser")
+        await pg.wait_for_function("!!__essai.revue()", timeout=8000)
+        assert demandes and demandes[-1] == ["Centre d'intérêt : le jardin"][0:0] + ["le jardin"], demandes
+        rv = await pg.evaluate("__essai.revue()")
+        assert rv["sorte"] == "groupe" and rv["nom"] == "le jardin" and rv["seulesVues"], rv
+        assert rv["ordre"] == sorted(rv["ordre"], reverse=True), rv["ordre"]   # les plus proches d'abord
+        jardin = {n["i"] for n in notes if "otager" in n["texte"]}
+        assert rv["i0"] in jardin and set(rv["page"]) <= jardin and len(rv["page"]) == 5, (rv, jardin)
+        barre = await pg.evaluate("document.getElementById('revue').textContent")
+        assert "Pour « le jardin »" in barre and "Elles y entrent (6)" in barre and "Les suivantes" in barre, barre
+        await pg.wait_for_timeout(3500)
+        await pg.screenshot(path=str(SORTIE / "4-centre.png"))
+        await pg.click("#revue button[data-quoi=groupe]")
+        await pg.wait_for_function(f"(({CARTE}) || {{}}).textContent?.includes('✓ le jardin — 6 cartes')", timeout=8000)
+        g = await pg.evaluate("JSON.parse(localStorage.getItem('florilege-groupes-amas-v1'))")
+        jg = next(x for x in g["groupes"] if x["nom"] == "le jardin")
+        assert len(jg["cles"]) == 6 and jg["seuil"] is not None and jg["requete"], jg
+        # seules les vues y sont entrées : rien d'autre que le potager
+        lignes = await pg.evaluate(f"[...{CARTE}.querySelectorAll('button.ligne')].map(b => b.textContent)")
+        assert any(x.startswith("✓ le jardin — 6 cartes") for x in lignes), lignes
+        # le même nom, une autre fois : pas de nouvelle question au service, on revoit le groupe
+        n = len(demandes)
+        if not await pg.evaluate("document.getElementById('bulle').classList.contains('visible')"):
+            await pg.click("#flora")
+            await pg.wait_for_timeout(250)
+        await pg.fill("#texte", "centre d'intérêt le jardin")
+        await pg.click("#poser")
+        await pg.wait_for_timeout(1500)
+        assert len(demandes) == n
+        assert len(json.loads(await pg.evaluate("localStorage.getItem('florilege-groupes-amas-v1')"))["groupes"]) == 2
+        if await pg.evaluate("!!__essai.revue()"):
+            await pg.click("#revue button[data-quoi=arreter]")
 
         assert not erreurs, erreurs
         await b.close()
     print("revue des amas : revoir, lancer l'intruse, garder le groupe avec son nom, "
-          "proposer et prendre ce qui peut y entrer, copier, arrêter : ok")
+          "proposer et prendre ce qui peut y entrer, copier, arrêter ; la grille devant ; un centre d'intérêt nommé : ok")
 
 
 if __name__ == "__main__":

@@ -36,7 +36,7 @@ import * as images from './images.js?v=20261212-2350';
 import * as conversations from './conversations.js?v=20261203-0500';
 import * as agenda from './agenda.js?v=20261210-0052';
 import * as sessions from './sessions.js?v=20261212-2350';
-import { lireGroupes, magasinTelephone } from './vecteurs.js?v=20261205-2000';
+import { lireGroupes, magasinTelephone, vectoriserPaquet } from './vecteurs.js?v=20261205-2000';
 import { sensDesConversations, etendue, couloirsParSens, parLeTemps } from './sens-x.js?v=20261209-3';
 import { magasinElements, cleVideo, cleAgenda, texteAgenda, cleEcrit, texteEcrit, echantillonPassages } from './vecteurs-elements.js?v=20261209-7';
 import { ecouter as ecouterFlora, emettre as emettreFlora, CLES as CLES_FLORA } from './flora-contrat.js';
@@ -50,8 +50,8 @@ import { creerBallet, placesOrganiques } from './ballet.js?v=20261207-0100';
 import { creerFenetre, fournisseur, SANS, LARGEUR as L_FEN, HAUTEUR as H_FEN, TAILLE, INTERLIGNE } from './roulette.js?v=20261208-1530';
 reglerImages(images.adresseLisible);   // dans l'application, les images des fleurs sont gardées
 import { construireTemps, bPourNuit, dureeCourte } from './temps.js?v=1';
-import { lireAmas, texteAnalyse, seuilVoisin, VECTEURS_MAX } from './amas.js?v=20261212-1402';
-import { lireGroupesAmas, ecrireGroupesAmas, nouveauGroupe, ajouterAuGroupe, partager, ordreDeRevue } from './revue.js?v=1';   // la revue des amas   // le passé récent, lu par Flora
+import { lireAmas, texteAnalyse, seuilVoisin, VECTEURS_MAX } from './amas.js?v=20261212-1448';
+import { lireGroupesAmas, ecrireGroupesAmas, nouveauGroupe, nouveauCentre, ajouterAuGroupe, partager, ordreDeRevue, sansLaSorte } from './revue.js?v=2';   // la revue des amas, les centres d'intérêt
 import { plier as plierPoint, deplier, ajouter, ecart, angleDeLEcart, part, ouverture, ANGLE_MAX } from './plis.js?v=6';
 // Les images TikTok en pause (Perig, 11 déc. : « c'est des refus à répétition, je pense que
 // je suis en train de me faire bannir ») : celles qui sont faites restent, on n'en demande
@@ -3968,21 +3968,23 @@ function carteLecture(lu) {
   const lg = bilanLegendes();
   if (lg.total) l.push(`Vidéos partagées : ${f0(lg.lues)} sur ${f0(lg.total)} ont leur légende${lg.attente ? `, ${f0(lg.attente)} l'attendent` : ''}${lg.vides ? `, ${f0(lg.vides)} sans rien de lisible` : ''} ; une légende compte une fois vectorisée avec les vidéos.`);
   const choix = [];
-  // les groupes gardés (la revue) : les leurs, et ce qui pourrait y entrer
+  // les groupes gardés (la revue, les centres d'intérêt) : les leurs, et ce qui pourrait y entrer
   if (groupes.length) {
     const nCand = groupes.reduce((k, x) => k + x.candidats.length, 0);
     l.push(`Tes groupes : ${f0(groupes.length)}${nCand ? ` ; ${f0(nCand)} cartes pourraient y entrer : **Revoir** les fait venir` : ''}.`);
     for (const x of groupes) {
       const n = x.membres.reduce((k, e) => k + e.cartes.length, 0), c = x.candidats.reduce((k, y) => k + y.e.cartes.length, 0);
-      choix.push(['aller:g' + x.groupe.id, `✓ ${x.groupe.nom} — ${f0(n)} cartes${c ? ` · ${f0(c)} pourraient y entrer` : ''}`]);
+      choix.push(['aller:g' + x.groupe.id, `✓ ${x.groupe.nom} — ${f0(n)} cartes${c ? ` · ${f0(c)} ${x.cherche ? 'proches' : 'pourraient y entrer'}` : ''}`]);
       if (x.candidats.length) choix.push(['revoir:g' + x.groupe.id, 'Revoir']);
     }
   }
+  l.push('**Un centre d\'intérêt** : tu le nommes, je fais venir les cartes qui en ont le sens, les plus proches d\'abord, et tu lances celles qui n\'en sont pas.');
+  choix.push(['centre', 'Nommer un centre d\'intérêt']);
   if (r) {
     const xs = [...r.amas.flatMap(a => a.cartes), ...r.isolees].map(x => x.x);
     const signe = x => (x > 0 ? '+' : '') + f0(x);
     const x0 = Math.min(...xs), x1 = Math.max(...xs);
-    l.push(`${groupes.length ? 'Dans le reste, j\'y vois' : 'J\'y vois'} **${r.amas.length} amas**${r.isolees.length ? ` et ${f0(r.isolees.length)} cartes isolées` : ''}. Aujourd'hui, tout ça tient ${x0 === x1 ? `dans le couloir ${signe(x0)}` : `entre les couloirs ${signe(x0)} et ${signe(x1)}`} (0 est le milieu de l'espace).`);
+    l.push(`${groupes.length ? 'Dans le reste, j\'y vois' : 'J\'y vois'} **${r.amas.length} amas**${r.isolees.length ? ` et ${f0(r.isolees.length)} cartes isolées` : ''}, trouvés seule : des suggestions. Aujourd'hui, tout ça tient ${x0 === x1 ? `dans le couloir ${signe(x0)}` : `entre les couloirs ${signe(x0)} et ${signe(x1)}`} (0 est le milieu de l'espace).`);
     const epars = [...r.amas].sort((a, b) => b.x.etendue - a.x.etendue)[0];
     if (epars && epars.x.etendue > 2) l.push(`Le plus éparpillé, « ${nomAmas(epars, lu.noms)} », s'étend ${etenduePhrase(epars)}${epars.meles ? ` et se mêle à ${epars.meles} autre${epars.meles > 1 ? 's' : ''}` : ''}.`);
     l.push('Touche un amas : je le cadre et j\'entoure ses cartes d\'or. **Revoir** : ses cartes viennent à toi, et tu lances vers le haut ou le bas celles qui n\'en sont pas ; puis tu le gardes comme groupe.');
@@ -4016,7 +4018,8 @@ async function direLecture() {
   flora.ouvrir(true);
   await new Promise(ok => setTimeout(ok, 60));
   const { elements, sans, depuis, limite } = await elementsRecents();
-  const lu = { id, depuis, elements, fusions: null, sans, r: null, noms: null, limite };
+  // chaque carte comparée sans ce que toutes celles de sa sorte ont en commun (revue.js)
+  const lu = { id, depuis, elements: sansLaSorte(elements), fusions: null, sans, r: null, noms: null, limite };
   lireLecture(lu);
   lecture = lu;
   repeindreLecture();
@@ -4025,7 +4028,7 @@ async function direLecture() {
 function repeindreLecture() {
   if (!lecture) return;
   const c = carteLecture(lecture);
-  flora.remplacerChoix(lecture.id, { texte: c.texte, choix: c.choix, liste: c.choix.length > 0, garde: ['aller:', 'revoir:', 'isolees', 'fin', 'large', 'copier'] });
+  flora.remplacerChoix(lecture.id, { texte: c.texte, choix: c.choix, liste: c.choix.length > 0, garde: ['aller:', 'revoir:', 'centre', 'isolees', 'fin', 'large', 'copier'] });
 }
 // cadrer des cartes : toute leur étendue, en X et dans le temps
 function cadrerCartes(is) {
@@ -4055,6 +4058,7 @@ async function choixLecture({ id, cle } = {}) {
     const x = lecture.part && lecture.part.groupes.find(y => y.groupe.id === +c.slice(7));
     if (x) montrerLecture(x.membres.flatMap(e => e.cartes), `✓ ${x.groupe.nom} · ${f0(x.membres.reduce((k, e) => k + e.cartes.length, 0))} cartes`);
   } else if (c.startsWith('revoir:g')) revoirCandidats(+c.slice(8));
+  else if (c === 'centre') demanderCentre();
   else if (c.startsWith('revoir:')) revoirAmas(+c.slice(7));
   else if (c.startsWith('aller:')) {
     const a = r && r.amas.find(x => x.n === +c.slice(6));
@@ -4069,7 +4073,7 @@ async function choixLecture({ id, cle } = {}) {
   } else if (c === 'copier') {
     const groupes = (lecture.part ? lecture.part.groupes : []).map(x => ({ nom: x.groupe.nom, membres: x.membres.flatMap(e => e.cartes),
       candidats: x.candidats.flatMap(y => y.e.cartes.map(c => ({ ...c, ressemblance: y.ressemblance }))) }));
-    const ok = r && await copierTexte(texteAnalyse(r, { depuis: lecture.depuis, sans: lecture.sans, noms: lecture.noms, groupes }));
+    const ok = r && await copierTexte(texteAnalyse(r, { depuis: lecture.depuis, sans: lecture.sans, noms: lecture.noms, groupes, sansSorte: true }));
     direFlora(ok ? `Copiée : la lecture du passé récent (${r.amas.length} amas, ${f0(r.cartes)} cartes, avec leur place en X). Colle-la dans la séance.` : 'Je n\'ai pas pu copier.');
     repeindreLecture();
   }
@@ -4116,7 +4120,7 @@ function barreRevue() {
   document.body.append(elRevue);
   return elRevue;
 }
-const gardeesRevue = r => [r.centrale, ...r.suite].filter(x => !r.exclues.has(x.e.cle));
+const gardeesRevue = r => [r.centrale, ...(r.seulesVues ? r.suite.slice(0, r.vu) : r.suite)].filter(x => !r.exclues.has(x.e.cle));
 function peindreRevue() {
   if (!revue) { if (elRevue) elRevue.style.display = 'none'; return; }
   const b = barreRevue();
@@ -4140,11 +4144,14 @@ function revoirAmas(n) {
 }
 function revoirCandidats(id) {
   const x = lecture && lecture.part && lecture.part.groupes.find(y => y.groupe.id === id);
-  if (!x || !x.candidats.length) return;
-  const suite = x.candidats.map(c => itemRevue(c.e, c.ressemblance)).sort((a, b) => a.ressemblance - b.ressemblance);   // les plus douteuses d'abord
+  if (!x || !x.candidats.length) return false;
+  // un centre d'intérêt qui cherche encore : les plus proches d'abord, et seules les vues y
+  // entrent (on s'arrête quand elles n'en sont plus) ; sinon les plus douteuses d'abord
+  const suite = x.candidats.map(c => itemRevue(c.e, c.ressemblance)).sort((a, b) => x.cherche ? b.ressemblance - a.ressemblance : a.ressemblance - b.ressemblance);
   // la plus centrale du groupe accueille ; s'il n'en reste aucune dans la lecture, la meilleure candidate
-  const centrale = x.membres.length ? itemRevue(x.membres[0], 1) : suite.pop();
-  commencerRevue({ sorte: 'groupe', id, nom: x.groupe.nom, centrale, suite, centraleCandidate: !x.membres.length });
+  const centrale = x.membres.length ? itemRevue(x.membres[0], 1) : x.cherche ? suite.shift() : suite.pop();
+  commencerRevue({ sorte: 'groupe', id, nom: x.groupe.nom, centrale, suite, centraleCandidate: !x.membres.length, seulesVues: !!x.cherche });
+  return true;
 }
 function commencerRevue(r) {
   const i0 = r.centrale && S.findIndex(s => s.lien === r.centrale.lien);
@@ -4155,8 +4162,10 @@ function commencerRevue(r) {
   pageRevue();
 }
 // La grille de la revue (pour lire chaque carte) : la plus centrale dans la première case,
-// les autres à côté, toutes au Z de la centrale (aucune taille ne change), trois rangées sous
-// la barre ; autant de colonnes que l'écran en tient (deux sur le téléphone, debout).
+// les autres à côté, toutes à la taille de la centrale, trois rangées sous la barre ; autant
+// de colonnes que l'écran en tient (deux sur le téléphone, debout). La grille vient devant
+// tout ce qui pourrait la cacher (Perig, 12 déc. : les cartes de l'espace passaient au
+// premier plan devant celles qu'on trie).
 const RANGEES_REVUE = 3, BARRE_REVUE = 118;   // pixels pris en haut par la barre
 function grilleRevue(i0) {
   const s0 = S[i0], h = H * s0.echelle, w = L * s0.echelle, ch = h * 1.08;
@@ -4166,7 +4175,21 @@ function grilleRevue(i0) {
   const y0 = V / 2 - haut * V;   // le haut de la grille, depuis le milieu de l'écran
   const cellule = k => ({ dx: -W / 2 + cw * (k % cols + 0.5), dy: y0 - ch * (Math.floor(k / cols) + 0.5) });
   const c0 = cellule(0);
-  return { cases: cols * RANGEES_REVUE, cellule, centre: { x: s0.x - c0.dx / ex, y: s0.y - c0.dy }, dist: V / (2 * TAN) };
+  return { cases: cols * RANGEES_REVUE, cellule, centre: { x: s0.x - c0.dx / ex, y: s0.y - c0.dy }, dist: V / (2 * TAN), largeur: W, hauteur: V };
+}
+// Le Z de la grille : le sien (celui de la centrale), sauf si une carte de l'espace, sous
+// l'empreinte de la grille, se tient entre elle et l'œil ; alors juste devant cette carte.
+function zDevantRevue(gr, z0, dans) {
+  const proches = [];
+  for (const s of S) {
+    if (dans.has(s.i)) continue;
+    const e = s.echelle || 1;
+    if (Math.abs(s.x - gr.centre.x) < gr.largeur / 2 + L * e / 2 && Math.abs(s.y - gr.centre.y) < gr.hauteur / 2 + H * e / 2) proches.push(s.z);
+  }
+  proches.sort((a, b) => a - b);
+  let z = z0;
+  for (const zs of proches) if (zs > z - 0.05 && zs < z + gr.dist) z = zs + 0.05;
+  return z;
 }
 function pageRevue() {
   const gr = grilleRevue(revue.i0), s0 = S[revue.i0];
@@ -4177,20 +4200,29 @@ function pageRevue() {
     page.push({ ...it, i });
   }
   revue.page = page;
+  // la centrale, chez elle (elle a pu venir devant à la page d'avant)
+  const chez0 = ballet.bouge(revue.i0) && ballet.chez(revue.i0) || { x: s0.x, y: s0.y, z: s0.z, echelle: s0.echelle };
+  // (les cartes de la revue comptent aussi, chez elles : celles qu'on renvoie y retournent)
+  const zg = revue.z ?? (revue.z = zDevantRevue(gr, chez0.z, new Set([revue.i0])));
+  revue.grille = { x: gr.centre.x, y: gr.centre.y, largeur: gr.largeur, hauteur: gr.hauteur };
   // un appel, comme celui des sœurs : les conversations venues s'ouvrent en fenêtre
   appel = { i: revue.i0, uuid: s0.uuid, tour: -1, flora: true, revue: true, reliefs: new Map(),
     reponses: new Map(page.filter(p => S[p.i].conv).map(p => [S[p.i].uuid, -1])) };
-  volerVers({ x: gr.centre.x, y: gr.centre.y, z: s0.z, dist: gr.dist, incl: 0 }, 900);
+  volerVers({ x: gr.centre.x, y: gr.centre.y, z: zg, dist: gr.dist, incl: 0 }, 900);
   // elles accourent comme les sœurs (ballet.js), plus vite, sans que le regard aille les chercher
   regard.suivi = null; regard.retour = null; regard.actif = false;
   const maintenant = performance.now() / 1000;
-  ballet.accourir(page.map((p, k) => {
+  const venues = page.map((p, k) => {
     const c = ballet.bouge(p.i) && ballet.chez(p.i) || { x: S[p.i].x, y: S[p.i].y, z: S[p.i].z, echelle: S[p.i].echelle };
-    const q = gr.cellule(k + 1), L0 = Math.hypot((c.x - s0.x) * ex, c.y - s0.y);
-    return { i: p.i, chez: c, vers: { x: gr.centre.x + q.dx / ex, y: gr.centre.y + q.dy, z: s0.z - 0.002 * (k + 1), echelle: s0.echelle },
-      delai: (0.3 + k * 0.2) * lenteur, duree: Math.min(4.5, 2.2 + 0.8 * Math.log10(1 + L0 / (H * s0.echelle))) * lenteur,
+    const q = gr.cellule(k + 1), L0 = Math.hypot((c.x - chez0.x) * ex, c.y - chez0.y);
+    return { i: p.i, chez: c, vers: { x: gr.centre.x + q.dx / ex, y: gr.centre.y + q.dy, z: zg - 0.002 * (k + 1), echelle: chez0.echelle },
+      delai: (0.3 + k * 0.2) * lenteur, duree: Math.min(4.5, 2.2 + 0.8 * Math.log10(1 + L0 / (H * chez0.echelle))) * lenteur,
       courbe: (k % 2 ? 1 : -1) * (0.2 + 0.04 * k), rvis: gr.dist * 1.2 };
-  }), maintenant);
+  });
+  // la centrale avance avec elles, si la grille vient devant
+  if (zg > chez0.z + 1e-6) venues.unshift({ i: revue.i0, chez: chez0, vers: { x: chez0.x, y: chez0.y, z: zg, echelle: chez0.echelle },
+    delai: 0, duree: 0.9 * lenteur, courbe: 0, rvis: gr.dist * 1.2 });
+  ballet.accourir(venues, maintenant);
   peindreRevue();
 }
 // une carte lancée pendant la revue : hors du groupe
@@ -4238,6 +4270,59 @@ ecouterFlora('flora:choix', ({ id, source, cle, mot } = {}) => {
   direFlora(`Gardé : « ${groupe.nom} ». Je relis le passé récent sans lui : je te dirai ce qui pourrait y entrer, et les amas du reste.`);
   direLecture().catch(e => direFlora('Je n\'ai pas pu relire le passé récent : ' + (e?.message || e)));
 });
+
+// ─── Les centres d'intérêt (Perig, 12 déc., troisième essai : « 5a ») ───
+// Les amas que Flora trouve seule sont « très disparates » : on renverse. La personne nomme
+// un centre d'intérêt (« physique fondamentale ») ; Flora fait venir, par la revue, les
+// cartes les plus proches du sens de ce nom, les plus proches d'abord ; celles qu'on garde
+// le précisent, et la passe suivante va plus loin (revue.js, nouveauCentre).
+function demanderCentre() {
+  flora.direChoix({ source: 'centre', champ: 'physique fondamentale, théorie de l\'IA…', choix: [['chercher', 'Chercher'], ['annuler', 'Annuler']],
+    texte: '**Un centre d\'intérêt** : comment l\'appelles-tu ? Tu peux ajouter, après deux-points, quelques mots qui le décrivent. Je fais venir les cartes qui en ont le sens, les plus proches d\'abord.' });
+  flora.ouvrir(true);
+}
+ecouterFlora('flora:choix', ({ source, cle, mot } = {}) => {
+  if (source !== 'centre') return;
+  if (cle !== 'chercher') return;
+  if (!String(mot || '').trim()) { demanderCentre(); return; }
+  chercherCentre(mot).catch(e => direFlora('Je n\'ai pas pu chercher ce centre d\'intérêt : ' + (e?.message || e)));
+});
+flora.intercepter(texte => {
+  const m = /^\s*(?:un |nouveau |mon )?centre d['’]int[ée]r[êe]ts?\s*[:,]?\s*(.*)$/i.exec(texte);
+  if (!m) return false;
+  if (m[1].trim()) chercherCentre(m[1]).catch(e => direFlora('Je n\'ai pas pu chercher ce centre d\'intérêt : ' + (e?.message || e)));
+  else demanderCentre();
+  return true;
+});
+// Le vecteur d'un texte, du même modèle que les cartes (les conversations, sinon les autres)
+async function vecteurDuNom(texte) {
+  const cle = localStorage.getItem(CLES_FLORA.cleIA);
+  if (!cle) throw new Error('il me faut la clé OpenRouter (⋯ › Outils)');
+  let modele = null;
+  for (const m of [magasinTelephone(), magasinElements('tiktok'), magasinElements('ecrit'), magasinElements('agenda')]) {
+    const meta = await m.meta().catch(() => null);
+    if (meta && meta.modele) { modele = meta.modele; break; }
+  }
+  if (!modele) throw new Error('aucune carte n\'a encore de vecteur (⋯ › Outils › Vectoriser)');
+  const { vecteurs } = await vectoriserPaquet({ cle, modele, textes: [String(texte).slice(0, 2400)], fetch: globalThis.fetch.bind(globalThis) });
+  return vecteurs[0];
+}
+async function chercherCentre(texte) {
+  const t = String(texte || '').trim();
+  const nom = courtTitre(t.split(/\s*[:—–]\s*/)[0] || t, 60);
+  const g = lireGroupesAmas();
+  // un centre du même nom : on le revoit
+  let groupe = g.groupes.find(x => x.nom.toLowerCase() === nom.toLowerCase());
+  if (!groupe) {
+    direFlora(`Je cherche ce qui a le sens de « ${nom} »…`);
+    const v = await vecteurDuNom(t);
+    groupe = nouveauCentre(g, { nom, vecteur: v });
+    if (!ecrireGroupesAmas(g)) { direFlora('Je n\'ai pas pu le garder dans le téléphone.'); return; }
+  }
+  if (lecture) { lireLecture(lecture); repeindreLecture(); apresLecture(lecture); }
+  else await direLecture();
+  if (!revoirCandidats(groupe.id)) direFlora(`« ${groupe.nom} » : rien de nouveau ne s'en approche dans le passé récent.`);
+}
 
 // ─── Mes photos : lues sur place, rien n'est envoyé ──────────────────────
 const elChoix = document.getElementById('choix-photos');
@@ -5374,7 +5459,10 @@ window.__essai = {
   fiche: () => fiche && { i: fiche.f.i, ...fiche.ref, rect: fiche.el.getBoundingClientRect().toJSON() },
   appel: () => appel && { i: appel.i, tour: appel.tour, reponses: [...appel.reponses] },
   revue: () => revue && { sorte: revue.sorte, nom: revue.nom, i0: revue.i0, vu: revue.vu, total: 1 + revue.suite.length,
-    page: revue.page.map(p => p.i), exclues: [...revue.exclues] },
+    page: revue.page.map(p => p.i), exclues: [...revue.exclues], seulesVues: !!revue.seulesVues, z: revue.z, grille: revue.grille,
+    ordre: [revue.centrale, ...revue.suite].map(x => x.ressemblance) },
+  // les cartes de l'espace, avec leur Z (la grille de la revue vient devant)
+  zDe: i => S[i] && { x: S[i].x, y: S[i].y, z: S[i].z, echelle: S[i].echelle },
   aViser: () => aViser && { ...aViser },
   plierEntre: (i, j) => plierEntre(i, j),
   ballet: () => ({ actif: ballet.actif(), mobiles: [...ballet.indices()] }),

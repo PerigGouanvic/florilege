@@ -164,10 +164,13 @@ Ce qui compte pour toi peut avancer. Appuie longtemps sur une carte, puis pose d
 **⋯ › tout › Outils › Vectoriser les notes** : ce que tu écris, partages ou plantes se place par le sens. Ensuite, chaque nouvelle note se place toute seule.
 
 ### Lire le passé récent
-Dis-moi « lis le passé récent », ou **⋯ › tout › Voir › Passé récent** : je cherche comment ce que tu as déposé ces derniers temps s'agglomère (les deux mille cartes les plus récentes dont je lis le sens), entre les cartes elles-mêmes, et je te dis les amas que j'y vois. Touche-en un : je le cadre et j'entoure ses cartes d'or, pour que tu voies où il est éparpillé aujourd'hui ; rien ne bouge. **Plus fin** ou **Plus large** si mes amas sont trop gros ou trop petits : un amas de plus, ou de moins, à chaque fois. **Copier l'analyse** te donne la liste, pour la montrer à qui t'aide.
+Dis-moi « lis le passé récent », ou **⋯ › tout › Voir › Passé récent** : je cherche comment ce que tu as déposé ces derniers temps s'agglomère (les deux mille cartes les plus récentes dont je lis le sens), entre les cartes elles-mêmes, et je te dis les amas que j'y vois : des suggestions, que tes groupes et tes centres d'intérêt précèdent. Touche-en un : je le cadre et j'entoure ses cartes d'or, pour que tu voies où il est éparpillé aujourd'hui ; rien ne bouge. **Plus fin** ou **Plus large** si mes amas sont trop gros ou trop petits : un amas de plus, ou de moins, à chaque fois. **Copier l'analyse** te donne la liste, pour la montrer à qui t'aide.
 
 ### La revue des amas
-Dans ma lecture du passé récent, touche **Revoir** à côté d'un amas : ses cartes viennent à toi en grille, la plus centrale d'abord, puis les plus douteuses. Lance vers le haut ou le bas celles qui n'en sont pas. Quand il ne reste que les bonnes, **C'est un groupe** : je te propose un nom, change-le si tu veux, puis **Garder**. La fois suivante, je te montre ce qui pourrait entrer dans tes groupes, et tu le revois de même.
+Dans ma lecture du passé récent, touche **Revoir** à côté d'un amas : ses cartes viennent à toi en grille, devant tout le reste, la plus centrale d'abord, puis les plus douteuses. Lance vers le haut ou le bas celles qui n'en sont pas. Quand il ne reste que les bonnes, **C'est un groupe** : je te propose un nom, change-le si tu veux, puis **Garder**. La fois suivante, je te montre ce qui pourrait entrer dans tes groupes, et tu le revois de même.
+
+### Les centres d'intérêt
+Mes amas, je les trouve seule, et ils sont souvent mêlés. Dis-moi plutôt ce qui compte pour toi : « centre d'intérêt : physique fondamentale », ou **Nommer un centre d'intérêt** dans ma lecture du passé récent. Je fais venir les cartes qui en ont le sens, les plus proches d'abord ; tu lances celles qui n'en sont pas, **Les suivantes** pour aller plus loin, **Elles y entrent** pour garder celles que tu as vues. Chaque carte gardée m'aide à mieux chercher la fois suivante.
 
 ## Flora
 

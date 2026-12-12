@@ -2,8 +2,8 @@
 // La revue des amas : garder un groupe, qui en est, ce qui pourrait y entrer (et pas ce
 // qu'on a renvoyé), le reste libre ; l'ordre de la revue. Vecteurs inventés.
 import assert from 'node:assert/strict';
-import { lireGroupesAmas, ecrireGroupesAmas, nouveauGroupe, ajouterAuGroupe, partager, centreEtSeuil, ordreDeRevue,
-  CLE_GROUPES_AMAS } from '../../docs/app/revue.js';
+import { lireGroupesAmas, ecrireGroupesAmas, nouveauGroupe, nouveauCentre, ajouterAuGroupe, partager, centreEtSeuil, ordreDeRevue,
+  sansLaSorte, CLE_GROUPES_AMAS, PROPOSEES } from '../../docs/app/revue.js';
 
 // des sujets : un axe chacun, un peu de bruit (déterministe)
 let graine = 7;
@@ -77,4 +77,62 @@ assert.equal(o.centrale.n, 'b');
 assert.deepEqual(o.suite.map(x => x.n), ['c', 'a', 'd']);
 assert.deepEqual(ordreDeRevue([]), { centrale: null, suite: [] });
 
-console.log('revue des amas : groupes gardés, membres, candidats, renvoyées, stockage, ordre — ok');
+// ─── un centre d'intérêt : nommé, il cherche les plus proches de son nom ───
+const gc = { groupes: [] };
+const nomPhysique = vecteur(0, 0.05);   // le vecteur du nom « physique fondamentale »
+const c1 = nouveauCentre(gc, { nom: ' Physique fondamentale ', vecteur: nomPhysique, maintenant: 5 });
+assert.equal(c1.nom, 'Physique fondamentale');
+assert.equal(c1.seuil, null);
+assert.deepEqual(c1.cles, []);
+assert.equal(c1.requete.length, D);
+// sans seuil : ses PROPOSEES libres les plus proches, la physique d'abord
+const pc = partager(tous, gc, { proposees: 10 });
+assert.equal(pc.groupes[0].cherche, true);
+assert.equal(pc.groupes[0].candidats.length, 10);
+assert.ok(pc.groupes[0].candidats.slice(0, 8).every(c => c.e.cle.startsWith('ecrit:physique')), pc.groupes[0].candidats.map(c => c.e.cle));
+assert.equal(pc.libres.length, tous.length - 10);
+assert.equal(PROPOSEES, 30);
+// deux cartes vues et gardées, une renvoyée : encore sans seuil ; le centre, le nom et elles
+ajouterAuGroupe(gc, c1.id, { elements: physique.slice(0, 2), exclues: [physique[2].cle] });
+assert.equal(gc.groupes[0].seuil, null);
+const pc2 = partager(tous, gc, { proposees: 10 });
+assert.equal(pc2.groupes[0].membres.length, 2);
+assert.equal(pc2.groupes[0].cherche, true);
+assert.ok(!pc2.groupes[0].candidats.some(c => c.e.cle === physique[2].cle), 'la renvoyée n\'est plus proposée');
+assert.ok(pc2.groupes[0].candidats.slice(0, 5).every(c => c.e.cle.startsWith('ecrit:physique')));
+// trois de plus : il a un seuil, et ne propose plus que ce qui le dépasse
+ajouterAuGroupe(gc, c1.id, { elements: physique.slice(3, 6), membres: physique.slice(0, 2) });
+assert.ok(gc.groupes[0].seuil > 0.3, gc.groupes[0].seuil);
+const pc3 = partager(tous, gc);
+assert.equal(pc3.groupes[0].cherche, false);
+assert.equal(pc3.groupes[0].membres.length, 5);
+assert.ok(pc3.groupes[0].candidats.length >= 1 && pc3.groupes[0].candidats.every(c => c.e.cle.startsWith('ecrit:physique')), pc3.groupes[0].candidats);
+// les membres présents refont le centre : un centre gardé faux ne trompe pas
+const faux = JSON.parse(JSON.stringify(gc));
+faux.groupes[0].centre = Array.from(vecteur(1, 0));   // celui du jardin
+assert.ok(partager(tous, faux).groupes[0].candidats.every(c => c.e.cle.startsWith('ecrit:physique')));
+
+// ─── sans ce que chaque sorte a en commun ───
+// des vidéos et des conversations : chaque sorte a son axe commun (fort), le sujet un autre
+const D2 = 32, base = (sorte, sujet, j) => { const v = new Float32Array(D2); v[sorte] = 2; v[4 + sujet] = 1; v[10 + (j % 20)] = 0.3; return v; };
+const els = [];
+for (let j = 0; j < 40; j++) els.push({ cle: 'video' + j, v: base(0, j % 2, j), cartes: [{ genre: 'vidéo TikTok' }] });
+for (let j = 0; j < 40; j++) els.push({ cle: 'conv' + j, v: base(1, j % 2, j + 7), cartes: [{ genre: 'conversation' }] });
+els.push({ cle: 'note', v: base(2, 0, 3), cartes: [{ genre: 'note' }] });   // une sorte trop petite : la moyenne de toutes
+const scal = (a, b) => a.reduce((s, x, j) => s + x * b[j], 0);
+const parCle = l => new Map(l.map(e => [e.cle, e.v]));
+const brut = parCle(els.map(e => ({ ...e, v: e.v.map(x => x / Math.hypot(...e.v)) }))), net = parCle(sansLaSorte(els));
+// avant : une vidéo ressemble plus à une vidéo d'un autre sujet qu'à une conversation du même sujet
+assert.ok(scal(brut.get('video0'), brut.get('video1')) > scal(brut.get('video0'), brut.get('conv0')));
+// après : le sujet l'emporte sur la sorte
+assert.ok(scal(net.get('video0'), net.get('conv0')) > 0.5 && scal(net.get('video0'), net.get('video1')) < 0, [scal(net.get('video0'), net.get('conv0')), scal(net.get('video0'), net.get('video1'))]);
+assert.ok(Math.abs(Math.hypot(...net.get('note')) - 1) < 1e-5);
+assert.equal(sansLaSorte(els).length, els.length);
+// deux cartes qui ne ressemblent à rien ne se mettent pas à se ressembler
+const seules = [...els, { cle: 'pain', v: (() => { const v = new Float32Array(D2); v[30] = 1; return v; })(), cartes: [{ genre: 'note' }] },
+  { cle: 'garage', v: (() => { const v = new Float32Array(D2); v[31] = 1; return v; })(), cartes: [{ genre: 'note' }] }];
+const net2 = parCle(sansLaSorte(seules));
+assert.ok(Math.abs(scal(net2.get('pain'), net2.get('garage'))) < 0.05, scal(net2.get('pain'), net2.get('garage')));
+assert.equal(sansLaSorte(els)[0].cartes, els[0].cartes, 'les cartes restent les mêmes');
+
+console.log('revue des amas : groupes gardés, membres, candidats, renvoyées, stockage, ordre ; centres d\'intérêt ; sans la sorte — ok');

@@ -115,11 +115,16 @@ export function coupes(n, fusions) {
 // tirages) : un Rand ajusté de 0,77 en moyenne, contre 0,31 au plus grand saut ;
 // test_amas.mjs (2b) en garde un cas.
 // Sans coupe possible (trop peu de cartes) : la ressemblance médiane des fusions.
+// Une coupe sous SEUIL_PLANCHER réunirait des cartes qui ne se ressemblent pas du tout : la
+// lecture compare les cartes sans ce que leur sorte a en commun (revue.js, sansLaSorte), où
+// deux cartes sans rapport sont à 0 ou en dessous (Plus large peut y descendre).
+export const SEUIL_PLANCHER = 0;
 export function seuilParDefaut(n, fusions) {
   if (!fusions.length) return 1;
   let meilleur = null;
   for (const c of coupes(n, fusions)) {
     if (c.amas < AMAS_MIN || c.amas > AMAS_MAX) continue;
+    if (c.seuil < SEUIL_PLANCHER) continue;   // jamais des cartes qui ne se ressemblent pas du tout
     const H = -c.tailles.reduce((h, t) => h + (t / c.dedans) * Math.log(t / c.dedans), 0);
     const note = Math.exp(H) * (c.dedans / n) ** EXPOSANT_RANGEES;
     if (!meilleur || note > meilleur.note) meilleur = { note, seuil: c.seuil };
@@ -260,7 +265,7 @@ const compte = o => Object.entries(o).sort((a, b) => b[1] - a[1]).map(([g, k]) =
 // au plus, par amas : les plus proches du centre et les moins proches ; les isolées les plus récentes
 export const LIGNES_AMAS = 20, LIGNES_BORD = 8, LIGNES_ISOLEES = 40;
 // groupes : ceux gardés par la revue (revue.js), [{ nom, membres: cartes, candidats: cartes }].
-export function texteAnalyse(r, { depuis, maintenant = Date.now(), sans = new Map(), noms = null, groupes = [] } = {}) {
+export function texteAnalyse(r, { depuis, maintenant = Date.now(), sans = new Map(), noms = null, groupes = [], sansSorte = false } = {}) {
   const l = [];
   const nom = a => (noms && noms[a.n]) || a.nom || `amas ${a.n}`;
   l.push(`Florilège · le passé récent, lu par Flora · depuis le ${date(depuis).slice(0, 10)} · lu le ${date(maintenant)}`);
@@ -269,7 +274,7 @@ export function texteAnalyse(r, { depuis, maintenant = Date.now(), sans = new Ma
   for (const x of r.isolees) parGenre[x.genre] = (parGenre[x.genre] || 0) + 1;
   l.push(`Cartes avec un sens lisible : ${r.cartes} (${compte(parGenre)}) ; vecteurs distincts : ${r.vecteurs}`);
   if (sans.size) l.push(`Sans vecteur : ${[...sans].reduce((s, [, k]) => s + k, 0)} (${compte(Object.fromEntries(sans))})`);
-  l.push(`Seuil de ressemblance : ${virgule(r.seuil)} (par défaut ${virgule(r.seuilDefaut)}) · ${r.amas.length} amas · ${r.isolees.length} isolées`);
+  l.push(`Seuil de ressemblance : ${virgule(r.seuil)} (par défaut ${virgule(r.seuilDefaut)}) · ${r.amas.length} amas · ${r.isolees.length} isolées${sansSorte ? ' · sans ce que les cartes d\'une même sorte ont en commun' : ''}`);
   const xs = [...r.amas.flatMap(a => a.cartes), ...r.isolees].map(x => x.x);
   if (xs.length) l.push(`X d'aujourd'hui, en couloirs (0 au milieu, négatif à gauche) : de ${signe(Math.min(...xs))} à ${signe(Math.max(...xs))}, médiane ${signe(quantile(xs, 0.5))}`);
   const ligne = x => `  ${date(x.t)} · ${x.genre} · ${x.titre || '(sans titre)'} · X ${signe(x.x)}` + (x.ressemblance != null ? ` · ${virgule(x.ressemblance)}` : '');

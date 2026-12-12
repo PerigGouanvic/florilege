@@ -59,6 +59,24 @@ export function nouveauGroupe(g, { nom, elements, exclues = [], maintenant = Dat
   g.groupes.push(groupe);
   return groupe;
 }
+// Un centre d'intérêt (Perig, 12 déc., après le troisième essai : les amas trouvés par
+// Flora seule sont « très disparates » ; on renverse) : la personne le nomme, et le vecteur
+// de son nom (requete) sert de centre tant que le groupe a moins de MEMBRES_SEUIL cartes.
+// Sans seuil : ses candidates sont les PROPOSEES libres les plus proches.
+export const MEMBRES_SEUIL = 3, PROPOSEES = 30;
+export function nouveauCentre(g, { nom, vecteur, maintenant = Date.now() }) {
+  const q = arrondir(tronquer(vecteur, DIM_CENTRE));
+  const id = Math.max(0, ...g.groupes.map(x => x.id)) + 1;
+  const groupe = { id, nom: String(nom || `centre ${id}`).trim(), cles: [], liens: [], exclues: [], centre: q, seuil: null, requete: q, quand: maintenant };
+  g.groupes.push(groupe);
+  return groupe;
+}
+// Le centre d'un centre d'intérêt qui a peu de cartes : son nom et elles, ensemble.
+function centreAvecRequete(requete, vs) {
+  const c = Float32Array.from(requete);
+  for (const v of vs) { const w = tronquer(v, DIM_CENTRE); for (let j = 0; j < c.length; j++) c[j] += w[j]; }
+  return tronquer(c, c.length);
+}
 // Ce qui entre dans un groupe après sa revue (ses candidats gardés) et ce qui en a été renvoyé.
 // membres : les vecteurs de ceux qui en sont déjà (dans la lecture), pour refaire le centre.
 export function ajouterAuGroupe(g, id, { elements = [], exclues = [], membres = [] }) {
@@ -67,10 +85,53 @@ export function ajouterAuGroupe(g, id, { elements = [], exclues = [], membres = 
   groupe.cles = [...new Set([...groupe.cles, ...elements.map(e => e.cle)])];
   groupe.liens = [...new Set([...groupe.liens, ...elements.flatMap(e => e.cartes.map(c => c.lien))])];
   groupe.exclues = [...new Set([...groupe.exclues, ...exclues])];
-  const cs = centreEtSeuil([...membres, ...elements].map(e => e.v));
-  if (cs) { groupe.centre = arrondir(cs.centre); groupe.seuil = Math.round(cs.seuil * 1e4) / 1e4; }
+  const vs = [...membres, ...elements].map(e => e.v).filter(v => v && v.length);
+  if (groupe.requete && vs.length < MEMBRES_SEUIL) groupe.centre = arrondir(centreAvecRequete(groupe.requete, vs));
+  else {
+    const cs = centreEtSeuil(vs);
+    if (cs) { groupe.centre = arrondir(cs.centre); groupe.seuil = Math.round(cs.seuil * 1e4) / 1e4; }
+  }
   groupe.quand = Date.now();
   return groupe;
+}
+
+// Ce que les cartes d'une même sorte ont toutes en commun, retiré (Perig, 12 déc., troisième
+// essai : un amas de 1 426 cartes sur 2 062, où les conversations se ressemblaient d'être
+// des questions à une IA, et les vidéos d'être décrites « This video… ») : la direction
+// moyenne de chaque sorte de SORTE_MIN cartes au moins (sinon celle de toutes), ôtée de
+// chaque vecteur, qui est renormé. Une projection plutôt qu'une soustraction de la moyenne : une
+// carte qui ne ressemble à rien n'y gagne pas de ressemblance avec les autres qui ne
+// ressemblent à rien. Rend des éléments neufs ({ ...e, v }) ; la sorte, celle de leur
+// première carte (genre).
+export const SORTE_MIN = 30;
+export function sansLaSorte(elements, { min = SORTE_MIN } = {}) {
+  const ws = elements.map(e => tronquer(e.v, DIM_CENTRE));
+  if (ws.length < 2) return elements.map((e, k) => ({ ...e, v: ws[k] }));
+  const d = ws[0].length;
+  const parSorte = new Map(), tout = new Float32Array(d);
+  elements.forEach((e, k) => {
+    const s = e.cartes?.[0]?.genre || '';
+    if (!parSorte.has(s)) parSorte.set(s, { n: 0, m: new Float32Array(d) });
+    const x = parSorte.get(s);
+    x.n++;
+    for (let j = 0; j < d; j++) { x.m[j] += ws[k][j]; tout[j] += ws[k][j]; }
+  });
+  // une base des directions communes (Gram-Schmidt)
+  const base = [];
+  // les sortes assez nombreuses ; sinon (toutes petites), la direction de toutes ensemble
+  // (pas les deux : celle de toutes, moins celles des grandes, serait celle des petites)
+  const grandes = [...parSorte.values()].filter(x => x.n >= min).map(x => x.m);
+  for (const m of grandes.length ? grandes : [tout]) {
+    const u = Float32Array.from(m);
+    for (const b of base) { const p = scal(u, b); for (let j = 0; j < d; j++) u[j] -= p * b[j]; }
+    const n = Math.sqrt(scal(u, u));
+    if (n > 1e-6 * Math.sqrt(scal(m, m))) base.push(u.map(x => x / n));
+  }
+  return elements.map((e, k) => {
+    const r = Float32Array.from(ws[k]);
+    for (const b of base) { const p = scal(r, b); for (let j = 0; j < d; j++) r[j] -= p * b[j]; }
+    return { ...e, v: scal(r, r) > 1e-6 ? tronquer(r, d) : ws[k] };
+  });
 }
 
 // Partager la lecture : pour chaque groupe gardé, ses membres présents et ses candidats (les
@@ -78,31 +139,46 @@ export function ajouterAuGroupe(g, id, { elements = [], exclues = [], membres = 
 // qu'au groupe dont il est le plus proche, jamais à celui qui l'a renvoyé) ; le reste,
 // libre, cherchera de nouveaux amas. Rend { groupes: [{ groupe, membres (du plus central),
 // candidats: [{ e, ressemblance }] }], libres }.
-export function partager(elements, g) {
-  const parGroupe = g.groupes.map(groupe => ({ groupe, membres: [], candidats: [], centre: groupe.centre?.length ? Float32Array.from(groupe.centre) : null }));
+// Un groupe qui a assez de cartes dans la lecture est jugé par elles (son centre et son
+// seuil refaits, dans l'espace de cette lecture) ; sinon par son centre gardé. Un centre
+// d'intérêt sans seuil encore (cherche) : ses PROPOSEES libres les plus proches.
+export function partager(elements, g, { proposees = PROPOSEES } = {}) {
+  const parGroupe = g.groupes.map(groupe => ({ groupe, membres: [], candidats: [], centre: groupe.centre?.length ? Float32Array.from(groupe.centre) : null, seuil: groupe.seuil }));
   const restants = [];
   for (const e of elements) {
     const de = parGroupe.find(x => estDe(x.groupe, e));
     if (de) de.membres.push(e); else restants.push(e);
   }
-  const libres = [];
+  for (const x of parGroupe) {
+    if (x.membres.length >= MEMBRES_SEUIL) { const cs = centreEtSeuil(x.membres.map(e => e.v)); if (cs) { x.centre = cs.centre; x.seuil = cs.seuil; } }
+    else if (x.groupe.requete && x.membres.length) x.centre = centreAvecRequete(x.groupe.requete, x.membres.map(e => e.v));
+    x.cherche = x.seuil == null;
+  }
+  const ws = new Map(restants.map(e => [e, tronquer(e.v, DIM_CENTRE)]));
+  let libres = [];
   for (const e of restants) {
-    const w = tronquer(e.v, DIM_CENTRE);
     let meilleur = null, r0 = -Infinity;
     for (const x of parGroupe) {
-      if (!x.centre || x.groupe.exclues.includes(e.cle)) continue;
-      const r = scal(w, x.centre);
-      if (r >= x.groupe.seuil && r > r0) { meilleur = x; r0 = r; }
+      if (!x.centre || x.cherche || x.groupe.exclues.includes(e.cle)) continue;
+      const r = scal(ws.get(e), x.centre);
+      if (r >= x.seuil && r > r0) { meilleur = x; r0 = r; }
     }
     if (meilleur) meilleur.candidats.push({ e, ressemblance: Math.round(r0 * 100) / 100 });
     else libres.push(e);
+  }
+  for (const x of parGroupe) {
+    if (!x.cherche || !x.centre) continue;
+    const t = libres.filter(e => !x.groupe.exclues.includes(e.cle)).map(e => ({ e, r: scal(ws.get(e), x.centre) })).sort((a, b) => b.r - a.r).slice(0, proposees);
+    const pris = new Set(t.map(y => y.e));
+    x.candidats = t.map(y => ({ e: y.e, ressemblance: Math.round(y.r * 100) / 100 }));
+    libres = libres.filter(e => !pris.has(e));
   }
   for (const x of parGroupe) {
     x.candidats.sort((a, b) => b.ressemblance - a.ressemblance);
     // les membres aussi, du plus central au moins central (le plus central accueille la revue)
     if (x.centre) x.membres = x.membres.map(e => [e, scal(tronquer(e.v, DIM_CENTRE), x.centre)]).sort((a, b) => b[1] - a[1]).map(([e]) => e);
   }
-  return { groupes: parGroupe.map(({ centre, ...x }) => x), libres };
+  return { groupes: parGroupe.map(({ centre, seuil, ...x }) => x), libres };
 }
 
 // L'ordre de la revue : la plus centrale reste dans la première case (on sait de quoi il
