@@ -205,7 +205,7 @@ async def essai(port):
         derniere = "[...document.querySelectorAll('.flora-bulle-fil > li')].at(-1)"
         await pg.wait_for_function(f"{derniere}.textContent.includes('dont je lis le sens')", timeout=8000)
         carte = await pg.evaluate(f"{derniere}.textContent")
-        assert "Le passé récent" in carte and "(10 sens ; avant, un autre lot : tes groupes y cherchent après celui-ci)" in carte, carte
+        assert "Le passé récent" in carte and "(10 sens ; avant, un autre lot : la période d'avant les lit)" in carte, carte
         assert "J'y vois 2 amas" in carte, carte   # le potager et la physique, les plus récents
         await pg.click(".flora-bulle-fil button.pied:has-text(\"La période d'avant\") >> nth=-1")
         await pg.wait_for_function(f"{derniere}.textContent.includes('La période d\\'avant (lot 2 sur 2)') && {derniere}.textContent.includes('dont je lis le sens')", timeout=8000)

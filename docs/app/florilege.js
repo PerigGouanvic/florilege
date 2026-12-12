@@ -3978,6 +3978,11 @@ function carteLue(s, genre) {
     get extrait() { return courtTitre(String(decrite().texte || decrite().titre || '').replace(/\s+/g, ' '), 160); } };
 }
 const nomAmas = (a, noms) => (noms && noms[a.n]) || a.nom || `amas ${a.n}`;
+// ce qu'un groupe propose dans le lot qu'on lit ; les lots d'avant viendront à leur tour
+// (Perig, 12 déc. : « Je ne veux pas faire des actions groupées de toute façon sur les vieilles
+// choses » ; puis Revoir montrait « les anciens (perplexity) »)
+const candidatsIci = (x, lot) => x.candidats.filter(c => (c.lot ?? 0) === lot);
+const candidatsAvant = (x, lot) => x.candidats.filter(c => (c.lot ?? 0) > lot);
 const etenduePhrase = a => a.x.etendue + 1 > 1 ? `sur ${f0(a.x.etendue + 1)} couloirs` : 'dans un seul couloir';
 function carteLecture(lu) {
   const { r, sans, depuis, part } = lu;
@@ -3990,19 +3995,19 @@ function carteLecture(lu) {
   const groupes = (part ? part.groupes : []).filter(x => x.membres.length || x.candidats.length);
   if (!r && !groupes.length) return { texte: `**Le passé récent** : trop peu de cartes dont je lis le sens pour y voir des amas${pasLus}. Il me faut leurs vecteurs : Outils › Vectoriser les notes, l'agenda, les vidéos.`, choix: [] };
   const ici = lu.elements.filter(e => e.lot === lu.lot), total = ici.reduce((k, e) => k + e.cartes.length, 0);
-  const l = [`${debut} : ${f0(total)} cartes dont je lis le sens${lu.lots.length > 1 ? ` (${f0(ici.length)} sens ; ${lu.lot + 1 < lu.lots.length ? `avant, ${lu.lots.length - lu.lot - 1 > 1 ? `${f0(lu.lots.length - lu.lot - 1)} autres lots` : 'un autre lot'} : tes groupes y cherchent après celui-ci` : 'le plus ancien'})` : ''}${pasLus}.`];
+  const l = [`${debut} : ${f0(total)} cartes dont je lis le sens${lu.lots.length > 1 ? ` (${f0(ici.length)} sens ; ${lu.lot + 1 < lu.lots.length ? `avant, ${lu.lots.length - lu.lot - 1 > 1 ? `${f0(lu.lots.length - lu.lot - 1)} autres lots` : 'un autre lot'} : la période d'avant les lit` : 'le plus ancien'})` : ''}${pasLus}.`];
   const lg = bilanLegendes();
   if (lg.total) l.push(`Vidéos partagées : ${f0(lg.lues)} sur ${f0(lg.total)} ont leur légende${lg.attente ? `, ${f0(lg.attente)} l'attendent` : ''}${lg.vides ? `, ${f0(lg.vides)} sans rien de lisible` : ''} ; une légende compte une fois vectorisée avec les vidéos.`);
   const choix = [];
   // les groupes gardés (la revue, les centres d'intérêt) : les leurs, et ce qui pourrait y entrer
   if (groupes.length) {
-    const nCand = groupes.reduce((k, x) => k + x.candidats.length, 0);
+    const nCand = groupes.reduce((k, x) => k + candidatsIci(x, lu.lot).length, 0);
     l.push(`Tes groupes : ${f0(groupes.length)}${nCand ? ` ; ${f0(nCand)} cartes pourraient y entrer : **Revoir** les fait venir` : ''}. Touche un groupe pour le voir, le nettoyer ou l'effacer.`);
     for (const x of groupes) {
       const n = x.membres.reduce((k, e) => k + e.cartes.length, 0);
-      const c = x.candidats.filter(y => y.lot === lu.lot).reduce((k, y) => k + y.e.cartes.length, 0), plus = x.candidats.filter(y => y.lot > lu.lot).reduce((k, y) => k + y.e.cartes.length, 0);
-      choix.push(['aller:g' + x.groupe.id, `✓ ${x.groupe.nom} — ${f0(n)} cartes${c ? ` · ${f0(c)} ${x.cherche ? 'proches' : 'pourraient y entrer'}` : ''}${plus ? ` · ${f0(plus)} plus ancienne${plus > 1 ? 's' : ''}` : ''}`]);
-      if (x.candidats.length) choix.push(['revoir:g' + x.groupe.id, 'Revoir']);
+      const ici = candidatsIci(x, lu.lot), c = ici.reduce((k, y) => k + y.e.cartes.length, 0), plus = candidatsAvant(x, lu.lot).reduce((k, y) => k + y.e.cartes.length, 0);
+      choix.push(['aller:g' + x.groupe.id, `✓ ${x.groupe.nom} — ${f0(n)} cartes${c ? ` · ${f0(c)} ${x.cherche ? 'proches' : 'pourraient y entrer'}` : ''}${plus ? ` · ${f0(plus)} dans les périodes d'avant` : ''}`]);
+      if (ici.length) choix.push(['revoir:g' + x.groupe.id, 'Revoir']);
     }
   }
   l.push('**Un centre d\'intérêt** : tu le nommes, je fais venir les cartes qui en ont le sens, les plus proches d\'abord, et tu lances celles qui n\'en sont pas.');
@@ -4083,6 +4088,9 @@ function allerAuLot(lu, lot) {
 }
 async function direLecture() {
   flora.fermerCommandes();
+  // la lecture d'avant garde son texte, pas ses boutons : touchés, ils relisaient au lieu d'agir
+  // (Perig, 12 déc. : « Si je clique Revoir, il se passe rien. Si je clique à nouveau… »)
+  if (lecture) flora.remplacerChoix(lecture.id, { choix: [] });
   // jusqu'à deux mille cartes : quelques secondes sur le téléphone ; la carte le dit d'abord
   const id = flora.direChoix({ texte: '**Le passé récent** : je lis…', choix: [], source: 'lecture' });
   flora.ouvrir(true);
@@ -4123,13 +4131,16 @@ function montrerLecture(cartes, titre) {
 async function choixLecture({ id, cle } = {}) {
   const c = String(cle || '');
   if (!lecture || lecture.id !== id) {   // une carte d'avant (rechargée, ou une lecture plus ancienne)
-    flora.remplacerChoix(id, { texte: 'Cette lecture est ancienne : je relis le passé récent.', choix: [] });
-    await direLecture();
+    flora.remplacerChoix(id, { choix: [] });
+    // un groupe garde son numéro d'une lecture à l'autre : le choix se fait dans celle d'aujourd'hui
+    const duGroupe = /^(?:revoir|aller):g\d+$|^centre$/.test(c);
+    if (!lecture || !duGroupe) await direLecture();
+    if (duGroupe && lecture) await choixLecture({ id: lecture.id, cle: c });
     return;
   }
   const r = lecture.r;
   if (c.startsWith('aller:g')) menuGroupe(+c.slice(7));
-  else if (c.startsWith('revoir:g')) revoirCandidats(+c.slice(8));
+  else if (c.startsWith('revoir:g')) { if (!revoirCandidats(+c.slice(8))) direFlora(rienDeNouveau(+c.slice(8))); }
   else if (c === 'centre') demanderCentre();
   else if (c.startsWith('revoir:')) revoirAmas(+c.slice(7));
   else if (c.startsWith('aller:')) {
@@ -4158,7 +4169,7 @@ async function choixLecture({ id, cle } = {}) {
     repeindreLecture();
   }
 }
-ecouterFlora('flora:choix', m => { if (m?.source === 'lecture') choixLecture(m); });
+ecouterFlora('flora:choix', m => { if (m?.source === 'lecture') choixLecture(m).catch(e => direFlora('Je n\'ai pas pu le faire : ' + (e?.message || e))); });
 // les noms donnés par l'IA (flora-cerveau.js), s'ils arrivent pour cette lecture
 ecouterFlora('flora:amas-nommes', ({ id, tour, noms } = {}) => {
   if (!lecture || lecture.id !== id || (tour != null && tour !== lecture.tour) || !noms || typeof noms !== 'object') return;
@@ -4254,19 +4265,30 @@ function revoirAmas(n) {
   const items = [...parCle.values()], { centrale, suite } = ordreDeRevue(items);
   commencerRevue({ sorte: 'amas', n, nom: nomAmas(a, lecture.noms), centrale, suite, centraleAGarder: true, q: centreBrut(items.map(x => x.e)) });
 }
-// ce qui pourrait entrer dans un groupe gardé : les plus proches d'abord ; la plus centrale
-// du groupe accueille (s'il n'en reste aucune dans la lecture, la meilleure candidate)
+// ce qui pourrait entrer dans un groupe gardé, dans le lot qu'on lit : les plus proches
+// d'abord ; la plus centrale du groupe dans ce lot accueille (s'il n'y en a aucune, la
+// meilleure candidate). Perig, 12 déc. : la plus centrale de tout le groupe pouvait être une
+// vieille conversation, et la grille allait la chercher dans le passé.
 function revoirCandidats(id) {
-  const x = groupeLu(id);
-  if (!x || !x.candidats.length) return false;
-  const o = ordreDeRevue(x.candidats.map(c => itemRevue(c.e, c.ressemblance, c.ecart)));
-  const membre = x.membres.length ? itemRevue(x.membres[0], x.rMembres?.[0] ?? 1) : null;
+  const x = groupeLu(id), lot = lecture.lot;
+  const ici = x ? candidatsIci(x, lot) : [];
+  if (!ici.length) return false;
+  const o = ordreDeRevue(ici.map(c => itemRevue(c.e, c.ressemblance, c.ecart)));
+  const k = x.membres.findIndex(e => (e.lot ?? 0) === lot);
+  const membre = k >= 0 ? itemRevue(x.membres[k], x.rMembres?.[k] ?? 1) : null;
   const exclues = new Set(x.groupe.exclues);
   commencerRevue({ sorte: 'groupe', id, nom: x.groupe.nom, centrale: membre || o.centrale, suite: membre ? [o.centrale, ...o.suite] : o.suite,
-    centraleAGarder: !membre, q: centreBrut(x.membres.length ? x.membres : x.candidats.slice(0, 10).map(c => c.e), x.groupe.requete),
+    centraleAGarder: !membre, q: centreBrut(x.membres.length ? x.membres : ici.slice(0, 10).map(c => c.e), x.groupe.requete),
     // de quoi affiner page par page (« 3a ») : ses cartes, et toutes celles d'aucun groupe
-    affiner: x.w && { requete: x.groupe.requete, membres: x.membres, w: x.w, pool: lecture.part.libres.filter(e => !exclues.has(e.cle)), cherche: x.cherche, lot: lecture.lot } });
+    affiner: x.w && { requete: x.groupe.requete, membres: x.membres, w: x.w, pool: lecture.part.libres.filter(e => !exclues.has(e.cle) && (e.lot ?? 0) === lot), cherche: x.cherche, lot } });
   return true;
+}
+// rien à revoir dans ce lot : le dire, et ce qu'en ont les lots d'avant
+function rienDeNouveau(id) {
+  const x = groupeLu(id);
+  if (!x) return 'Ce groupe n\'est pas dans la lecture.';
+  const plus = candidatsAvant(x, lecture.lot).reduce((k, y) => k + y.e.cartes.length, 0);
+  return `« ${x.groupe.nom} » : rien de nouveau ne s'en approche ${lecture.lot ? 'dans cette période' : 'dans le passé récent'}${plus ? ` ; ${f0(plus)} carte${plus > 1 ? 's' : ''} dans les périodes d'avant (« La période d'avant », au bas de la lecture)` : ''}.`;
 }
 // Après une page gardée (Perig, 12 déc. : « 3a ») : le centre se refait avec elle, et ce qui
 // reste à voir se reclasse (revue.js, affiner) ; le passage en or suit le nouveau centre.
@@ -4506,7 +4528,7 @@ const menusGroupe = new Map();   // carte de Flora → { id, effacer? }
 function menuGroupe(id) {
   const x = groupeLu(id);
   if (!x) return;
-  const n = cartesDe(x.membres.map(e => ({ e }))), c = x.candidats.length;
+  const n = cartesDe(x.membres.map(e => ({ e }))), c = candidatsIci(x, lecture.lot).length;
   const choix = [['voir', 'Voir ses cartes'], ...(x.membres.length > 1 ? [['nettoyer', 'Nettoyer']] : []),
     ...(c ? [['ajouter', `En ajouter (${f0(c)})`]] : []), ['effacer', 'Effacer ce groupe']];
   const idc = flora.direChoix({ source: 'groupe', choix,
@@ -4522,7 +4544,7 @@ ecouterFlora('flora:choix', ({ id, source, cle } = {}) => {
   if (!x) { direFlora('Ce groupe n\'est plus dans la lecture : relis le passé récent.'); return; }
   if (cle === 'voir') montrerLecture(x.membres.flatMap(e => e.cartes), `✓ ${x.groupe.nom} · ${f0(cartesDe(x.membres.map(e => ({ e }))))} cartes`);
   else if (cle === 'nettoyer') nettoyerGroupe(m.id);
-  else if (cle === 'ajouter') revoirCandidats(m.id);
+  else if (cle === 'ajouter') { if (!revoirCandidats(m.id)) direFlora(rienDeNouveau(m.id)); }
   else if (cle === 'effacer' && !m.effacer) {
     const idc = flora.direChoix({ source: 'groupe', choix: [['effacer', 'Effacer'], ['garder', 'Le garder']],
       texte: `Effacer « ${x.groupe.nom} » ? Ses cartes redeviennent libres, et celles qu'il avait renvoyées aussi.` });
@@ -4574,7 +4596,7 @@ async function faireRevue({ id, quoi }) {
   const x = groupeLu(id);
   if (!x) { direFlora('Ce groupe n\'est pas dans la lecture.'); return; }
   if (quoi === 'nettoyer') { if (nettoyerGroupe(id)) return; }
-  else if (quoi === 'ajouter') { if (revoirCandidats(id)) return; direFlora(`« ${x.groupe.nom} » : rien de nouveau ne s'en approche.`); }
+  else if (quoi === 'ajouter') { if (revoirCandidats(id)) return; direFlora(rienDeNouveau(id)); }
   menuGroupe(id);
 }
 // Le vecteur d'un texte, du même modèle que les cartes (les conversations, sinon les autres)
@@ -4604,7 +4626,7 @@ async function chercherCentre(texte) {
   }
   if (lecture) { await lireLecture(lecture); repeindreLecture(); apresLecture(lecture); }
   else await direLecture();
-  if (!revoirCandidats(groupe.id)) direFlora(`« ${groupe.nom} » : rien de nouveau ne s'en approche.`);
+  if (!revoirCandidats(groupe.id)) direFlora(rienDeNouveau(groupe.id));
 }
 
 // ─── Mes photos : lues sur place, rien n'est envoyé ──────────────────────
@@ -5743,7 +5765,7 @@ window.__essai = {
   appel: () => appel && { i: appel.i, tour: appel.tour, reponses: [...appel.reponses] },
   revue: () => revue && { sorte: revue.sorte, nom: revue.nom, i0: revue.i0, vu: revue.vu, total: 1 + revue.suite.length,
     page: revue.page.map(p => p.i), pages: revue.pages, gardees: revue.gardees.length, exclues: [...revue.exclues], z: revue.z, grille: revue.grille,
-    ordre: [revue.centrale, ...revue.suite].map(x => x.ressemblance), lots: revue.suite.map(x => x.lot ?? 0), ecarts: revue.suite.map(x => x.ecart ?? null), affinee: revue.affinee || 0, q: !!revue.q, reponses: appel ? [...appel.reponses] : [] },
+    ordre: [revue.centrale, ...revue.suite].map(x => x.ressemblance), lot0: revue.centrale.lot ?? 0, lots: revue.suite.map(x => x.lot ?? 0), ecarts: revue.suite.map(x => x.ecart ?? null), affinee: revue.affinee || 0, q: !!revue.q, reponses: appel ? [...appel.reponses] : [] },
   // ce que Flora lit d'une carte, et s'il faut le montrer par-dessus (la face ne le montre pas)
   texteLu: i => ({ cache: texteCache(S[i]), texte: texteLu(i) }),
   // le texte lu par-dessus les cartes de la revue : { i: [texte, visible] }

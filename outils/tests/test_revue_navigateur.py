@@ -375,6 +375,42 @@ async def essai(port):
         await pg.wait_for_function("JSON.parse(localStorage.getItem('florilege-groupes-amas-v1')).groupes.length === 1", timeout=5000)
         await pg.wait_for_function(f"!(({CARTE}) || {{}}).textContent?.includes('✓ le jardin')", timeout=8000)
 
+        # ── par lots (de 8 sens ici ; Perig, 12 déc. : « Si je clique Revoir, il se passe rien.
+        # Si je clique à nouveau, je vois les anciens ») : un groupe fait de cartes plus anciennes ;
+        # Revoir ne fait venir que le lot qu'on lit, et la grille s'y tient ; la carte de lecture
+        # d'avant un rechargement, touchée, agit du premier coup ──
+        await pg.evaluate("""async notes => {
+          const e = await import('./vecteurs-elements.js?v=20261209-7');
+          const ph = notes.filter(n => n.sujet === 'physique').slice(2, 5);
+          const cles = ph.map(n => e.cleEcrit(e.texteEcrit(n.texte, '')));
+          localStorage.setItem('florilege-groupes-amas-v1', JSON.stringify({ groupes: [{ id: 7, nom: 'Physique ancienne', cles, liens: [], exclues: [], centre: [], seuil: 0.5, quand: 1 }] }));
+          localStorage.removeItem('florilege-lecture-recente-v1');
+        }""", NOTES)
+        await pg.goto(f"http://127.0.0.1:{port}/app/?jeu=petit&lot-essai=8")
+        await pg.wait_for_timeout(3000)
+        await pg.evaluate("__essai.lenteur(0.15); document.getElementById('proposition').classList.remove('visible')")
+        await lire(pg)
+        lignes = await pg.evaluate(f"[...{CARTE}.querySelectorAll('button')].map(b => [b.dataset.choix, b.textContent])")
+        ligne = next(t for c, t in lignes if c == "aller:g7")
+        assert "2 pourraient y entrer" in ligne and "dans les périodes d'avant" in ligne, ligne
+        await pg.click(".flora-bulle-fil button[data-choix='revoir:g7'] >> nth=-1")
+        await pg.wait_for_function("!!__essai.revue()", timeout=5000)
+        r = await pg.evaluate("__essai.revue()")
+        assert r["lot0"] == 0 and r["lots"] == [0] and r["total"] == 2, r   # la meilleure candidate accueille : le groupe n'a rien dans ce lot
+        await pg.click("#revue button[data-quoi=fin]")
+        await pg.wait_for_timeout(500)
+        await pg.reload()
+        await pg.wait_for_timeout(3000)
+        await pg.click("#flora")
+        await pg.wait_for_timeout(250)
+        await pg.click(".flora-bulle-fil button[data-choix='revoir:g7'] >> nth=-1")
+        await pg.wait_for_function("!!__essai.revue()", timeout=10000)
+        assert (await pg.evaluate("__essai.revue()"))["lots"] == [0]
+        await pg.click("#revue button[data-quoi=fin]")
+        await pg.wait_for_timeout(800)
+        # la lecture relue : l'ancienne carte n'a plus de boutons, seule la nouvelle en a
+        assert await pg.eval_on_selector_all(".flora-bulle-fil button[data-choix='revoir:g7']", "l => l.length") == 1
+
         assert not erreurs, erreurs
         await b.close()
     print("revue des amas : revoir, toucher une carte, lancer l'intruse, garder page par page, le nom, "
