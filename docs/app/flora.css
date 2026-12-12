@@ -307,3 +307,4 @@ html.pardessus #flora-ouvrir-appli { display: none; }   /* on retrouve l'espace 
 #bulle .flora-choix-liste button.croix { border-top: 1px solid rgba(232,230,223,0.08); border-radius: 0; min-width: 2.6em;
   color: rgba(232,230,223,0.55); font-size: 15px; }
 #bulle .flora-choix-liste button.pied { grid-column: 1 / -1; text-align: left; }
+#bulle .flora-choix-liste button.ligne.seule { grid-column: 1 / -1; }

@@ -25,7 +25,7 @@ import { aApercevoir, pageALire, lireApercu, depuisMain, avecApercu } from './ap
 import { reprendreExport, reprendre, garder } from './garde-export.js?v=11';
 import { infos, dessiner, THEMES, hacher } from './vignettes.js?v=11';
 import * as photos from './photos.js?v=12';
-import * as flora from './flora.js?v=20261212-0137';
+import * as flora from './flora.js?v=20261212-2030';
 import './flora-cerveau.js?v=20261212-1800';   // le cerveau de Flora (sans clé, il se tait)
 import { brancherScene, sorteDe } from './flora-scene.js?v=20261212-1800';   // l'espace prêté à Flora
 import * as sauvegarde from './sauvegarde.js?v=20261210-0052';
@@ -49,7 +49,7 @@ import { creerBallet, placesOrganiques } from './ballet.js?v=20261207-0100';
 import { creerFenetre, fournisseur, SANS, LARGEUR as L_FEN, HAUTEUR as H_FEN, TAILLE, INTERLIGNE } from './roulette.js?v=20261208-1530';
 reglerImages(images.adresseLisible);   // dans l'application, les images des fleurs sont gardées
 import { construireTemps, bPourNuit, dureeCourte } from './temps.js?v=1';
-import { lireAmas, texteAnalyse, DEPUIS_DEFAUT, PAS_SEUIL } from './amas.js?v=20261212-1800';   // le passé récent, lu par Flora
+import { lireAmas, texteAnalyse, seuilVoisin, DEPUIS_DEFAUT } from './amas.js?v=20261212-2030';   // le passé récent, lu par Flora
 import { plier as plierPoint, deplier, ajouter, ecart, angleDeLEcart, part, ouverture, ANGLE_MAX } from './plis.js?v=6';
 // Les images TikTok en pause (Perig, 11 déc. : « c'est des refus à répétition, je pense que
 // je suis en train de me faire bannir ») : celles qui sont faites restent, on n'en demande
@@ -3932,7 +3932,10 @@ function carteLecture(lu) {
   l.push('Touche un amas : je le cadre et j\'entoure ses cartes d\'or. Rien ne bouge.');
   const choix = r.amas.map(a => ['aller:' + a.n, `${a.n} · ${nomAmas(a, lu.noms)} — ${f0(a.cartes.length)} cartes, ${etenduePhrase(a)}`]);
   if (r.isolees.length) choix.push(['isolees', `Les isolées (${f0(r.isolees.length)})`]);
-  choix.push(['fin', 'Plus fin'], ['large', 'Plus large'], ['copier', 'Copier l\'analyse']);
+  // un amas de plus, ou de moins, s'il y en a
+  if (seuilVoisin(r.vecteurs, r.fusions, r.seuil, +1) != null) choix.push(['fin', 'Plus fin']);
+  if (seuilVoisin(r.vecteurs, r.fusions, r.seuil, -1) != null) choix.push(['large', 'Plus large']);
+  choix.push(['copier', 'Copier l\'analyse']);
   return { texte: l.join('\n\n'), choix };
 }
 // lire (ou relire, à un autre seuil : l'arbre est gardé), puis demander les noms à l'IA
@@ -3993,7 +3996,8 @@ async function choixLecture({ id, cle } = {}) {
     if (r) montrerLecture(r.isolees, `Les isolées · ${f0(r.isolees.length)} cartes`);
     repeindreLecture();
   } else if (c === 'fin' || c === 'large') {
-    if (r) { lireLecture(lecture, r.seuil + (c === 'fin' ? PAS_SEUIL : -PAS_SEUIL)); apresLecture(lecture); }
+    const seuil = r && seuilVoisin(r.vecteurs, r.fusions, r.seuil, c === 'fin' ? +1 : -1);
+    if (seuil != null) { lireLecture(lecture, seuil); apresLecture(lecture); }
     repeindreLecture();
   } else if (c === 'copier') {
     const ok = r && await copierTexte(texteAnalyse(r, { depuis: lecture.depuis, sans: lecture.sans, noms: lecture.noms }));

@@ -2,7 +2,7 @@
 // Les amas du passé récent (amas.js) : l'arbre par la ressemblance moyenne, la coupe,
 // le seuil par défaut, la lecture, les noms sans l'IA, le texte à copier.
 import assert from 'node:assert/strict';
-import { arbre, couper, seuilParDefaut, lireAmas, texteAnalyse, nomParLesMots, frequences, TAILLE_MIN } from '../../docs/app/amas.js';
+import { arbre, couper, coupes, seuilParDefaut, seuilVoisin, lireAmas, texteAnalyse, nomParLesMots, frequences, TAILLE_MIN } from '../../docs/app/amas.js';
 
 function hasard(graine = 1) {
   let a = graine >>> 0 || 1;
@@ -77,6 +77,53 @@ assert.match(lu.amas[2].nom, /théorie|agents|contexte/);
 assert.ok(soccer.cartes.every(x => x.ressemblance > 0.5));
 assert.ok(lu.isolees.every(x => x.ressemblance === undefined));
 
+// 2b. ce qu'a vu Perig au premier essai (12 déc.) : une ressemblance commune forte (toutes
+// les cartes à 0,45–0,8 du centre), l'agenda et les notes un peu à part, des sujets de
+// cohésion et de tailles inégales, quelques liens loin de tout. Le plus grand saut coupait
+// en haut de l'arbre (un amas presque de tout, et les liens) ; il faut retrouver les sujets.
+{
+  const r2 = hasard(42), D2 = 128;
+  const g = () => { let u = 0; while (!u) u = r2(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r2()); };
+  const dir = () => unit(Array.from({ length: D2 }, g));
+  const commun = dir(), agenda = dir(), note = dir();
+  // [taille, agenda ?, cohésion]
+  const sujets = [[40, true, 0.9], [26, false, 0.9], [12, true, 1.1], [8, true, 0.7], [8, false, 0.75], [6, true, 0.7], [5, false, 1.2]];
+  const els = [], vrai = [];
+  sujets.forEach(([n, ag, coh], f) => {
+    const t = dir();
+    for (let j = 0; j < n; j++) {
+      els.push({ cle: `s${f}-${j}`, v: unit(commun.map((x, i) => 1.8 * x + 0.45 * (ag ? agenda : note)[i] + coh * t[i] + 2.2 * g() / Math.sqrt(D2))),
+        cartes: [{ i: els.length, t: T0 + els.length * 36e5, genre: ag ? 'agenda' : 'note', titre: `sujet ${f} ${j}`, x: 0 }] });
+      vrai.push(f);
+    }
+  });
+  const centre = new Float64Array(D2);
+  for (const e of els) e.v.forEach((x, i) => { centre[i] += x; });
+  const nc = Math.hypot(...centre), auCentre = els.map(e => scal(e.v, centre) / nc);
+  assert.ok(Math.min(...auCentre) > 0.4, 'une ressemblance commune forte, comme chez Perig : ' + Math.min(...auCentre));
+  // l'ancienne règle (le plus grand saut) : presque tout en un seul amas
+  const fs = arbre(els.map(e => e.v));
+  const sautMax = (() => { const tri = fs.map(f => f.s).sort((a, b) => b - a); let m = null;
+    for (const c of coupes(els.length, fs)) if (c.amas >= 2 && c.amas <= 15) { const k = tri.findIndex(s => s < c.seuil); const saut = tri[k - 1] - tri[k]; if (!m || saut > m.saut) m = { saut, c }; } return m.c; })();
+  assert.ok(Math.max(...sautMax.tailles) > els.length * 0.6, 'le cas du premier essai : ' + sautMax.tailles);
+  const lu2 = lireAmas(els);
+  const tailles = lu2.amas.map(a => a.cartes.length);
+  assert.ok(lu2.amas.length >= 6 && lu2.amas.length <= 12, 'des amas : ' + tailles);
+  assert.ok(tailles[0] <= els.length / 2, 'pas un amas de presque tout : ' + tailles);
+  assert.ok(lu2.isolees.length <= els.length * 0.1, 'peu d\'isolées : ' + lu2.isolees.length);
+  // chaque sujet net (cohésion 0,9 et plus) : la plupart de ses cartes dans un même amas, et
+  // pas le même amas que les autres sujets (les sujets lâches, sous ce bruit, s'effritent)
+  const amasDe = new Map(lu2.amas.flatMap(a => a.cartes.map(x => [x.i, a.n])));
+  const nets = sujets.map((x, f) => [x, f]).filter(([x]) => x[2] >= 0.9).map(([, f]) => f);
+  const majorite = nets.map(f => {
+    const c = new Map(); vrai.forEach((v, i) => { if (v === f && amasDe.has(i)) c.set(amasDe.get(i), (c.get(amasDe.get(i)) || 0) + 1); });
+    const [n, k] = [...c].sort((a, b) => b[1] - a[1])[0] || [null, 0];
+    assert.ok(k >= sujets[f][0] * 0.7, `le sujet ${f} se retrouve : ${k} sur ${sujets[f][0]}`);
+    return n;
+  });
+  assert.equal(new Set(majorite).size, nets.length, 'un amas par sujet : ' + majorite);
+}
+
 // 3. plus fin, plus large : le seuil se déplace, l'arbre se réutilise
 const large = lireAmas(elements, { seuil: -1, fusions: lu.fusions });
 assert.equal(large.amas.length, 1, 'tout réuni');
@@ -86,6 +133,25 @@ assert.equal(fin.amas.length, 0);
 assert.equal(fin.isolees.length, elements.length + 1);
 assert.ok(fin.isolees.every(x => x.ressemblance === undefined), 'rien de la lecture précédente');
 assert.equal(lireAmas(elements, { fusions: lu.fusions }).seuil, lu.seuilDefaut);
+// un amas de plus, un amas de moins (Plus fin, Plus large), jusqu'aux bouts
+{
+  const n = lu.vecteurs;
+  const s1 = seuilVoisin(n, lu.fusions, lu.seuil, +1);
+  assert.ok(s1 > lu.seuil);
+  const plus = lireAmas(elements, { seuil: s1, fusions: lu.fusions });
+  assert.ok(plus.amas.length > lu.amas.length, `plus fin : ${plus.amas.length}`);
+  const s2 = seuilVoisin(n, lu.fusions, lu.seuil, -1);
+  assert.ok(s2 < lu.seuil);
+  assert.ok(lireAmas(elements, { seuil: s2, fusions: lu.fusions }).amas.length < lu.amas.length);
+  // en allant toujours plus large : un seul amas, puis plus rien
+  let s = lu.seuil, pas = 0;
+  for (let x; (x = seuilVoisin(n, lu.fusions, s, -1)) != null && pas < 50; pas++) s = x;
+  assert.equal(lireAmas(elements, { seuil: s, fusions: lu.fusions }).amas.length, 1);
+  // toujours plus fin : ça finit (plus aucune coupe n'ajoute d'amas)
+  s = lu.seuil; pas = 0;
+  for (let x; (x = seuilVoisin(n, lu.fusions, s, +1)) != null && pas < 50; pas++) s = x;
+  assert.ok(pas < 50 && pas >= 1);
+}
 
 // 4. trop peu : rien à lire
 assert.equal(lireAmas(elements.slice(0, 3)), null);

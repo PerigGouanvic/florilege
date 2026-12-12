@@ -104,7 +104,12 @@ async def essai(port):
         assert any(x.startswith("3 · Le soccer — 4 cartes") for x in lignes), lignes
         assert len(nommes) == 1 and "Arroser les courges du potager" in nommes[0], nommes
         pied = await pg.eval_on_selector_all(".flora-bulle-fil button.pied", "l => l.map(b => b.textContent)")
-        assert pied == ["Les isolées (3)", "Plus fin", "Plus large", "Copier l'analyse"], pied
+        # (Plus fin seulement s'il y a une coupe qui ajoute un amas : ici, trois sujets nets, non)
+        assert pied in (["Les isolées (3)", "Plus fin", "Plus large", "Copier l'analyse"], ["Les isolées (3)", "Plus large", "Copier l'analyse"]), pied
+        # chaque amas sur sa ligne, de toute la largeur (Perig, 12 déc. : deux par rangée, le
+        # premier tassé lettre par lettre, faute de ✕ à côté)
+        largeurs = await pg.eval_on_selector_all(".flora-bulle-fil button.ligne", "l => l.map(b => b.getBoundingClientRect().width / b.parentElement.getBoundingClientRect().width)")
+        assert all(x > 0.95 for x in largeurs), largeurs
         await pg.screenshot(path=str(SORTIE / "1-carte.png"))
 
         # ── toucher un amas : la bulle se ferme, la vue le cadre, ses cartes entourées d'or ──
@@ -117,20 +122,33 @@ async def essai(port):
         anneaux = await pg.evaluate("[...document.querySelectorAll('.flora-montre')].filter(d => d.style.display === 'block').length")
         assert anneaux == 6, anneaux
         await pg.screenshot(path=str(SORTIE / "2-amas-montre.png"))
-
-        # ── plus large : tout se réunit ; plus fin : les amas reviennent ──
+        # un autre amas : ses cartes à lui seulement, ailleurs
         await pg.click("#flora")
         await pg.wait_for_timeout(300)
-        await pg.click(".flora-bulle-fil button.pied:has-text('Plus large')")
+        await pg.click(".flora-bulle-fil button.ligne:has-text('La physique')")
+        await pg.wait_for_timeout(1500)
+        anneaux = await pg.evaluate("[...document.querySelectorAll('.flora-montre')].filter(d => d.style.display === 'block').length")
+        assert anneaux == 5, anneaux
+        v2 = await pg.evaluate("__essai.vue()")
+        assert abs(v2["y"] - v1["y"]) + abs(v2["x"] - v1["x"]) + abs(v2["dist"] - v1["dist"]) > 1e-3, (v1, v2)
+
+        # ── plus large : un amas de moins à chaque fois, jusqu'à un seul (le bouton s'en va) ;
+        # plus fin : les amas reviennent ──
+        await pg.click("#flora")
         await pg.wait_for_timeout(300)
-        for _ in range(40):
-            carte = await pg.evaluate("[...document.querySelectorAll('.flora-bulle-fil > li')].find(l => l.textContent.includes('Le passé récent')).textContent")
-            if "J'y vois 3 amas" not in carte:
-                break
+        vus = []
+        for _ in range(10):
             await pg.click(".flora-bulle-fil button.pied:has-text('Plus large')")
             await pg.wait_for_timeout(150)
-        assert "J'y vois 1 amas" in carte, carte
-        for _ in range(60):
+            carte = await pg.evaluate("[...document.querySelectorAll('.flora-bulle-fil > li')].find(l => l.textContent.includes('Le passé récent')).textContent")
+            vus.append(carte.split("J'y vois ")[1][:7])
+            if "J'y vois 1 amas" in carte:
+                break
+        assert "J'y vois 1 amas" in carte, vus
+        assert len(vus) <= 2, vus   # (ici les trois sujets se réunissent d'un coup : ressemblance 0 entre eux)
+        pied = await pg.eval_on_selector_all(".flora-bulle-fil button.pied", "l => l.map(b => b.textContent)")
+        assert "Plus large" not in pied and "Plus fin" in pied, pied
+        for _ in range(10):
             await pg.click(".flora-bulle-fil button.pied:has-text('Plus fin')")
             await pg.wait_for_timeout(150)
             carte = await pg.evaluate("[...document.querySelectorAll('.flora-bulle-fil > li')].find(l => l.textContent.includes('Le passé récent')).textContent")

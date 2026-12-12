@@ -14,18 +14,19 @@
 // Comment : regroupement hiérarchique par la ressemblance moyenne (cosinus, les
 // vecteurs ramenés à 256 dimensions), par la chaîne des plus proches voisins
 // (exact, en n² : quelques centaines de millisecondes pour deux mille cartes).
-// On coupe l'arbre à un seuil de ressemblance : par défaut, au plus grand saut
-// entre deux fusions qui laisse entre 2 et 15 amas ; « plus fin » et « plus
-// large » le déplacent. Un amas a au moins trois vecteurs ; le reste est isolé.
-// Tout se fait dans le téléphone, sans IA ; l'IA ne fait que nommer, si elle est là.
+// On coupe l'arbre à un seuil de ressemblance : par défaut, là où il y a le plus
+// d'amas de tailles comparables et le moins de cartes isolées (voir seuilParDefaut) ;
+// « plus fin » et « plus large » ajoutent ou retirent un amas à la fois. Un amas a au
+// moins trois vecteurs ; le reste est isolé. Tout se fait dans le téléphone, sans IA ;
+// l'IA ne fait que nommer, si elle est là.
 
 import { tronquer } from './groupes.js?v=20261205-1800';
 
 export const DEPUIS_DEFAUT = new Date(2026, 11, 1).getTime();   // Perig, 12 déc. : « 4b », depuis le 1er déc.
 export const TAILLE_MIN = 3;          // vecteurs, pour qu'un regroupement soit un amas
-export const PAS_SEUIL = 0.03;        // plus fin, plus large
 export const VECTEURS_MAX = 2000;     // au-delà, les plus récents (la matrice : 16 Mo)
-const AMAS_MIN = 2, AMAS_MAX = 15;
+const AMAS_MIN = 2, AMAS_MAX = 12;    // pour la coupe par défaut
+const EXPOSANT_RANGEES = 4;     // ce que coûtent les isolées (voir seuilParDefaut)
 
 const scal = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += a[i] * b[i]; return s; };
 
@@ -77,30 +78,68 @@ export function couper(n, fusions, seuil) {
   return groupe;
 }
 
-// Le seuil par défaut : le plus grand saut entre deux fusions successives (de la plus
-// ressemblante à la moins), parmi les coupes qui laissent entre 2 et 15 amas d'au moins
-// TAILLE_MIN. Sans coupe possible (trop peu de cartes) : la ressemblance médiane des fusions.
-export function seuilParDefaut(n, fusions) {
-  if (!fusions.length) return 1;
-  // les enfants avant leur parent, même à égalité (un parent est toujours créé après ses enfants)
+// Les coupes possibles, de la plus large à la plus fine : un seuil entre deux niveaux de
+// fusion successifs, et ce qu'il laisse : { seuil, amas (le nombre de regroupements d'au
+// moins TAILLE_MIN vecteurs), tailles (les leurs), dedans (les vecteurs dans un amas) }.
+// Une seule passe, les fusions de la plus ressemblante à la moins (un parent est toujours
+// créé après ses enfants, même à égalité).
+export function coupes(n, fusions) {
   const tri = [...fusions].sort((a, b) => b.s - a.s || a.id - b.id);
   const taille = new Int32Array(n + fusions.length);
   for (let i = 0; i < n; i++) taille[i] = 1;
-  let amas = 0, meilleur = null;
+  const grands = new Map();   // nœud → taille, les regroupements d'au moins TAILLE_MIN
+  const r = [];
   for (let m = 0; m < tri.length; m++) {
     const f = tri[m];
-    // (dans l'ordre décroissant, les deux nœuds réunis sont déjà formés)
-    const tg = taille[f.g], td = taille[f.d], t = tg + td;
-    amas -= (tg >= TAILLE_MIN) + (td >= TAILLE_MIN);
-    amas += t >= TAILLE_MIN;
+    const t = taille[f.g] + taille[f.d];
+    grands.delete(f.g); grands.delete(f.d);
     taille[f.id] = t;
+    if (t >= TAILLE_MIN) grands.set(f.id, t);
     const suivante = tri[m + 1];
-    if (!suivante) break;
-    const saut = f.s - suivante.s;
-    if (amas >= AMAS_MIN && amas <= AMAS_MAX && (!meilleur || saut > meilleur.saut)) meilleur = { saut, seuil: (f.s + suivante.s) / 2 };
+    if (suivante && suivante.s === f.s) continue;   // même niveau : une seule coupe
+    const tailles = [...grands.values()];
+    r.push({ seuil: suivante ? (f.s + suivante.s) / 2 : f.s - 1e-6, amas: tailles.length, tailles, dedans: tailles.reduce((a, b) => a + b, 0) });
+  }
+  // de la plus large (seuil bas) à la plus fine
+  return r.reverse();
+}
+
+// Le seuil par défaut. Perig, 12 déc., après le premier essai : un seul amas de 142 cartes
+// sur 149 ; le plus grand saut entre deux fusions était tout en haut de l'arbre (le gros
+// d'un côté, cinq liens de l'autre). On cherche plutôt la coupe qui laisse le plus d'amas
+// de tailles comparables (leur nombre « effectif », l'exponentielle de l'entropie de leurs
+// tailles : deux amas de 70 en valent 2, un de 138 et un de 4 à peine 1,1), pondéré par la
+// part des cartes rangées dans un amas à la puissance 4 (couper trop fin laisse des
+// isolées ; à la puissance 2, un sujet bruité s'émiettait), entre 2 et 12 amas. Sur un banc
+// qui imite sa lecture (une ressemblance commune forte, des sujets inégaux, du bruit ; vingt
+// tirages) : un Rand ajusté de 0,77 en moyenne, contre 0,31 au plus grand saut ;
+// test_amas.mjs (2b) en garde un cas.
+// Sans coupe possible (trop peu de cartes) : la ressemblance médiane des fusions.
+export function seuilParDefaut(n, fusions) {
+  if (!fusions.length) return 1;
+  let meilleur = null;
+  for (const c of coupes(n, fusions)) {
+    if (c.amas < AMAS_MIN || c.amas > AMAS_MAX) continue;
+    const H = -c.tailles.reduce((h, t) => h + (t / c.dedans) * Math.log(t / c.dedans), 0);
+    const note = Math.exp(H) * (c.dedans / n) ** EXPOSANT_RANGEES;
+    if (!meilleur || note > meilleur.note) meilleur = { note, seuil: c.seuil };
   }
   if (meilleur) return meilleur.seuil;
-  return tri[Math.floor(tri.length / 2)].s;
+  const tri = fusions.map(f => f.s).sort((a, b) => a - b);
+  return tri[Math.floor(tri.length / 2)];
+}
+
+// Plus fin (sens +1) : la coupe la plus proche au-dessus du seuil qui laisse plus d'amas ;
+// plus large (sens −1) : la plus proche en dessous qui en laisse moins. null s'il n'y en a pas.
+// (On compte les regroupements de la coupe, avant d'en ressortir les cartes qui n'y tiennent pas.)
+export function seuilVoisin(n, fusions, seuil, sens) {
+  const l = coupes(n, fusions);
+  const ici = couper(n, fusions, seuil), t = new Map();
+  for (const g of ici) t.set(g, (t.get(g) || 0) + 1);
+  const amas = [...t.values()].filter(k => k >= TAILLE_MIN).length;
+  if (sens > 0) { const c = l.find(c => c.seuil > seuil && c.amas > amas); return c ? c.seuil : null; }
+  const c = [...l].reverse().find(c => c.seuil < seuil && c.amas < amas);
+  return c ? c.seuil : null;
 }
 
 // Les mots d'un titre qui disent quelque chose (pour nommer un amas sans l'IA)
@@ -133,6 +172,26 @@ export function frequences(textes) {
   return df;
 }
 
+// Les membres d'un regroupement qui y tiennent vraiment. La ressemblance moyenne fait
+// entrer une carte qui ne ressemble à rien dans l'amas le plus proche, au niveau où les
+// amas ne se sont pas encore réunis ; on la ressort : une carte bien moins proche du
+// centre des autres que ses voisines (plus de quatre écarts absolus médians sous la
+// médiane) reste isolée. Rend les indices gardés (moins de TAILLE_MIN : tout est isolé).
+export const ECARTS_DETACHER = 4;
+function detacher(vs, ks) {
+  if (ks.length < TAILLE_MIN) return [];
+  const d = vs[0].length, c = new Float64Array(d);
+  for (const k of ks) for (let j = 0; j < d; j++) c[j] += vs[k][j];
+  const autres = ks.map(k => {   // ressemblance au centre des autres (sans elle)
+    let s = 0, n2 = 0;
+    for (let j = 0; j < d; j++) { const o = c[j] - vs[k][j]; s += vs[k][j] * o; n2 += o * o; }
+    return s / (Math.sqrt(n2) || 1);
+  });
+  const med = quantile(autres, 0.5), ecart = Math.max(quantile(autres.map(x => Math.abs(x - med)), 0.5) * 1.4826, 0.02);
+  const gardes = ks.filter((_, q) => autres[q] >= med - ECARTS_DETACHER * ecart);
+  return gardes.length >= TAILLE_MIN ? gardes : [];
+}
+
 const quantile = (l, q) => { const t = Float64Array.from(l).sort(); return t[Math.floor(q * (t.length - 1))]; };
 
 // La lecture. elements : [{ cle, v (vecteur), cartes: [{ i, t, genre, titre, x }] }] (une
@@ -160,7 +219,9 @@ export function lireAmas(elements, { seuil = null, fusions = null } = {}) {
   const toutes = els.flatMap(e => e.cartes);
   const df = frequences(toutes.map(c => c.titre)), total = toutes.length;
   const amas = [], isolees = [];
-  for (const ks of membres.values()) {
+  for (const tous of membres.values()) {
+    const ks = detacher(vs, tous), gardes = new Set(ks);
+    for (const k of tous) if (!gardes.has(k)) isolees.push(...els[k].cartes);
     const cartes = ks.flatMap(k => els[k].cartes).sort((a, b) => a.t - b.t);
     if (ks.length < TAILLE_MIN) { isolees.push(...cartes); continue; }
     // le centre, et la ressemblance de chaque vecteur au centre (les titres les plus centraux)

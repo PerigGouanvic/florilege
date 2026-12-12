@@ -1045,6 +1045,9 @@ function peindreChoix(li, m) {
       if (m.liste && cle.startsWith('aller:') && m.faits?.includes('x:' + cle.slice(6))) return;   // sa ligne est effacée
       const b = document.createElement('button'); b.type = 'button'; b.dataset.choix = cle; b.textContent = mot;
       if (m.liste) b.className = cle.startsWith('aller:') ? 'ligne' : cle.startsWith('x:') ? 'croix' : 'pied';
+      // une ligne sans ✕ prend toute la largeur (Perig, 12 déc. : les amas du passé récent,
+      // sans ✕, se mettaient deux par rangée, le premier tassé lettre par lettre)
+      if (m.liste && cle.startsWith('aller:') && !m.choix.some(c => c[0] === 'x:' + cle.slice(6))) b.classList.add('seule');
       if (autre) {
         b.classList.add('bascule');
         b.addEventListener('click', e => { e.stopPropagation(); basculer(m, k, b); });
