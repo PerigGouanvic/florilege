@@ -110,8 +110,9 @@ async def essai(port):
         assert any(x.startswith("3 · Le soccer — 5 cartes") for x in lignes), lignes
         assert len(nommes) == 1 and "Arroser les courges du potager" in nommes[0], nommes
         pied = await pg.eval_on_selector_all(".flora-bulle-fil button.pied", "l => l.map(b => b.textContent)")
+        CENTRE = "Nommer un centre d'intérêt"   # (Les centres d'intérêt, 12 déc.)
         # (Plus fin seulement s'il y a une coupe qui ajoute un amas : ici, trois sujets nets, non)
-        assert pied in (["Les isolées (3)", "Plus fin", "Plus large", "Copier l'analyse"], ["Les isolées (3)", "Plus large", "Copier l'analyse"]), pied
+        assert pied in ([CENTRE, "Les isolées (3)", "Plus fin", "Plus large", "Copier l'analyse"], [CENTRE, "Les isolées (3)", "Plus large", "Copier l'analyse"]), pied
         # chaque amas sur sa ligne, avec son Revoir à côté (Perig, 12 déc. : deux par rangée, le
         # premier tassé lettre par lettre, faute de ✕ à côté)
         rangees = await pg.eval_on_selector_all(".flora-bulle-fil button.ligne", """l => l.map(b => {
