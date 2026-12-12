@@ -43,7 +43,7 @@ import * as corps from './corps.js?v=20261206-2300';
 import { reprendre } from './garde-export.js?v=11';
 import { creerVectorisationElements, magasinElements, texteVideo, cleVideo, texteAgenda, cleAgenda, versosVideosASoi, elementsEcrits, texteEcrit, cleEcrit } from './vecteurs-elements.js?v=20261209-7';
 import * as agenda from './agenda.js?v=20261210-0052';
-import * as sessionsAilleurs from './sessions.js?v=20261211-1850';
+import * as sessionsAilleurs from './sessions.js?v=20261211-1928';
 import * as corbeille from './corbeille.js?v=20261211-0231';
 import * as fleursVues from './fleurs.js?v=20261211-0231';
 import * as youtube from './youtube.js?v=20261211-1708';
@@ -681,6 +681,7 @@ function recevoirEcran() {
   let o = null;
   try { o = JSON.parse(window.FloraBulle?.prendreEcran?.() || 'null'); } catch (_) { return; }
   if (!o) return;
+  if (o.saisie) { recevoirSaisie(o); return; }
   if (o.lasso) { recevoirLasso(o); return; }
   const quoi = o.titre ? `« ${o.titre} »` + (o.app ? ` dans ${o.app}` : '') : (o.app || 'une page');
   if (o.url) ajouter({ de: 'adresse', intro: 'Tu regardais' + (o.app ? ' dans ' + o.app : ''), url: o.url, titre: o.titre, texte: o.url });
@@ -697,6 +698,55 @@ function recevoirEcran() {
     vuDansPressePapiers(o.url);   // la même adresse ne sera pas reproposée par le presse-papiers
   }
 }
+
+// Le sommaire d'une session (Perig, 12 déc. : « rendre les fenêtres lisibles ») : sur une page
+// de conversation d'IA, ce qu'on entoure peut devenir ce que montre sa carte. C'est Perig qui
+// demande le sommaire à l'IA (« où on en était, où on s'en va ») ; Florilège n'en écrit aucun.
+function proposerSommaire(o) {
+  if (o.vu || !o.url || o.texte.length < 40) return;
+  const r = sessionsAilleurs.reconnaitre(o.url);
+  if (!r) return;
+  const connue = (lire('florilege-sessions-v1', {}).sessions || {})[r.cle];
+  const titre = connue?.titre || sessionsAilleurs.nettoyerTitre(o.titre || '');
+  ajouter({ de: 'choix', source: 'sommaire', etat: 'attente', sommaire: { url: o.url, titre: o.titre || '', texte: o.texte },
+    texte: `C'est le sommaire de cette session ${r.service}${titre ? ` (« ${titre} »)` : ''} ? Sa carte le montrera${connue ? '' : ' (je la crée : je ne l\'avais pas encore vue)'}.`,
+    choix: [['oui', 'Oui, son sommaire'], ['non', 'Non']] });
+}
+ecouter('flora:choix', ({ id, source, cle } = {}) => {
+  if (source !== 'sommaire' || cle !== 'oui') return;
+  const m = messages.find(x => x.id === id), o = m?.sommaire;
+  if (!o) return;
+  const r = sessionsAilleurs.poserSommaire(o.url, o.titre, o.texte);
+  if (!r) { ajouter({ de: 'flora', texte: 'Je ne reconnais plus cette adresse comme une conversation.' }); return; }
+  if (corbeille.liens().has('session:' + r.cle)) corbeille.ramener(['session:' + r.cle]);   // effacée : elle revient
+  ajouter({ de: 'flora', texte: `C'est noté : la carte de ${r.service}${r.titre ? ` « ${r.titre} »` : ''} montre ce sommaire${seule ? ' (l\'espace la reprendra)' : ''}. Un prochain le remplacera ; celui-ci restera au dos.` });
+  emettre('flora:sommaire', { cle: r.cle });
+});
+
+// La pastille posée sur une zone de saisie (Perig, 12 déc. : « si on déplace la pastille dans la
+// zone de saisie Flora propose différentes choses qu'elle pourrait écrire à ma place »).
+// Pour l'instant, une seule chose ; la liste est faite pour grandir.
+export const A_ECRIRE = [
+  { cle: 'sommaire', mot: 'Demander un sommaire', texte: 'Fais-moi un sommaire court de cette conversation : où on en était, où on s\'en va. Sans préambule.', ia: true },
+];
+function recevoirSaisie(o) {
+  const ia = !!(o.url && sessionsAilleurs.serviceDe(o.url));
+  const choix = A_ECRIRE.filter(x => ia || !x.ia).map(x => [x.cle, x.mot]);
+  if (!choix.length) { ajouter({ de: 'flora', texte: `Je vois où écrire${o.app ? ` dans ${o.app}` : ''}, mais je n'ai encore rien à y proposer ici.` }); return; }
+  ajouter({ de: 'choix', source: 'saisie', etat: 'attente', saisie: { app: o.app || '', url: o.url || '' },
+    texte: `Tu m'as posée sur la zone de saisie${o.app ? ` de ${o.app}` : ''}. J'y écris :`, choix: [...choix, ['rien', 'Rien']] });
+}
+ecouter('flora:choix', ({ source, cle } = {}) => {
+  if (source !== 'saisie' || cle === 'rien') return;
+  const x = A_ECRIRE.find(y => y.cle === cle);
+  if (!x) return;
+  let ok = false;
+  try { ok = !!window.FloraBulle?.ecrireIci?.(x.texte); } catch (_) { /* rien */ }
+  if (!ok) {
+    try { navigator.clipboard?.writeText(x.texte); } catch (_) { /* rien */ }
+    ajouter({ de: 'flora', texte: 'Je n\'ai pas pu écrire là : la phrase est copiée, colle-la.' });
+  }
+});
 
 // Ce que Flora a lu dans le lasso de sa pastille (Pastille.java, Liseuse.java) :
 // elle le dit, le garde comme contexte du prochain échange, propose l'adresse.
@@ -740,6 +790,7 @@ function recevoirLasso(o) {
     ajouter({ de: 'flora', texte: `J'ai lu ${o.texte.length} caractères dans ton lasso${chez}. Touche la page pour la lire.` });
     ajouter({ de: 'page', texte: o.texte, titre: o.titre || 'Lasso', app: o.app });
   }
+  proposerSommaire(o);
   try { localStorage.setItem('florilege-flora-ecran', JSON.stringify({ url: o.url, titre: o.titre, app: o.app, texte: o.texte, quand: Date.now() })); } catch (_) { /* trop grand */ }
   emettre('flora:ecran', { url: o.url, titre: o.titre, app: o.app, texte: o.texte });
   // le résumé : demandé au cerveau (sans clé, il se tait), qui a l'écran pour contexte

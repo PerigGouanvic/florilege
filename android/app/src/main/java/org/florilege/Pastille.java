@@ -48,6 +48,8 @@ import android.view.animation.OvershootInterpolator;
 //                    Les zones de l'écran apparaissent pendant qu'on l'emporte :
 //                    en bas le × (la retirer), en haut la fleur (retrouver
 //                    l'espace, Florilège). Côtés : repos. Coins : réservés.
+//                    Lâchée sur une zone de saisie (celle d'une IA) : Flora
+//                    propose quoi y écrire à ta place (Liseuse.saisieA).
 //   toucher deux fois  « qu'est-ce que tu vois ? » : elle lit toute la page,
 //                    le met dans son fil, le résume, cherche ce qui résonne
 //   appui long, puis l'emmener autour d'un passage : le lasso. Un trait doré
@@ -335,6 +337,15 @@ public final class Pastille extends Service {
                         montrerZones(false);
                         if (retirer) { stopSelf(); return true; }
                         if (espace) ouvrirFlorilege();
+                        // lâchée sur une zone de saisie : Flora propose quoi y écrire (12 déc.)
+                        String champ = espace ? null : Liseuse.saisieA(this, lpRond.x + taille / 2, lpRond.y + taille / 2, px(16));
+                        if (champ != null) {
+                            rond.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY);
+                            getSharedPreferences("florilege", MODE_PRIVATE).edit().putString("ecran", champ).apply();
+                            ouvrirFil(bord()[0], bord()[1]);
+                            glisse = false;
+                            break;
+                        }
                         rangerAuBord();
                     }
                     glisse = false;

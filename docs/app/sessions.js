@@ -204,8 +204,27 @@ export function texteDe(s) {
   if (attend(s)) l.push(`● A répondu à ${heure(s.repondu)}`);
   l.push(`Dernière visite : ${fmtJour.format(debut)}, ${heure(debut)}` + (s.navigateurs.length ? ` (${s.navigateurs.join(', ')})` : ''));
   if (s.visites.length > 1) l.push(`${s.visites.length} visites depuis le ${fmtJourCourt.format(s.visites[0][0])}`);
+  const som = sommaire(s);
+  if (som) l.splice(1, 0, `*Sommaire du ${fmtJourCourt.format(som.t)}, ${heure(som.t)} :*`, coupe(som.texte, MAX_FACE));
   return l.join('\n\n');
 }
+// Le sommaire d'une session (Perig, 12 déc.) : demandé par Perig à l'IA elle-même (« où on en
+// était, où on s'en va »), pris au lasso sur la page, posé ici. Florilège n'en écrit aucun.
+// Le dernier est sur la face de la carte ; les précédents au dos.
+export const MAX_SOMMAIRES = 12, MAX_FACE = 1500;
+export const sommaire = s => (s.sommaires && s.sommaires.length ? s.sommaires[s.sommaires.length - 1] : null);
+const coupe = (t, n) => (t.length > n ? t.slice(0, n).replace(/\s+\S*$/, '') + ' …' : t);
+export function avecSommaire(sessions, adresse, titre, texte, t = Date.now()) {
+  const r = reconnaitre(adresse);
+  texte = String(texte || '').trim();
+  if (!r || !texte) return null;
+  const res = sessions[r.cle] ? { ...sessions } : ranger(sessions, [{ url: adresse, titre: titre || '', t }], { applis: false }).sessions;
+  const s = { ...res[r.cle] };
+  s.sommaires = [...(s.sommaires || []).filter(x => x.texte !== texte), { texte: texte.slice(0, 20000), t }].slice(-MAX_SOMMAIRES);
+  res[r.cle] = s;
+  return { sessions: res, cle: r.cle, nouvelle: !sessions[r.cle] };
+}
+
 // La carte : un écrit à l'heure du début de la dernière visite (elle descend avec le
 // présent tant qu'on y revient), plantée à la première.
 export function enSpica(s) {
@@ -214,6 +233,7 @@ export function enSpica(s) {
     ecrit: true, session: true, cle: s.cle, lien: 'session:' + s.cle, t: debut, tPlantation: s.visites[0][0], fundus: false,
     texte: texteDe(s), titre: s.titre, service: s.service, adresse: s.adresse, navigateurs: s.navigateurs,
     appli: s.appli || '', paquet: s.paquet || '', visites: s.visites, repondu: s.repondu || 0, attend: attend(s),
+    sommaires: s.sommaires || [],
   };
 }
 
@@ -222,7 +242,8 @@ const fmtVisite = new Intl.DateTimeFormat('fr-CA', { day: 'numeric', month: 'sho
 export function pourCopier(liste) {
   return (liste || []).map(s => [`${s.service}${s.appli ? ' (appli ' + s.appli + ')' : ''} · ${s.titre || '(sans titre)'}`,
     s.adresse ? '  ' + s.adresse : '', s.navigateurs?.length ? '  navigateur : ' + s.navigateurs.join(', ') : '',
-    '  visites : ' + (s.visites || []).map(([a, b]) => fmtVisite.format(a) + (b - a > 60e3 ? ` (${Math.round((b - a) / 60e3)} min)` : '')).join(' ; ')]
+    '  visites : ' + (s.visites || []).map(([a, b]) => fmtVisite.format(a) + (b - a > 60e3 ? ` (${Math.round((b - a) / 60e3)} min)` : '')).join(' ; '),
+    s.sommaires?.length ? `  sommaires : ${s.sommaires.length}, le dernier du ${fmtVisite.format(sommaire(s).t)}` : '']
     .filter(Boolean).join('\n')).join('\n\n');
 }
 
@@ -260,13 +281,29 @@ export function ouvrirAccessibilite() { try { pont()?.ouvrirAccessibilite(); } c
 // Prend ce que l'application a noté depuis la dernière fois (passages et notifications).
 // Rend { change, reconnues } : change si l'espace doit être reposé, reconnues les sessions
 // dont une réponse vient d'être annoncée.
+let sommaireVu = garde.majSommaire || 0;   // le dernier sommaire que l'espace a repris
 export function relire() {
+  // la bulle par-dessus l'écran a pu écrire (un sommaire posé) : repartir de ce qui est gardé
+  garde = lireGarde();
+  const sommaireNeuf = (garde.majSommaire || 0) !== sommaireVu;
+  sommaireVu = garde.majSommaire || 0;
   const p = pont();
-  if (!p) return { change: false, reconnues: [] };
+  if (!p) return { change: sommaireNeuf, reconnues: [] };
   let passages = [], notifs = [];
   try { passages = lirePassages(p.sessions()); } catch (_) { /* rien */ }
   try { notifs = typeof p.notifsIA === 'function' ? lireNotifs(p.notifsIA()) : []; } catch (_) { /* rien */ }
-  return recevoir(passages, notifs);
+  const r = recevoir(passages, notifs);
+  return sommaireNeuf ? { ...r, change: true } : r;
+}
+// Poser le sommaire d'une session (depuis n'importe quelle fenêtre : la carte, la bulle).
+// Rend { cle, nouvelle, titre } ou null si l'adresse n'est pas celle d'une conversation.
+export function poserSommaire(adresse, titre, texte, t = Date.now()) {
+  garde = lireGarde();
+  const r = avecSommaire(garde.sessions || {}, adresse, titre, texte, t);
+  if (!r) return null;
+  garde = { ...garde, sessions: r.sessions, majSommaire: t, ecartees: (garde.ecartees || []).filter(c => c !== r.cle) };
+  garder();
+  return { cle: r.cle, nouvelle: r.nouvelle, titre: r.sessions[r.cle].titre, service: r.sessions[r.cle].service };
 }
 // (séparé pour les essais : des passages et des notifications inventés)
 export function recevoir(passages, notifs = []) {

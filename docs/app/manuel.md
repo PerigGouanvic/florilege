@@ -148,7 +148,7 @@ Les conversations tenues avec Claude, ChatGPT, Kagi, Perplexity, Gemini, DeepSee
 - Chaque session devient une carte au papier mauve (◇), à l'heure de ta **dernière visite** : tant que tu y reviens, elle descend avec le présent. Sa première visite est sa plantation.
 - De près, **rouvrir chez Claude** (ou le service) la rouvre dans le navigateur où tu l'as vue, pas dans l'application d'IA, qui attraperait le lien (peut-être sur un autre compte). Au dos : les visites, le navigateur, **Écarter de l'espace** (elle revient si tu y retournes).
 - **Dans les applications d'IA, plus rien n'est noté** depuis le 11 déc. : le titre lu en haut de l'écran y était souvent une ligne de la liste ou le début d'un message, et faisait des sessions qu'on n'avait pas ouvertes. Les cartes « (appli) » déjà faites restent jusqu'à ce qu'on les efface. Pour qu'une IA utilisée en application compte, l'ouvrir plutôt dans un navigateur ; pour un deuxième compte, dans un **deuxième navigateur** (Firefox, Brave, Edge, Samsung Internet…), chacun gardant ses propres connexions. Outils › Mesures dit encore le dernier titre lu dans une appli, « pas pris pour une conversation ».
-- Son titre la place par le sens, comme une note.
+- Son titre la place par le sens, comme une note, avec son sommaire s'il en a un (voir « Le sommaire d'une session »).
 - **Flora › tout › Ouvrir › Sessions**, ou « mes sessions » dit à Flora : Flora dit combien il y en a et ce qui manque, puis les liste, une ligne par carte (le service, le titre, la dernière visite, le nombre de visites), **des 2 derniers jours** d'abord : **1 mois** ou **Tout** élargit ; un bouton par provenance (« Claude (12) », « Claude appli (140) ») ne garde qu'elle, **Toutes provenances** les remet. Toucher une ligne y emmène ; **✕** l'efface ; **Effacer ces N** efface ce que la liste montre ; **Effacer celles vues une seule fois**. **Copier la liste** copie tout ce que Florilège sait de chacune (service, titre, adresse, navigateur, chaque visite avec son heure et sa durée), pour le coller dans une séance. Effacées, elles vont dans la corbeille et ne reviennent pas quand on y retourne (« ramène ce que j'ai effacé » les remet).
 - Dans la **bulle seule** (par-dessus une autre application), ✕ et Copier se font sur place ; une ligne, un filtre ou un effacement en bloc ouvre Florilège, qui le fait.
 - Deux comptes du même service dans le même navigateur ne se distinguent pas ; dans deux navigateurs, si.
@@ -379,6 +379,11 @@ Quand une IA (ou une page) écrit des fleurs marquées, une ligne « 🌸 Fleur 
 
 *État : fait le 10 déc. ; au lasso seulement depuis le 11 déc. (Perig : « plus simple et moins confus »). Le 10 déc., lues avec tout l'écran, une fleur remontée hors de l'écran s'était mêlée au reste de la page et plantée en double.*
 
+### 🟠 Le sommaire d'une session
+Pour rendre une session lisible sans y retourner : demander à l'IA elle-même, dans la conversation, un sommaire (« où on en était, où on s'en va » ; la pastille peut l'écrire, voir « Écrire à ta place »), puis l'entourer avec le lasso de la pastille. Sur une page de conversation d'IA (dans un navigateur : il faut son adresse), Flora demande **C'est le sommaire de cette session ?** ; **Oui** : la carte mauve de la session le montre sur sa face, avec sa date. Un prochain sommaire le remplace ; les précédents restent au dos. Une session pas encore vue est créée ; une session effacée revient. Florilège n'écrit aucun sommaire lui-même : le texte vient de la conversation.
+
+*État : fait le 12 déc. (Perig : « ça va régler le problème le plus urgent de rendre les fenêtres lisibles ») ; page seule. Les fleurs générées : plus tard.*
+
 ### 🟡 Ce que vaut une vidéo YouTube
 Dans YouTube (ou devant un lien YouTube ailleurs), entourer le titre d'une vidéo avec le lasso de la pastille : Flora retrouve la vidéo, lit ses infos et sa transcription, et dit en une ou deux phrases ce qu'elle dit vraiment, si elle tient la promesse de son titre, et le moment qui vaut le détour. Seulement là, on décide :
 
@@ -390,6 +395,11 @@ Dans YouTube (ou devant un lien YouTube ailleurs), entourer le titre d'une vidé
 Dans un navigateur, Flora reconnaît une vidéo à ses vues et sa date ; un titre seul, elle ne le reconnaît pas : sous ce qu'elle a lu, **▶ Une vidéo YouTube ? Ce qu'elle vaut**. Sans clé, Flora montre les infos et la transcription, sans les juger. Sans transcription, elle ne juge pas non plus (elle inventerait) : elle le dit, avec ce qu'elle a essayé entre parenthèses, et propose **La description**.
 
 *État : fait le 11 déc. ; il faut la nouvelle application. Essayé le 11 déc. (Perig) : une vidéo lue ; pour d'autres, pas de transcription, et Flora avait inventé un résumé sur autre chose. Depuis : pas de jugement sans transcription ; quatre façons de demander la transcription, l'une après l'autre (page seule) ; une vidéo trouvée par son titre doit lui ressembler dans les deux sens. Puis (Perig) : deux vidéos entourées, aucune trace d'essai : sans doute pas reconnues comme YouTube ; d'où le bouton et les vues.*
+
+### 🟠 Écrire à ta place
+Emporter la pastille et la lâcher sur la zone de saisie d'une IA (là où l'on tape son message) : Flora propose ce qu'elle peut y écrire à ta place ; toucher un choix l'écrit dans la zone (le fil se referme, le texte est collé là, rien n'est envoyé : c'est toi qui envoies). Pour l'instant, un seul choix : **Demander un sommaire** (« où on en était, où on s'en va »), pour « Le sommaire d'une session ». Ailleurs qu'une IA, rien encore. Si l'application refuse qu'on y écrive, la phrase est copiée : la coller.
+
+*État : fait le 12 déc. (Perig : « si on déplace la pastille dans la zone de saisie Flora propose différentes choses qu'elle pourrait écrire à ma place ») ; il faut la nouvelle application. Inconnu : si chaque navigateur et chaque IA acceptent qu'on colle dans leur zone de saisie.*
 
 ### 🟡 L'assistant du téléphone
 Choisir Florilège comme application d'assistance (Réglages du téléphone). Le geste de l'assistant ouvre Flora avec l'adresse, le titre et le texte de l'écran ; on peut lui demander un résumé, puis le planter.

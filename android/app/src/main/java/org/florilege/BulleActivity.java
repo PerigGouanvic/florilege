@@ -141,6 +141,18 @@ public class BulleActivity extends Activity {
             return s;
         }
 
+        // écrire dans le champ où la pastille a été lâchée : le fil se referme, puis on colle
+        @JavascriptInterface
+        public boolean ecrireIci(String texte) {
+            if (Liseuse.saisie == null) return false;
+            runOnUiThread(() -> {
+                finish();
+                new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(
+                        () -> Liseuse.ecrire(getApplicationContext(), texte), 450);
+            });
+            return true;
+        }
+
         // le texte du presse-papiers (la page n'en garde qu'une adresse web) ;
         // null si Android ne le laisse pas lire
         // Flora sur le téléphone (IaLocale) : l'état, le téléchargement, une demande, l'annulation

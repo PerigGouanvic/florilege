@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
+  avecSommaire, sommaire,
   reconnaitre, serviceDe, nettoyerTitre, lirePassages, ranger, lireNotifs, serviceDeNotif, sessionDeNotif,
   noter, enSpica, texteDe, attend, enAppli, SERVICES, APPLIS, hotes, ECART,
 } from '../../docs/app/sessions.js';
@@ -177,5 +178,21 @@ const chaines = txt => [...txt.matchAll(/"([^"]+)"/g)].map(m => m[1]);
 assert.deepEqual(chaines(bloc('HOTES')).sort(), hotes().slice().sort(), 'les hôtes de Sessions.java et de sessions.js');
 assert.deepEqual(chaines(bloc('APPLIS =')).sort(), Object.keys(APPLIS).sort(), 'les applications de Sessions.java et de sessions.js');
 assert.equal(SERVICES.length, 9);
+
+// le sommaire d'une session : posé sur une session connue, ou qui la crée ; le dernier sur la face
+{
+  const U = 'https://claude.ai/chat/cccccccc-0000-4000-8000-000000000003';
+  const r1 = avecSommaire({}, U, 'Plan inventé - Claude', 'Où on en était : un plan inventé. Où on va : le finir.', 1000);
+  assert.ok(r1.nouvelle && r1.cle === 'Claude:cccccccc-0000-4000-8000-000000000003');
+  const s1 = r1.sessions[r1.cle];
+  assert.equal(s1.titre, 'Plan inventé'); assert.equal(s1.visites.length, 1);
+  const r2 = avecSommaire(r1.sessions, U, '', 'Un second sommaire inventé.', 2000);
+  assert.ok(!r2.nouvelle);
+  assert.equal(r2.sessions[r2.cle].sommaires.length, 2);
+  assert.equal(sommaire(r2.sessions[r2.cle]).texte, 'Un second sommaire inventé.');
+  assert.match(texteDe(r2.sessions[r2.cle]), /Sommaire du .*\n\nUn second sommaire inventé\./);
+  assert.equal(avecSommaire({}, 'https://claude.ai/', '', 'rien'), null, 'pas une conversation');
+  assert.equal(avecSommaire({}, U, '', '   '), null, 'rien à poser');
+}
 
 console.log('test_sessions : ok');

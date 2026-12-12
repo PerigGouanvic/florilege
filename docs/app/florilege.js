@@ -24,7 +24,7 @@ import { aApercevoir, pageALire, lireApercu, depuisMain, avecApercu } from './ap
 import { reprendreExport, reprendre, garder } from './garde-export.js?v=11';
 import { infos, dessiner, THEMES, hacher } from './vignettes.js?v=11';
 import * as photos from './photos.js?v=12';
-import * as flora from './flora.js?v=20261211-1850';
+import * as flora from './flora.js?v=20261211-1928';
 import './flora-cerveau.js?v=20261210-1120';   // le cerveau de Flora (sans clé, il se tait)
 import { brancherScene, sorteDe } from './flora-scene.js?v=20261210-1617';   // l'espace prêté à Flora
 import * as sauvegarde from './sauvegarde.js?v=20261210-0052';
@@ -33,7 +33,7 @@ import { rendre, brut, reglerImages } from './texte-riche.js?v=20261203-0400';
 import * as images from './images.js?v=20261203-0400';
 import * as conversations from './conversations.js?v=20261203-0500';
 import * as agenda from './agenda.js?v=20261210-0052';
-import * as sessions from './sessions.js?v=20261211-1850';
+import * as sessions from './sessions.js?v=20261211-1928';
 import { lireGroupes, magasinTelephone } from './vecteurs.js?v=20261205-2000';
 import { sensDesConversations, etendue, couloirsParSens, parLeTemps } from './sens-x.js?v=20261209-3';
 import { magasinElements, cleVideo, cleAgenda, texteAgenda, cleEcrit, texteEcrit, echantillonPassages } from './vecteurs-elements.js?v=20261209-7';
@@ -770,7 +770,7 @@ const garderMainsX = () => { try { localStorage.setItem(CLE_X_MAIN, JSON.stringi
 // (une note : son texte et son verso, qui peut changer ; pas gardée sur la carte)
 const cleSens = s => s.conv ? s.uuid : s.tiktok ? cleVideo(s.idv || captures.idDe(s.lien))
   : s.agenda ? (s.cleSens ??= cleAgenda(texteAgenda(s)))
-  : s.session ? cleEcrit(texteEcrit(s.titre, versoDe(s.lien)))   // une session ailleurs : son titre, comme une note
+  : s.session ? cleEcrit(texteEcrit([s.titre, s.sommaires?.at(-1)?.texte || ''].filter(Boolean).join('\n\n'), versoDe(s.lien)))   // une session ailleurs : son titre (et son sommaire), comme une note
   : s.ecrit ? cleEcrit(texteEcrit(s.texte, versoDe(s.lien))) : null;
 const estNote = s => s.ecrit && !s.agenda;   // écrite dans Flora, partagée vers Florilège, une fleur, une session ailleurs
 const GENRES_SENS = [['tiktok', s => s.tiktok, 'avecVideos'], ['agenda', s => s.agenda, 'avecAgenda'], ['ecrit', estNote, 'avecEcrits']];
@@ -1536,6 +1536,8 @@ function faitsDe(s) {
     if (s.visites.length > 1) f.push(['Visites', `${s.visites.length}, depuis le ${dateCourte.format(s.visites[0][0])}`]);
     if (s.repondu) f.push(['A répondu', dateFr.format(s.repondu) + (s.attend ? ' (pas encore revue)' : '')]);
     if (s.adresse) f.push(['Lien', s.adresse]);
+    // les sommaires d'avant (le dernier est sur la face)
+    for (const x of (s.sommaires || []).slice(0, -1).reverse()) f.push([`Sommaire du ${dateCourte.format(x.t)}`, x.texte.length > 400 ? x.texte.slice(0, 400) + ' …' : x.texte]);
   } else if (s.ecrit) {
     f.push([s.partage ? 'Partagé vers Florilège' : 'Écrit dans Florilège', quand]);
     if (s.recu && Math.abs(s.recu - s.t) > 60e3) f.push(['Reçu', dateFr.format(s.recu)]);
@@ -3745,6 +3747,8 @@ function relireSessions() {
   return r;
 }
 window.florilegeSessions = relireSessions;
+// un sommaire posé dans Flora (flora.js) : la carte le montre, et revient si elle était effacée
+ecouterFlora('flora:sommaire', () => { corbeilleVue = corbeille.lire().length; relireSessions(); });
 setTimeout(relireSessions, 1500);   // à l'ouverture (l'application appelle aussi à chaque retour)
 // Flora › tout › Ouvrir › Sessions : où on en est, de quoi permettre ce qui manque, et la liste
 // (Perig, 11 déc. : « une prolifération de fenêtres de session… lister toutes les fenêtres et

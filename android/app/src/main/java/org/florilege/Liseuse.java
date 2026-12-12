@@ -140,6 +140,81 @@ public class Liseuse extends AccessibilityService {
 
     static boolean active() { return ici != null; }
 
+    // ─── Écrire à la place de Perig (12 déc.) ─────────────────────────────
+    // La pastille lâchée sur une zone de saisie : Flora propose quoi y écrire. On retient
+    // le champ ; ecrire() y colle le texte choisi, une fois le fil refermé.
+    static AccessibilityNodeInfo saisie;
+    static long saisieT;
+
+    // Le champ éditable sous (x, y), le plus petit qui contient le point (à une marge près) ;
+    // en JSON pour la page ({ saisie, app, titre?, url?, texte }) ; null s'il n'y en a pas.
+    static String saisieA(Context c, int x, int y, int marge) {
+        Liseuse l = ici;
+        if (l == null) return null;
+        try {
+            for (AccessibilityWindowInfo w : l.getWindows()) {
+                if (w.getType() != AccessibilityWindowInfo.TYPE_APPLICATION) continue;
+                AccessibilityNodeInfo racine = w.getRoot();
+                if (racine == null || racine.getPackageName() == null) continue;
+                if (c.getPackageName().contentEquals(racine.getPackageName())) continue;
+                AccessibilityNodeInfo[] meilleur = {null};
+                long[] aire = {Long.MAX_VALUE};
+                int[] compte = {0};
+                chercherSaisie(racine, x, y, marge, meilleur, aire, compte);
+                if (meilleur[0] == null) continue;
+                saisie = meilleur[0];
+                saisieT = System.currentTimeMillis();
+                String paquet = racine.getPackageName().toString();
+                JSONObject o = new JSONObject();
+                o.put("saisie", true);
+                o.put("app", nomApp(c, paquet));
+                String url = chercherAdresse(racine);
+                if (url != null) o.put("url", url);
+                CharSequence t = saisie.getText();
+                o.put("texte", t == null ? "" : t.toString());
+                o.put("t", saisieT);
+                return o.toString();
+            }
+        } catch (Exception e) { }
+        return null;
+    }
+    static void chercherSaisie(AccessibilityNodeInfo n, int x, int y, int marge, AccessibilityNodeInfo[] meilleur, long[] aire, int[] compte) {
+        if (n == null || ++compte[0] > MAX_NOEUDS) return;
+        Rect r = new Rect();
+        n.getBoundsInScreen(r);
+        Rect large = new Rect(r);
+        large.inset(-marge, -marge);
+        if (r.isEmpty() || !large.contains(x, y)) return;
+        if (n.isEditable() && !n.isPassword()) {
+            long a = (long) r.width() * r.height();
+            if (a < aire[0]) { aire[0] = a; meilleur[0] = n; }
+        }
+        for (int k = 0; k < n.getChildCount(); k++) chercherSaisie(n.getChild(k), x, y, marge, meilleur, aire, compte);
+    }
+
+    // Écrire dans le champ retenu : on le touche (focus), puis on colle ; s'il refuse de
+    // coller, on remplace son texte (ce qu'il contenait, puis le nôtre).
+    static boolean ecrire(Context c, String texte) {
+        AccessibilityNodeInfo n = saisie;
+        if (n == null || System.currentTimeMillis() - saisieT > 10 * 60000) return false;
+        try {
+            n.refresh();
+            android.content.ClipboardManager cm = (android.content.ClipboardManager) c.getSystemService(Context.CLIPBOARD_SERVICE);
+            if (cm != null) cm.setPrimaryClip(android.content.ClipData.newPlainText("Flora", texte));
+            n.performAction(AccessibilityNodeInfo.ACTION_FOCUS);
+            n.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+            if (n.performAction(AccessibilityNodeInfo.ACTION_PASTE)) return true;
+            CharSequence avant = n.getText();
+            String tout = (avant == null || avant.length() == 0 || (n.getHintText() != null && n.getHintText().toString().contentEquals(avant)))
+                    ? texte : avant + " " + texte;
+            android.os.Bundle b = new android.os.Bundle();
+            b.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, tout);
+            return n.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, b);
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     // Le texte dans la boucle (coordonnées de l'écran), en JSON pour la page
     // ({ lasso, app, titre?, url?, texte }) ; null si le service n'est pas activé.
     // vu : toute la page (« qu'est-ce que tu vois ? »), même hors de l'écran quand
