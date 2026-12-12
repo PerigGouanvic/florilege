@@ -230,6 +230,24 @@ assert.equal(sansLaSorte(els)[0].cartes, els[0].cartes, 'les cartes restent les 
   assert.ok(f3.seuil != null && f3.suite.some(c => c.e === vraies[3]), 'dès trois, ses cartes et leur seuil');
 }
 
+// par lots (Perig : « une batch récente, puis la précédente ») : le lot qu'on traite d'abord,
+// puis ceux d'avant ; jamais les plus récents
+{
+  const c = (lot, ecart, n) => ({ e: { cle: 'k' + n, lot, cartes: [{ lien: 'l' + n }] }, r: 0.9, ecart });
+  const notes = [c(1, 20, 1), c(0, 5, 2), c(0, 9, 3), c(2, 30, 4), c(1, 6, 5)];
+  assert.deepEqual(choisir(notes, { seuil: 0.2 }).map(x => x.e.cle), ['k3', 'k2', 'k1', 'k5', 'k4']);
+  assert.deepEqual(choisir(notes, { seuil: 0.2, lot: 1 }).map(x => x.e.cle), ['k1', 'k5', 'k4']);
+  assert.deepEqual(choisir(notes, { proposees: 2 }).map(x => x.e.cle), ['k3', 'k2'], 'un centre : ses 30, le récent d\'abord');
+  assert.deepEqual(ordreDeRevue(choisir(notes, { seuil: 0.2 })).suite.map(x => x.e.cle), ['k2', 'k1', 'k5', 'k4']);
+  // partager : les candidates du lot 1 et d'avant seulement
+  const gp = { groupes: [] };
+  nouveauGroupe(gp, { nom: 'La physique', elements: physique.slice(0, 5) });
+  const parLots = tous.map((e, k) => ({ ...e, lot: physique.indexOf(e) === 5 ? 0 : 1 }));
+  const pp = partager(parLots, gp, { lot: 1 });
+  assert.deepEqual(pp.groupes[0].candidats.map(x => x.e.cle).sort(), physique.slice(6).map(e => e.cle).sort());
+  assert.deepEqual(partager(parLots, gp).groupes[0].candidats.map(x => x.e.cle)[0], physique[5].cle, 'au lot 0 : la récente d\'abord');
+}
+
 // la revue demandée en mots
 {
   const gs = [{ id: 'a', nom: 'Jardin' }, { id: 'p', nom: 'Physique fondamentale' }, { id: 'pf', nom: 'Physique' }];

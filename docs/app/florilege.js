@@ -3932,35 +3932,41 @@ document.getElementById('sessions').addEventListener('click', direSessions);
 // rien déplacer. Toucher un amas : la vue le cadre et ses cartes s'entourent d'or, pour voir
 // où il est éparpillé aujourd'hui. Plus fin, plus large ; Copier l'analyse, pour la séance.
 const CLE_LECTURE = 'florilege-lecture-recente-v1';   // { id de la carte de Flora, seuil }
-let lecture = null;   // { id, depuis, elements (tout l'espace ; recent : les VECTEURS_MAX sens les plus récents), base, fusions, sans, r, noms, tour, limite, part }
+let lecture = null;   // { id, elements (tout l'espace, par lots), lots, lot (celui qu'on traite), depuis, sans, sansVecteur, base, fusions, r, noms, tour, part }
 const jourDuMois = new Intl.DateTimeFormat('fr-CA', { day: 'numeric', month: 'long' });
 const jourEtAnnee = new Intl.DateTimeFormat('fr-CA', { day: 'numeric', month: 'long', year: 'numeric' });
-// Les cartes dont on lit le sens, des plus récentes aux plus anciennes : les amas se
-// cherchent dans les VECTEURS_MAX premiers sens distincts (Perig, 12 déc. : « 5b », plus loin
-// que le 1er déc., là où sont les vidéos de l'export ; marqués recent), les groupes et les
-// centres d'intérêt dans tout l'espace (Perig, 12 déc. : « 4a », un centre qui ne trouvait pas
-// ses cartes plus anciennes). Rend { elements, sans, depuis (la plus ancienne des récentes), limite }.
+// Les cartes dont on lit le sens, des plus récentes aux plus anciennes, par lots de
+// VECTEURS_MAX sens distincts (Perig, 12 déc. : « 5b » ; puis « On devrait faire une batch
+// récente, puis la précédente, etc. ») : e.lot, 0 le plus récent. Les amas se cherchent dans
+// le lot qu'on traite ; les groupes et les centres d'intérêt proposent de ce lot d'abord, puis
+// des lots d'avant (« le récent d'abord »). Rend { elements, lots: [{ depuis, jusqua }],
+// sansVecteur: [[t, sorte]] }.
+const TAILLE_LOT = +new URLSearchParams(location.search).get('lot-essai') || VECTEURS_MAX;   // (les essais : de petits lots)
 async function elementsRecents() {
   const fin = Date.now();
   const conv = await magasinTelephone().tous().catch(() => new Map());
   const autres = await magasinElements().tous().catch(() => new Map());
-  const parCle = new Map(), sansVecteur = [];
-  let depuis = fin, limite = false, recents = 0;
+  const parCle = new Map(), sansVecteur = [], lots = [];
   for (const s of S.filter(x => x.t <= fin).sort((a, b) => b.t - a.t)) {   // l'agenda à venir n'est pas du passé
     const genre = sorteDe(s)[0], k = cleSens(s);
     const v = k ? (s.conv ? conv.get(k) : autres.get(k)) : null;
-    if (!v) { if (!limite) sansVecteur.push([s.t, genre]); continue; }
+    if (!v) { sansVecteur.push([s.t, genre]); continue; }
     if (!parCle.has(k)) {
-      if (recents >= VECTEURS_MAX) limite = true; else recents++;
-      parCle.set(k, { cle: k, v, cartes: [], recent: !limite });
+      const lot = Math.floor(parCle.size / TAILLE_LOT);
+      parCle.set(k, { cle: k, v, cartes: [], lot });
+      if (!lots[lot]) lots[lot] = { depuis: s.t, jusqua: s.t };
     }
-    parCle.get(k).cartes.push(carteLue(s, genre));
-    if (!limite) depuis = s.t;
+    const e = parCle.get(k);
+    e.cartes.push(carteLue(s, genre));
+    if (e.lot === lots.length - 1 && s.t < lots[e.lot].depuis) lots[e.lot].depuis = s.t;   // (une carte d'un sens déjà vu, plus bas, n'étire pas son lot)
   }
-  // sans vecteur : celles de la même période seulement
+  return { elements: [...parCle.values()], lots, sansVecteur };
+}
+// les cartes sans vecteur d'une période : sorte → nombre
+function sansDe(sansVecteur, { depuis, jusqua }) {
   const sans = new Map();
-  for (const [t, g] of sansVecteur) if (t >= depuis) sans.set(g, (sans.get(g) || 0) + 1);
-  return { elements: [...parCle.values()], sans, depuis, limite };
+  for (const [t, g] of sansVecteur) if (t >= depuis && t <= jusqua) sans.set(g, (sans.get(g) || 0) + 1);
+  return sans;
 }
 // une carte lue : son titre et son extrait ne se décrivent que si on les demande (tout
 // l'espace se lit ; l'analyse copiée et les noms n'en montrent que quelques-unes)
@@ -3978,11 +3984,13 @@ function carteLecture(lu) {
   const nSans = [...sans.values()].reduce((a, b) => a + b, 0);
   const pasLus = nSans ? ` ; je ne lis pas ${f0(nSans)} autres (${[...sans].sort((a, b) => b[1] - a[1]).map(([g, k]) => `${g} ${f0(k)}`).join(', ')})` : '';
   const jour = (new Date(depuis).getFullYear() === new Date().getFullYear() ? jourDuMois : jourEtAnnee).format(depuis);
-  const debut = `**Le passé récent**, depuis le ${new Date(depuis).getDate() === 1 ? jour.replace(/^1 /, '1er ') : jour}`;
+  const leJour = t => { const j = (new Date(t).getFullYear() === new Date().getFullYear() ? jourDuMois : jourEtAnnee).format(t); return new Date(t).getDate() === 1 ? j.replace(/^1 /, '1er ') : j; };
+  const debut = lu.lot ? `**La période d'avant** (lot ${lu.lot + 1} sur ${lu.lots.length}), du ${leJour(depuis)} au ${leJour(lu.lots[lu.lot].jusqua)}`
+    : `**Le passé récent**, depuis le ${leJour(depuis)}`;
   const groupes = (part ? part.groupes : []).filter(x => x.membres.length || x.candidats.length);
   if (!r && !groupes.length) return { texte: `**Le passé récent** : trop peu de cartes dont je lis le sens pour y voir des amas${pasLus}. Il me faut leurs vecteurs : Outils › Vectoriser les notes, l'agenda, les vidéos.`, choix: [] };
-  const recents = lu.elements.filter(e => e.recent), total = recents.reduce((k, e) => k + e.cartes.length, 0);
-  const l = [`${debut} : ${f0(total)} cartes dont je lis le sens${lu.limite ? ` (les ${f0(recents.length)} sens les plus récents ; au-delà, je n'y cherche que tes groupes et tes centres d'intérêt)` : ''}${pasLus}.`];
+  const ici = lu.elements.filter(e => e.lot === lu.lot), total = ici.reduce((k, e) => k + e.cartes.length, 0);
+  const l = [`${debut} : ${f0(total)} cartes dont je lis le sens${lu.lots.length > 1 ? ` (${f0(ici.length)} sens ; ${lu.lot + 1 < lu.lots.length ? `avant, ${lu.lots.length - lu.lot - 1 > 1 ? `${f0(lu.lots.length - lu.lot - 1)} autres lots` : 'un autre lot'} : tes groupes y cherchent après celui-ci` : 'le plus ancien'})` : ''}${pasLus}.`];
   const lg = bilanLegendes();
   if (lg.total) l.push(`Vidéos partagées : ${f0(lg.lues)} sur ${f0(lg.total)} ont leur légende${lg.attente ? `, ${f0(lg.attente)} l'attendent` : ''}${lg.vides ? `, ${f0(lg.vides)} sans rien de lisible` : ''} ; une légende compte une fois vectorisée avec les vidéos.`);
   const choix = [];
@@ -3991,8 +3999,9 @@ function carteLecture(lu) {
     const nCand = groupes.reduce((k, x) => k + x.candidats.length, 0);
     l.push(`Tes groupes : ${f0(groupes.length)}${nCand ? ` ; ${f0(nCand)} cartes pourraient y entrer : **Revoir** les fait venir` : ''}. Touche un groupe pour le voir, le nettoyer ou l'effacer.`);
     for (const x of groupes) {
-      const n = x.membres.reduce((k, e) => k + e.cartes.length, 0), c = x.candidats.reduce((k, y) => k + y.e.cartes.length, 0);
-      choix.push(['aller:g' + x.groupe.id, `✓ ${x.groupe.nom} — ${f0(n)} cartes${c ? ` · ${f0(c)} ${x.cherche ? 'proches' : 'pourraient y entrer'}` : ''}`]);
+      const n = x.membres.reduce((k, e) => k + e.cartes.length, 0);
+      const c = x.candidats.filter(y => y.lot === lu.lot).reduce((k, y) => k + y.e.cartes.length, 0), plus = x.candidats.filter(y => y.lot > lu.lot).reduce((k, y) => k + y.e.cartes.length, 0);
+      choix.push(['aller:g' + x.groupe.id, `✓ ${x.groupe.nom} — ${f0(n)} cartes${c ? ` · ${f0(c)} ${x.cherche ? 'proches' : 'pourraient y entrer'}` : ''}${plus ? ` · ${f0(plus)} plus ancienne${plus > 1 ? 's' : ''}` : ''}`]);
       if (x.candidats.length) choix.push(['revoir:g' + x.groupe.id, 'Revoir']);
     }
   }
@@ -4013,19 +4022,22 @@ function carteLecture(lu) {
     if (seuilVoisin(r.vecteurs, r.fusions, r.seuil, -1) != null) choix.push(['large', 'Plus large']);
     choix.push(['copier', 'Copier l\'analyse']);
   }
+  // le lot d'avant, celui d'après (Perig : « une batch récente, puis la précédente »)
+  if (lu.lot + 1 < lu.lots.length) choix.push(['avant', 'La période d\'avant']);
+  if (lu.lot > 0) choix.push(['apres', lu.lot === 1 ? 'Le passé récent' : 'La période d\'après']);
   return { texte: l.join('\n\n'), choix };
 }
 // lire : les groupes gardés prennent les leurs et ce qui pourrait y entrer (dans tout
 // l'espace) ; les amas se cherchent parmi les cartes récentes d'aucun groupe
 async function lireLecture(lu) {
   const g = lireGroupesAmas();
-  lu.part = partager(lu.elements, g, { vecteurs: await vecteursDesGroupes(lu, g) });
+  lu.part = partager(lu.elements, g, { vecteurs: await vecteursDesGroupes(lu, g), lot: lu.lot });
   lu.parLien = new Map(lu.elements.flatMap(e => e.cartes.map(c => [c.lien, e])));
   couperLecture(lu);
 }
 // (re)couper les amas, à un autre seuil : l'arbre est gardé
 function couperLecture(lu, seuil = null) {
-  lu.r = lireAmas(lu.part.libres.filter(e => e.recent), { seuil, fusions: lu.fusions });
+  lu.r = lireAmas(lu.part.libres.filter(e => e.lot === lu.lot), { seuil, fusions: lu.fusions });
   if (lu.r) lu.fusions = lu.r.fusions;
   lu.noms = null;
   lu.tour = (lu.tour || 0) + 1;   // les noms d'une lecture précédente (plus fin, plus large) arrivent parfois après
@@ -4059,8 +4071,15 @@ async function vecteursDesGroupes(lu, g) {
   return res;
 }
 function apresLecture(lu) {
-  try { localStorage.setItem(CLE_LECTURE, JSON.stringify({ id: lu.id, seuil: lu.r ? lu.r.seuil : null })); } catch (_) { /* rien */ }
+  try { localStorage.setItem(CLE_LECTURE, JSON.stringify({ id: lu.id, seuil: lu.r ? lu.r.seuil : null, lot: lu.lot })); } catch (_) { /* rien */ }
   if (lu.r && lu.r.amas.length) emettreFlora('flora:nommer-amas', { id: lu.id, tour: lu.tour, amas: lu.r.amas.map(a => ({ n: a.n, taille: a.cartes.length, titres: a.extraits })) });
+}
+function allerAuLot(lu, lot) {
+  lu.lot = lot;
+  const p = lu.lots[lot] || { depuis: Date.now(), jusqua: Date.now() };
+  lu.depuis = p.depuis;
+  lu.sans = sansDe(lu.sansVecteur, lot ? p : { depuis: p.depuis, jusqua: Infinity });
+  lu.fusions = null;
 }
 async function direLecture() {
   flora.fermerCommandes();
@@ -4068,9 +4087,13 @@ async function direLecture() {
   const id = flora.direChoix({ texte: '**Le passé récent** : je lis…', choix: [], source: 'lecture' });
   flora.ouvrir(true);
   await new Promise(ok => setTimeout(ok, 60));
-  const { elements, sans, depuis, limite } = await elementsRecents();
+  const { elements, lots, sansVecteur } = await elementsRecents();
+  // le lot qu'on traitait (gardé d'une lecture à l'autre : la revue relit)
+  let lot = 0;
+  try { lot = Math.max(0, Math.min(lots.length - 1, JSON.parse(localStorage.getItem(CLE_LECTURE) || '{}').lot | 0)); } catch (_) { /* rien */ }
   // chaque carte comparée sans ce que toutes celles de sa sorte ont en commun (revue.js)
-  const lu = { id, depuis, elements: sansLaSorte(elements), base: baseSansSorte(elements), fusions: null, sans, r: null, noms: null, limite };
+  const lu = { id, elements: sansLaSorte(elements), lots, sansVecteur, base: baseSansSorte(elements), fusions: null, r: null, noms: null };
+  allerAuLot(lu, lot);
   await lireLecture(lu);
   lecture = lu;
   repeindreLecture();
@@ -4079,7 +4102,7 @@ async function direLecture() {
 function repeindreLecture() {
   if (!lecture) return;
   const c = carteLecture(lecture);
-  flora.remplacerChoix(lecture.id, { texte: c.texte, choix: c.choix, liste: c.choix.length > 0, garde: ['aller:', 'revoir:', 'centre', 'isolees', 'fin', 'large', 'copier'] });
+  flora.remplacerChoix(lecture.id, { texte: c.texte, choix: c.choix, liste: c.choix.length > 0, garde: ['aller:', 'revoir:', 'centre', 'isolees', 'fin', 'large', 'copier', 'avant', 'apres'] });
 }
 // cadrer des cartes : toute leur étendue, en X et dans le temps
 function cadrerCartes(is) {
@@ -4115,6 +4138,14 @@ async function choixLecture({ id, cle } = {}) {
   } else if (c === 'isolees') {
     if (r) montrerLecture(r.isolees, `Les isolées · ${f0(r.isolees.length)} cartes`);
     repeindreLecture();
+  } else if (c === 'avant' || c === 'apres') {
+    const lot = lecture.lot + (c === 'avant' ? 1 : -1);
+    if (lot < 0 || lot >= lecture.lots.length) { repeindreLecture(); return; }
+    allerAuLot(lecture, lot);
+    flora.remplacerChoix(lecture.id, { texte: lot ? '**La période d\'avant** : je lis…' : '**Le passé récent** : je lis…', choix: [] });
+    await lireLecture(lecture);
+    repeindreLecture();
+    apresLecture(lecture);
   } else if (c === 'fin' || c === 'large') {
     const seuil = r && seuilVoisin(r.vecteurs, r.fusions, r.seuil, c === 'fin' ? +1 : -1);
     if (seuil != null) { couperLecture(lecture, seuil); apresLecture(lecture); }
@@ -4203,7 +4234,7 @@ function peindreRevue() {
   b.querySelector('[data-quoi=garder]').textContent = `✓ ${nettoyer ? 'Ces' : 'Garder ces'} ${f0(n)}${nettoyer ? ' restent' : ''}, ${reste > 0 ? 'la suite' : 'fin'}`;
   b.querySelector('[data-quoi=fin]').textContent = nettoyer ? 'Fin' : `Fin · ${f0(g)} gardée${g > 1 ? 's' : ''}`;
 }
-const itemRevue = (e, ressemblance, ecart) => ({ e, lien: e.cartes[0].lien, ressemblance: ressemblance ?? e.cartes[0].ressemblance ?? 0, ...(ecart != null ? { ecart } : {}) });
+const itemRevue = (e, ressemblance, ecart) => ({ e, lien: e.cartes[0].lien, lot: e.lot ?? 0, ressemblance: ressemblance ?? e.cartes[0].ressemblance ?? 0, ...(ecart != null ? { ecart } : {}) });
 // Le centre d'un groupe là où sont les passages des conversations (sans retirer la sorte) :
 // le nom d'un centre d'intérêt et ses cartes telles qu'elles sont lues (v0), ensemble.
 function centreBrut(es, requete) {
@@ -4234,7 +4265,7 @@ function revoirCandidats(id) {
   commencerRevue({ sorte: 'groupe', id, nom: x.groupe.nom, centrale: membre || o.centrale, suite: membre ? [o.centrale, ...o.suite] : o.suite,
     centraleAGarder: !membre, q: centreBrut(x.membres.length ? x.membres : x.candidats.slice(0, 10).map(c => c.e), x.groupe.requete),
     // de quoi affiner page par page (« 3a ») : ses cartes, et toutes celles d'aucun groupe
-    affiner: x.w && { requete: x.groupe.requete, membres: x.membres, w: x.w, pool: lecture.part.libres.filter(e => !exclues.has(e.cle)), cherche: x.cherche } });
+    affiner: x.w && { requete: x.groupe.requete, membres: x.membres, w: x.w, pool: lecture.part.libres.filter(e => !exclues.has(e.cle)), cherche: x.cherche, lot: lecture.lot } });
   return true;
 }
 // Après une page gardée (Perig, 12 déc. : « 3a ») : le centre se refait avec elle, et ce qui
@@ -4246,7 +4277,7 @@ function affinerRevue(r) {
   for (const k of r.exclues) vues.add(k);
   const cartes = [...a.membres, ...r.gardees.map(x => x.e)];
   const vuesPasse = r.vu + (r.centraleAGarder ? 1 : 0);
-  const f = affiner({ requete: a.requete, cartes, pool: a.pool, w: a.w, vues, proposees: Math.max(0, PROPOSEES - vuesPasse) });
+  const f = affiner({ requete: a.requete, cartes, pool: a.pool, w: a.w, vues, proposees: Math.max(0, PROPOSEES - vuesPasse), lot: a.lot });
   if (!f) return;
   r.suite = [...r.suite.slice(0, r.vu), ...f.suite.map(c => itemRevue(c.e, c.ressemblance, c.ecart))];
   r.q = centreBrut(cartes, a.requete) || r.q;
@@ -5712,7 +5743,7 @@ window.__essai = {
   appel: () => appel && { i: appel.i, tour: appel.tour, reponses: [...appel.reponses] },
   revue: () => revue && { sorte: revue.sorte, nom: revue.nom, i0: revue.i0, vu: revue.vu, total: 1 + revue.suite.length,
     page: revue.page.map(p => p.i), pages: revue.pages, gardees: revue.gardees.length, exclues: [...revue.exclues], z: revue.z, grille: revue.grille,
-    ordre: [revue.centrale, ...revue.suite].map(x => x.ressemblance), ecarts: revue.suite.map(x => x.ecart ?? null), affinee: revue.affinee || 0, q: !!revue.q, reponses: appel ? [...appel.reponses] : [] },
+    ordre: [revue.centrale, ...revue.suite].map(x => x.ressemblance), lots: revue.suite.map(x => x.lot ?? 0), ecarts: revue.suite.map(x => x.ecart ?? null), affinee: revue.affinee || 0, q: !!revue.q, reponses: appel ? [...appel.reponses] : [] },
   // ce que Flora lit d'une carte, et s'il faut le montrer par-dessus (la face ne le montre pas)
   texteLu: i => ({ cache: texteCache(S[i]), texte: texteLu(i) }),
   // le texte lu par-dessus les cartes de la revue : { i: [texte, visible] }

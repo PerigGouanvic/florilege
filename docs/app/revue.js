@@ -114,13 +114,19 @@ export function noter(pool, centre, w) {
   return pool.map((e, k) => { const f = fond.get(e.cartes?.[0]?.genre || ''); return { e, r: rs[k], ecart: (rs[k] - f.m) / f.s }; });
 }
 const arrondi2 = x => Math.round(x * 100) / 100;
+// Les lots (Perig, 12 déc., septième essai : « il faut traiter ce qui est relativement
+// récent » ; « On devrait faire une batch récente, puis la précédente, etc. De proche en proche
+// on arrivera aux pplx et on les groupera pragmatiquement ») : les sens de l'espace, du plus
+// récent au plus ancien, par lots de 2 000 (e.lot : 0 le plus récent). Un groupe propose
+// d'abord ce qui est du lot qu'on traite, puis, si l'on continue, des lots d'avant ; jamais
+// des lots plus récents (déjà traités).
+const lotDe = x => x.e?.lot ?? x.lot ?? 0;
+const parLotPuisEcart = (a, b) => lotDe(a) - lotDe(b) || b.ecart - a.ecart;
 // les candidates d'un groupe parmi les notes : celles qui ressortent (et passent son seuil),
-// ou, s'il cherche, ses proposees meilleures ; par écart décroissant
-export function choisir(notes, { seuil = null, proposees = PROPOSEES } = {}) {
-  const t = seuil == null
-    ? notes.filter(n => n.ecart >= FOND_CHERCHE).sort((a, b) => b.ecart - a.ecart).slice(0, proposees)
-    : notes.filter(n => n.ecart >= FOND_ECARTS && n.r >= seuil).sort((a, b) => b.ecart - a.ecart);
-  return t.map(n => ({ e: n.e, ressemblance: arrondi2(n.r), ecart: Math.round(n.ecart * 10) / 10 }));
+// ou, s'il cherche, ses proposees meilleures ; du lot qu'on traite d'abord, puis par écart
+export function choisir(notes, { seuil = null, proposees = PROPOSEES, lot = 0 } = {}) {
+  const t = notes.filter(n => lotDe(n) >= lot && (seuil == null ? n.ecart >= FOND_CHERCHE : n.ecart >= FOND_ECARTS && n.r >= seuil)).sort(parLotPuisEcart);
+  return (seuil == null ? t.slice(0, proposees) : t).map(n => ({ e: n.e, ressemblance: arrondi2(n.r), ecart: Math.round(n.ecart * 10) / 10, lot: lotDe(n) }));
 }
 
 // Affiner pendant la revue (Perig, 12 déc. : « Je pense que ça permet d'affiner la recherche à
@@ -130,10 +136,10 @@ export function choisir(notes, { seuil = null, proposees = PROPOSEES } = {}) {
 // pool : les cartes d'aucun groupe ; w : le vecteur d'une carte pour ce groupe ; vues : les
 // clés déjà vues, renvoyées, ou que le groupe a renvoyées ; proposees : ce qu'un centre qui
 // cherche peut encore montrer dans cette passe. Rend { centre, seuil, suite } ou null.
-export function affiner({ requete = null, cartes = [], pool = [], w, vues = new Set(), proposees = PROPOSEES }) {
+export function affiner({ requete = null, cartes = [], pool = [], w, vues = new Set(), proposees = PROPOSEES, lot = 0 }) {
   const cs = centreDe(requete, cartes.map(w));
   if (!cs) return null;
-  return { ...cs, suite: choisir(noter(pool.filter(e => !vues.has(e.cle)), cs.centre, w), { seuil: cs.seuil, proposees }) };
+  return { ...cs, suite: choisir(noter(pool.filter(e => !vues.has(e.cle)), cs.centre, w), { seuil: cs.seuil, proposees, lot }) };
 }
 
 // Ce qui entre dans un groupe après sa revue (ses candidats gardés) et ce qui en a été renvoyé.
@@ -211,7 +217,8 @@ export function sansLaSorte(elements, { min = SORTE_MIN } = {}) {
 // vecteurs : Map id de groupe → Map clé → vecteur, ce qui représente une carte pour ce groupe
 // (une conversation : son passage le plus proche du groupe, plutôt que la moyenne des siens ;
 // Perig, 12 déc. : « 4a »).
-export function partager(elements, g, { proposees = PROPOSEES, vecteurs = null } = {}) {
+// lot : celui qu'on traite (les candidates de ce lot d'abord, puis des lots d'avant).
+export function partager(elements, g, { proposees = PROPOSEES, vecteurs = null, lot = 0 } = {}) {
   const parGroupe = g.groupes.map(groupe => {
     const vs = vecteurs && vecteurs.get(groupe.id);
     return { groupe, membres: [], candidats: [], centre: groupe.centre?.length ? Float32Array.from(groupe.centre) : null, seuil: groupe.seuil,
@@ -243,7 +250,7 @@ export function partager(elements, g, { proposees = PROPOSEES, vecteurs = null }
   const meilleur = new Map();   // carte → { x, ecart }
   for (const x of parGroupe) {
     if (!x.notes || x.cherche) continue;
-    for (const c of choisir(x.notes, { seuil: x.seuil })) {
+    for (const c of choisir(x.notes, { seuil: x.seuil, lot })) {
       const m = meilleur.get(c.e);
       if (!m || c.ecart > m.c.ecart) meilleur.set(c.e, { x, c });
     }
@@ -257,12 +264,12 @@ export function partager(elements, g, { proposees = PROPOSEES, vecteurs = null }
   const prisCentres = new Set();
   for (const x of parGroupe) {
     if (!x.cherche || !x.notes) continue;
-    x.candidats = choisir(x.notes.filter(n => !prisCentres.has(n.e)), { proposees });
+    x.candidats = choisir(x.notes.filter(n => !prisCentres.has(n.e)), { proposees, lot });
     for (const c of x.candidats) prisCentres.add(c.e);
   }
   if (prisCentres.size) for (const x of parGroupe) if (!x.cherche) x.candidats = x.candidats.filter(c => !prisCentres.has(c.e));
   for (const x of parGroupe) {
-    x.candidats.sort((a, b) => b.ecart - a.ecart);
+    x.candidats.sort(parLotPuisEcart);
     // les membres aussi, du plus central au moins central (le plus central accueille la revue ;
     // rMembres, leur ressemblance au centre, pour nettoyer le groupe : les moins proches d'abord)
     const t = x.centre ? x.membres.map(e => [e, scal(wDe(x, e), x.centre)]).sort((a, b) => b[1] - a[1]) : x.membres.map(e => [e, 0]);
@@ -279,8 +286,9 @@ export function partager(elements, g, { proposees = PROPOSEES, vecteurs = null }
 // (douteuses), les moins proches d'abord (les intrus sont là).
 // cartes : [{ ressemblance, … }] ; rend { centrale, suite }.
 export function ordreDeRevue(cartes, { douteuses = false } = {}) {
+  // (le lot qu'on traite d'abord, sauf pour nettoyer)
   const cle = c => c.ecart ?? c.ressemblance ?? 0;
-  const t = [...cartes].sort((a, b) => cle(b) - cle(a));
+  const t = [...cartes].sort((a, b) => (douteuses ? 0 : lotDe(a) - lotDe(b)) || cle(b) - cle(a));
   return { centrale: t[0] || null, suite: douteuses ? t.slice(1).reverse() : t.slice(1) };
 }
 

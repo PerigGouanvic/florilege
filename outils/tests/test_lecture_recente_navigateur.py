@@ -195,6 +195,27 @@ async def essai(port):
         await pg.wait_for_function("[...document.querySelectorAll('.flora-bulle-fil > li')].filter(l => l.textContent.includes('Le passé récent')).length === 2", timeout=8000)
         await pg.screenshot(path=str(SORTIE / "3-bouton.png"))
 
+        # ── par lots (de 10 sens ici) : le passé récent, puis la période d'avant, et retour ──
+        await pg.goto(f"http://127.0.0.1:{port}/app/?jeu=petit&lot-essai=10")
+        await pg.wait_for_timeout(3000)
+        await pg.click("#flora")
+        await pg.wait_for_timeout(250)
+        await pg.fill("#texte", "Lis le passé récent")
+        await pg.click("#poser")
+        derniere = "[...document.querySelectorAll('.flora-bulle-fil > li')].at(-1)"
+        await pg.wait_for_function(f"{derniere}.textContent.includes('dont je lis le sens')", timeout=8000)
+        carte = await pg.evaluate(f"{derniere}.textContent")
+        assert "Le passé récent" in carte and "(10 sens ; avant, un autre lot : tes groupes y cherchent après celui-ci)" in carte, carte
+        assert "J'y vois 2 amas" in carte, carte   # le potager et la physique, les plus récents
+        await pg.click(".flora-bulle-fil button.pied:has-text(\"La période d'avant\") >> nth=-1")
+        await pg.wait_for_function(f"{derniere}.textContent.includes('La période d\\'avant (lot 2 sur 2)') && {derniere}.textContent.includes('dont je lis le sens')", timeout=8000)
+        carte = await pg.evaluate(f"{derniere}.textContent")
+        assert "au 20 novembre" not in carte and "du 20 novembre au" in carte and "(9 sens ; le plus ancien)" in carte, carte
+        assert await pg.evaluate("JSON.parse(localStorage.getItem('florilege-lecture-recente-v1')).lot") == 1
+        await pg.screenshot(path=str(SORTIE / "4-periode-avant.png"))
+        await pg.click(".flora-bulle-fil button.pied:has-text('Le passé récent') >> nth=-1")
+        await pg.wait_for_function(f"{derniere}.textContent.includes('**Le passé récent**'.replace(/\\*/g, '')) && {derniere}.textContent.includes('(10 sens')", timeout=8000)
+
         assert not erreurs, erreurs
         await b.close()
     print("lecture du passé récent : ok")
