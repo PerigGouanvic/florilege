@@ -50,8 +50,8 @@ import { creerBallet, placesOrganiques } from './ballet.js?v=20261207-0100';
 import { creerFenetre, fournisseur, SANS, LARGEUR as L_FEN, HAUTEUR as H_FEN, TAILLE, INTERLIGNE } from './roulette.js?v=20261208-1530';
 reglerImages(images.adresseLisible);   // dans l'application, les images des fleurs sont gardées
 import { construireTemps, bPourNuit, dureeCourte } from './temps.js?v=1';
-import { lireAmas, texteAnalyse, seuilVoisin, VECTEURS_MAX } from './amas.js?v=20261212-1448';
-import { lireGroupesAmas, ecrireGroupesAmas, nouveauGroupe, nouveauCentre, ajouterAuGroupe, retirerDuGroupe, effacerGroupe, partager, ordreDeRevue, sansLaSorte, baseSansSorte, projeter, estDe, demandeDeRevue } from './revue.js?v=5';   // la revue des amas, les centres d'intérêt
+import { lireAmas, texteAnalyse, seuilVoisin, VECTEURS_MAX } from './amas.js?v=20261212-2330';
+import { lireGroupesAmas, ecrireGroupesAmas, nouveauGroupe, nouveauCentre, ajouterAuGroupe, retirerDuGroupe, effacerGroupe, partager, ordreDeRevue, sansLaSorte, baseSansSorte, projeter, estDe, demandeDeRevue, affiner, PROPOSEES } from './revue.js?v=6';   // la revue des amas, les centres d'intérêt
 import { plier as plierPoint, deplier, ajouter, ecart, angleDeLEcart, part, ouverture, ANGLE_MAX } from './plis.js?v=6';
 // Les images TikTok en pause (Perig, 11 déc. : « c'est des refus à répétition, je pense que
 // je suis en train de me faire bannir ») : celles qui sont faites restent, on n'en demande
@@ -4121,7 +4121,7 @@ async function choixLecture({ id, cle } = {}) {
     repeindreLecture();
   } else if (c === 'copier') {
     const groupes = (lecture.part ? lecture.part.groupes : []).map(x => ({ nom: x.groupe.nom, membres: x.membres.flatMap(e => e.cartes),
-      candidats: x.candidats.flatMap(y => y.e.cartes.map(c => ({ ...c, ressemblance: y.ressemblance }))) }));
+      candidats: x.candidats.flatMap(y => y.e.cartes.map(c => ({ ...c, ressemblance: y.ressemblance, ecart: y.ecart }))) }));
     const ok = r && await copierTexte(texteAnalyse(r, { depuis: lecture.depuis, sans: lecture.sans, noms: lecture.noms, groupes, sansSorte: true }));
     direFlora(ok ? `Copiée : la lecture du passé récent (${r.amas.length} amas, ${f0(r.cartes)} cartes, avec leur place en X). Colle-la dans la séance.` : 'Je n\'ai pas pu copier.');
     repeindreLecture();
@@ -4203,7 +4203,7 @@ function peindreRevue() {
   b.querySelector('[data-quoi=garder]').textContent = `✓ ${nettoyer ? 'Ces' : 'Garder ces'} ${f0(n)}${nettoyer ? ' restent' : ''}, ${reste > 0 ? 'la suite' : 'fin'}`;
   b.querySelector('[data-quoi=fin]').textContent = nettoyer ? 'Fin' : `Fin · ${f0(g)} gardée${g > 1 ? 's' : ''}`;
 }
-const itemRevue = (e, ressemblance) => ({ e, lien: e.cartes[0].lien, ressemblance: ressemblance ?? e.cartes[0].ressemblance ?? 0 });
+const itemRevue = (e, ressemblance, ecart) => ({ e, lien: e.cartes[0].lien, ressemblance: ressemblance ?? e.cartes[0].ressemblance ?? 0, ...(ecart != null ? { ecart } : {}) });
 // Le centre d'un groupe là où sont les passages des conversations (sans retirer la sorte) :
 // le nom d'un centre d'intérêt et ses cartes telles qu'elles sont lues (v0), ensemble.
 function centreBrut(es, requete) {
@@ -4228,11 +4228,29 @@ function revoirAmas(n) {
 function revoirCandidats(id) {
   const x = groupeLu(id);
   if (!x || !x.candidats.length) return false;
-  const o = ordreDeRevue(x.candidats.map(c => itemRevue(c.e, c.ressemblance)));
+  const o = ordreDeRevue(x.candidats.map(c => itemRevue(c.e, c.ressemblance, c.ecart)));
   const membre = x.membres.length ? itemRevue(x.membres[0], x.rMembres?.[0] ?? 1) : null;
+  const exclues = new Set(x.groupe.exclues);
   commencerRevue({ sorte: 'groupe', id, nom: x.groupe.nom, centrale: membre || o.centrale, suite: membre ? [o.centrale, ...o.suite] : o.suite,
-    centraleAGarder: !membre, q: centreBrut(x.membres.length ? x.membres : x.candidats.slice(0, 10).map(c => c.e), x.groupe.requete) });
+    centraleAGarder: !membre, q: centreBrut(x.membres.length ? x.membres : x.candidats.slice(0, 10).map(c => c.e), x.groupe.requete),
+    // de quoi affiner page par page (« 3a ») : ses cartes, et toutes celles d'aucun groupe
+    affiner: x.w && { requete: x.groupe.requete, membres: x.membres, w: x.w, pool: lecture.part.libres.filter(e => !exclues.has(e.cle)), cherche: x.cherche } });
   return true;
+}
+// Après une page gardée (Perig, 12 déc. : « 3a ») : le centre se refait avec elle, et ce qui
+// reste à voir se reclasse (revue.js, affiner) ; le passage en or suit le nouveau centre.
+function affinerRevue(r) {
+  const a = r.affiner;
+  if (!a) return;
+  const vues = new Set([r.centrale, ...r.suite.slice(0, r.vu)].map(x => x.e.cle));
+  for (const k of r.exclues) vues.add(k);
+  const cartes = [...a.membres, ...r.gardees.map(x => x.e)];
+  const vuesPasse = r.vu + (r.centraleAGarder ? 1 : 0);
+  const f = affiner({ requete: a.requete, cartes, pool: a.pool, w: a.w, vues, proposees: Math.max(0, PROPOSEES - vuesPasse) });
+  if (!f) return;
+  r.suite = [...r.suite.slice(0, r.vu), ...f.suite.map(c => itemRevue(c.e, c.ressemblance, c.ecart))];
+  r.q = centreBrut(cartes, a.requete) || r.q;
+  r.affinee = (r.affinee || 0) + 1;
 }
 // nettoyer un groupe gardé : ses cartes, les moins proches d'abord (les intrus sont là)
 function nettoyerGroupe(id) {
@@ -4404,6 +4422,7 @@ function choixRevue(q) {
     r.gardees.push(...aGarderRevue(r));
     // un groupe gardé l'est à chaque page (l'espace peut se refaire pendant la revue)
     if (r.sorte !== 'amas' && !sauverRevue(r)) return;
+    affinerRevue(r);
     if (r.vu >= r.suite.length) terminerRevue(); else pageRevue();
   } else if (q === 'fin') terminerRevue();
 }
@@ -5693,7 +5712,7 @@ window.__essai = {
   appel: () => appel && { i: appel.i, tour: appel.tour, reponses: [...appel.reponses] },
   revue: () => revue && { sorte: revue.sorte, nom: revue.nom, i0: revue.i0, vu: revue.vu, total: 1 + revue.suite.length,
     page: revue.page.map(p => p.i), pages: revue.pages, gardees: revue.gardees.length, exclues: [...revue.exclues], z: revue.z, grille: revue.grille,
-    ordre: [revue.centrale, ...revue.suite].map(x => x.ressemblance), q: !!revue.q, reponses: appel ? [...appel.reponses] : [] },
+    ordre: [revue.centrale, ...revue.suite].map(x => x.ressemblance), ecarts: revue.suite.map(x => x.ecart ?? null), affinee: revue.affinee || 0, q: !!revue.q, reponses: appel ? [...appel.reponses] : [] },
   // ce que Flora lit d'une carte, et s'il faut le montrer par-dessus (la face ne le montre pas)
   texteLu: i => ({ cache: texteCache(S[i]), texte: texteLu(i) }),
   // le texte lu par-dessus les cartes de la revue : { i: [texte, visible] }

@@ -277,13 +277,13 @@ export function texteAnalyse(r, { depuis, maintenant = Date.now(), sans = new Ma
   l.push(`Seuil de ressemblance : ${virgule(r.seuil)} (par défaut ${virgule(r.seuilDefaut)}) · ${r.amas.length} amas · ${r.isolees.length} isolées${sansSorte ? ' · sans ce que les cartes d\'une même sorte ont en commun' : ''}`);
   const xs = [...r.amas.flatMap(a => a.cartes), ...r.isolees].map(x => x.x);
   if (xs.length) l.push(`X d'aujourd'hui, en couloirs (0 au milieu, négatif à gauche) : de ${signe(Math.min(...xs))} à ${signe(Math.max(...xs))}, médiane ${signe(quantile(xs, 0.5))}`);
-  const ligne = x => `  ${date(x.t)} · ${x.genre} · ${x.titre || '(sans titre)'} · X ${signe(x.x)}` + (x.ressemblance != null ? ` · ${virgule(x.ressemblance)}` : '');
+  const ligne = x => `  ${date(x.t)} · ${x.genre} · ${x.titre || '(sans titre)'} · X ${signe(x.x)}` + (x.ressemblance != null ? ` · ${virgule(x.ressemblance)}` : '') + (x.ecart != null ? ` · ressort de ${virgule(x.ecart, 1)} écarts` : '');
   // les groupes gardés : leurs cartes les plus récentes, et ce qui pourrait y entrer (les amas sont dans le reste)
   for (const g of groupes) {
     l.push('');
     l.push(`Groupe gardé · ${g.nom} · ${g.membres.length} cartes · ${g.candidats.length} pourraient y entrer`);
     for (const x of [...g.membres].sort((a, b) => a.t - b.t).slice(-LIGNES_AMAS)) l.push(ligne({ ...x, ressemblance: null }));
-    if (g.candidats.length) l.push('  pourraient y entrer (ressemblance à son centre) :');
+    if (g.candidats.length) l.push('  pourraient y entrer (ressemblance à son centre ; de combien d\'écarts elle ressort des cartes de sa sorte) :');
     for (const x of g.candidats.slice(0, LIGNES_AMAS)) l.push(ligne(x));
   }
   if (groupes.length) l.push('', 'Dans le reste :');

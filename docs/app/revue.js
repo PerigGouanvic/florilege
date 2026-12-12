@@ -81,6 +81,61 @@ function centreAvecRequete(requete, vs) {
   for (const v of vs) { const w = tronquer(v, DIM_CENTRE); for (let j = 0; j < c.length; j++) c[j] += w[j]; }
   return tronquer(c, c.length);
 }
+// Le centre (et le seuil) d'un groupe d'après ses cartes, comme le garde le téléphone : un
+// centre d'intérêt qui a moins de MEMBRES_SEUIL cartes, son nom et elles ensemble, sans seuil
+// (il cherche) ; sinon, ses cartes seules. Rend { centre, seuil (null : il cherche) } ou null.
+export function centreDe(requete, vs) {
+  vs = vs.filter(v => v && v.length);
+  if (requete && requete.length && vs.length < MEMBRES_SEUIL) return { centre: centreAvecRequete(requete, vs), seuil: null };
+  return centreEtSeuil(vs);
+}
+
+// Ressortir du fond (Perig, 12 déc., après le sixième essai : « physique fondamentale — 11
+// cartes · 974 pourraient y entrer », « soccer — 131 cartes · 1 065 », « toujours
+// impraticable ») : dans tout l'espace, des milliers de cartes, un seuil absolu laisse passer
+// un millier de cartes à peine plus proches que les autres. Une carte n'est proposée que si
+// elle ressort du fond : sa ressemblance au centre comparée à celles de toutes les cartes de
+// sa sorte (médiane et écart robuste ; une conversation, jugée par son meilleur passage, est
+// comparée aux autres conversations, jugées de même ; une vidéo aux vidéos). ecart : de
+// combien d'écarts elle dépasse la médiane de sa sorte. Un groupe propose ce qui dépasse
+// FOND_ECARTS ; un centre d'intérêt qui cherche, ses PROPOSEES meilleures au-delà de
+// FOND_CHERCHE. Les candidates viennent par écart décroissant.
+export const FOND_ECARTS = 4, FOND_CHERCHE = 2;
+const FOND_NEUTRE = { m: 0, s: 0.1 };
+const statFond = l => { const m = quantile(l, 0.5); return { m, s: Math.max(1.4826 * quantile(l.map(r => Math.abs(r - m)), 0.5), 0.01) }; };
+export function noter(pool, centre, w) {
+  const rs = pool.map(e => scal(w(e), centre));
+  const parSorte = new Map();
+  pool.forEach((e, k) => { const s = e.cartes?.[0]?.genre || ''; if (!parSorte.has(s)) parSorte.set(s, []); parSorte.get(s).push(rs[k]); });
+  // trop peu de cartes pour mesurer un fond (les essais, un espace qui commence) : un fond neutre,
+  // des cartes sans rapport vers 0, à un dixième près
+  const tout = rs.length >= SORTE_MIN ? statFond(rs) : FOND_NEUTRE;
+  const fond = new Map([...parSorte].map(([s, l]) => [s, l.length >= SORTE_MIN ? statFond(l) : tout]));
+  return pool.map((e, k) => { const f = fond.get(e.cartes?.[0]?.genre || ''); return { e, r: rs[k], ecart: (rs[k] - f.m) / f.s }; });
+}
+const arrondi2 = x => Math.round(x * 100) / 100;
+// les candidates d'un groupe parmi les notes : celles qui ressortent (et passent son seuil),
+// ou, s'il cherche, ses proposees meilleures ; par écart décroissant
+export function choisir(notes, { seuil = null, proposees = PROPOSEES } = {}) {
+  const t = seuil == null
+    ? notes.filter(n => n.ecart >= FOND_CHERCHE).sort((a, b) => b.ecart - a.ecart).slice(0, proposees)
+    : notes.filter(n => n.ecart >= FOND_ECARTS && n.r >= seuil).sort((a, b) => b.ecart - a.ecart);
+  return t.map(n => ({ e: n.e, ressemblance: arrondi2(n.r), ecart: Math.round(n.ecart * 10) / 10 }));
+}
+
+// Affiner pendant la revue (Perig, 12 déc. : « Je pense que ça permet d'affiner la recherche à
+// chaque itération », puis « 3a ») : après chaque page gardée, le centre se refait avec elle
+// (le nom d'un centre d'intérêt et ses cartes ; dès MEMBRES_SEUIL, ses cartes seules, et leur
+// seuil), et ce qui reste à voir se reclasse. cartes : celles du groupe et celles gardées ;
+// pool : les cartes d'aucun groupe ; w : le vecteur d'une carte pour ce groupe ; vues : les
+// clés déjà vues, renvoyées, ou que le groupe a renvoyées ; proposees : ce qu'un centre qui
+// cherche peut encore montrer dans cette passe. Rend { centre, seuil, suite } ou null.
+export function affiner({ requete = null, cartes = [], pool = [], w, vues = new Set(), proposees = PROPOSEES }) {
+  const cs = centreDe(requete, cartes.map(w));
+  if (!cs) return null;
+  return { ...cs, suite: choisir(noter(pool.filter(e => !vues.has(e.cle)), cs.centre, w), { seuil: cs.seuil, proposees }) };
+}
+
 // Ce qui entre dans un groupe après sa revue (ses candidats gardés) et ce qui en a été renvoyé.
 // membres : les vecteurs de ceux qui en sont déjà (dans la lecture), pour refaire le centre.
 export function ajouterAuGroupe(g, id, { elements = [], exclues = [], membres = [] }) {
@@ -175,15 +230,25 @@ export function partager(elements, g, { proposees = PROPOSEES, vecteurs = null }
     x.cherche = x.seuil == null;
     if (!x.cherche && x.seuil != null) x.seuil = Math.max(SEUIL_MIN, x.seuil);   // (aussi un seuil gardé avant le plancher)
   }
-  for (const e of restants) {
-    let meilleur = null, r0 = -Infinity;
-    for (const x of parGroupe) {
-      if (!x.centre || x.cherche || x.groupe.exclues.includes(e.cle)) continue;
-      const r = scal(wDe(x, e), x.centre);
-      if (r >= x.seuil && r > r0) { meilleur = x; r0 = r; }
-    }
-    if (meilleur) meilleur.candidats.push({ e, ressemblance: Math.round(r0 * 100) / 100 });
+  // chaque groupe note toutes les cartes d'aucun groupe (sauf celles qu'il a renvoyées), par
+  // rapport au fond de leur sorte
+  for (const x of parGroupe) {
+    if (!x.centre) continue;
+    const exclues = new Set(x.groupe.exclues);
+    x.w = e => wDe(x, e);
+    x.notes = noter(restants.filter(e => !exclues.has(e.cle)), x.centre, x.w);
   }
+  // un groupe à seuil : ce qui ressort de son fond ; une carte ne va qu'au groupe d'où elle
+  // ressort le plus
+  const meilleur = new Map();   // carte → { x, ecart }
+  for (const x of parGroupe) {
+    if (!x.notes || x.cherche) continue;
+    for (const c of choisir(x.notes, { seuil: x.seuil })) {
+      const m = meilleur.get(c.e);
+      if (!m || c.ecart > m.c.ecart) meilleur.set(c.e, { x, c });
+    }
+  }
+  for (const { x, c } of meilleur.values()) x.candidats.push(c);
   // Un centre d'intérêt cherche parmi toutes les cartes qui ne sont d'aucun groupe, même
   // celles qu'un autre groupe pourrait prendre : ce ne sont que des propositions (Perig,
   // 12 déc. : un nouveau centre ne trouvait que neuf cartes sans rapport, aucune des dizaines
@@ -191,22 +256,21 @@ export function partager(elements, g, { proposees = PROPOSEES, vecteurs = null }
   // prend ne sont plus proposées aux autres groupes.
   const prisCentres = new Set();
   for (const x of parGroupe) {
-    if (!x.cherche || !x.centre) continue;
-    const t = restants.filter(e => !prisCentres.has(e) && !x.groupe.exclues.includes(e.cle)).map(e => ({ e, r: scal(wDe(x, e), x.centre) }))
-      .sort((a, b) => b.r - a.r).slice(0, proposees);
-    for (const y of t) prisCentres.add(y.e);
-    x.candidats = t.map(y => ({ e: y.e, ressemblance: Math.round(y.r * 100) / 100 }));
+    if (!x.cherche || !x.notes) continue;
+    x.candidats = choisir(x.notes.filter(n => !prisCentres.has(n.e)), { proposees });
+    for (const c of x.candidats) prisCentres.add(c.e);
   }
   if (prisCentres.size) for (const x of parGroupe) if (!x.cherche) x.candidats = x.candidats.filter(c => !prisCentres.has(c.e));
   for (const x of parGroupe) {
-    x.candidats.sort((a, b) => b.ressemblance - a.ressemblance);
+    x.candidats.sort((a, b) => b.ecart - a.ecart);
     // les membres aussi, du plus central au moins central (le plus central accueille la revue ;
     // rMembres, leur ressemblance au centre, pour nettoyer le groupe : les moins proches d'abord)
     const t = x.centre ? x.membres.map(e => [e, scal(wDe(x, e), x.centre)]).sort((a, b) => b[1] - a[1]) : x.membres.map(e => [e, 0]);
     x.membres = t.map(([e]) => e);
     x.rMembres = t.map(([, r]) => Math.round(r * 100) / 100);
   }
-  return { groupes: parGroupe.map(({ centre, seuil, ws: _, ...x }) => x), libres: restants };
+  // (w : le vecteur d'une carte pour ce groupe ; centre, seuil : pour affiner pendant la revue)
+  return { groupes: parGroupe.map(({ ws: _, notes: __, ...x }) => ({ ...x, w: x.w || (e => wDe(x, e)) })), libres: restants };
 }
 
 // L'ordre de la revue : la plus centrale reste dans la première case (on sait de quoi il
@@ -215,7 +279,8 @@ export function partager(elements, g, { proposees = PROPOSEES, vecteurs = null }
 // (douteuses), les moins proches d'abord (les intrus sont là).
 // cartes : [{ ressemblance, … }] ; rend { centrale, suite }.
 export function ordreDeRevue(cartes, { douteuses = false } = {}) {
-  const t = [...cartes].sort((a, b) => (b.ressemblance ?? 0) - (a.ressemblance ?? 0));
+  const cle = c => c.ecart ?? c.ressemblance ?? 0;
+  const t = [...cartes].sort((a, b) => cle(b) - cle(a));
   return { centrale: t[0] || null, suite: douteuses ? t.slice(1).reverse() : t.slice(1) };
 }
 

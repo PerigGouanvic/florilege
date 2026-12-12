@@ -3,7 +3,7 @@
 // qu'on a renvoyé), le reste libre ; l'ordre de la revue. Vecteurs inventés.
 import assert from 'node:assert/strict';
 import { lireGroupesAmas, ecrireGroupesAmas, nouveauGroupe, nouveauCentre, ajouterAuGroupe, partager, centreEtSeuil, ordreDeRevue,
-  sansLaSorte, baseSansSorte, projeter, retirerDuGroupe, effacerGroupe, CLE_GROUPES_AMAS, PROPOSEES, SEUIL_MIN, demandeDeRevue } from '../../docs/app/revue.js';
+  sansLaSorte, baseSansSorte, projeter, retirerDuGroupe, effacerGroupe, CLE_GROUPES_AMAS, PROPOSEES, SEUIL_MIN, demandeDeRevue, noter, choisir, affiner, FOND_ECARTS } from '../../docs/app/revue.js';
 
 // des sujets : un axe chacun, un peu de bruit (déterministe)
 let graine = 7;
@@ -34,7 +34,7 @@ assert.equal(part.groupes[0].membres.length, 5);
 assert.deepEqual(part.groupes[0].candidats.map(c => c.e.cle).sort(), physique.slice(5).map(e => e.cle).sort());
 assert.ok(part.groupes[0].candidats.every((c, j, l) => !j || l[j - 1].ressemblance >= c.ressemblance), 'du plus proche au moins proche');
 assert.equal(part.libres.length, 10);   // les cartes d'aucun groupe, candidates comprises (elles restent aux amas : « 4c »)
-assert.ok(!('centre' in part.groupes[0]));
+assert.equal(typeof part.groupes[0].w, 'function', 'le vecteur d\'une carte pour ce groupe, pour affiner pendant la revue');
 
 // renvoyée pendant la revue des candidats : jamais reproposée à ce groupe, libre
 ajouterAuGroupe(g, 1, { elements: physique.slice(5, 7), exclues: [physique[7].cle], membres: physique.slice(0, 5) });
@@ -95,8 +95,7 @@ assert.equal(c1.requete.length, D);
 // sans seuil : ses PROPOSEES libres les plus proches, la physique d'abord
 const pc = partager(tous, gc, { proposees: 10 });
 assert.equal(pc.groupes[0].cherche, true);
-assert.equal(pc.groupes[0].candidats.length, 10);
-assert.ok(pc.groupes[0].candidats.slice(0, 8).every(c => c.e.cle.startsWith('ecrit:physique')), pc.groupes[0].candidats.map(c => c.e.cle));
+assert.deepEqual(pc.groupes[0].candidats.map(c => c.e.cle).sort(), physique.map(e => e.cle).sort(), 'ce qui ressort du fond seulement, pas dix pour faire le compte');
 assert.equal(pc.libres.length, tous.length);   // proposées, pas prises
 assert.equal(PROPOSEES, 30);
 // deux cartes vues et gardées, une renvoyée : encore sans seuil ; le centre, le nom et elles
@@ -203,6 +202,33 @@ const seules = [...els, { cle: 'pain', v: (() => { const v = new Float32Array(D2
 const net2 = parCle(sansLaSorte(seules));
 assert.ok(Math.abs(scal(net2.get('pain'), net2.get('garage'))) < 0.05, scal(net2.get('pain'), net2.get('garage')));
 assert.equal(sansLaSorte(els)[0].cartes, els[0].cartes, 'les cartes restent les mêmes');
+
+// ressortir du fond : un millier de cartes à peine plus proches que les autres ne sont pas
+// proposées ; les conversations (jugées par leur meilleur passage, toutes plus proches) sont
+// comparées entre elles
+{
+  const axe = (a, b) => { const v = new Float32Array(D); v[a] = 1; v[b] += 0; return v; };
+  const centreX = axe(10);
+  const carte = (genre, r, n) => { const v = new Float32Array(D); v[10] = r; v[11 + (n % 40)] = Math.sqrt(1 - r * r); return { cle: `${genre}:${n}`, v, cartes: [{ lien: `${genre}:${n}`, genre }] }; };
+  const pool = [];
+  for (let n = 0; n < 1000; n++) pool.push(carte('vidéo', 0.1 + 0.12 * hasard(), n));            // le fond des vidéos : 0,1 ± 0,06
+  for (let n = 0; n < 300; n++) pool.push(carte('conversation', 0.35 + 0.1 * hasard(), n));       // le fond des conversations, plus haut
+  const vraies = [carte('vidéo', 0.6, 5001), carte('vidéo', 0.65, 5002), carte('conversation', 0.85, 5003), carte('conversation', 0.9, 5004)];
+  pool.push(...vraies);
+  const w = e => e.v, notes = noter(pool, centreX, w);
+  const prises = choisir(notes, { seuil: 0.2 });
+  assert.deepEqual(prises.map(c => c.e.cle).sort(), vraies.map(e => e.cle).sort(), prises.length + ' : ' + prises.slice(0, 8).map(c => c.e.cle + ' ' + c.ecart));
+  assert.ok(notes.filter(n => n.r >= 0.2).length > 300, 'au seul seuil, des centaines');
+  assert.ok(prises.every(c => c.ecart >= FOND_ECARTS) && prises[0].ecart >= prises.at(-1).ecart);
+  // un centre qui cherche : au plus ses proposées, seulement ce qui ressort
+  assert.ok(choisir(notes, { proposees: 30 }).length < 30);
+  // affiner : avec les cartes gardées, le centre se refait ; ce qui est vu ne revient pas
+  const f = affiner({ requete: Array.from(centreX), cartes: [vraies[0]], pool, w, vues: new Set([vraies[0].cle]), proposees: 10 });
+  assert.equal(f.seuil, null, 'moins de trois cartes : il cherche encore');
+  assert.ok(!f.suite.some(c => c.e === vraies[0]) && f.suite.length <= 10 && f.suite.some(c => c.e === vraies[1]));
+  const f3 = affiner({ cartes: vraies.slice(0, 3), pool, w, vues: new Set(vraies.slice(0, 3).map(e => e.cle)) });
+  assert.ok(f3.seuil != null && f3.suite.some(c => c.e === vraies[3]), 'dès trois, ses cartes et leur seuil');
+}
 
 // la revue demandée en mots
 {
