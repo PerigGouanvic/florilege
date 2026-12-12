@@ -491,10 +491,16 @@ public final class Pastille extends Service {
         rond.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
         return true;
     }
+    // Retirée pendant qu'elle reçoit le toucher (on vient de toucher une fenêtre), la vue reçoit
+    // d'Android une annulation, qui rappelait retirerFenetres au milieu du retrait : la même vue
+    // retirée deux fois, et l'application tombait (Perig, 12 déc., rapport du journal :
+    // IndexOutOfBoundsException dans ViewGroup.removeFromArray). On l'oublie donc d'abord.
     void retirerFenetres() {
-        if (fenetres == null || hote == null) { fenetres = null; return; }
-        hote.removeView(fenetres);
+        Fenetres f = fenetres;
         fenetres = null;
+        if (f == null || hote == null) return;
+        f.setOnTouchListener(null);
+        try { hote.removeView(f); } catch (RuntimeException e) { /* déjà retirée */ }
         lpHote.width = lpHote.height = 1;
         lpHote.flags |= WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
         lpHote.alpha = opacite;
