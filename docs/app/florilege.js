@@ -25,8 +25,8 @@ import { aApercevoir, pageALire, lireApercu, depuisMain, avecApercu } from './ap
 import { reprendreExport, reprendre, garder } from './garde-export.js?v=11';
 import { infos, dessiner, THEMES, hacher } from './vignettes.js?v=11';
 import * as photos from './photos.js?v=12';
-import * as flora from './flora.js?v=20261212-2030';
-import './flora-cerveau.js?v=20261212-1800';   // le cerveau de Flora (sans clé, il se tait)
+import * as flora from './flora.js?v=20261212-2130';
+import './flora-cerveau.js?v=20261212-2130';   // le cerveau de Flora (sans clé, il se tait)
 import { brancherScene, sorteDe } from './flora-scene.js?v=20261212-1800';   // l'espace prêté à Flora
 import * as sauvegarde from './sauvegarde.js?v=20261210-0052';
 import { initPastille } from './pastille.js?v=20261212-1330';
@@ -49,7 +49,7 @@ import { creerBallet, placesOrganiques } from './ballet.js?v=20261207-0100';
 import { creerFenetre, fournisseur, SANS, LARGEUR as L_FEN, HAUTEUR as H_FEN, TAILLE, INTERLIGNE } from './roulette.js?v=20261208-1530';
 reglerImages(images.adresseLisible);   // dans l'application, les images des fleurs sont gardées
 import { construireTemps, bPourNuit, dureeCourte } from './temps.js?v=1';
-import { lireAmas, texteAnalyse, seuilVoisin, DEPUIS_DEFAUT } from './amas.js?v=20261212-2030';   // le passé récent, lu par Flora
+import { lireAmas, texteAnalyse, seuilVoisin, DEPUIS_DEFAUT } from './amas.js?v=20261212-2130';   // le passé récent, lu par Flora
 import { plier as plierPoint, deplier, ajouter, ecart, angleDeLEcart, part, ouverture, ANGLE_MAX } from './plis.js?v=6';
 // Les images TikTok en pause (Perig, 11 déc. : « c'est des refus à répétition, je pense que
 // je suis en train de me faire bannir ») : celles qui sont faites restent, on n'en demande
@@ -3897,7 +3897,7 @@ document.getElementById('sessions').addEventListener('click', direSessions);
 // rien déplacer. Toucher un amas : la vue le cadre et ses cartes s'entourent d'or, pour voir
 // où il est éparpillé aujourd'hui. Plus fin, plus large ; Copier l'analyse, pour la séance.
 const CLE_LECTURE = 'florilege-lecture-recente-v1';   // { id de la carte de Flora, seuil }
-let lecture = null;   // { id, depuis, elements, fusions, sans, r, noms }
+let lecture = null;   // { id, depuis, elements, fusions, sans, r, noms, tour }
 const jourDuMois = new Intl.DateTimeFormat('fr-CA', { day: 'numeric', month: 'long' });
 async function elementsRecents(depuis) {
   const fin = Date.now();
@@ -3910,7 +3910,8 @@ async function elementsRecents(depuis) {
     const v = k ? (s.conv ? conv.get(k) : autres.get(k)) : null;
     if (!v) { sans.set(genre, (sans.get(genre) || 0) + 1); continue; }
     if (!parCle.has(k)) parCle.set(k, { cle: k, v, cartes: [] });
-    parCle.get(k).cartes.push({ i: s.i, lien: s.lien, t: s.t, genre, titre: courtTitre(sceneFlora.decrire(s.i).titre || '', 90), x: Math.round(s.x / (L * 1.12)) });
+    const d = sceneFlora.decrire(s.i, true);
+    parCle.get(k).cartes.push({ i: s.i, lien: s.lien, t: s.t, genre, titre: courtTitre(d.titre || '', 90), extrait: courtTitre(String(d.texte || d.titre || '').replace(/\s+/g, ' '), 160), x: Math.round(s.x / (L * 1.12)) });
   }
   return { elements: [...parCle.values()], sans };
 }
@@ -3943,10 +3944,11 @@ function lireLecture(lu, seuil = null) {
   lu.r = lireAmas(lu.elements, { seuil, fusions: lu.fusions });
   if (lu.r) lu.fusions = lu.r.fusions;
   lu.noms = null;
+  lu.tour = (lu.tour || 0) + 1;   // les noms d'une lecture précédente (plus fin, plus large) arrivent parfois après
 }
 function apresLecture(lu) {
   try { localStorage.setItem(CLE_LECTURE, JSON.stringify({ id: lu.id, seuil: lu.r ? lu.r.seuil : null })); } catch (_) { /* rien */ }
-  if (lu.r && lu.r.amas.length) emettreFlora('flora:nommer-amas', { id: lu.id, amas: lu.r.amas.map(a => ({ n: a.n, taille: a.cartes.length, titres: a.titres })) });
+  if (lu.r && lu.r.amas.length) emettreFlora('flora:nommer-amas', { id: lu.id, tour: lu.tour, amas: lu.r.amas.map(a => ({ n: a.n, taille: a.cartes.length, titres: a.extraits })) });
 }
 async function direLecture() {
   flora.fermerCommandes();
@@ -4007,8 +4009,8 @@ async function choixLecture({ id, cle } = {}) {
 }
 ecouterFlora('flora:choix', m => { if (m?.source === 'lecture') choixLecture(m); });
 // les noms donnés par l'IA (flora-cerveau.js), s'ils arrivent pour cette lecture
-ecouterFlora('flora:amas-nommes', ({ id, noms } = {}) => {
-  if (!lecture || lecture.id !== id || !noms || typeof noms !== 'object') return;
+ecouterFlora('flora:amas-nommes', ({ id, tour, noms } = {}) => {
+  if (!lecture || lecture.id !== id || (tour != null && tour !== lecture.tour) || !noms || typeof noms !== 'object') return;
   lecture.noms = Object.fromEntries(Object.entries(noms).map(([k, v]) => [k, courtTitre(String(v || ''), 50)]).filter(([, v]) => v));
   repeindreLecture();
 });

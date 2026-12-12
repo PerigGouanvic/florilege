@@ -1380,7 +1380,8 @@ const GENRES_ELEMENTS = {
       // les sessions tenues ailleurs (sessions.js) : leur titre, comme une note (et leur verso)
       const vus = new Set(l.map(e => e.cle));
       for (const s of sessionsAilleurs.spicae()) {
-        const t = texteEcrit(s.titre, versos[s.lien]?.texte);
+        // le même texte que sa clé dans l'espace (florilege.js, cleSens) : le titre et le dernier sommaire
+        const t = texteEcrit([s.titre, s.sommaires?.at(-1)?.texte || ''].filter(Boolean).join('\n\n'), versos[s.lien]?.texte);
         if (t && !vus.has(cleEcrit(t))) { vus.add(cleEcrit(t)); l.push({ cle: cleEcrit(t), texte: t }); }
       }
       return l;

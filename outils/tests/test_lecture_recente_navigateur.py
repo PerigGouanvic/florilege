@@ -59,6 +59,12 @@ async def essai(port):
                 nommes.append(d["messages"][1]["content"])
                 contenu = d["messages"][1]["content"]
                 noms = {}
+                if len(contenu.split("\n\n")) == 1:
+                    # la lecture « tout réuni » (plus large) : sa réponse arrive en retard, après
+                    # qu'on est revenu à trois amas ; elle ne doit pas les renommer
+                    await asyncio.sleep(2)
+                    await route.fulfill(json={"choices": [{"message": {"content": json.dumps({"1": "Tout"})}}], "usage": {"prompt_tokens": 10, "completion_tokens": 5}})
+                    return
                 for bloc in contenu.split("\n\n"):
                     n = bloc.split(" ", 2)[1]
                     noms[n] = "Le jardin" if "potager" in bloc else "La physique" if "hysique" in bloc else "Le soccer" if "Soccer" in bloc else "Autre"
@@ -155,6 +161,11 @@ async def essai(port):
             if "J'y vois 3 amas" in carte:
                 break
         assert "J'y vois 3 amas" in carte, carte
+
+        # les noms en retard de la lecture « tout réuni » n'écrasent pas ceux d'aujourd'hui
+        await pg.wait_for_timeout(2800)
+        lignes = await pg.eval_on_selector_all(".flora-bulle-fil button.ligne", "l => l.map(b => b.textContent)")
+        assert not any("Tout" in x for x in lignes) and lignes[0].startswith("1 · Le jardin"), lignes
 
         # ── copier l'analyse ──
         await pg.click(".flora-bulle-fil button.pied:has-text(\"Copier l'analyse\")")

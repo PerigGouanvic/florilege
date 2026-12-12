@@ -233,9 +233,11 @@ export function lireAmas(elements, { seuil = null, fusions = null } = {}) {
     const genres = {};
     for (const x of cartes) genres[x.genre] = (genres[x.genre] || 0) + 1;
     const xs = cartes.map(x => x.x);
-    const titres = [...ks].sort((a, b) => proche.get(els[b]) - proche.get(els[a])).map(k => els[k].cartes.at(-1).titre)
-      .filter((t, j, l) => t && l.indexOf(t) === j).slice(0, 5);
-    amas.push({ cartes, genres, titres, nom: nomParLesMots(cartes.map(x => x.titre), df, total),
+    const centraux = [...ks].sort((a, b) => proche.get(els[b]) - proche.get(els[a])).map(k => els[k].cartes.at(-1));
+    const titres = centraux.map(x => x.titre).filter((t, j, l) => t && l.indexOf(t) === j).slice(0, 5);
+    // pour que l'IA les nomme : le début du texte des plus centrales (un titre comme « 🌸 Fleur · date » ne dit rien)
+    const extraits = centraux.map(x => x.extrait || x.titre).filter((t, j, l) => t && l.indexOf(t) === j).slice(0, 6);
+    amas.push({ cartes, genres, titres, extraits, nom: nomParLesMots(cartes.map(x => x.titre), df, total) || String(titres[0] || '').slice(0, 40),
       x: { min: Math.min(...xs), max: Math.max(...xs), bas: quantile(xs, 0.05), haut: quantile(xs, 0.95), mediane: quantile(xs, 0.5),
         etendue: quantile(xs, 0.95) - quantile(xs, 0.05) } });
   }
