@@ -68,10 +68,30 @@ async def essai(port):
         await carte.locator('button[data-choix="sommaire"]').click()
         await seule.wait_for_timeout(300)
         ecrits = await seule.evaluate("window.__ecrits")
-        assert len(ecrits) == 1 and "où on en était" in ecrits[0], ecrits
+        assert len(ecrits) == 1 and "où on en était" in ecrits[0] and "150 mots" in ecrits[0], ecrits
         # ailleurs qu'une IA : rien à proposer pour l'instant
         await poser(seule, {"saisie": True, "app": "Notes", "texte": ""})
         assert "rien à y proposer" in await seule.locator(".flora-bulle-fil li").last.text_content()
+
+        # la pastille lâchée sur le bouton Copier : le message entier, lu au presse-papiers
+        LONG = "Où on en était : " + "un très long sommaire inventé qui dépasse l'écran. " * 60 + "Fin inventée."
+        await seule.evaluate(f"window.FloraBulle.pressePapiers = () => window.__presse || null")
+        await poser(seule, {"copie": True, "app": "Chrome", "url": U, "titre": "Balcon inventé - Claude"})
+        await seule.evaluate(f"window.__presse = {json.dumps(LONG)}; window.dispatchEvent(new Event('flora-focus'))")
+        await seule.wait_for_timeout(500)
+        carte = seule.locator(".flora-bulle-fil li", has_text="C'est le sommaire de cette session Claude").last
+        await carte.locator('button[data-choix="oui"]').click()
+        await seule.wait_for_timeout(300)
+        g = await seule.evaluate("JSON.parse(localStorage.getItem('florilege-sessions-v1'))")
+        s = g["sessions"]["Claude:dddddddd-0000-4000-8000-000000000004"]
+        assert s["sommaires"][-1]["texte"] == LONG and len(s["sommaires"]) == 2, s["sommaires"]
+        fil = await seule.eval_on_selector_all(".flora-bulle-fil > li", "l => l.map(x => x.textContent.slice(0, 90))")
+        assert any("message copié" in x for x in fil), fil[-6:]
+        # rien n'est arrivé dans le presse-papiers : elle le dit
+        await seule.evaluate("window.__presse = null")
+        await poser(seule, {"copie": True, "app": "Chrome", "url": U})
+        await seule.wait_for_timeout(2800)
+        assert "rien n'est arrivé" in await seule.locator(".flora-bulle-fil li").last.text_content()
 
         # dans l'espace : la carte montre le sommaire
         pg = await ctx.new_page()
@@ -82,11 +102,11 @@ async def essai(port):
         await pg.evaluate("window.florilegeSessions()")
         await pg.wait_for_timeout(800)
         c = [x for x in await pg.evaluate("__essai.sessions()") if x["titre"] == "Balcon inventé"]
-        assert c and "Sommaire du" in c[0]["texte"] and "radis inventés" in c[0]["texte"], c
+        assert c and "Sommaire du" in c[0]["texte"] and "Fin inventée." in c[0]["texte"], "le dernier, en entier"
         assert not erreurs, erreurs
         await b.close()
         print("sommaire : proposé sur une conversation seulement, posé, session créée et ramenée, carte qui le montre ; "
-              "pastille sur une zone de saisie : écrire à ma place : bon")
+              "pastille sur une zone de saisie : écrire à ma place ; sur le bouton Copier : le message entier : bon")
 
 
 if __name__ == "__main__":

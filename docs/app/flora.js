@@ -43,7 +43,7 @@ import * as corps from './corps.js?v=20261206-2300';
 import { reprendre } from './garde-export.js?v=11';
 import { creerVectorisationElements, magasinElements, texteVideo, cleVideo, texteAgenda, cleAgenda, versosVideosASoi, elementsEcrits, texteEcrit, cleEcrit } from './vecteurs-elements.js?v=20261209-7';
 import * as agenda from './agenda.js?v=20261210-0052';
-import * as sessionsAilleurs from './sessions.js?v=20261211-1928';
+import * as sessionsAilleurs from './sessions.js?v=20261211-1959';
 import * as corbeille from './corbeille.js?v=20261211-0231';
 import * as fleursVues from './fleurs.js?v=20261211-0231';
 import * as youtube from './youtube.js?v=20261211-1708';
@@ -682,6 +682,7 @@ function recevoirEcran() {
   try { o = JSON.parse(window.FloraBulle?.prendreEcran?.() || 'null'); } catch (_) { return; }
   if (!o) return;
   if (o.saisie) { recevoirSaisie(o); return; }
+  if (o.copie) { recevoirCopie(o); return; }
   if (o.lasso) { recevoirLasso(o); return; }
   const quoi = o.titre ? `« ${o.titre} »` + (o.app ? ` dans ${o.app}` : '') : (o.app || 'une page');
   if (o.url) ajouter({ de: 'adresse', intro: 'Tu regardais' + (o.app ? ' dans ' + o.app : ''), url: o.url, titre: o.titre, texte: o.url });
@@ -727,7 +728,7 @@ ecouter('flora:choix', ({ id, source, cle } = {}) => {
 // zone de saisie Flora propose différentes choses qu'elle pourrait écrire à ma place »).
 // Pour l'instant, une seule chose ; la liste est faite pour grandir.
 export const A_ECRIRE = [
-  { cle: 'sommaire', mot: 'Demander un sommaire', texte: 'Fais-moi un sommaire court de cette conversation : où on en était, où on s\'en va. Sans préambule.', ia: true },
+  { cle: 'sommaire', mot: 'Demander un sommaire', texte: 'Fais-moi un sommaire court de cette conversation (150 mots au plus) : où on en était, où on s\'en va. Sans préambule.', ia: true },
 ];
 function recevoirSaisie(o) {
   const ia = !!(o.url && sessionsAilleurs.serviceDe(o.url));
@@ -735,6 +736,24 @@ function recevoirSaisie(o) {
   if (!choix.length) { ajouter({ de: 'flora', texte: `Je vois où écrire${o.app ? ` dans ${o.app}` : ''}, mais je n'ai encore rien à y proposer ici.` }); return; }
   ajouter({ de: 'choix', source: 'saisie', etat: 'attente', saisie: { app: o.app || '', url: o.url || '' },
     texte: `Tu m'as posée sur la zone de saisie${o.app ? ` de ${o.app}` : ''}. J'y écris :`, choix: [...choix, ['rien', 'Rien']] });
+}
+// La pastille lâchée sur le bouton Copier d'un message (Perig, 12 déc. : le lasso n'attrape pas ce
+// qui dépasse l'écran) : l'application a touché le bouton ; le message entier est dans le
+// presse-papiers, lisible quand le fil a le focus. Puis comme un lasso : sommaire, fleurs, texte.
+function recevoirCopie(o, deja = false) {
+  let texte = null;
+  try { texte = window.FloraBulle?.pressePapiers?.(); } catch (_) { texte = null; }
+  if (!texte && !deja) {
+    let fait = false;
+    const encore = () => { if (fait) return; fait = true; recevoirCopie(o, true); };
+    addEventListener('flora-focus', encore, { once: true });
+    setTimeout(encore, 2500);
+    return;
+  }
+  if (!texte) { ajouter({ de: 'flora', texte: `J'ai touché le bouton Copier${o.app ? ` dans ${o.app}` : ''}, mais rien n'est arrivé dans le presse-papiers.` }); return; }
+  const url = texte.match(/https?:\/\/[^\s<>"']+/)?.[0]?.replace(/[.,;:!?)\]»]+$/, '');
+  if (url) vuDansPressePapiers(url);   // pas reproposée comme une adresse copiée
+  recevoirLasso({ ...o, lasso: true, copie: true, texte });
 }
 ecouter('flora:choix', ({ source, cle } = {}) => {
   if (source !== 'saisie' || cle === 'rien') return;
@@ -765,6 +784,7 @@ function recevoirLasso(o) {
     return;
   }
   const ou = o.app ? ` dans ${o.app}` : '';
+  const lu = o.copie ? 'dans le message copié' : 'dans ton lasso';
   // des fleurs marquées, prises au lasso : les planter, plutôt que dire le passage ;
   // le titre d'une vidéo YouTube (sans fleur dedans) : la lire, puis dire ce qu'elle vaut
   const avecFleur = /🌸[\s*_]*fleur\b/iu.test(o.texte);
@@ -783,11 +803,11 @@ function recevoirLasso(o) {
     // l'écran peut s'effacer) ; long : une page repliée, qu'on touche pour la lire
     // un titre de vidéo que je n'ai pas reconnu (Perig, 11 déc. : rien n'indiquait un essai) : on peut me le dire
     if (o.texte.length <= 300) ajouter({ de: 'choix', source: 'lasso-video', etat: 'attente', lasso: { texte: o.texte, url: o.url || '', app: o.app || '' },
-      texte: `Voici ce que j'ai lu dans ton lasso${chez} :`, choix: [['video', '▶ Une vidéo YouTube ? Ce qu\'elle vaut']] });
-    else ajouter({ de: 'flora', texte: `Voici ce que j'ai lu dans ton lasso${chez} :` });
+      texte: `Voici ce que j'ai lu ${lu}${chez} :`, choix: [['video', '▶ Une vidéo YouTube ? Ce qu\'elle vaut']] });
+    else ajouter({ de: 'flora', texte: `Voici ce que j'ai lu ${lu}${chez} :` });
     ajouter({ de: 'page', texte: o.texte, titre: o.titre || 'Lasso', app: o.app, ouverte: true });
   } else {
-    ajouter({ de: 'flora', texte: `J'ai lu ${o.texte.length} caractères dans ton lasso${chez}. Touche la page pour la lire.` });
+    ajouter({ de: 'flora', texte: `J'ai lu ${o.texte.length} caractères ${lu}${chez}. Touche la page pour la lire.` });
     ajouter({ de: 'page', texte: o.texte, titre: o.titre || 'Lasso', app: o.app });
   }
   proposerSommaire(o);

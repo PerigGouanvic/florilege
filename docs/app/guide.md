@@ -196,13 +196,13 @@ Hors de Florilège, touche-moi deux fois : je lis tout l'écran, je le résume e
 Si une IA t'écrit des fleurs (une ligne « 🌸 Fleur · » avec la date et l'heure, le texte, puis 🌸 pour finir), entoure-les avec mon lasso : un appui long sur moi, puis fais le tour, de la tête au 🌸 de la fin. Je te les nomme et je te propose de les planter, chacune à son heure. Celles qui sont déjà plantées, je les laisse ; une fleur que le lasso a coupée, entoure-la en entier.
 
 ### Le sommaire d'une session
-Une session dont tu ne te rappelles plus où elle en était ? Demande à l'IA, dans la conversation, un sommaire : où vous en étiez, où vous allez. Puis entoure-le avec mon lasso. Je te demande si c'est le sommaire de cette session ; dis oui, et sa carte le montre. Le prochain le remplacera, les anciens restent au dos. Je n'en écris aucun moi-même : tout vient de ta conversation.
+Une session dont tu ne te rappelles plus où elle en était ? Demande à l'IA, dans la conversation, un sommaire : où vous en étiez, où vous allez. Puis entoure-le avec mon lasso, ou, s'il dépasse l'écran, lâche-moi sur son bouton Copier : je prends le message entier. Je te demande si c'est le sommaire de cette session ; dis oui, et sa carte le montre, en entier quand tu t'en approches. Le prochain le remplacera, les anciens restent au dos. Je n'en écris aucun moi-même : tout vient de ta conversation.
 
 ### Ce que vaut une vidéo YouTube
 Un titre qui t'interpelle sur YouTube ? Avant de lui donner ton temps, entoure-le avec mon lasso. Je retrouve la vidéo, je lis sa transcription, et je te dis en une ou deux phrases ce qu'elle dit vraiment, si elle tient la promesse de son titre, et où est le moment qui vaut le détour. Ensuite c'est toi qui décides : la regarder, lire la transcription, la planter avec ce que j'en ai dit, ou la laisser. Si je ne reconnais pas la vidéo (dans un navigateur, un titre seul), touche « ▶ Une vidéo YouTube ? » sous ce que j'ai lu. Si je n'arrive pas à avoir la transcription, je te le dis, et je ne devine pas ce qu'elle raconte : un titre seul, ça ne suffit pas pour juger.
 
 ### Écrire à ta place
-Emporte-moi et lâche-moi sur la zone où tu tapes ton message à une IA : je te propose ce que je peux y écrire pour toi. Pour l'instant, une seule chose : lui demander un sommaire de la conversation. Touche-la, je l'écris dans la zone ; c'est toi qui envoies.
+Emporte-moi et lâche-moi sur la zone où tu tapes ton message à une IA : je te propose ce que je peux y écrire pour toi. Pour l'instant, une seule chose : lui demander un sommaire de la conversation. Touche-la, je l'écris dans la zone ; c'est toi qui envoies. Lâche-moi sur le bouton Copier d'un message, et je le prends en entier.
 
 ### L'assistant du téléphone
 Choisis Florilège comme application d'assistance, dans les réglages du téléphone. Le geste de l'assistant m'ouvre avec ce qui est à l'écran : demande-moi un résumé, puis plante-le.

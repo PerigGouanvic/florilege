@@ -49,7 +49,9 @@ import android.view.animation.OvershootInterpolator;
 //                    en bas le × (la retirer), en haut la fleur (retrouver
 //                    l'espace, Florilège). Côtés : repos. Coins : réservés.
 //                    Lâchée sur une zone de saisie (celle d'une IA) : Flora
-//                    propose quoi y écrire à ta place (Liseuse.saisieA).
+//                    propose quoi y écrire à ta place (Liseuse.saisieA) ;
+//                    sur le bouton Copier d'un message : elle le touche et
+//                    prend le message entier (Liseuse.copierA).
 //   toucher deux fois  « qu'est-ce que tu vois ? » : elle lit toute la page,
 //                    le met dans son fil, le résume, cherche ce qui résonne
 //   appui long, puis l'emmener autour d'un passage : le lasso. Un trait doré
@@ -338,7 +340,10 @@ public final class Pastille extends Service {
                         if (retirer) { stopSelf(); return true; }
                         if (espace) ouvrirFlorilege();
                         // lâchée sur une zone de saisie : Flora propose quoi y écrire (12 déc.)
-                        String champ = espace ? null : Liseuse.saisieA(this, lpRond.x + taille / 2, lpRond.y + taille / 2, px(16));
+                        int cx = lpRond.x + taille / 2, cy = lpRond.y + taille / 2;
+                        String champ = espace ? null : Liseuse.saisieA(this, cx, cy, px(16));
+                        // ou sur le bouton Copier d'un message : Flora le touche et prend le message entier
+                        if (champ == null && !espace) champ = Liseuse.copierA(this, cx, cy, px(24));
                         if (champ != null) {
                             rond.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY);
                             getSharedPreferences("florilege", MODE_PRIVATE).edit().putString("ecran", champ).apply();

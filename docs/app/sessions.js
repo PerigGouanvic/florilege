@@ -205,15 +205,15 @@ export function texteDe(s) {
   l.push(`Dernière visite : ${fmtJour.format(debut)}, ${heure(debut)}` + (s.navigateurs.length ? ` (${s.navigateurs.join(', ')})` : ''));
   if (s.visites.length > 1) l.push(`${s.visites.length} visites depuis le ${fmtJourCourt.format(s.visites[0][0])}`);
   const som = sommaire(s);
-  if (som) l.splice(1, 0, `*Sommaire du ${fmtJourCourt.format(som.t)}, ${heure(som.t)} :*`, coupe(som.texte, MAX_FACE));
+  if (som) l.splice(1, 0, `*Sommaire du ${fmtJourCourt.format(som.t)}, ${heure(som.t)} :*`, som.texte);
   return l.join('\n\n');
 }
 // Le sommaire d'une session (Perig, 12 déc.) : demandé par Perig à l'IA elle-même (« où on en
 // était, où on s'en va »), pris au lasso sur la page, posé ici. Florilège n'en écrit aucun.
-// Le dernier est sur la face de la carte ; les précédents au dos.
-export const MAX_SOMMAIRES = 12, MAX_FACE = 1500;
+// Le dernier est sur la carte, en entier : la face en montre le début, de près il se lit tout
+// (Perig, 12 déc. : un sommaire peut dépasser l'écran) ; les précédents au dos.
+export const MAX_SOMMAIRES = 12;
 export const sommaire = s => (s.sommaires && s.sommaires.length ? s.sommaires[s.sommaires.length - 1] : null);
-const coupe = (t, n) => (t.length > n ? t.slice(0, n).replace(/\s+\S*$/, '') + ' …' : t);
 export function avecSommaire(sessions, adresse, titre, texte, t = Date.now()) {
   const r = reconnaitre(adresse);
   texte = String(texte || '').trim();

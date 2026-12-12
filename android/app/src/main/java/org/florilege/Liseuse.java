@@ -192,6 +192,61 @@ public class Liseuse extends AccessibilityService {
         for (int k = 0; k < n.getChildCount(); k++) chercherSaisie(n.getChild(k), x, y, marge, meilleur, aire, compte);
     }
 
+    // Le bouton Copier d'un message sous (x, y) (Perig, 12 déc. : prendre un message entier,
+    // même ce qui dépasse l'écran) : on vide le presse-papiers, on touche le bouton ; la page
+    // lira le message quand le fil aura le focus. En JSON ({ copie, app, url?, titre? }) ;
+    // null s'il n'y a pas de bouton Copier là. Reconnu par son nom (« Copier », « Copy »…).
+    static final java.util.regex.Pattern COPIER = java.util.regex.Pattern.compile(
+            "^(copier|copy|copie)\\b.{0,30}$|^.{0,20}\\b(copier|copy)$", java.util.regex.Pattern.CASE_INSENSITIVE);
+    static String copierA(Context c, int x, int y, int marge) {
+        Liseuse l = ici;
+        if (l == null) return null;
+        try {
+            for (AccessibilityWindowInfo w : l.getWindows()) {
+                if (w.getType() != AccessibilityWindowInfo.TYPE_APPLICATION) continue;
+                AccessibilityNodeInfo racine = w.getRoot();
+                if (racine == null || racine.getPackageName() == null) continue;
+                if (c.getPackageName().contentEquals(racine.getPackageName())) continue;
+                AccessibilityNodeInfo[] meilleur = {null};
+                double[] dist = {Double.MAX_VALUE};
+                int[] compte = {0};
+                chercherCopier(racine, x, y, marge, meilleur, dist, compte);
+                if (meilleur[0] == null) continue;
+                AccessibilityNodeInfo b = meilleur[0];
+                while (b != null && !b.isClickable()) b = b.getParent();
+                if (b == null) continue;
+                android.content.ClipboardManager cm = (android.content.ClipboardManager) c.getSystemService(Context.CLIPBOARD_SERVICE);
+                if (cm != null) cm.setPrimaryClip(android.content.ClipData.newPlainText("Flora", ""));
+                if (!b.performAction(AccessibilityNodeInfo.ACTION_CLICK)) continue;
+                JSONObject o = new JSONObject();
+                o.put("copie", true);
+                o.put("app", nomApp(c, racine.getPackageName().toString()));
+                if (w.getTitle() != null) o.put("titre", w.getTitle().toString());
+                String url = chercherAdresse(racine);
+                if (url != null) o.put("url", url);
+                o.put("t", System.currentTimeMillis());
+                return o.toString();
+            }
+        } catch (Exception e) { }
+        return null;
+    }
+    static void chercherCopier(AccessibilityNodeInfo n, int x, int y, int marge, AccessibilityNodeInfo[] meilleur, double[] dist, int[] compte) {
+        if (n == null || ++compte[0] > MAX_NOEUDS_PAGE) return;
+        Rect r = new Rect();
+        n.getBoundsInScreen(r);
+        if (r.isEmpty()) return;
+        Rect large = new Rect(r);
+        large.inset(-marge, -marge);
+        CharSequence nom = n.getContentDescription();
+        if (nom == null || nom.length() == 0) nom = n.getText();
+        if ((nom == null || nom.length() == 0) && android.os.Build.VERSION.SDK_INT >= 28) nom = n.getTooltipText();
+        if (large.contains(x, y) && nom != null && COPIER.matcher(nom.toString().trim()).find()) {
+            double d = Math.hypot(r.centerX() - x, r.centerY() - y);
+            if (d < dist[0]) { dist[0] = d; meilleur[0] = n; }
+        }
+        for (int k = 0; k < n.getChildCount(); k++) chercherCopier(n.getChild(k), x, y, marge, meilleur, dist, compte);
+    }
+
     // Écrire dans le champ retenu : on le touche (focus), puis on colle ; s'il refuse de
     // coller, on remplace son texte (ce qu'il contenait, puis le nôtre).
     static boolean ecrire(Context c, String texte) {

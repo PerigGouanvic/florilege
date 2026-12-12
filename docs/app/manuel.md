@@ -379,10 +379,10 @@ Quand une IA (ou une page) écrit des fleurs marquées, une ligne « 🌸 Fleur 
 
 *État : fait le 10 déc. ; au lasso seulement depuis le 11 déc. (Perig : « plus simple et moins confus »). Le 10 déc., lues avec tout l'écran, une fleur remontée hors de l'écran s'était mêlée au reste de la page et plantée en double.*
 
-### 🟠 Le sommaire d'une session
-Pour rendre une session lisible sans y retourner : demander à l'IA elle-même, dans la conversation, un sommaire (« où on en était, où on s'en va » ; la pastille peut l'écrire, voir « Écrire à ta place »), puis l'entourer avec le lasso de la pastille. Sur une page de conversation d'IA (dans un navigateur : il faut son adresse), Flora demande **C'est le sommaire de cette session ?** ; **Oui** : la carte mauve de la session le montre sur sa face, avec sa date. Un prochain sommaire le remplace ; les précédents restent au dos. Une session pas encore vue est créée ; une session effacée revient. Florilège n'écrit aucun sommaire lui-même : le texte vient de la conversation.
+### 🟡 Le sommaire d'une session
+Pour rendre une session lisible sans y retourner : demander à l'IA elle-même, dans la conversation, un sommaire (« où on en était, où on s'en va » ; la pastille peut l'écrire, voir « Écrire à ta place »), puis le prendre : l'entourer avec le lasso de la pastille, ou, s'il dépasse l'écran, **lâcher la pastille sur le bouton Copier** du message (voir « Écrire à ta place ») : Flora touche le bouton et prend le message entier. Sur une page de conversation d'IA (dans un navigateur : il faut son adresse), Flora demande **C'est le sommaire de cette session ?** ; **Oui** : la carte mauve de la session le montre, avec sa date ; la face en montre le début, de près il se lit en entier. Un prochain sommaire le remplace ; les précédents restent au dos. Une session pas encore vue est créée ; une session effacée revient. Florilège n'écrit aucun sommaire lui-même : le texte vient de la conversation.
 
-*État : fait le 12 déc. (Perig : « ça va régler le problème le plus urgent de rendre les fenêtres lisibles ») ; page seule. Les fleurs générées : plus tard.*
+*État : fait le 12 déc. (Perig : « ça va régler le problème le plus urgent de rendre les fenêtres lisibles »). Essayé le 12 déc. : « ça marche », mais le lasso ne prend pas ce qui dépasse l'écran : d'où le bouton Copier (nouvelle application), la lecture en entier de près, et une demande de 150 mots au plus. Les fleurs générées : plus tard.*
 
 ### 🟡 Ce que vaut une vidéo YouTube
 Dans YouTube (ou devant un lien YouTube ailleurs), entourer le titre d'une vidéo avec le lasso de la pastille : Flora retrouve la vidéo, lit ses infos et sa transcription, et dit en une ou deux phrases ce qu'elle dit vraiment, si elle tient la promesse de son titre, et le moment qui vaut le détour. Seulement là, on décide :
@@ -396,10 +396,12 @@ Dans un navigateur, Flora reconnaît une vidéo à ses vues et sa date ; un titr
 
 *État : fait le 11 déc. ; il faut la nouvelle application. Essayé le 11 déc. (Perig) : une vidéo lue ; pour d'autres, pas de transcription, et Flora avait inventé un résumé sur autre chose. Depuis : pas de jugement sans transcription ; quatre façons de demander la transcription, l'une après l'autre (page seule) ; une vidéo trouvée par son titre doit lui ressembler dans les deux sens. Puis (Perig) : deux vidéos entourées, aucune trace d'essai : sans doute pas reconnues comme YouTube ; d'où le bouton et les vues.*
 
-### 🟠 Écrire à ta place
-Emporter la pastille et la lâcher sur la zone de saisie d'une IA (là où l'on tape son message) : Flora propose ce qu'elle peut y écrire à ta place ; toucher un choix l'écrit dans la zone (le fil se referme, le texte est collé là, rien n'est envoyé : c'est toi qui envoies). Pour l'instant, un seul choix : **Demander un sommaire** (« où on en était, où on s'en va »), pour « Le sommaire d'une session ». Ailleurs qu'une IA, rien encore. Si l'application refuse qu'on y écrive, la phrase est copiée : la coller.
+### 🟡 Écrire à ta place
+Emporter la pastille et la lâcher sur la zone de saisie d'une IA (là où l'on tape son message) : Flora propose ce qu'elle peut y écrire à ta place ; toucher un choix l'écrit dans la zone (le fil se referme, le texte est collé là, rien n'est envoyé : c'est toi qui envoies). Pour l'instant, un seul choix : **Demander un sommaire** (« où on en était, où on s'en va », 150 mots au plus), pour « Le sommaire d'une session ». Ailleurs qu'une IA, rien encore. Si l'application refuse qu'on y écrive, la phrase est copiée : la coller.
 
-*État : fait le 12 déc. (Perig : « si on déplace la pastille dans la zone de saisie Flora propose différentes choses qu'elle pourrait écrire à ma place ») ; il faut la nouvelle application. Inconnu : si chaque navigateur et chaque IA acceptent qu'on colle dans leur zone de saisie.*
+Lâchée sur le **bouton Copier** d'un message (reconnu à son nom : « Copier », « Copy »), Flora le touche et prend le message entier, même ce qui dépasse l'écran, comme un lasso : le sommaire d'une session, des fleurs à planter, ou le texte. Le presse-papiers est vidé d'abord : si le bouton ne copie rien, elle le dit.
+
+*État : fait le 12 déc. (Perig : « si on déplace la pastille dans la zone de saisie Flora propose différentes choses qu'elle pourrait écrire à ma place ») ; essayé le 12 déc. dans Claude : ça marche. Le bouton Copier : fait le 12 déc. (« pourquoi pas faire la même chose qu'avec la zone de saisie mais cette fois avec le bouton pour copier ? »), nouvelle application, pas essayé ; inconnu : les IA dont le bouton ne se nomme pas.*
 
 ### 🟡 L'assistant du téléphone
 Choisir Florilège comme application d'assistance (Réglages du téléphone). Le geste de l'assistant ouvre Flora avec l'adresse, le titre et le texte de l'écran ; on peut lui demander un résumé, puis le planter.
