@@ -28,6 +28,8 @@ export const ecouter = (type, f) => {
 //   'flora:lachee'     { px, py }                        la pastille est lâchée sur la carte
 //                                                      (pixels CSS de son centre)
 //   'flora:levee'      {}                                la pastille est reprise du doigt
+//   'flora:portee'     { px, py }                        la pastille est emportée, son centre est là
+//                                                      (12 déc. : la carte dessous peut s'allumer)
 //   'flora:cle'        {}                                la clé ou le modèle viennent de changer
 //                                                      (relire CLES.cleIA et CLES.modele)
 // (ajout du 2 déc.) « Corriger » une proposition : la bulle émet 'flora:reponse'

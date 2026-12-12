@@ -30,6 +30,12 @@
   #page .date { position: absolute; left: 7%; top: 93%; color: rgba(255,255,255,0.75); }
   #page .lien { position: absolute; right: 5%; top: 4%; color: #fff; background: rgba(0,0,0,0.45);
     border-radius: 999px; padding: 0.3em 0.8em; text-decoration: none; pointer-events: auto; }
+  /* Flora emportée au-dessus d'une carte où elle peut faire quelque chose (12 déc.) */
+  .flora-posee { position: fixed; left: 0; top: 0; z-index: 18; pointer-events: none; box-sizing: border-box;
+    border: 2.5px solid #ffd678; border-radius: 10px; box-shadow: 0 0 14px rgba(255,200,100,0.6), inset 0 0 0 999px rgba(232,196,104,0.08); }
+  .flora-posee span { position: absolute; left: 50%; bottom: calc(100% + 8px); transform: translateX(-50%); white-space: nowrap;
+    padding: 5px 12px; border-radius: 15px; background: rgba(26,26,46,0.92); color: #ffd678; font: 14px system-ui, sans-serif; }
+  .flora-posee.dessous span { bottom: auto; top: calc(100% + 8px); }
   #saisie { position: fixed; left: 0; top: 0; display: none; pointer-events: none; border: 2px dashed #ffd678;
     border-radius: 6px; box-shadow: 0 0 18px rgba(255,214,120,0.6); }
   #consigne { position: fixed; left: 50%; top: calc(60px + env(safe-area-inset-top)); transform: translateX(-50%); width: max-content;
@@ -295,6 +301,6 @@
     d.textContent = 'Erreur : ' + (e.reason && e.reason.message || e.reason);
   });
 </script>
-<script type="module" src="florilege.js?v=20261211-2035"></script>
+<script type="module" src="florilege.js?v=20261211-2130"></script>
 </body>
 </html>

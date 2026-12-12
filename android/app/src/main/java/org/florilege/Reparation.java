@@ -39,9 +39,12 @@ import androidx.webkit.WebViewFeature;
 //
 // La rafale (Perig, 10 déc.) : arrêter la vidéo d'un toucher ouvre un menu
 // publicitaire de TikTok, et viser le bon moment est difficile. Pendant que la
-// vidéo joue, le milieu est donc photographié toutes les demi-secondes, et les
-// dernières photos (environ six secondes) sont gardées en mémoire. « Garder cette
-// image » les montre en planche ; la personne touche la meilleure.
+// vidéo joue, le milieu est donc photographié souvent. La planche vivante (Perig,
+// 12 déc. : « que l'espace de sélection de la bonne image nous apparaisse
+// rapidement ») : sous la vidéo, dès l'ouverture, les images arrivent à mesure
+// (une nouvelle seulement si elle diffère assez de la précédente : un plan
+// nouveau, un texte nouveau à l'écran), les dix dernières ; on touche la bonne,
+// elle est gardée. Plus de bouton à viser ni d'attente.
 //
 // Si TikTok demande de se connecter, on peut le faire ici. La connexion vit dans
 // un profil à part (androidx.webkit), que le capteur ne partage pas : il reste
@@ -62,7 +65,10 @@ import androidx.webkit.WebViewFeature;
 final class Reparation {
     static final String PROFIL = "reparation";
     static final String[] NOMS = { "le lecteur à intégrer", "la page de la vidéo", "l'ancienne adresse mobile" };
-    static final int RAFALE = 12, PAS_MS = 500, COLONNES = 4;   // 12 photos, une par demi-seconde
+    // la planche vivante : une photo toutes les 350 ms, gardée si elle diffère de la dernière
+    // gardée (écart moyen de luminosité > DIFFERENCE sur une grille 9 × 16) et 600 ms après
+    // elle ; les VIVES dernières, en COLONNES colonnes
+    static final int VIVES = 10, PAS_MS = 350, ECART_MS = 600, COLONNES = 5, DIFFERENCE = 10;
     static final String[] NOMS_INSTAGRAM = { "la page de la publication", "la publication à intégrer" };
     // ce qu'on lit d'une page revue : ses métadonnées, et la légende visible
     static final String LIRE = "(function(){function m(p){var e=document.querySelector('meta[property=\\''+p+'\\']')"
@@ -89,13 +95,14 @@ final class Reparation {
     boolean separe = false;
     Button garderBouton;
     String garderTexte = "";
-    // la rafale : un anneau des dernières photos du milieu, de la taille des captures
-    Bitmap[] anneau = new Bitmap[RAFALE];
-    int tete = 0, compte = 0;
+    // la planche vivante : les dernières photos du milieu qui diffèrent, de la taille des captures
+    final java.util.ArrayList<Bitmap> vives = new java.util.ArrayList<>();
+    ImageView[] cases = new ImageView[0];
+    int[] signature;             // la grille de luminosité de la dernière gardée
+    long gardeeT;                // quand elle a été gardée
+    int generation = 0;          // change à chaque façon chargée (une photo en vol d'avant est ignorée)
     Bitmap libre;                // la prochaine photo se fait dedans
     boolean enVol = false;       // une photo est en cours
-    boolean choix = false;       // la planche est demandée ou montrée
-    FrameLayout planche;
     final Runnable rafale = this::photographier;
 
     Reparation(Activity act, FrameLayout racine, Capteur capteur, java.util.function.Consumer<String> page) {
@@ -154,7 +161,31 @@ final class Reparation {
         cadre.addView(col, new FrameLayout.LayoutParams(MATCH, MATCH));
 
         scene = new FrameLayout(act);
-        col.addView(scene, new LinearLayout.LayoutParams(MATCH, 0, 1f));
+        col.addView(scene, new LinearLayout.LayoutParams(MATCH, 0, lien.isEmpty() ? 0.62f : 1f));
+        // une vidéo : la planche vivante sous elle (jamais par-dessus : elle serait photographiée)
+        if (lien.isEmpty()) {
+            LinearLayout grille = new LinearLayout(act);
+            grille.setOrientation(LinearLayout.VERTICAL);
+            grille.setBackgroundColor(0xFF111118);
+            grille.setPadding(p / 2, p / 2, p / 2, 0);
+            cases = new ImageView[VIVES];
+            LinearLayout ligne = null;
+            for (int k = 0; k < VIVES; k++) {
+                if (k % COLONNES == 0) {
+                    ligne = new LinearLayout(act);
+                    ligne.setOrientation(LinearLayout.HORIZONTAL);
+                    grille.addView(ligne, new LinearLayout.LayoutParams(MATCH, 0, 1f));
+                }
+                final int n = k;
+                ImageView iv = new ImageView(act);
+                iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                iv.setPadding(p / 4, p / 4, p / 4, p / 4);
+                iv.setOnClickListener(v -> { if (n < vives.size()) choisir(vives.get(n)); });
+                cases[k] = iv;
+                ligne.addView(iv, new LinearLayout.LayoutParams(0, MATCH, 1f));
+            }
+            col.addView(grille, new LinearLayout.LayoutParams(MATCH, 0, 0.38f));
+        }
         wv = new WebView(act);
         separe = profilAPart(wv);   // avant tout autre usage de cette WebView
         WebSettings r = wv.getSettings();
@@ -192,8 +223,10 @@ final class Reparation {
         col.addView(boutons, new LinearLayout.LayoutParams(MATCH, WRAP));
         if (facons.length > 1)
             boutons.addView(bouton("Autre façon", v -> charger((facon + 1) % facons.length)), new LinearLayout.LayoutParams(0, WRAP, 1f));
-        garderBouton = bouton(garderTexte, v -> garder());
-        boutons.addView(garderBouton, new LinearLayout.LayoutParams(0, WRAP, 1.4f));
+        if (!lien.isEmpty()) {   // une vidéo n'a plus de bouton : on touche l'image dans la planche
+            garderBouton = bouton(garderTexte, v -> garder());
+            boutons.addView(garderBouton, new LinearLayout.LayoutParams(0, WRAP, 1.4f));
+        }
         boutons.addView(bouton("Fermer", v -> fermer()), new LinearLayout.LayoutParams(0, WRAP, 1f));
 
         racine.addView(cadre, new FrameLayout.LayoutParams(MATCH, MATCH));
@@ -212,7 +245,6 @@ final class Reparation {
     void charger(int k) {
         if (wv == null) return;
         facon = k;
-        if (choix) reprendre();
         oublierRafale();
         consigne();
         wv.loadUrl(facons[k]);
@@ -224,8 +256,8 @@ final class Reparation {
         String connexion = separe ? " : la connexion reste à part, le capteur ne s'en sert pas." : " ; elle sera oubliée en fermant.";
         String quelle = facons.length > 1 ? "Façon " + (facon + 1) + " sur " + facons.length + " : " + noms[facon] + ". " : "";
         if (lien.isEmpty())
-            etat.setText(quelle + "Laisse jouer la vidéo, sans la toucher (TikTok ouvrirait un menu). Juste après le bon moment, "
-                    + "touche « Garder cette image » : les dernières secondes s'affichent, tu choisis la meilleure. "
+            etat.setText(quelle + "Les images arrivent en bas pendant que la vidéo joue : touche la bonne, elle est gardée. "
+                    + "Ne touche pas la vidéo (TikTok ouvrirait un menu), sauf pour la lancer si elle ne joue pas. "
                     + "Si TikTok demande de te connecter, tu peux le faire ici" + connexion);
         else
             etat.setText(quelle + "Fais venir l'image voulue dans le milieu clair : elle sera gardée, avec le titre et la légende. "
@@ -236,115 +268,93 @@ final class Reparation {
 
     void lancerRafale() {
         h.removeCallbacks(rafale);
-        if (cadre != null && lien.isEmpty() && !choix) h.postDelayed(rafale, PAS_MS);
+        if (cadre != null && lien.isEmpty()) h.postDelayed(rafale, PAS_MS);
     }
 
     void oublierRafale() {
-        // pas de recycle : une photo peut être en vol dans `libre`, et la planche montre l'anneau ;
-        // la photo en vol, s'il y en a une, sera ignorée en arrivant (son anneau n'est plus le bon)
-        anneau = new Bitmap[RAFALE];
-        tete = 0;
-        compte = 0;
+        // pas de recycle : une photo peut être en vol dans `libre`, et la planche les montre ;
+        // la photo en vol, s'il y en a une, sera ignorée en arrivant (autre génération)
+        generation++;
+        vives.clear();
+        signature = null;
+        gardeeT = 0;
         enVol = false;
         libre = null;
+        peindreCases();
     }
 
-    // Une photo du milieu dans l'anneau (les photos presque unies, page pas encore
-    // dessinée, sont laissées), puis la suivante, ou la planche si elle est demandée.
+    // Une photo du milieu (les photos presque unies, page pas encore dessinée, sont
+    // laissées) ; gardée dans la planche si elle diffère assez de la dernière gardée.
     void photographier() {
         if (cadre == null || !lien.isEmpty() || enVol) return;
-        if (scene.getWidth() == 0) { suite(); return; }
+        if (scene.getWidth() == 0) { lancerRafale(); return; }
         if (libre == null) libre = Bitmap.createBitmap(Capteur.LARGEUR_CAPTURE, Capteur.HAUTEUR_CAPTURE, Bitmap.Config.ARGB_8888);
         final Bitmap b = libre;
         final String pour = id;
-        final Bitmap[] dans = anneau;
+        final int gen = generation;
         enVol = true;
         try {
             // PixelCopy met le milieu à l'échelle de `b`
             PixelCopy.request(act.getWindow(), milieu(), b, res -> {
-                if (dans != anneau) return;   // fermée, ou une autre façon chargée entre-temps
+                if (gen != generation) return;   // fermée, ou une autre façon chargée entre-temps
                 enVol = false;
                 if (!pour.equals(id) || cadre == null) return;
                 if (res == PixelCopy.SUCCESS && !Capteur.presqueUnie(b)) {
-                    libre = anneau[tete];
-                    anneau[tete] = b;
-                    tete = (tete + 1) % RAFALE;
-                    if (compte < RAFALE) compte++;
+                    int[] sig = signer(b);
+                    long t = android.os.SystemClock.uptimeMillis();
+                    if (signature == null || (t - gardeeT >= ECART_MS && ecart(sig, signature) > DIFFERENCE)) {
+                        signature = sig;
+                        gardeeT = t;
+                        vives.add(b);
+                        if (vives.size() > VIVES) vives.remove(0);
+                        libre = null;   // celle-ci reste dans la planche ; la suivante dans une neuve
+                        peindreCases();
+                    }
                 }
-                suite();
+                lancerRafale();
             }, h);
         } catch (Exception e) {
             enVol = false;
-            suite();
-        }
-    }
-
-    void suite() {
-        if (cadre == null) return;
-        if (choix) montrerPlanche();
-        else lancerRafale();
-    }
-
-    // Les photos de l'anneau, de la plus ancienne à la plus récente, par-dessus la vidéo.
-    void montrerPlanche() {
-        if (cadre == null || planche != null) return;
-        if (compte == 0) {
-            choix = false;
-            etat.setText("Pas encore d'image de la vidéo : elle n'apparaît sans doute pas dans la photo. "
-                    + "Essaie une autre façon ; sinon, une capture d'écran du téléphone partagée vers Florilège.");
             lancerRafale();
-            return;
         }
-        float d = act.getResources().getDisplayMetrics().density;
-        int marge = Math.round(3 * d);
-        int lignes = (compte + COLONNES - 1) / COLONNES;
-        int w = scene.getWidth(), hh = scene.getHeight();
-        int cw = Math.min(w / COLONNES, Math.round((float) hh / lignes * 9f / 16f));
-        int ch = Math.round(cw * 16f / 9f);
-        planche = new FrameLayout(act);
-        planche.setBackgroundColor(0xF2000000);
-        planche.setClickable(true);   // rien ne passe à la vidéo dessous
-        LinearLayout grille = new LinearLayout(act);
-        grille.setOrientation(LinearLayout.VERTICAL);
-        LinearLayout ligne = null;
-        for (int i = 0; i < compte; i++) {
-            if (i % COLONNES == 0) {
-                ligne = new LinearLayout(act);
-                ligne.setOrientation(LinearLayout.HORIZONTAL);
-                grille.addView(ligne, new LinearLayout.LayoutParams(WRAP, WRAP));
+    }
+
+    // la luminosité sur une grille de 9 × 16 points, et l'écart moyen entre deux grilles
+    static int[] signer(Bitmap b) {
+        int w = b.getWidth(), hh = b.getHeight();
+        int[] s = new int[9 * 16];
+        for (int y = 0; y < 16; y++)
+            for (int x = 0; x < 9; x++) {
+                int c = b.getPixel((2 * x + 1) * w / 18, (2 * y + 1) * hh / 32);
+                s[y * 9 + x] = (Color.red(c) * 3 + Color.green(c) * 6 + Color.blue(c)) / 10;
             }
-            final Bitmap b = anneau[(tete - compte + i + RAFALE) % RAFALE];
-            ImageView iv = new ImageView(act);
-            iv.setImageBitmap(b);
-            iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
-            iv.setPadding(marge, marge, marge, marge);
-            iv.setOnClickListener(v -> choisir(b));
-            ligne.addView(iv, new LinearLayout.LayoutParams(cw, ch));
+        return s;
+    }
+    static double ecart(int[] a, int[] b) {
+        long t = 0;
+        for (int k = 0; k < a.length; k++) t += Math.abs(a[k] - b[k]);
+        return (double) t / a.length;
+    }
+
+    // les cases de la planche, de la plus ancienne (en haut à gauche) à la plus récente
+    void peindreCases() {
+        for (int k = 0; k < cases.length; k++) {
+            if (cases[k] == null) continue;
+            cases[k].setImageBitmap(k < vives.size() ? vives.get(k) : null);
+            cases[k].setBackgroundColor(k < vives.size() ? 0 : 0xFF1C1C26);
         }
-        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(WRAP, WRAP);
-        lp.gravity = android.view.Gravity.CENTER;
-        planche.addView(grille, lp);
-        scene.addView(planche, new FrameLayout.LayoutParams(MATCH, MATCH));
-        garderBouton.setText("Reprendre la vidéo");
-        etat.setText("Les dernières secondes, de la plus ancienne (en haut) à la plus récente (en bas) : touche la meilleure image.");
     }
 
     void choisir(Bitmap b) {
         if (cadre == null || id.isEmpty()) return;
+        h.removeCallbacks(rafale);   // la planche ne bouge plus
+        generation++;                // une photo en vol est ignorée
+        enVol = false;
         boolean ok = capteur.garder(id, b);
-        if (!ok) { etat.setText("Impossible de ranger l'image dans le téléphone."); return; }
+        if (!ok) { etat.setText("Impossible de ranger l'image dans le téléphone."); lancerRafale(); return; }
         etat.setText("Gardée : elle remplace la capture.");
         final String pour = id;
         h.postDelayed(() -> { if (pour.equals(id)) fermer(); }, 1200);
-    }
-
-    void reprendre() {
-        choix = false;
-        if (planche != null && scene != null) scene.removeView(planche);
-        planche = null;
-        if (garderBouton != null) garderBouton.setText(garderTexte);
-        consigne();
-        lancerRafale();
     }
 
     // Le milieu de la vue (9:16 pour une vidéo, 4:5 pour un lien), en pixels de la fenêtre.
@@ -373,15 +383,10 @@ final class Reparation {
         bandeB.setLayoutParams(b);
     }
 
+    // « Garder le texte et l'image » d'un lien revu (une vidéo se garde en touchant la planche)
     void garder() {
-        if (wv == null || scene.getWidth() == 0) return;
-        if (!lien.isEmpty()) { garderLien(); return; }
-        if (choix) { reprendre(); return; }   // le bouton dit alors « Reprendre la vidéo »
-        // une dernière photo, celle de maintenant, puis la planche
-        choix = true;
-        h.removeCallbacks(rafale);
-        etat.setText("Je rassemble les dernières secondes…");
-        if (!enVol) photographier();   // sinon la photo en vol montrera la planche en arrivant
+        if (wv == null || scene.getWidth() == 0 || lien.isEmpty()) return;
+        garderLien();
     }
 
     // Un lien revu : le texte de la page, puis l'image du milieu, rendus à la carte.
@@ -433,8 +438,7 @@ final class Reparation {
 
     // le retour du téléphone : la page d'avant, sinon fermer
     void retour() {
-        if (planche != null) reprendre();
-        else if (wv != null && wv.canGoBack()) wv.goBack();
+        if (wv != null && wv.canGoBack()) wv.goBack();
         else fermer();
     }
 
@@ -452,7 +456,8 @@ final class Reparation {
             CookieManager.getInstance().flush();
         }
         cadre = null; scene = null; wv = null; etat = null; bandeA = bandeB = null;
-        planche = null; garderBouton = null; choix = false;
+        garderBouton = null;
+        cases = new ImageView[0];
         oublierRafale();
         id = ""; lien = "";
         capteur.mettreEnPause(false);

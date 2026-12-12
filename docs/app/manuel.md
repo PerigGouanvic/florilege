@@ -112,14 +112,15 @@ TikTok ne donne plus d'image d'aperçu : l'application photographiait elle-même
 *État : en pause depuis le 11 déc. (Perig : « c'est des refus à répétition, je pense que je suis en train de me faire bannir »). Plus de mille captures faites avant. La page n'en demande plus ; une application plus ancienne fait au plus une capture en s'ouvrant, la nouvelle aucune. Reprendre : le demander.*
 
 ### 🟡 Réparer l'image d'une vidéo
-Certaines vidéos refusent le lecteur caché, et leur image montre « Visiter TikTok pour voir la vidéo ». Il faut l'application du 9 déc. ou plus récente (voir « Installer l'application ») : dans une page ouverte au navigateur, le bouton n'existe pas.
+Certaines vidéos refusent le lecteur caché, et leur image montre l'écran de refus de TikTok (noir, un peu de rouge, « Visiter TikTok pour voir la vidéo »). Dans l'application seulement (dans une page ouverte au navigateur, rien ne s'ouvre).
 
-- S'approcher de la vidéo, toucher ↩ pour la retourner : **Réparer l'image** est tout en bas du dos, sous « Ce que tu en retiens… ». Il ouvre la vraie page TikTok par-dessus l'espace.
-- **Autre façon** essaie une autre adresse de la même vidéo (il y en a trois) : la deuxième, le lecteur à intégrer, est celle qui marche.
-- Toucher **Garder cette image** au moment voulu : le milieu clair de l'écran remplace la capture. Ne pas toucher la vidéo pour l'arrêter : TikTok ouvre alors un menu publicitaire par-dessus.
+- **Le plus rapide** : emporter Flora au-dessus de la vidéo. La carte s'entoure d'or, avec **⟳ Réparer l'image** ; la lâcher : Flora dit si c'est l'écran de refus (elle le reconnaît à ses couleurs) et propose **Réparer l'image** ou **Laisser**.
+- Ou bien : s'approcher de la vidéo, la retourner avec ↩ : **Réparer l'image** est tout en bas du dos.
+- La vraie vidéo s'ouvre par-dessus l'espace, et dessous, **la planche** : pendant qu'elle joue, ses images y arrivent d'elles-mêmes (une nouvelle quand l'écran change assez : un plan, un texte), les dix dernières. Toucher la bonne : elle remplace la capture. Ne pas toucher la vidéo (TikTok ouvre un menu publicitaire), sauf pour la lancer si elle ne joue pas.
+- **Autre façon** essaie une autre adresse de la même vidéo (il y en a trois ; la première, le lecteur à intégrer, est celle qui marche).
 - Si TikTok demande de se connecter, on peut le faire là ; cette connexion reste à part, le capteur ne s'en sert pas.
 
-*État : essayé le 10 déc., ça marche ; mais il faut viser le bon moment, la vidéo ne s'arrête pas. Prête pour la prochaine application : le lecteur à intégrer s'ouvre d'abord, et « Garder cette image » montre les six dernières secondes en planche, on touche la meilleure.*
+*État : essayé le 10 déc., ça marche ; mais il fallait viser le bon moment, la vidéo ne s'arrête pas. Le 12 déc. (Perig : « Je veux que ce soit plus rapide […] que l'espace de sélection de la bonne image nous apparaisse rapidement ») : Flora posée sur la vidéo le propose, et la planche se remplit dès l'ouverture, sans bouton ; nouvelle application, à essayer. Inconnu : si l'écran de refus est bien reconnu sur les vraies captures (couleurs mesurées sur une imitation).*
 
 ### 🟡 Les versos TikTok
 Un fichier de versos (résumé, description, paroles de chaque vidéo), préparé à part, se charge par **Flora › tout › Ouvrir › Versos TikTok**. Ils s'affichent au dos des cartes et servent à la recherche et au sens.

@@ -1727,6 +1727,8 @@ export function initFlora({ appuiLong = () => {}, lasso = null, pied = '', seule
     placer(depart.x + dx, depart.y + dy, coin !== null);
     const r = pastille.getBoundingClientRect();
     coin?.classList.toggle('allume', surCoin(r.left + r.width / 2, r.top + r.height / 2));
+    // l'espace dit ce qu'il y a dessous (la carte s'entoure d'or si Flora peut y faire quelque chose)
+    emettre('flora:portee', { px: r.left + r.width / 2, py: r.top + r.height / 2 });
   });
   const fin = e => {
     if (!depart) return;

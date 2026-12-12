@@ -20,11 +20,12 @@ import * as THREE from './lib/three.module.min.js';
 import { importerExportTikTok, lireFichierExport, GESTES } from './importeur-tiktok.js?v=11';
 import { enVideo, aResoudre } from './partages.js?v=1';
 import * as captures from './captures.js?v=18';
+import { imageARefaire } from './a-reparer.js?v=20261211-2130';
 import { aApercevoir, pageALire, lireApercu, depuisMain, avecApercu } from './apercus.js?v=1';
 import { reprendreExport, reprendre, garder } from './garde-export.js?v=11';
 import { infos, dessiner, THEMES, hacher } from './vignettes.js?v=11';
 import * as photos from './photos.js?v=12';
-import * as flora from './flora.js?v=20261211-2035';
+import * as flora from './flora.js?v=20261211-2130';
 import './flora-cerveau.js?v=20261210-1120';   // le cerveau de Flora (sans clé, il se tait)
 import { brancherScene, sorteDe } from './flora-scene.js?v=20261210-1617';   // l'espace prêté à Flora
 import * as sauvegarde from './sauvegarde.js?v=20261210-0052';
@@ -4635,6 +4636,69 @@ ecouterFlora('flora:choix', ({ id, source, cle } = {}) => {
   if (i >= 0) { flora.ouvrir(false); volerVers(cadrerSpica(i), 900); sceneFlora.montrerIndices([i], 5000); }
 });
 
+// ── Flora posée sur une carte (Perig, 12 déc. : « Quand on pose Flora sur une fenêtre dans
+// l'espace de l'application, il faudrait qu'elle offre la possibilité de réparer l'image s'il
+// s'agit par exemple d'un TikTok, mais on pourrait imaginer pour d'autres choses aussi ») :
+// emportée, la carte sous elle s'entoure d'or si Flora peut y faire quelque chose, avec ce
+// qu'elle fera ; lâchée, elle le propose, et un oui le fait. Pour l'instant : réparer l'image
+// d'une vidéo TikTok (dans l'application). L'écran de refus de TikTok, elle le reconnaît
+// (a-reparer.js) et le dit.
+const elPosee = document.createElement('div');
+elPosee.className = 'flora-posee';
+elPosee.hidden = true;
+elPosee.append(document.createElement('span'));
+document.body.append(elPosee);
+let poseeSous = -1;
+function offreDe(i) {
+  const s = S[i];
+  if (!s || !s.tiktok || !captures.peutReparer()) return null;
+  const id = s.idv || captures.idDe(s.lien);
+  return id ? { quoi: 'reparer', id, mot: '⟳ Réparer l\'image' } : null;
+}
+function cacherPosee() { elPosee.hidden = true; poseeSous = -1; }
+ecouterFlora('flora:portee', ({ px, py } = {}) => {
+  const i = sousLeDoigt(px, py);
+  const o = i >= 0 ? offreDe(i) : null;
+  const r = o && rectEcran(i);
+  if (!r) { cacherPosee(); return; }
+  if (i !== poseeSous) { poseeSous = i; navigator.vibrate?.(8); }
+  elPosee.hidden = false;
+  elPosee.classList.toggle('dessous', r.y < 50);
+  elPosee.style.transform = `translate(${r.x - 5}px, ${r.y - 5}px)`;
+  elPosee.style.width = r.w + 10 + 'px'; elPosee.style.height = r.h + 10 + 'px';
+  elPosee.firstChild.textContent = o.mot;
+});
+const aReparer = new Map();   // carte de Flora → la vidéo { id, auteur }
+ecouterFlora('flora:lachee', async ({ px, py } = {}) => {
+  cacherPosee();
+  const i = sousLeDoigt(px, py);
+  const o = i >= 0 ? offreDe(i) : null;
+  if (!o) return;
+  const s = S[i];
+  const vu = s.capturee ? await imageARefaire(s.urlPetite || s.url) : null;
+  const nom = nomCarte(i);
+  const debut = !s.capturee ? `${nom} : pas encore d'image. Je t'ouvre la vidéo pour en choisir une ?`
+    : vu?.refus ? `${nom} : son image est l'écran de refus de TikTok (noir, un peu de rouge, « Visiter TikTok »). Je la répare ?`
+      : `${nom} : réparer son image ?`;
+  flora.fermerCommandes();
+  const id = flora.direChoix({
+    texte: debut + '\n\nLa vidéo s\'ouvre ; pendant qu\'elle joue, ses images arrivent en bas : touche la bonne, elle remplace celle-ci.',
+    choix: [['reparer', 'Réparer l\'image'], ['laisser', 'Laisser']], source: 'poser',
+  });
+  aReparer.set(id, { id: o.id, auteur: machineDe(s)?.auteur || s.auteur || '' });
+  sceneFlora.montrerIndices([i], 5000);
+  flora.ouvrir(true);
+});
+ecouterFlora('flora:choix', ({ id, source, cle } = {}) => {
+  if (source !== 'poser') return;
+  const v = aReparer.get(id);
+  aReparer.delete(id);
+  sceneFlora.montrerIndices([], 0);
+  if (cle !== 'reparer' || !v) return;
+  flora.ouvrir(false);
+  captures.reparer(v.id, v.auteur);
+});
+
 // Lasso, « Photos, TikTok, notes » : ce qui, hors des conversations, est du même moment
 // que la conversation entourée, ou du même sens que les mots ; ça vient près d'elle.
 async function venirDAilleurs(i, texte) {
@@ -4781,6 +4845,9 @@ window.__essai = {
     return true;
   },
   corbeille: () => corbeille.lire(),
+  rectCarte: i => rectEcran(i),
+  capturer: i => { S[i].idv = S[i].idv || captures.idDe(S[i].lien); marquerCapturee(S[i]); },   // une capture arrivée (les jeux n'en ont pas)
+  posee: () => !elPosee.hidden && { mot: elPosee.firstChild.textContent, rect: elPosee.getBoundingClientRect().toJSON() },
   fiche: () => fiche && { i: fiche.f.i, ...fiche.ref, rect: fiche.el.getBoundingClientRect().toJSON() },
   appel: () => appel && { i: appel.i, tour: appel.tour, reponses: [...appel.reponses] },
   aViser: () => aViser && { ...aViser },
