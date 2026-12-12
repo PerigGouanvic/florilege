@@ -128,7 +128,9 @@ public class BulleActivity extends Activity {
             CharSequence t = c.getItemAt(0).coerceToText(this);
             if (t == null) return null;
             String s = t.toString();
-            return s.length() > 2000 ? s.substring(0, 2000) : s;
+            // un message entier pris par le bouton Copier (Perig, 12 déc. : coupé à 2 000
+            // caractères, la quatrième fleur l'était aussi) : autant qu'un lasso
+            return s.length() > 100000 ? s.substring(0, 100000) : s;
         } catch (Exception e) {
             return null;   // pas le focus, ou refusé
         }

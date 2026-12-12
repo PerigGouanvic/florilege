@@ -368,6 +368,7 @@ public final class Pastille extends Service {
                     float dx = e.getRawX() - doigtX, dy = e.getRawY() - doigtY;
                     if (!glisse && Math.hypot(dx, dy) > seuil) {
                         glisse = true;
+                        Liseuse.viderCache();   // ce qu'elle cherchera dessous : à sa place d'aujourd'hui
                         effacerLasso();
                         retourX = filOuvert ? avantX : departX;
                         retourY = filOuvert ? avantY : departY;
@@ -868,6 +869,7 @@ public final class Pastille extends Service {
 
     void commencerLasso(float x, float y) {
         lasso = true;
+        Liseuse.viderCache();
         viderResultats();   // un nouveau lasso : de nouvelles résonances
         effacerLasso();
         trait = new Trait(this);
@@ -911,6 +913,7 @@ public final class Pastille extends Service {
         rond.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY);
         int[] retour = filOuvert ? new int[]{avantX, avantY} : new int[]{lpRond.x, lpRond.y};
         fermerTout(false);   // ce qu'elle lit, c'est l'application en dessous, pas son propre fil
+        Liseuse.viderCache();
         Path tout = new Path();
         tout.addRect(0, 0, largeurEcran, hauteurEcran, Path.Direction.CW);
         transmettre(Liseuse.lire(this, tout, largeurEcran, hauteurEcran, true), retour);

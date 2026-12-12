@@ -189,7 +189,7 @@ public class Liseuse extends AccessibilityService {
         return null;
     }
     static void chercherSaisie(AccessibilityNodeInfo n, int x, int y, int marge, AccessibilityNodeInfo[] meilleur, long[] aire, int[] compte) {
-        if (n == null || ++compte[0] > MAX_NOEUDS) return;
+        if (n == null || ++compte[0] > MAX_NOEUDS_PAGE) return;
         Rect r = new Rect();
         n.getBoundsInScreen(r);
         Rect large = new Rect(r);
@@ -220,7 +220,8 @@ public class Liseuse extends AccessibilityService {
                 AccessibilityNodeInfo[] meilleur = {null};
                 double[] dist = {Double.MAX_VALUE};
                 int[] compte = {0};
-                chercherCopier(racine, x, y, marge, meilleur, dist, compte);
+                // la même recherche que celle qui l'entoure d'or (cibleA) : ce qui s'allume est ce qui est pris
+                chercherCopierPres(racine, x, y, marge, meilleur, dist, compte);
                 if (meilleur[0] == null) continue;
                 AccessibilityNodeInfo b = meilleur[0];
                 while (b != null && !b.isClickable()) b = b.getParent();
@@ -239,19 +240,6 @@ public class Liseuse extends AccessibilityService {
             }
         } catch (Exception e) { }
         return null;
-    }
-    static void chercherCopier(AccessibilityNodeInfo n, int x, int y, int marge, AccessibilityNodeInfo[] meilleur, double[] dist, int[] compte) {
-        if (n == null || ++compte[0] > MAX_NOEUDS_PAGE) return;
-        Rect r = new Rect();
-        n.getBoundsInScreen(r);
-        if (r.isEmpty()) return;
-        Rect large = new Rect(r);
-        large.inset(-marge, -marge);
-        if (large.contains(x, y) && estCopier(n)) {
-            double d = Math.hypot(r.centerX() - x, r.centerY() - y);
-            if (d < dist[0]) { dist[0] = d; meilleur[0] = n; }
-        }
-        for (int k = 0; k < n.getChildCount(); k++) chercherCopier(n.getChild(k), x, y, marge, meilleur, dist, compte);
     }
     static boolean estCopier(AccessibilityNodeInfo n) {
         CharSequence nom = n.getContentDescription();
@@ -303,9 +291,9 @@ public class Liseuse extends AccessibilityService {
         } catch (Exception e) { }
         return null;
     }
-    // comme chercherCopier, mais sans descendre là où le point n'est pas
+    // le bouton Copier le plus proche du point, sans descendre là où le point n'est pas
     static void chercherCopierPres(AccessibilityNodeInfo n, int x, int y, int marge, AccessibilityNodeInfo[] meilleur, double[] dist, int[] compte) {
-        if (n == null || ++compte[0] > MAX_NOEUDS) return;
+        if (n == null || ++compte[0] > MAX_NOEUDS_PAGE) return;
         Rect r = new Rect();
         n.getBoundsInScreen(r);
         if (r.isEmpty()) return;
@@ -630,6 +618,17 @@ public class Liseuse extends AccessibilityService {
         } catch (Exception e) {
             return false;
         }
+    }
+
+    // Au début d'un geste (emporter la pastille, le lasso, toucher deux fois) : Android garde
+    // les nœuds déjà lus, avec leur place d'alors ; dans une longue page de Chrome, un message
+    // lu avant un défilement pouvait rester introuvable (Perig, 12 déc. : le bouton Copier du
+    // message des fleurs jamais reconnu, ceux d'avant et d'après oui). Pendant le geste, le
+    // doigt tient Flora : rien ne défile, les places relues restent justes.
+    static void viderCache() {
+        Liseuse l = ici;
+        if (l == null || android.os.Build.VERSION.SDK_INT < 34) return;
+        try { l.clearCache(); } catch (Throwable e) { }
     }
 
     // Le texte dans la boucle (coordonnées de l'écran), en JSON pour la page
