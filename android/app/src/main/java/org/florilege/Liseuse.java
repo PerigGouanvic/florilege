@@ -212,6 +212,12 @@ public class Liseuse extends AccessibilityService {
         Liseuse l = ici;
         if (l == null) return null;
         try {
+            // le bouton relevé au début du geste, celui-là même qui s'est entouré d'or
+            Bouton bt = boutonPres(x, y, marge);
+            if (bt != null) {
+                String o = toucherCopier(c, bt.n, bt.w, bt.racine);
+                if (o != null) return o;
+            }
             for (AccessibilityWindowInfo w : l.getWindows()) {
                 if (w.getType() != AccessibilityWindowInfo.TYPE_APPLICATION) continue;
                 AccessibilityNodeInfo racine = w.getRoot();
@@ -223,24 +229,83 @@ public class Liseuse extends AccessibilityService {
                 // la même recherche que celle qui l'entoure d'or (cibleA) : ce qui s'allume est ce qui est pris
                 chercherCopierPres(racine, x, y, marge, meilleur, dist, compte);
                 if (meilleur[0] == null) continue;
-                AccessibilityNodeInfo b = meilleur[0];
-                while (b != null && !b.isClickable()) b = b.getParent();
-                if (b == null) continue;
-                android.content.ClipboardManager cm = (android.content.ClipboardManager) c.getSystemService(Context.CLIPBOARD_SERVICE);
-                if (cm != null) cm.setPrimaryClip(android.content.ClipData.newPlainText("Flora", ""));
-                if (!b.performAction(AccessibilityNodeInfo.ACTION_CLICK)) continue;
-                JSONObject o = new JSONObject();
-                o.put("copie", true);
-                o.put("app", nomApp(c, racine.getPackageName().toString()));
-                if (w.getTitle() != null) o.put("titre", w.getTitle().toString());
-                String url = chercherAdresse(racine);
-                if (url != null) o.put("url", url);
-                o.put("t", System.currentTimeMillis());
-                return o.toString();
+                String o = toucherCopier(c, meilleur[0], w, racine);
+                if (o != null) return o;
             }
         } catch (Exception e) { }
         return null;
     }
+    static String toucherCopier(Context c, AccessibilityNodeInfo n, AccessibilityWindowInfo w, AccessibilityNodeInfo racine) {
+        try {
+            AccessibilityNodeInfo b = n;
+            while (b != null && !b.isClickable()) b = b.getParent();
+            if (b == null) return null;
+            android.content.ClipboardManager cm = (android.content.ClipboardManager) c.getSystemService(Context.CLIPBOARD_SERVICE);
+            if (cm != null) cm.setPrimaryClip(android.content.ClipData.newPlainText("Flora", ""));
+            if (!b.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return null;
+            JSONObject o = new JSONObject();
+            o.put("copie", true);
+            o.put("app", nomApp(c, racine.getPackageName().toString()));
+            if (w.getTitle() != null) o.put("titre", w.getTitle().toString());
+            String url = chercherAdresse(racine);
+            if (url != null) o.put("url", url);
+            o.put("t", System.currentTimeMillis());
+            return o.toString();
+        } catch (Exception e) { return null; }
+    }
+    // Les boutons Copier de la page, relevés une fois au début du geste (Perig, 12 déc. : les
+    // longs messages, ceux des fleurs, jamais reconnus, d'autres oui : Chrome donne au cadre
+    // d'un long message une place qui ne contient pas son bouton, et la recherche qui ne
+    // descend que là où est le doigt s'arrêtait avant lui). Toute la page, sans élaguer ;
+    // pendant le geste, le doigt tient Flora : rien ne défile, la liste reste juste.
+    static final class Bouton {
+        final AccessibilityNodeInfo n; final Rect r; final AccessibilityWindowInfo w; final AccessibilityNodeInfo racine;
+        Bouton(AccessibilityNodeInfo n, Rect r, AccessibilityWindowInfo w, AccessibilityNodeInfo racine) { this.n = n; this.r = r; this.w = w; this.racine = racine; }
+    }
+    static volatile List<Bouton> boutons;
+    static volatile long boutonsT;
+    static void releverBoutons(Context c) {
+        boutons = null;
+        Liseuse l = ici;
+        if (l == null) return;
+        List<Bouton> liste = new ArrayList<>();
+        try {
+            for (AccessibilityWindowInfo w : l.getWindows()) {
+                if (w.getType() != AccessibilityWindowInfo.TYPE_APPLICATION) continue;
+                AccessibilityNodeInfo racine = w.getRoot();
+                if (racine == null || racine.getPackageName() == null) continue;
+                if (c.getPackageName().contentEquals(racine.getPackageName())) continue;
+                int[] compte = {0};
+                releverDans(racine, w, racine, liste, compte);
+            }
+        } catch (Throwable e) { }
+        boutonsT = System.currentTimeMillis();
+        boutons = liste;
+    }
+    static void releverDans(AccessibilityNodeInfo n, AccessibilityWindowInfo w, AccessibilityNodeInfo racine, List<Bouton> liste, int[] compte) {
+        if (n == null || ++compte[0] > MAX_NOEUDS_PAGE) return;
+        if (estCopier(n)) {
+            Rect r = new Rect();
+            n.getBoundsInScreen(r);
+            if (!r.isEmpty()) liste.add(new Bouton(n, r, w, racine));
+        }
+        for (int k = 0; k < n.getChildCount(); k++) releverDans(n.getChild(k), w, racine, liste, compte);
+    }
+    // le bouton relevé le plus proche du point (dans la marge), ou null (pas de relevé récent)
+    static Bouton boutonPres(int x, int y, int marge) {
+        List<Bouton> l = boutons;
+        if (l == null || System.currentTimeMillis() - boutonsT > 60000) return null;
+        Bouton m = null; double d = Double.MAX_VALUE;
+        for (Bouton b : l) {
+            Rect large = new Rect(b.r);
+            large.inset(-marge, -marge);
+            if (!large.contains(x, y)) continue;
+            double e = Math.hypot(b.r.centerX() - x, b.r.centerY() - y);
+            if (e < d) { d = e; m = b; }
+        }
+        return m;
+    }
+
     static boolean estCopier(AccessibilityNodeInfo n) {
         CharSequence nom = n.getContentDescription();
         if (nom == null || nom.length() == 0) nom = n.getText();
@@ -278,10 +343,14 @@ public class Liseuse extends AccessibilityService {
                 chercherSaisie(racine, x, y, margeSaisie, m, aire, compte);
                 String quoi = "saisie";
                 if (m[0] == null) {
-                    double[] dist = {Double.MAX_VALUE};
-                    compte[0] = 0;
-                    chercherCopierPres(racine, x, y, margeCopier, m, dist, compte);
                     quoi = "copier";
+                    Bouton bt = boutonPres(x, y, margeCopier);
+                    if (bt != null) return new Cible(quoi, bt.r);
+                    if (boutons == null) {   // pas encore relevés : la recherche bornée
+                        double[] dist = {Double.MAX_VALUE};
+                        compte[0] = 0;
+                        chercherCopierPres(racine, x, y, margeCopier, m, dist, compte);
+                    }
                 }
                 if (m[0] == null) continue;
                 Rect r = new Rect();

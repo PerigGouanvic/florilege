@@ -369,6 +369,7 @@ public final class Pastille extends Service {
                     if (!glisse && Math.hypot(dx, dy) > seuil) {
                         glisse = true;
                         Liseuse.viderCache();   // ce qu'elle cherchera dessous : à sa place d'aujourd'hui
+                        releverBoutons();       // les boutons Copier de la page, une fois pour le geste
                         effacerLasso();
                         retourX = filOuvert ? avantX : departX;
                         retourY = filOuvert ? avantY : departY;
@@ -812,14 +813,24 @@ public final class Pastille extends Service {
     Cadre cadre;
     WindowManager.LayoutParams lpCadre;
 
+    void fileSondePrete() {
+        if (sonde != null) return;
+        sonde = new android.os.HandlerThread("sonde");
+        sonde.start();
+        fileSonde = new android.os.Handler(sonde.getLooper());
+    }
+    // sur la même file que la sonde : il passe avant les recherches du geste
+    void releverBoutons() {
+        if (!Liseuse.active()) return;
+        Liseuse.boutons = null;
+        fileSondePrete();
+        fileSonde.post(() -> Liseuse.releverBoutons(this));
+    }
+
     void sonder(int x, int y) {
         vouluX = x; vouluY = y;
         if (sondeEnCours || !Liseuse.active()) return;
-        if (sonde == null) {
-            sonde = new android.os.HandlerThread("sonde");
-            sonde.start();
-            fileSonde = new android.os.Handler(sonde.getLooper());
-        }
+        fileSondePrete();
         sondeEnCours = true;
         final int sx = x, sy = y;
         fileSonde.postDelayed(() -> {
