@@ -25,11 +25,11 @@ import { aApercevoir, pageALire, lireApercu, depuisMain, avecApercu } from './ap
 import { reprendreExport, reprendre, garder } from './garde-export.js?v=11';
 import { infos, dessiner, THEMES, hacher } from './vignettes.js?v=11';
 import * as photos from './photos.js?v=12';
-import * as flora from './flora.js?v=20261212-1200';
+import * as flora from './flora.js?v=20261212-1330';
 import './flora-cerveau.js?v=20261210-1120';   // le cerveau de Flora (sans clé, il se tait)
 import { brancherScene, sorteDe } from './flora-scene.js?v=20261210-1617';   // l'espace prêté à Flora
 import * as sauvegarde from './sauvegarde.js?v=20261210-0052';
-import { initPastille } from './pastille.js?v=20261211-2035';
+import { initPastille } from './pastille.js?v=20261212-1330';
 import { rendre, brut, reglerImages } from './texte-riche.js?v=20261203-0400';
 import * as images from './images.js?v=20261203-0400';
 import * as conversations from './conversations.js?v=20261203-0500';
@@ -4698,9 +4698,11 @@ ecouterFlora('flora:portee', ({ px, py } = {}) => {
   document.getElementById('flora')?.classList.add('vise');
 });
 const aReparer = new Map();   // carte de Flora → la vidéo { id, auteur }
+let dernierePosee = { i: -1, t: 0 };   // la carte où Flora a été lâchée (« répare son image »)
 ecouterFlora('flora:lachee', async ({ px, py } = {}) => {
   cacherPosee();
   const i = sousLeDoigt(px, py);
+  if (i >= 0) dernierePosee = { i, t: Date.now() };
   const o = i >= 0 ? await offreLue(i) : null;
   if (!o) return;
   const s = S[i];
@@ -4715,6 +4717,34 @@ ecouterFlora('flora:lachee', async ({ px, py } = {}) => {
   aReparer.set(id, { id: o.id, auteur: machineDe(s)?.auteur || s.auteur || '' });
   sceneFlora.montrerIndices([i], 5000);
   flora.ouvrir(true);
+});
+// Réparer n'importe quelle image, à la demande seulement (Perig, 12 déc. : « il faudra
+// demander à Flora : ça ne devrait pas être une option qui apparaît à chaque fois ») :
+// « répare son image », « change l'image »… vaut pour la carte où Flora vient d'être
+// lâchée (trois minutes), sinon pour celle qui est ouverte devant soi. Une vidéo TikTok :
+// la réparation (la planche) ; une note avec un lien : « Revoir le lien ».
+const DEMANDE_IMAGE = /\b(?:r[ée]par\w*|refai\w*|chang\w*|remplac\w*)\b[^.?!]{0,30}\bimages?\b|\b(?:une )?autre image\b/i;
+flora.intercepter(texte => {
+  if (!DEMANDE_IMAGE.test(texte)) return false;
+  const i = dernierePosee.i >= 0 && Date.now() - dernierePosee.t < 180000 ? dernierePosee.i : pageI;
+  const s = S[i];
+  if (!s) { direFlora('Pose-moi sur la carte dont tu veux changer l\'image (ou ouvre-la), puis redemande-le-moi.'); return true; }
+  const nom = nomCarte(i), idv = s.tiktok && (s.idv || captures.idDe(s.lien));
+  if (idv && captures.peutReparer()) {
+    direFlora(`J'ouvre ${nom} : pendant que la vidéo joue, ses images arrivent en bas ; touches-en une pour la voir en grand, touche-la encore pour la garder.`);
+    captures.reparer(idv, machineDe(s)?.auteur || s.auteur || '');
+    dernierePosee = { i: -1, t: 0 };
+    return true;
+  }
+  if (s.ecrit && !s.agenda && !s.session && s.adresse && !/tiktok\.com/i.test(s.adresse) && captures.peutRevoir()) {
+    direFlora(`J'ouvre la page de ${nom} : fais venir l'image voulue dans le milieu clair, puis « Garder le texte et l'image ».`);
+    captures.revoir(s.adresse);
+    dernierePosee = { i: -1, t: 0 };
+    return true;
+  }
+  direFlora(captures.peutReparer() ? `${nom} : je ne sais changer que l'image d'une vidéo TikTok ou d'une note avec un lien.`
+    : 'Changer une image, je ne le sais que dans l\'application (le téléphone).');
+  return true;
 });
 ecouterFlora('flora:choix', ({ id, source, cle } = {}) => {
   if (source !== 'poser') return;
@@ -4874,6 +4904,7 @@ window.__essai = {
   corbeille: () => corbeille.lire(),
   rectCarte: i => rectEcran(i),
   capturer: i => { S[i].idv = S[i].idv || captures.idDe(S[i].lien); marquerCapturee(S[i]); },   // une capture arrivée (les jeux n'en ont pas)
+  dernierePosee: () => dernierePosee.i,
   posee: () => !elPosee.hidden && { mot: elMot.textContent, rect: elPosee.getBoundingClientRect().toJSON(), motRect: elMot.getBoundingClientRect().toJSON(),
     vise: !!document.querySelector('#flora.vise') },
   fiche: () => fiche && { i: fiche.f.i, ...fiche.ref, rect: fiche.el.getBoundingClientRect().toJSON() },

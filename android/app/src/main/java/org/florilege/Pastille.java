@@ -48,8 +48,9 @@ import android.view.animation.OvershootInterpolator;
 //                    Les zones de l'écran apparaissent pendant qu'on l'emporte :
 //                    en bas le × (la retirer), en haut la fleur (retrouver
 //                    l'espace, Florilège), dans le coin en haut à droite les
-//                    applis (l'aperçu des applications du téléphone, pour les
-//                    allers-retours : il faut l'y pousser), dans le coin en bas
+//                    fenêtres des applis (Fenetres : on lâche Flora sur celle où
+//                    aller ; lâchée dans l'angle, on les touche ; il faut l'y
+//                    pousser ; sans appli connue, l'aperçu d'Android), en bas
 //                    à droite l'appli d'avant (un va-et-vient). Côtés : repos,
 //                    jusque sous la barre d'état. Coins de gauche : réservés.
 //                    Au-dessus d'une zone de saisie ou d'un bouton Copier, elle
@@ -150,6 +151,12 @@ public final class Pastille extends Service {
         lpRond.x = prefs.getInt("x", largeurEcran - taille - px(6));
         lpRond.y = prefs.getInt("y", hauteurEcran / 3);
         gestes();
+        // la couche des fenêtres des applis : ajoutée avant la pastille, elle reste sous elle
+        // (Flora se voit quand on l'emmène sur une fenêtre) ; vide, elle ne fait qu'un point
+        hote = new android.widget.FrameLayout(this);
+        lpHote = parametres(1, 1, false);
+        lpHote.x = 0; lpHote.y = 0;
+        try { wm.addView(hote, lpHote); } catch (Exception e) { hote = null; }
         wm.addView(rond, lpRond);
         raviver();
 
@@ -179,6 +186,8 @@ public final class Pastille extends Service {
         montrerZones(false);
         retirerVue(trait); retirerVue(rond);
         if (sonde != null) sonde.quitSafely();
+        retirerFenetres();
+        retirerVue(hote);
         super.onDestroy();
     }
 
@@ -284,7 +293,7 @@ public final class Pastille extends Service {
     }
 
     void montrer(boolean oui) {
-        if (!oui) { montrerZones(false); glisse = false; }   // cachée en route : les zones partent avec elle
+        if (!oui) { montrerZones(false); retirerFenetres(); glisse = false; }   // cachée en route : les zones partent avec elle
         int vis = oui ? View.VISIBLE : View.GONE;
         for (Puce v : puces) v.setVisibility(vis);
         if (rond != null) rond.setVisibility(vis);
@@ -345,6 +354,8 @@ public final class Pastille extends Service {
             switch (e.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
                     raviver();
+                    if (!filOuvert && fenetres == null) Liseuse.photographierDevant();   // on va peut-être la quitter
+                    sansFenetres = false;
                     montrerZones(false);   // un reste d'un geste qui n'a pas fini
                     doigtX = e.getRawX(); doigtY = e.getRawY();
                     departX = lpRond.x; departY = lpRond.y;
@@ -368,8 +379,16 @@ public final class Pastille extends Service {
                         lpRond.y = departY + Math.round(dy);
                         maj(rond, lpRond);
                         Zone z = zoneSous();
+                        // le coin des applis : les fenêtres paraissent ; on y emmène Flora
+                        if (z == applis && fenetres == null && !sansFenetres) sansFenetres = !montrerFenetres(false);
+                        if (fenetres != null) {
+                            int k = fenetres.sous(lpRond.x + taille / 2f, lpRond.y + taille / 2f);
+                            if (k >= 0 && k != fenetres.visee) rond.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
+                            fenetres.viser(k);
+                            if (k >= 0) z = null;
+                        }
                         allumer(croix, z); allumer(fleur, z); allumer(applis, z); allumer(precedente, z);
-                        if (z != null) montrerCible(null);   // les zones d'abord, comme au lâcher
+                        if (fenetres != null || z != null) montrerCible(null);   // les fenêtres, les zones d'abord, comme au lâcher
                         else {
                             sonder(lpRond.x + taille / 2, lpRond.y + taille / 2);
                             if (cadre != null) cadre.suivre(lpRond.x + taille / 2, lpRond.y, taille);
@@ -381,6 +400,20 @@ public final class Pastille extends Service {
                     if (lasso) { finirLasso(); lasso = false; break; }
                     if (glisse) {
                         Zone z = zoneSous();
+                        if (fenetres != null) {   // lâchée sur une fenêtre : son appli ; dans l'angle : elles restent, à toucher
+                            int k = fenetres.sous(lpRond.x + taille / 2f, lpRond.y + taille / 2f);
+                            montrerZones(false);
+                            allerA(retourX, retourY);
+                            if (k >= 0) {
+                                String paquet = fenetres.paquet(k);
+                                retirerFenetres();
+                                rond.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY);
+                                Liseuse.lancer(this, paquet);
+                            } else if (z == applis) montrerFenetres(true);
+                            else retirerFenetres();
+                            glisse = false;
+                            break;
+                        }
                         boolean retirer = z != null && z == croix, espace = z != null && z == fleur,
                                 versApplis = z != null && z == applis, versPrecedente = z != null && z == precedente;
                         montrerZones(false);
@@ -414,8 +447,73 @@ public final class Pastille extends Service {
         try { startActivity(i); } catch (Exception e) { }
     }
 
-    // le coin des applis : l'aperçu des applications du téléphone (Liseuse, action globale) ;
-    // sans le service d'accessibilité, Flora dit lequel activer et ouvre les réglages
+    // ─── Les fenêtres des applis (Fenetres), au coin en haut à droite ───
+    // Emportée dans le coin : elles paraissent (on ne les touche pas, Flora tient le doigt) ;
+    // lâchée dans l'angle : elles restent, et on les touche (touchables) ; depuis Florilège
+    // aussi (pont applis). Toucher à côté les referme. Sans appli connue : rien (l'aperçu
+    // d'Android, au lâcher). sauf : l'appli à ne pas montrer (null : celle qui est devant).
+    Fenetres fenetres;
+    android.widget.FrameLayout hote;
+    WindowManager.LayoutParams lpHote;
+    boolean sansFenetres;   // aucune appli connue, pour ce geste-ci
+
+    boolean montrerFenetres(boolean touchables) { return montrerFenetres(touchables, null); }
+    boolean montrerFenetres(boolean touchables, String sauf) {
+        java.util.List<String> liste = Liseuse.autres(sauf);
+        if (liste.isEmpty() || hote == null) return false;
+        retirerFenetres();
+        final Fenetres f = new Fenetres(this, liste, largeurEcran, barre + px(COIN) + px(10));
+        if (touchables) f.setOnTouchListener((v, e) -> {
+            int k = f.sous(e.getRawX(), e.getRawY());
+            switch (e.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN: case MotionEvent.ACTION_MOVE: f.viser(k); break;
+                case MotionEvent.ACTION_UP:
+                    String paquet = f.paquet(k);
+                    retirerFenetres();
+                    if (paquet != null) Liseuse.lancer(this, paquet);
+                    break;
+                case MotionEvent.ACTION_CANCEL: retirerFenetres(); break;
+            }
+            return true;
+        });
+        fenetres = f;
+        hote.addView(f, new android.widget.FrameLayout.LayoutParams(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT));
+        lpHote.width = lpHote.height = WindowManager.LayoutParams.MATCH_PARENT;
+        if (touchables) { lpHote.flags &= ~WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE; lpHote.alpha = 1f; }
+        else { lpHote.flags |= WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE; lpHote.alpha = opacite; }
+        maj(hote, lpHote);
+        f.post(() -> {   // où la vue commence à l'écran (les cases sont en coordonnées de l'écran)
+            int[] l = new int[2];
+            f.getLocationOnScreen(l);
+            f.decalX = l[0]; f.decalY = l[1];
+            f.invalidate();
+        });
+        rond.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
+        return true;
+    }
+    void retirerFenetres() {
+        if (fenetres == null || hote == null) { fenetres = null; return; }
+        hote.removeView(fenetres);
+        fenetres = null;
+        lpHote.width = lpHote.height = 1;
+        lpHote.flags |= WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
+        lpHote.alpha = opacite;
+        maj(hote, lpHote);
+    }
+
+    // depuis Florilège (pont applis) : les fenêtres, touchables, sans Florilège lui-même ;
+    // false si la pastille n'est pas là ou si aucune autre appli n'est connue
+    static boolean ouvrirFenetres() {
+        Pastille p = ici;
+        if (p == null || p.wm == null || p.rond == null || Liseuse.autres(p.getPackageName()).isEmpty()) return false;
+        p.rond.post(() -> p.montrerFenetres(true, p.getPackageName()));
+        return true;
+    }
+    // pendant qu'on l'emporte ou que les fenêtres sont là : pas de photo d'appli (Liseuse)
+    static boolean occupee() { Pastille p = ici; return p != null && (p.glisse || p.lasso || p.filOuvert || p.fenetres != null); }
+
+    // le coin des applis sans fenêtres connues : l'aperçu des applications du téléphone (Liseuse,
+    // action globale) ; sans le service d'accessibilité, Flora dit lequel activer et ouvre les réglages
     void ouvrirApplis() {
         rond.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY);
         if (Liseuse.applis()) return;
@@ -653,22 +751,23 @@ public final class Pastille extends Service {
         ajouterVue(fleur, lpFleur);
         // les applis : un quart de disque dans l'angle, une poche où il faut pousser la pastille
         // (rangée tout en haut à droite, elle n'y est pas : voir POCHE)
-        int tc = px(80);
+        int tc = px(COIN);
         applis = new Zone(this, Zone.APPLIS);
         lpApplis = parametres(tc, tc, false);
         lpApplis.x = largeurEcran - tc;
         lpApplis.y = 0;
         ajouterVue(applis, lpApplis);
-        // l'appli d'avant : le même quart de disque en bas à droite, plus grand (aucune place de
-        // repos n'y est) ; dessiné de la taille de sa poche : dedans, il s'allume
-        int tp = px(BAS);
+        // l'appli d'avant : le même quart de disque en bas à droite
+        int tp = px(COIN);
         precedente = new Zone(this, Zone.PRECEDENTE);
         lpPrecedente = parametres(tp, tp, false);
         lpPrecedente.x = largeurEcran - tp;
         lpPrecedente.y = hauteurEcran - tp;
         ajouterVue(precedente, lpPrecedente);
     }
-    static final int BAS = 100;   // le coin en bas à droite : sa poche, 85 % de BAS dp autour de l'angle
+    // les quarts de disque des coins : COIN dp, allumés ; 80 et 100 dp, ils étaient « presque deux
+    // fois trop gros » (Perig, 12 déc.) ; la poche (POCHE dp autour de l'angle) a leur taille
+    static final int COIN = 48;
     // le centre de la pastille à moins de POCHE dp de l'angle de l'écran (rangée au plus haut à
     // droite, elle en est à 65 dp au moins)
     static final int POCHE = 52;
@@ -678,7 +777,7 @@ public final class Pastille extends Service {
         if (croix == null) return null;
         float cx = lpRond.x + taille / 2f, cy = lpRond.y + taille / 2f;
         if (applis != null && Math.hypot(largeurEcran - cx, cy) < px(POCHE)) return applis;
-        if (precedente != null && Math.hypot(largeurEcran - cx, hauteurEcran - cy) < px(BAS) * 0.85f) return precedente;
+        if (precedente != null && Math.hypot(largeurEcran - cx, hauteurEcran - cy) < px(POCHE)) return precedente;
         Zone[] zones = {croix, fleur};
         WindowManager.LayoutParams[] lps = {lpCroix, lpFleur};
         Zone meilleure = null;
@@ -925,8 +1024,8 @@ public final class Pastille extends Service {
                 // un quart de disque centré sur l'angle de l'écran, quatre petites applis dedans
                 c.drawCircle(t, 0, allume ? t : t * 0.85f, p);
                 p.setColor(Color.rgb(232, 196, 104));
-                float a = t * 0.11f, e = t * 0.045f, coin = t * 0.03f;
-                float mx = t * 0.62f, my = t * 0.38f;
+                float a = t * 0.13f, e = t * 0.05f, coin = t * 0.035f;
+                float mx = t * 0.6f, my = t * 0.52f;   // plus bas que le milieu : la barre d'état couvre le haut
                 for (int i = 0; i < 2; i++)
                     for (int j = 0; j < 2; j++) {
                         float x0 = mx - e / 2 - a + i * (a + e), y0 = my - e / 2 - a + j * (a + e);
@@ -941,7 +1040,7 @@ public final class Pastille extends Service {
                 p.setStyle(Paint.Style.STROKE);
                 p.setStrokeWidth(t * 0.04f);
                 p.setStrokeCap(Paint.Cap.ROUND);
-                float mx = t * 0.64f, my = t * 0.64f, a = t * 0.14f, e = t * 0.06f, pt = t * 0.05f;
+                float mx = t * 0.6f, my = t * 0.6f, a = t * 0.17f, e = t * 0.08f, pt = t * 0.07f;
                 c.drawLine(mx - a, my - e, mx + a, my - e, p);
                 c.drawLine(mx - a, my - e, mx - a + pt, my - e - pt, p);
                 c.drawLine(mx - a, my - e, mx - a + pt, my - e + pt, p);

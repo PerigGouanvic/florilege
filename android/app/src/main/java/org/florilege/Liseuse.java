@@ -35,7 +35,7 @@ public class Liseuse extends AccessibilityService {
 
     @Override protected void onServiceConnected() { ici = this; }
     @Override public void onInterrupt() { }
-    @Override public void onDestroy() { if (ici == this) ici = null; attente.removeCallbacks(regarder); super.onDestroy(); }
+    @Override public void onDestroy() { if (ici == this) ici = null; attente.removeCallbacks(regarder); attente.removeCallbacks(photographier); super.onDestroy(); }
 
     // ─── Les onglets et les applications d'IA ────────────────────────────
     // Les événements arrivent en rafale (une réponse qui s'écrit) : on regarde
@@ -52,7 +52,12 @@ public class Liseuse extends AccessibilityService {
     public void onAccessibilityEvent(AccessibilityEvent e) {
         if (e == null || e.getPackageName() == null) return;
         String p = e.getPackageName().toString();
-        if (e.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && !p.equals(getPackageName()) && appli(p)) passage(p);
+        boolean moi = p.equals(getPackageName());
+        if (e.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && (moi ? MainActivity.devant : appli(p))) {
+            if (!moi) passage(p);   // Florilège s'inscrit lui-même (ses vues par-dessus l'écran ne comptent pas)
+            programmerPhoto(p, 1200);
+        }
+        else if (e.getEventType() == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED && (moi ? MainActivity.devant : appli(p))) rafraichirPhoto(p);
         if (!Sessions.NAVIGATEURS.contains(p) && !Sessions.APPLIS.contains(p)) return;   // ni lu ni noté
         long maintenant = System.currentTimeMillis();
         if (!enAttente) premierEvenement = maintenant;
@@ -351,24 +356,116 @@ public class Liseuse extends AccessibilityService {
     // comme le fait le lanceur : là où on l'avait laissée. "ok", "acces" (le service n'est pas
     // activé) ou "aucune" (pas encore d'autre appli vue).
     static String allerPrecedente(Context c) {
+        if (ici == null) return "acces";
+        for (String p : autres(null)) if (lancer(c, p)) return "ok";
+        return "aucune";
+    }
+
+    // le paquet de l'appli devant (null s'il ne se lit pas)
+    static String devant() {
         Liseuse l = ici;
-        if (l == null) return "acces";
-        String devant = null;
+        if (l == null) return null;
         try {
             AccessibilityNodeInfo r = l.getRootInActiveWindow();
-            if (r != null && r.getPackageName() != null) devant = r.getPackageName().toString();
-        } catch (Exception e) { /* l'appli d'avant la première de la liste, alors */ }
+            if (r != null && r.getPackageName() != null) return r.getPackageName().toString();
+        } catch (Exception e) { /* inconnue */ }
+        return null;
+    }
+
+    // les applis par où l'on est passé, sans celle qui est devant (ou sans `sauf`), la plus récente d'abord
+    static List<String> autres(String sauf) {
         java.util.List<String> liste;
         synchronized (recentes) { liste = new java.util.ArrayList<>(recentes); }
-        if (devant == null && !liste.isEmpty()) devant = liste.get(0);
-        for (String p : liste) {
-            if (p.equals(devant)) continue;
-            android.content.Intent i = c.getPackageManager().getLaunchIntentForPackage(p);
-            if (i == null) continue;
-            i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
-            try { c.startActivity(i); return "ok"; } catch (Exception e) { /* la suivante */ }
+        if (ici == null) return new java.util.ArrayList<>();
+        String ote = sauf != null ? sauf : devant();
+        if (ote == null && !liste.isEmpty()) ote = liste.get(0);
+        liste.remove(ote);
+        return liste;
+    }
+
+    // ramener une appli, comme le lanceur (là où on l'avait laissée)
+    static boolean lancer(Context c, String p) {
+        if (p == null) return false;
+        android.content.Intent i = c.getPackageManager().getLaunchIntentForPackage(p);
+        if (i == null) return false;
+        i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+        try { c.startActivity(i); return true; } catch (Exception e) { return false; }
+    }
+
+    // ─── Les photos des applis (le coin en haut à droite, Fenetres) ───
+    // La dernière photo de chaque appli de la liste, petite (240 points de large), en mémoire
+    // seulement : prise une seconde après qu'elle est venue devant, puis au plus toutes les
+    // 20 secondes quand son contenu change, et quand on saisit la pastille. Jamais pendant
+    // qu'on emporte la pastille (elle et ses fenêtres seraient sur la photo). Android 11 et plus.
+    static final java.util.HashMap<String, android.graphics.Bitmap> photos = new java.util.HashMap<>();
+    static final java.util.HashMap<String, Long> photosT = new java.util.HashMap<>();
+    static final int LARGEUR_PHOTO = 240, ENTRE_PHOTOS = 20000;
+    // copier et réduire la photo hors du fil de l'écran (saisir la pastille ne doit pas accrocher)
+    static final java.util.concurrent.Executor A_PART = java.util.concurrent.Executors.newSingleThreadExecutor();
+    String aPhotographier;
+    boolean photoPrevue;
+    final Runnable photographier = this::photographier;
+
+    static android.graphics.Bitmap photo(String p) { synchronized (photos) { return photos.get(p); } }
+
+    void programmerPhoto(String p, long delai) {
+        aPhotographier = p;
+        photoPrevue = true;
+        attente.removeCallbacks(photographier);
+        attente.postDelayed(photographier, delai);
+    }
+    void rafraichirPhoto(String p) {
+        Long t;
+        synchronized (photos) { t = photosT.get(p); }
+        if (photoPrevue) return;   // déjà prévue
+        if (t != null && System.currentTimeMillis() - t < ENTRE_PHOTOS) return;
+        programmerPhoto(p, 1500);
+    }
+    // la pastille saisie : l'appli devant, tout de suite (on va peut-être la quitter)
+    static void photographierDevant() {
+        Liseuse l = ici;
+        if (l == null) return;
+        synchronized (recentes) { if (recentes.isEmpty()) return; l.aPhotographier = recentes.get(0); }
+        l.attente.removeCallbacks(l.photographier);
+        l.photographier(true);
+    }
+    void photographier() { photographier(false); }
+    void photographier(boolean saisie) {
+        photoPrevue = false;
+        if (android.os.Build.VERSION.SDK_INT < 30) return;
+        final String p = aPhotographier;
+        if (p == null || (!saisie && Pastille.occupee())) return;
+        synchronized (recentes) { if (recentes.isEmpty() || !recentes.get(0).equals(p)) return; }   // plus devant
+        try {
+            takeScreenshot(android.view.Display.DEFAULT_DISPLAY, A_PART, new TakeScreenshotCallback() {
+                @Override public void onSuccess(ScreenshotResult r) {
+                    android.hardware.HardwareBuffer hb = r.getHardwareBuffer();
+                    try {
+                        android.graphics.Bitmap hw = android.graphics.Bitmap.wrapHardwareBuffer(hb, r.getColorSpace());
+                        if (hw == null) return;
+                        android.graphics.Bitmap logiciel = hw.copy(android.graphics.Bitmap.Config.ARGB_8888, false);
+                        hw.recycle();
+                        if (logiciel == null) return;
+                        int h = Math.max(1, Math.round((float) LARGEUR_PHOTO * logiciel.getHeight() / logiciel.getWidth()));
+                        android.graphics.Bitmap petite = android.graphics.Bitmap.createScaledBitmap(logiciel, LARGEUR_PHOTO, h, true);
+                        if (petite != logiciel) logiciel.recycle();
+                        garderPhoto(p, petite);
+                    } catch (Exception e) { /* pas de photo cette fois */ }
+                    finally { hb.close(); }
+                }
+                @Override public void onFailure(int code) { /* trop tôt après la dernière, ou refusée */ }
+            });
+        } catch (Exception e) { /* le service ne peut pas photographier */ }
+    }
+    static void garderPhoto(String p, android.graphics.Bitmap b) {
+        synchronized (photos) {
+            photos.put(p, b);   // l'ancienne n'est pas recyclée : une liste ouverte peut la dessiner
+            photosT.put(p, System.currentTimeMillis());
+            java.util.List<String> garder;
+            synchronized (recentes) { garder = new java.util.ArrayList<>(recentes); }
+            photos.keySet().retainAll(garder);
+            photosT.keySet().retainAll(garder);
         }
-        return "aucune";
     }
 
     // L'aperçu des applications du téléphone (Perig, 12 déc. : « ça permettrait de faire des

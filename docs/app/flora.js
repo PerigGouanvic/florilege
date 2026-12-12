@@ -120,7 +120,7 @@ function allerAuCoin(c) {
   if (r === 'ok') return;
   ajouter({ de: 'flora', texte: r === 'aucune'
     ? 'Je ne connais pas encore d\'appli d\'avant : je les apprends quand tu passes d\'une appli à l\'autre. Reviens me pousser dans ce coin après en avoir ouvert une autre.'
-    : `Pour ${c.nom === 'applis' ? 'la liste des applis' : 'revenir à l\'appli d\'avant'}, ${ACCES} Ensuite, lâche-moi de nouveau dans le coin.` });
+    : `Pour ${c.nom === 'applis' ? 'les fenêtres des applis' : 'revenir à l\'appli d\'avant'}, ${ACCES} Ensuite, lâche-moi de nouveau dans le coin.` });
   ouvrir(true);
 }
 

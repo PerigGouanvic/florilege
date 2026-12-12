@@ -2,12 +2,15 @@
 <!-- Flora lit ce qu'on entoure avec elle (le lasso de la pastille), seulement au moment
      du lasso ; et, dans un navigateur, l'adresse et le titre d'un onglet d'IA (Sessions.java),
      dans une application d'IA le titre de la conversation, d'où les changements de fenêtre
-     et de contenu (filtrés sur les navigateurs et les applications d'IA). -->
+     et de contenu (filtrés sur les navigateurs et les applications d'IA). Les applis par où l'on
+     passe et leur dernière photo, petite, en mémoire seulement : les coins de droite de la
+     pastille (l'appli d'avant, les fenêtres). -->
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/liseuse_description"
     android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged"
     android:accessibilityFeedbackType="feedbackGeneric"
     android:accessibilityFlags="flagRetrieveInteractiveWindows|flagIncludeNotImportantViews|flagReportViewIds"
     android:canRetrieveWindowContent="true"
+    android:canTakeScreenshot="true"
     android:notificationTimeout="500"
     android:isAccessibilityTool="false" />

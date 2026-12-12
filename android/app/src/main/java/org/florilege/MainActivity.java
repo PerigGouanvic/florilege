@@ -425,7 +425,8 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void permettreNotifications() { runOnUiThread(() -> Veilleur.demander(MainActivity.this)); }
         // la tête de Flora lâchée dans le coin en haut à droite : l'aperçu des applications
         // (« ok », ou « acces » si « Flora (lasso) » n'est pas activée)
-        @JavascriptInterface public String applis() { return Liseuse.applis() ? "ok" : "acces"; }
+        // le coin en haut à droite de la carte : les fenêtres des applis (Pastille), sinon l'aperçu d'Android
+        @JavascriptInterface public String applis() { return Pastille.ouvrirFenetres() || Liseuse.applis() ? "ok" : "acces"; }
         // le coin en bas à droite de la carte : l'appli d'avant ("ok", "acces", "aucune")
         @JavascriptInterface public String precedente() { return Liseuse.allerPrecedente(MainActivity.this); }
         @JavascriptInterface public void ouvrirAccessibilite() {

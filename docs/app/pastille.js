@@ -9,7 +9,7 @@ const dire = texte => emettre('flora:message', { id: 'pastille-' + Date.now(), d
 
 const MESSAGES = {
   permission: "Android t'ouvre « Afficher par-dessus les autres applis ». Active Florilège. Si l'interrupteur est grisé (paramètre restreint) : Réglages › Applications › Florilège › ⋮ en haut à droite › Autoriser les paramètres restreints, puis reviens l'activer. En revenant ici, je me pose.",
-  lancee: "Me voici par-dessus l'écran. Quitte Florilège pour me voir. Un toucher ouvre notre fil, un autre le referme. Emporte-moi : en haut, la fleur ramène à l'espace ; en bas, le × me retire ; poussée dans le coin en haut à droite, je t'ouvre tes applis ; lâchée ailleurs, je me range au bord. Appui long puis entoure un passage avec moi : c'est le lasso. Touche-moi deux fois : je lis tout l'écran, je te le résume et je cherche ce qui résonne.",
+  lancee: "Me voici par-dessus l'écran. Quitte Florilège pour me voir. Un toucher ouvre notre fil, un autre le referme. Emporte-moi : en haut, la fleur ramène à l'espace ; en bas, le × me retire ; poussée dans le coin en haut à droite, je te montre les fenêtres de tes applis, et dans celui du bas je te ramène l'appli d'avant ; lâchée ailleurs, je me range au bord. Appui long puis entoure un passage avec moi : c'est le lasso. Touche-moi deux fois : je lis tout l'écran, je te le résume et je cherche ce qui résonne.",
   arretee: 'Je quitte le dessus de l\'écran. La bulle revient.',
 };
 

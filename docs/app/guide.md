@@ -61,7 +61,7 @@ Demande tes données à TikTok, au format JSON. Quand tu as reçu le fichier .zi
 TikTok ne donne plus d'image des vidéos. L'application les photographiait elle-même, lentement, celles que tu regardais d'abord ; c'est en pause, parce que TikTok s'est mis à refuser. Les images déjà faites restent, et tu peux toujours en refaire une toi-même, au dos de la vidéo.
 
 ### Réparer l'image d'une vidéo
-Si une vidéo montre l'écran de refus de TikTok (noir, le large bouton rose « Regarder maintenant »), emporte-moi au-dessus d'elle : je le reconnais, elle s'entoure d'or et je m'allume ; lâche-moi, et je te propose de la réparer (le bouton est aussi au dos de la carte). Sur une bonne image, je ne propose rien. La vraie vidéo s'ouvre ; pendant qu'elle joue, ses images arrivent en bas : touches-en une, elle paraît en grand pour que tu lises son texte ; touche-la encore, c'est fait (« ↩ La vidéo » pour reprendre). Ne touche pas la vidéo : TikTok ouvrirait un menu par-dessus.
+Si une vidéo montre l'écran de refus de TikTok (noir, le large bouton rose « Regarder maintenant »), emporte-moi au-dessus d'elle : je le reconnais, elle s'entoure d'or et je m'allume ; lâche-moi, et je te propose de la réparer (le bouton est aussi au dos de la carte). Sur une bonne image, je ne propose rien ; mais si tu me dis « répare son image » juste après, ou devant la carte ouverte, je l'ouvre quand même. La vraie vidéo s'ouvre ; pendant qu'elle joue, ses images arrivent en bas : touches-en une, elle paraît en grand pour que tu lises son texte ; touche-la encore, c'est fait (« ↩ La vidéo » pour reprendre). Ne touche pas la vidéo : TikTok ouvrirait un menu par-dessus.
 
 ### Les versos TikTok
 Un fichier de versos (le résumé, la description et les paroles de chaque vidéo) se charge par **⋯ › tout › Ouvrir › Versos TikTok**. Je les lis au dos des cartes, et ils m'aident à chercher et à placer par le sens.
@@ -186,11 +186,11 @@ J'apprends à regarder une vidéo TikTok. Pour l'instant, c'est un essai, dans *
 ### La pastille par-dessus l'écran
 Quand tu quittes Florilège, je reste par-dessus tes autres applications (donne la permission une fois, par **⋯ › tout › Outils › Pastille**). Touche-moi pour ouvrir notre conversation. Emporte-moi sur le × pour me retirer, ou sur la fleur pour revenir dans l'espace. Range-moi sur un côté, aussi haut que tu veux. Si tu ne te sers pas de moi, je pâlis peu à peu ; touche-moi et je reviens.
 
-### Le coin des applis
-Pour passer vite d'une application à l'autre, pousse-moi dans le coin en haut à droite de l'écran, ici comme ailleurs : un quart de disque s'y allume, lâche-moi et je t'ouvre la liste de tes applications récentes. Lâchée juste en dessous, je me range en haut, tout simplement. Il me faut « Flora (lasso) » dans Réglages › Accessibilité.
+### Les fenêtres des applis
+Pour passer vite d'une application à l'autre, pousse-moi dans le coin en haut à droite : les fenêtres des applis où tu es passé paraissent, comme celles de Florilège, avec leur dernière photo. Emmène-moi sur celle que tu veux et lâche-moi : tu y es. Lâchée dans l'angle, elles restent, et tu en touches une. Il me faut « Flora (lasso) » : c'est lui qui me dit par où tu passes et me laisse photographier l'écran (les photos restent dans le téléphone, en mémoire).
 
 ### L'appli d'avant
-Pour revenir à l'application d'avant, pousse-moi dans le coin en bas à droite, ici comme ailleurs : le quart de disque aux deux flèches s'allume, lâche-moi, et elle revient là où tu l'avais laissée. Recommence, et tu retournes d'où tu viens : un va-et-vient. Ici, où je me range en bas à droite, pousse-moi tout au fond de l'angle. Il me faut « Flora (lasso) » : c'est lui qui me dit par où tu passes.
+Pour revenir à l'application d'avant, pousse-moi dans le coin en bas à droite, ici comme ailleurs : le petit quart de disque aux deux flèches s'allume, lâche-moi, et elle revient là où tu l'avais laissée. Recommence, et tu retournes d'où tu viens : un va-et-vient. Ici, où je me range en bas à droite, pousse-moi tout au fond de l'angle. Il me faut « Flora (lasso) » : c'est lui qui me dit par où tu passes.
 
 ### Le lasso hors de Florilège
 Dans n'importe quelle application, appuie longtemps sur moi et emmène-moi autour d'un passage : je le lis, et les conversations qui en parlent paraissent à côté de moi. Touche-en une pour l'ouvrir. Il faut activer « Flora (lasso) » une fois, dans Réglages › Accessibilité.

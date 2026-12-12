@@ -11,7 +11,8 @@ capturees…), puis :
   s'entoure d'or, « Réparer l'image » au-dessus de la tête, qui s'allume ;
 - lâchée : Flora dit que c'est l'écran de refus et propose de réparer ; « Réparer
   l'image » appelle l'application pour cette vidéo, et la bulle se referme ;
-- une autre vidéo, à la bonne image : ni cadre, ni proposition ;
+- une autre vidéo, à la bonne image : ni cadre, ni proposition ; mais « Répare son
+  image », dit à Flora juste après, ouvre la réparation de cette vidéo ;
 - lâchée sur le vide : Flora ne propose rien.
 Vérifie l'absence d'erreur ; garde des captures dans /tmp/poser-reparer/.
 
@@ -150,16 +151,31 @@ async def essai(port):
         assert await pg.evaluate("document.querySelectorAll('#bulle li').length") == n, "rien de proposé"
         assert len(await pg.evaluate("__repare")) == 1
 
+        # ── « répare son image », dit à Flora juste après : la réparation de cette vidéo
+        assert await pg.evaluate("__essai.dernierePosee()") == w["i"]
+        if not await pg.evaluate("document.getElementById('bulle').classList.contains('visible')"):
+            await pg.click("#flora")
+            await pg.wait_for_timeout(250)
+        await pg.fill("#texte", "Répare son image")
+        await pg.click("#poser")
+        await pg.wait_for_timeout(500)
+        repare = await pg.evaluate("__repare")
+        assert len(repare) == 2 and repare[1][0] == w["id"], repare
+        assert "touche-la encore" in await pg.inner_text("#bulle")
+        await pg.keyboard.press("Escape")
+        await pg.click("#flora")   # la bulle se referme
+        await pg.wait_for_timeout(250)
+
         # ── lâchée sur le vide : rien ──────────────────────────────────────────
         n = await pg.evaluate("document.querySelectorAll('#bulle li').length")
         vu = await emporter(pg, (30, 840), "__essai.posee()")
         assert not vu, vu
         assert await pg.evaluate("document.querySelectorAll('#bulle li').length") == n
-        assert len(await pg.evaluate("__repare")) == 1
+        assert len(await pg.evaluate("__repare")) == 2
 
         assert not erreurs, erreurs
         await b.close()
-        print("Flora posée sur une carte TikTok : cadre doré à l'écran, mot au-dessus de la tête, refus reconnu, réparer appelé ; rien sur une bonne image ni sur le vide : bon")
+        print("Flora posée sur une carte TikTok : cadre doré à l'écran, mot au-dessus de la tête, refus reconnu, réparer appelé ; rien sur une bonne image ni sur le vide, réparée à la demande : bon")
 
 
 if __name__ == "__main__":
