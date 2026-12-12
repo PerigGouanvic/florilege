@@ -14,7 +14,13 @@
   transform: scale(0.85); transform-origin: top right; transition: transform 0.15s, background 0.15s;
   display: grid; grid-template-columns: 9px 9px; gap: 4px; align-content: start; justify-content: end; padding: 20px 18px 0 0; }
 .flora-coin-applis span { width: 9px; height: 9px; border-radius: 2.5px; background: #e8c468; }
-.flora-coin-applis.allume { transform: scale(1); background: rgba(64,76,118,0.86); }
+/* l'appli d'avant : le même quart de disque, en bas à droite */
+.flora-coin-precedente { position: fixed; bottom: 0; right: 0; z-index: 19; width: 80px; height: 80px; box-sizing: border-box;
+  border-top-left-radius: 80px; background: rgba(30,30,40,0.6); pointer-events: none;
+  transform: scale(0.85); transform-origin: bottom right; transition: transform 0.15s, background 0.15s;
+  display: flex; align-items: flex-end; justify-content: flex-end; padding: 0 16px 14px 0; }
+.flora-coin-precedente b { color: #e8c468; font: 700 24px system-ui, sans-serif; }
+.flora-coin-applis.allume, .flora-coin-precedente.allume { transform: scale(1); background: rgba(64,76,118,0.86); }
 #bulle { position: fixed; z-index: 19; display: none; flex-direction: column; overflow: hidden; box-sizing: border-box;
   background: rgba(24,27,35,0.97); border: 1px solid rgba(255,214,120,0.35); border-radius: 16px; padding: 0 10px 6px;
   box-shadow: 0 8px 30px rgba(0,0,0,0.6); }

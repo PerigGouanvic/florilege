@@ -196,6 +196,7 @@ public class MainActivity extends Activity {
         if (pardessus()) { capteur.mettreEnPause(true); return; }   // un seul capteur : celui de l'application
         Bulle.retirer(this);   // l'ancienne bulle système, si une version d'avant l'a laissée
         devant = true;
+        Liseuse.passage(getPackageName());   // pour l'appli d'avant (le coin en bas à droite)
         Pastille.cacher(true);
         // retour des réglages : la permission « par-dessus les autres applis » vient d'être donnée
         if (Pastille.attendue && android.provider.Settings.canDrawOverlays(this)) {
@@ -425,6 +426,8 @@ public class MainActivity extends Activity {
         // la tête de Flora lâchée dans le coin en haut à droite : l'aperçu des applications
         // (« ok », ou « acces » si « Flora (lasso) » n'est pas activée)
         @JavascriptInterface public String applis() { return Liseuse.applis() ? "ok" : "acces"; }
+        // le coin en bas à droite de la carte : l'appli d'avant ("ok", "acces", "aucune")
+        @JavascriptInterface public String precedente() { return Liseuse.allerPrecedente(MainActivity.this); }
         @JavascriptInterface public void ouvrirAccessibilite() {
             runOnUiThread(() -> {
                 try { startActivity(new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }

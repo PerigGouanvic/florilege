@@ -49,8 +49,9 @@ import android.view.animation.OvershootInterpolator;
 //                    en bas le × (la retirer), en haut la fleur (retrouver
 //                    l'espace, Florilège), dans le coin en haut à droite les
 //                    applis (l'aperçu des applications du téléphone, pour les
-//                    allers-retours : il faut l'y pousser). Côtés : repos, jusque
-//                    sous la barre d'état. Autres coins : réservés.
+//                    allers-retours : il faut l'y pousser), dans le coin en bas
+//                    à droite l'appli d'avant (un va-et-vient). Côtés : repos,
+//                    jusque sous la barre d'état. Coins de gauche : réservés.
 //                    Au-dessus d'une zone de saisie ou d'un bouton Copier, elle
 //                    s'allume avant qu'on la lâche (cadre doré, ce qu'elle fera).
 //                    Lâchée sur une zone de saisie (celle d'une IA) : Flora
@@ -113,8 +114,8 @@ public final class Pastille extends Service {
     WindowManager.LayoutParams lpRond;
     int taille;   // en px
 
-    Zone croix, fleur, applis;   // en bas, en haut, en haut à droite
-    WindowManager.LayoutParams lpCroix, lpFleur, lpApplis;
+    Zone croix, fleur, applis, precedente;   // en bas, en haut, en haut à droite, en bas à droite
+    WindowManager.LayoutParams lpCroix, lpFleur, lpApplis, lpPrecedente;
 
     Trait trait;   // le lasso
     WindowManager.LayoutParams lpTrait;
@@ -367,7 +368,7 @@ public final class Pastille extends Service {
                         lpRond.y = departY + Math.round(dy);
                         maj(rond, lpRond);
                         Zone z = zoneSous();
-                        allumer(croix, z); allumer(fleur, z); allumer(applis, z);
+                        allumer(croix, z); allumer(fleur, z); allumer(applis, z); allumer(precedente, z);
                         if (z != null) montrerCible(null);   // les zones d'abord, comme au lâcher
                         else {
                             sonder(lpRond.x + taille / 2, lpRond.y + taille / 2);
@@ -381,10 +382,11 @@ public final class Pastille extends Service {
                     if (glisse) {
                         Zone z = zoneSous();
                         boolean retirer = z != null && z == croix, espace = z != null && z == fleur,
-                                versApplis = z != null && z == applis;
+                                versApplis = z != null && z == applis, versPrecedente = z != null && z == precedente;
                         montrerZones(false);
                         if (retirer) { stopSelf(); return true; }
                         if (versApplis) { allerA(retourX, retourY); ouvrirApplis(); glisse = false; break; }
+                        if (versPrecedente) { allerA(retourX, retourY); allerPrecedente(); glisse = false; break; }
                         if (espace) ouvrirFlorilege();
                         // lâchée sur une zone de saisie : Flora propose quoi y écrire (12 déc.)
                         int cx = lpRond.x + taille / 2, cy = lpRond.y + taille / 2;
@@ -418,6 +420,20 @@ public final class Pastille extends Service {
         rond.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY);
         if (Liseuse.applis()) return;
         rond.postDelayed(() -> direBref("Pour la liste des applis, active « Flora (lasso) » dans Réglages › Accessibilité."), 360);
+        Intent i = new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try { startActivity(i); } catch (Exception e) { }
+    }
+
+    // le coin en bas à droite : l'appli d'avant (Liseuse, qui les note au passage)
+    void allerPrecedente() {
+        rond.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY);
+        String r = Liseuse.allerPrecedente(this);
+        if ("ok".equals(r)) return;
+        if ("aucune".equals(r)) {
+            rond.postDelayed(() -> direBref("Je ne connais pas encore d'appli d'avant : je les apprends quand tu passes de l'une à l'autre."), 360);
+            return;
+        }
+        rond.postDelayed(() -> direBref("Pour revenir à l'appli d'avant, active « Flora (lasso) » dans Réglages › Accessibilité."), 360);
         Intent i = new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         try { startActivity(i); } catch (Exception e) { }
     }
@@ -618,8 +634,8 @@ public final class Pastille extends Service {
     // ─── Les zones de l'écran : en bas le ×, en haut la fleur, en haut à droite les applis
     void montrerZones(boolean oui) {
         if (!oui) {
-            retirerVue(croix); retirerVue(fleur); retirerVue(applis);
-            croix = fleur = applis = null;
+            retirerVue(croix); retirerVue(fleur); retirerVue(applis); retirerVue(precedente);
+            croix = fleur = applis = precedente = null;
             montrerCible(null);
             return;
         }
@@ -643,7 +659,16 @@ public final class Pastille extends Service {
         lpApplis.x = largeurEcran - tc;
         lpApplis.y = 0;
         ajouterVue(applis, lpApplis);
+        // l'appli d'avant : le même quart de disque en bas à droite, plus grand (aucune place de
+        // repos n'y est) ; dessiné de la taille de sa poche : dedans, il s'allume
+        int tp = px(BAS);
+        precedente = new Zone(this, Zone.PRECEDENTE);
+        lpPrecedente = parametres(tp, tp, false);
+        lpPrecedente.x = largeurEcran - tp;
+        lpPrecedente.y = hauteurEcran - tp;
+        ajouterVue(precedente, lpPrecedente);
     }
+    static final int BAS = 100;   // le coin en bas à droite : sa poche, 85 % de BAS dp autour de l'angle
     // le centre de la pastille à moins de POCHE dp de l'angle de l'écran (rangée au plus haut à
     // droite, elle en est à 65 dp au moins)
     static final int POCHE = 52;
@@ -653,6 +678,7 @@ public final class Pastille extends Service {
         if (croix == null) return null;
         float cx = lpRond.x + taille / 2f, cy = lpRond.y + taille / 2f;
         if (applis != null && Math.hypot(largeurEcran - cx, cy) < px(POCHE)) return applis;
+        if (precedente != null && Math.hypot(largeurEcran - cx, hauteurEcran - cy) < px(BAS) * 0.85f) return precedente;
         Zone[] zones = {croix, fleur};
         WindowManager.LayoutParams[] lps = {lpCroix, lpFleur};
         Zone meilleure = null;
@@ -883,7 +909,7 @@ public final class Pastille extends Service {
     // une zone : le × (retirer), la fleur (retrouver l'espace) ou les applis (l'aperçu des
     // applications) ; s'allume quand la pastille est dessus
     static final class Zone extends View {
-        static final int CROIX = 0, FLEUR = 1, APPLIS = 2;
+        static final int CROIX = 0, FLEUR = 1, APPLIS = 2, PRECEDENTE = 3;
         final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         final int genre;
         boolean allume;
@@ -893,7 +919,7 @@ public final class Pastille extends Service {
             float t = getWidth(), r = t / 2f;
             p.setStyle(Paint.Style.FILL);
             int fond = genre == FLEUR ? Color.argb(220, 120, 96, 40)
-                    : genre == APPLIS ? Color.argb(220, 64, 76, 118) : Color.argb(220, 200, 60, 60);
+                    : genre == APPLIS || genre == PRECEDENTE ? Color.argb(220, 64, 76, 118) : Color.argb(220, 200, 60, 60);
             p.setColor(allume ? fond : Color.argb(150, 30, 30, 40));
             if (genre == APPLIS) {
                 // un quart de disque centré sur l'angle de l'écran, quatre petites applis dedans
@@ -906,6 +932,22 @@ public final class Pastille extends Service {
                         float x0 = mx - e / 2 - a + i * (a + e), y0 = my - e / 2 - a + j * (a + e);
                         c.drawRoundRect(x0, y0, x0 + a, y0 + a, coin, coin, p);
                     }
+                return;
+            }
+            if (genre == PRECEDENTE) {
+                // un quart de disque centré sur l'angle en bas à droite, deux flèches qui vont et viennent
+                c.drawCircle(t, t, allume ? t : t * 0.85f, p);
+                p.setColor(Color.rgb(232, 196, 104));
+                p.setStyle(Paint.Style.STROKE);
+                p.setStrokeWidth(t * 0.04f);
+                p.setStrokeCap(Paint.Cap.ROUND);
+                float mx = t * 0.64f, my = t * 0.64f, a = t * 0.14f, e = t * 0.06f, pt = t * 0.05f;
+                c.drawLine(mx - a, my - e, mx + a, my - e, p);
+                c.drawLine(mx - a, my - e, mx - a + pt, my - e - pt, p);
+                c.drawLine(mx - a, my - e, mx - a + pt, my - e + pt, p);
+                c.drawLine(mx - a, my + e, mx + a, my + e, p);
+                c.drawLine(mx + a, my + e, mx + a - pt, my + e - pt, p);
+                c.drawLine(mx + a, my + e, mx + a - pt, my + e + pt, p);
                 return;
             }
             c.drawCircle(r, r, allume ? r : r * 0.85f, p);

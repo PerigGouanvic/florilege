@@ -52,6 +52,7 @@ public class Liseuse extends AccessibilityService {
     public void onAccessibilityEvent(AccessibilityEvent e) {
         if (e == null || e.getPackageName() == null) return;
         String p = e.getPackageName().toString();
+        if (e.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && !p.equals(getPackageName()) && appli(p)) passage(p);
         if (!Sessions.NAVIGATEURS.contains(p) && !Sessions.APPLIS.contains(p)) return;   // ni lu ni noté
         long maintenant = System.currentTimeMillis();
         if (!enAttente) premierEvenement = maintenant;
@@ -307,6 +308,67 @@ public class Liseuse extends AccessibilityService {
             if (d < dist[0]) { dist[0] = d; meilleur[0] = n; }
         }
         for (int k = 0; k < n.getChildCount(); k++) chercherCopierPres(n.getChild(k), x, y, marge, meilleur, dist, compte);
+    }
+
+    // ─── L'appli d'avant (Perig, 12 déc. : « le plus utile en vérité ce sont le coin
+    // inférieur droit qui permettra de revenir à la précédente application ») ───
+    // Les applis par où l'on passe, la plus récente d'abord : une fenêtre qui change, d'une
+    // application qui a une icône (ni le lanceur, ni un clavier, ni la barre du système).
+    // Florilège s'y inscrit lui-même (MainActivity, à chaque retour devant ; ses vues par-
+    // dessus l'écran ne comptent pas). Rien n'est gardé : la liste vit en mémoire.
+    static final java.util.ArrayList<String> recentes = new java.util.ArrayList<>();
+    static final int RECENTES = 16;
+    final java.util.HashMap<String, Boolean> applis = new java.util.HashMap<>();
+    java.util.HashSet<String> pasDesApplis;
+
+    static void passage(String p) {
+        synchronized (recentes) {
+            recentes.remove(p);
+            recentes.add(0, p);
+            while (recentes.size() > RECENTES) recentes.remove(recentes.size() - 1);
+        }
+    }
+    boolean appli(String p) {
+        Boolean oui = applis.get(p);
+        if (oui != null) return oui;
+        if (pasDesApplis == null) {
+            pasDesApplis = new java.util.HashSet<>();
+            pasDesApplis.add("com.android.systemui");
+            try {
+                android.content.pm.ResolveInfo ri = getPackageManager().resolveActivity(
+                        new android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_HOME), 0);
+                if (ri != null && ri.activityInfo != null) pasDesApplis.add(ri.activityInfo.packageName);
+                android.view.inputmethod.InputMethodManager imm = getSystemService(android.view.inputmethod.InputMethodManager.class);
+                if (imm != null) for (android.view.inputmethod.InputMethodInfo i : imm.getEnabledInputMethodList()) pasDesApplis.add(i.getPackageName());
+            } catch (Exception e) { /* au moins la barre du système */ }
+        }
+        oui = !pasDesApplis.contains(p) && getPackageManager().getLaunchIntentForPackage(p) != null;
+        applis.put(p, oui);
+        return oui;
+    }
+
+    // L'appli d'avant celle qui est devant (ou la dernière, depuis l'écran d'accueil), ramenée
+    // comme le fait le lanceur : là où on l'avait laissée. "ok", "acces" (le service n'est pas
+    // activé) ou "aucune" (pas encore d'autre appli vue).
+    static String allerPrecedente(Context c) {
+        Liseuse l = ici;
+        if (l == null) return "acces";
+        String devant = null;
+        try {
+            AccessibilityNodeInfo r = l.getRootInActiveWindow();
+            if (r != null && r.getPackageName() != null) devant = r.getPackageName().toString();
+        } catch (Exception e) { /* l'appli d'avant la première de la liste, alors */ }
+        java.util.List<String> liste;
+        synchronized (recentes) { liste = new java.util.ArrayList<>(recentes); }
+        if (devant == null && !liste.isEmpty()) devant = liste.get(0);
+        for (String p : liste) {
+            if (p.equals(devant)) continue;
+            android.content.Intent i = c.getPackageManager().getLaunchIntentForPackage(p);
+            if (i == null) continue;
+            i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+            try { c.startActivity(i); return "ok"; } catch (Exception e) { /* la suivante */ }
+        }
+        return "aucune";
     }
 
     // L'aperçu des applications du téléphone (Perig, 12 déc. : « ça permettrait de faire des

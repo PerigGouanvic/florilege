@@ -104,6 +104,12 @@ final class Reparation {
     Bitmap libre;                // la prochaine photo se fait dedans
     boolean enVol = false;       // une photo est en cours
     final Runnable rafale = this::photographier;
+    // l'image choisie en grand, à la place de la vidéo (Perig, 12 déc. : dans la planche,
+    // « quand il s'agit de choisir la meilleure image en fonction du texte il est trop
+    // petit » ; un premier toucher la montre, un second la garde)
+    ImageView apercu;
+    Bitmap montree;              // celle qui est en grand (null : la vidéo)
+    Button videoBouton;
 
     Reparation(Activity act, FrameLayout racine, Capteur capteur, java.util.function.Consumer<String> page) {
         this.act = act;
@@ -180,7 +186,7 @@ final class Reparation {
                 ImageView iv = new ImageView(act);
                 iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
                 iv.setPadding(p / 4, p / 4, p / 4, p / 4);
-                iv.setOnClickListener(v -> { if (n < vives.size()) choisir(vives.get(n)); });
+                iv.setOnClickListener(v -> { if (n < vives.size()) montrer(vives.get(n)); });
                 cases[k] = iv;
                 ligne.addView(iv, new LinearLayout.LayoutParams(0, MATCH, 1f));
             }
@@ -211,6 +217,14 @@ final class Reparation {
             scene.addView(b, new FrameLayout.LayoutParams(0, 0));
         }
         scene.addOnLayoutChangeListener((v, l, t, rr, bb, ol, ot, or, ob) -> h.post(this::placerBandes));
+        if (lien.isEmpty()) {   // l'image en grand : par-dessus la vidéo, la toucher la garde
+            apercu = new ImageView(act);
+            apercu.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            apercu.setBackgroundColor(Color.BLACK);
+            apercu.setVisibility(View.GONE);
+            apercu.setOnClickListener(v -> { if (montree != null) choisir(montree); });
+            scene.addView(apercu, new FrameLayout.LayoutParams(MATCH, MATCH));
+        }
 
         etat = new TextView(act);
         etat.setTextColor(0xFFE8E6DF);
@@ -226,6 +240,10 @@ final class Reparation {
         if (!lien.isEmpty()) {   // une vidéo n'a plus de bouton : on touche l'image dans la planche
             garderBouton = bouton(garderTexte, v -> garder());
             boutons.addView(garderBouton, new LinearLayout.LayoutParams(0, WRAP, 1.4f));
+        } else {                 // l'image en grand : revenir à la vidéo
+            videoBouton = bouton("↩ La vidéo", v -> revenirVideo());
+            videoBouton.setVisibility(View.GONE);
+            boutons.addView(videoBouton, new LinearLayout.LayoutParams(0, WRAP, 1.2f));
         }
         boutons.addView(bouton("Fermer", v -> fermer()), new LinearLayout.LayoutParams(0, WRAP, 1f));
 
@@ -245,6 +263,7 @@ final class Reparation {
     void charger(int k) {
         if (wv == null) return;
         facon = k;
+        cacherApercu();
         oublierRafale();
         consigne();
         wv.loadUrl(facons[k]);
@@ -256,7 +275,7 @@ final class Reparation {
         String connexion = separe ? " : la connexion reste à part, le capteur ne s'en sert pas." : " ; elle sera oubliée en fermant.";
         String quelle = facons.length > 1 ? "Façon " + (facon + 1) + " sur " + facons.length + " : " + noms[facon] + ". " : "";
         if (lien.isEmpty())
-            etat.setText(quelle + "Les images arrivent en bas pendant que la vidéo joue : touche la bonne, elle est gardée. "
+            etat.setText(quelle + "Les images arrivent en bas pendant que la vidéo joue : touche-en une, elle paraît en grand ; touche-la encore, elle est gardée. "
                     + "Ne touche pas la vidéo (TikTok ouvrirait un menu), sauf pour la lancer si elle ne joue pas. "
                     + "Si TikTok demande de te connecter, tu peux le faire ici" + connexion);
         else
@@ -286,7 +305,7 @@ final class Reparation {
     // Une photo du milieu (les photos presque unies, page pas encore dessinée, sont
     // laissées) ; gardée dans la planche si elle diffère assez de la dernière gardée.
     void photographier() {
-        if (cadre == null || !lien.isEmpty() || enVol) return;
+        if (cadre == null || !lien.isEmpty() || enVol || montree != null) return;   // en grand : elle serait photographiée
         if (scene.getWidth() == 0) { lancerRafale(); return; }
         if (libre == null) libre = Bitmap.createBitmap(Capteur.LARGEUR_CAPTURE, Capteur.HAUTEUR_CAPTURE, Bitmap.Config.ARGB_8888);
         final Bitmap b = libre;
@@ -336,13 +355,49 @@ final class Reparation {
         return (double) t / a.length;
     }
 
-    // les cases de la planche, de la plus ancienne (en haut à gauche) à la plus récente
+    // les cases de la planche, de la plus ancienne (en haut à gauche) à la plus récente ;
+    // celle qui est en grand, entourée d'or
     void peindreCases() {
         for (int k = 0; k < cases.length; k++) {
             if (cases[k] == null) continue;
-            cases[k].setImageBitmap(k < vives.size() ? vives.get(k) : null);
-            cases[k].setBackgroundColor(k < vives.size() ? 0 : 0xFF1C1C26);
+            Bitmap b = k < vives.size() ? vives.get(k) : null;
+            cases[k].setImageBitmap(b);
+            cases[k].setBackgroundColor(b == null ? 0xFF1C1C26 : b == montree ? 0xFFFFD678 : 0);
         }
+    }
+
+    // Toucher une image de la planche : elle paraît en grand à la place de la vidéo ; la
+    // planche ne bouge plus (la photo prendrait l'image en grand), la vidéo se met en pause.
+    void montrer(Bitmap b) {
+        if (cadre == null || apercu == null || b == null) return;
+        if (montree == null) {
+            h.removeCallbacks(rafale);
+            generation++;            // une photo en vol est ignorée
+            enVol = false;
+            if (wv != null) wv.evaluateJavascript("document.querySelectorAll('video').forEach(function(v){try{v.pause()}catch(e){}})", null);
+        }
+        montree = b;
+        apercu.setImageBitmap(b);
+        apercu.setVisibility(View.VISIBLE);
+        if (videoBouton != null) videoBouton.setVisibility(View.VISIBLE);
+        etat.setText("Touche l'image en grand pour la garder, ou une autre en bas pour la voir. « ↩ La vidéo » pour reprendre.");
+        peindreCases();
+    }
+
+    void cacherApercu() {
+        montree = null;
+        if (apercu != null) { apercu.setImageBitmap(null); apercu.setVisibility(View.GONE); }
+        if (videoBouton != null) videoBouton.setVisibility(View.GONE);
+    }
+
+    // de l'image en grand à la vidéo : elle reprend, la planche aussi
+    void revenirVideo() {
+        if (montree == null) return;
+        cacherApercu();
+        consigne();
+        peindreCases();
+        if (wv != null) wv.evaluateJavascript("document.querySelectorAll('video').forEach(function(v){try{v.play()}catch(e){}})", null);
+        lancerRafale();
     }
 
     void choisir(Bitmap b) {
@@ -351,7 +406,7 @@ final class Reparation {
         generation++;                // une photo en vol est ignorée
         enVol = false;
         boolean ok = capteur.garder(id, b);
-        if (!ok) { etat.setText("Impossible de ranger l'image dans le téléphone."); lancerRafale(); return; }
+        if (!ok) { etat.setText("Impossible de ranger l'image dans le téléphone."); if (montree == null) lancerRafale(); return; }
         etat.setText("Gardée : elle remplace la capture.");
         final String pour = id;
         h.postDelayed(() -> { if (pour.equals(id)) fermer(); }, 1200);
@@ -436,9 +491,10 @@ final class Reparation {
         } catch (Exception e) { return null; }
     }
 
-    // le retour du téléphone : la page d'avant, sinon fermer
+    // le retour du téléphone : de l'image en grand à la vidéo, puis la page d'avant, sinon fermer
     void retour() {
-        if (wv != null && wv.canGoBack()) wv.goBack();
+        if (montree != null) revenirVideo();
+        else if (wv != null && wv.canGoBack()) wv.goBack();
         else fermer();
     }
 
@@ -457,6 +513,7 @@ final class Reparation {
         }
         cadre = null; scene = null; wv = null; etat = null; bandeA = bandeB = null;
         garderBouton = null;
+        apercu = null; montree = null; videoBouton = null;
         cases = new ImageView[0];
         oublierRafale();
         id = ""; lien = "";

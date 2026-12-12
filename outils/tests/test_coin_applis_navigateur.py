@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Essai du coin des applis dans Florilège (la tête de Flora poussée dans l'angle
-en haut à droite ouvre l'aperçu des applications du téléphone, 12 déc.).
+"""Essai des coins dans Florilège (12 déc.) : la tête de Flora poussée dans l'angle
+en haut à droite ouvre l'aperçu des applications du téléphone ; dans l'angle en bas
+à droite, elle ramène l'appli d'avant.
 
 Ouvre Florilège avec le petit jeu et la fausse Flora (?flora-bulle-essai=1) dans
 un Chrome sans écran au format téléphone, puis :
@@ -10,7 +11,10 @@ un Chrome sans écran au format téléphone, puis :
   poussée dans l'angle, le coin s'allume, l'aperçu est demandé une fois, la tête
   regagne sa place et ne se dit pas lâchée sur la carte ;
 - le pont répond « acces » (service d'accessibilité pas activé) : Flora dit quoi
-  activer, dans sa bulle.
+  activer, dans sa bulle ;
+- en bas à droite (faux pont `Florilege.precedente`) : lâchée près de l'angle, elle se
+  range (là où elle se met d'elle-même) ; poussée dans l'angle, l'appli d'avant est
+  demandée une fois et elle regagne sa place ; « aucune » : Flora dit qu'elle apprend.
 Vérifie l'absence d'erreur ; garde des captures dans /tmp/coin-applis/.
 
 Usage : python3 outils/tests/test_coin_applis_navigateur.py
@@ -63,7 +67,8 @@ async def essai(port):
         assert x >= 0 and y >= 0, (x, y)   # dans l'écran
 
         # ── avec le pont : le coin paraît ; juste sous l'angle, elle se range ──
-        await pg.evaluate("window.__applis = 0; window.__reponse = 'ok'; window.Florilege = { applis: () => { __applis++; return __reponse; } }; 0")
+        await pg.evaluate("""window.__applis = 0; window.__reponse = 'ok'; window.__prec = 0; window.__repPrec = 'ok';
+            window.Florilege = { applis: () => { __applis++; return __reponse; }, precedente: () => { __prec++; return __repPrec; } }; 0""")
         await emporter(pg, (200, 400))   # au milieu, pour partir de là
         _, vu = await emporter(pg, (larg - 60, 70), """(() => { const c = document.querySelector('.flora-coin-applis');
             return c && { allume: c.classList.contains('allume'), r: c.getBoundingClientRect().toJSON() }; })()""")
@@ -97,9 +102,35 @@ async def essai(port):
         assert "Flora (lasso)" in await pg.inner_text("#bulle")
         await pg.screenshot(path=str(SORTIE / "2-acces.png"))
 
+        # ── en bas à droite : près de l'angle, elle se range ; dans l'angle, l'appli d'avant
+        bas = await pg.evaluate("innerHeight")
+        n = await pg.evaluate("__lachee")
+        _, vu = await emporter(pg, (larg - 45, bas - 60), """(() => { const c = document.querySelector('.flora-coin-precedente');
+            return c && { allume: c.classList.contains('allume'), r: c.getBoundingClientRect().toJSON() }; })()""")
+        assert vu and not vu["allume"], vu
+        assert abs(vu["r"]["right"] - larg) < 1 and abs(vu["r"]["bottom"] - bas) < 1, vu   # dans l'angle du bas
+        assert await pg.evaluate("__prec") == 0
+        assert await pg.evaluate("__lachee") == n + 1
+        ici = await pg.eval_on_selector("#flora", "f => [f.getBoundingClientRect().right, f.getBoundingClientRect().bottom]")
+        assert ici[0] <= larg and ici[1] <= bas, ici   # rangée dans l'écran, en bas à droite
+        await pg.screenshot(path=str(SORTIE / "3-pres-du-bas.png"))
+        _, vu = await emporter(pg, (larg - 8, bas - 8), """(() => { const c = document.querySelector('.flora-coin-precedente');
+            return c && c.classList.contains('allume'); })()""")
+        assert vu, "le coin du bas s'allume"
+        assert await pg.evaluate("__prec") == 1 and await pg.evaluate("__applis") == 2
+        assert await pg.evaluate("__lachee") == n + 1, "pas lâchée sur la carte"
+        pos = await pg.eval_on_selector("#flora", "f => [f.getBoundingClientRect().right, f.getBoundingClientRect().bottom]")
+        assert abs(pos[0] - ici[0]) < 2 and abs(pos[1] - ici[1]) < 2, (pos, ici)
+        await pg.evaluate("window.__repPrec = 'aucune'; 0")
+        await emporter(pg, (larg - 8, bas - 8))
+        assert await pg.evaluate("__prec") == 2
+        assert await pg.is_visible("#bulle")
+        assert "appli d'avant" in await pg.inner_text("#bulle")
+
         assert not erreurs, erreurs
         await b.close()
-        print("coin des applis : absent hors de l'application, rangée sous l'angle, aperçu dans l'angle, accès à activer : bon")
+        print("coins : absents hors de l'application ; applis : rangée sous l'angle, aperçu dans l'angle, accès à activer ; "
+              "appli d'avant : rangée près de l'angle, appelée dans l'angle, « aucune » dite : bon")
 
 
 if __name__ == "__main__":
