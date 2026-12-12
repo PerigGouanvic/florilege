@@ -259,7 +259,8 @@ const signe = x => (x > 0 ? '+' : '') + x;
 const compte = o => Object.entries(o).sort((a, b) => b[1] - a[1]).map(([g, k]) => `${g} ${k}`).join(', ');
 // au plus, par amas : les plus proches du centre et les moins proches ; les isolées les plus récentes
 export const LIGNES_AMAS = 20, LIGNES_BORD = 8, LIGNES_ISOLEES = 40;
-export function texteAnalyse(r, { depuis, maintenant = Date.now(), sans = new Map(), noms = null } = {}) {
+// groupes : ceux gardés par la revue (revue.js), [{ nom, membres: cartes, candidats: cartes }].
+export function texteAnalyse(r, { depuis, maintenant = Date.now(), sans = new Map(), noms = null, groupes = [] } = {}) {
   const l = [];
   const nom = a => (noms && noms[a.n]) || a.nom || `amas ${a.n}`;
   l.push(`Florilège · le passé récent, lu par Flora · depuis le ${date(depuis).slice(0, 10)} · lu le ${date(maintenant)}`);
@@ -272,6 +273,15 @@ export function texteAnalyse(r, { depuis, maintenant = Date.now(), sans = new Ma
   const xs = [...r.amas.flatMap(a => a.cartes), ...r.isolees].map(x => x.x);
   if (xs.length) l.push(`X d'aujourd'hui, en couloirs (0 au milieu, négatif à gauche) : de ${signe(Math.min(...xs))} à ${signe(Math.max(...xs))}, médiane ${signe(quantile(xs, 0.5))}`);
   const ligne = x => `  ${date(x.t)} · ${x.genre} · ${x.titre || '(sans titre)'} · X ${signe(x.x)}` + (x.ressemblance != null ? ` · ${virgule(x.ressemblance)}` : '');
+  // les groupes gardés : leurs cartes les plus récentes, et ce qui pourrait y entrer (les amas sont dans le reste)
+  for (const g of groupes) {
+    l.push('');
+    l.push(`Groupe gardé · ${g.nom} · ${g.membres.length} cartes · ${g.candidats.length} pourraient y entrer`);
+    for (const x of [...g.membres].sort((a, b) => a.t - b.t).slice(-LIGNES_AMAS)) l.push(ligne({ ...x, ressemblance: null }));
+    if (g.candidats.length) l.push('  pourraient y entrer (ressemblance à son centre) :');
+    for (const x of g.candidats.slice(0, LIGNES_AMAS)) l.push(ligne(x));
+  }
+  if (groupes.length) l.push('', 'Dans le reste :');
   for (const a of r.amas) {
     l.push('');
     l.push(`Amas ${a.n} · ${nom(a)} · ${a.cartes.length} cartes (${compte(a.genres)}) · X de ${signe(a.x.min)} à ${signe(a.x.max)}, `

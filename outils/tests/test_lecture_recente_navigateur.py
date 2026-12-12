@@ -112,10 +112,13 @@ async def essai(port):
         pied = await pg.eval_on_selector_all(".flora-bulle-fil button.pied", "l => l.map(b => b.textContent)")
         # (Plus fin seulement s'il y a une coupe qui ajoute un amas : ici, trois sujets nets, non)
         assert pied in (["Les isolées (3)", "Plus fin", "Plus large", "Copier l'analyse"], ["Les isolées (3)", "Plus large", "Copier l'analyse"]), pied
-        # chaque amas sur sa ligne, de toute la largeur (Perig, 12 déc. : deux par rangée, le
+        # chaque amas sur sa ligne, avec son Revoir à côté (Perig, 12 déc. : deux par rangée, le
         # premier tassé lettre par lettre, faute de ✕ à côté)
-        largeurs = await pg.eval_on_selector_all(".flora-bulle-fil button.ligne", "l => l.map(b => b.getBoundingClientRect().width / b.parentElement.getBoundingClientRect().width)")
-        assert all(x > 0.95 for x in largeurs), largeurs
+        rangees = await pg.eval_on_selector_all(".flora-bulle-fil button.ligne", """l => l.map(b => {
+          const r = b.getBoundingClientRect(), p = b.parentElement.getBoundingClientRect();
+          const v = b.parentElement.querySelector(`button[data-choix="revoir:${b.dataset.choix.slice(6)}"]`).getBoundingClientRect();
+          return [r.width / p.width, Math.abs(v.top - r.top), (r.width + v.width) / p.width]; })""")
+        assert all(a > 0.6 and h < 2 and t > 0.98 for a, h, t in rangees), rangees
         await pg.screenshot(path=str(SORTIE / "1-carte.png"))
 
         # ── toucher un amas : la bulle se ferme, la vue le cadre, ses cartes entourées d'or ──

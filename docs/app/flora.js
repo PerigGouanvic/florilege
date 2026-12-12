@@ -1045,10 +1045,11 @@ function peindreChoix(li, m) {
       if (m.faits?.includes(cle)) return;   // un choix qui garde la carte ouverte, déjà fait
       if (m.liste && cle.startsWith('aller:') && m.faits?.includes('x:' + cle.slice(6))) return;   // sa ligne est effacée
       const b = document.createElement('button'); b.type = 'button'; b.dataset.choix = cle; b.textContent = mot;
-      if (m.liste) b.className = cle.startsWith('aller:') ? 'ligne' : cle.startsWith('x:') ? 'croix' : 'pied';
-      // une ligne sans ✕ prend toute la largeur (Perig, 12 déc. : les amas du passé récent,
-      // sans ✕, se mettaient deux par rangée, le premier tassé lettre par lettre)
-      if (m.liste && cle.startsWith('aller:') && !m.choix.some(c => c[0] === 'x:' + cle.slice(6))) b.classList.add('seule');
+      // à côté d'une ligne : ✕, ou Revoir (un amas du passé récent)
+      if (m.liste) b.className = cle.startsWith('aller:') ? 'ligne' : /^(x|revoir):/.test(cle) ? 'croix' : 'pied';
+      // une ligne sans rien à côté prend toute la largeur (Perig, 12 déc. : les amas du passé
+      // récent, sans ✕, se mettaient deux par rangée, le premier tassé lettre par lettre)
+      if (m.liste && cle.startsWith('aller:') && !m.choix.some(c => c[0] === 'x:' + cle.slice(6) || c[0] === 'revoir:' + cle.slice(6))) b.classList.add('seule');
       if (autre) {
         b.classList.add('bascule');
         b.addEventListener('click', e => { e.stopPropagation(); basculer(m, k, b); });
@@ -1075,7 +1076,7 @@ function choisir(id, cle, mot = '') {
   if (!m || m.etat !== 'attente') return;
   // m.garde : les choix qui laissent les autres (lire la transcription, puis regarder)
   const garde = m.garde?.some(g => cle === g || (g.endsWith(':') && cle.startsWith(g)));
-  if (garde) { if (!cle.startsWith('aller:')) m.faits = [...new Set([...(m.faits || []), cle])]; }
+  if (garde) { if (!cle.startsWith('aller:') && !cle.startsWith('revoir:')) m.faits = [...new Set([...(m.faits || []), cle])]; }
   else { m.etat = cle; if (mot) m.mot = mot; }
   ecrire(CLE_FIL, messages);
   const li = [...fil.children].find(x => x.dataset.id === id);

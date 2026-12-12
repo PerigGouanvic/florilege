@@ -190,6 +190,11 @@ assert.match(t, / · X \+\d+ · 0,\d\d/, 'la ressemblance au centre');
   assert.match(lignes[i + 1], /carte 59 · X 0 · 0,89$/, 'la plus proche d\'abord');
   assert.match(lignes.at(-41), /^Isolées · 50 \(les 40 plus récentes\)$/);
   assert.match(lignes.at(-1), /carte 149 /);
+  // un groupe gardé (la revue) : en tête, avec ce qui pourrait y entrer ; les amas, dans le reste
+  const t3 = texteAnalyse(r, { depuis: Date.UTC(2026, 10, 1), maintenant: Date.UTC(2026, 11, 12),
+    groupes: [{ nom: 'La physique', membres: [carte(1, 0.9), carte(2, 0.8)], candidats: [carte(3, 0.71)] }] });
+  assert.match(t3, /\nGroupe gardé · La physique · 2 cartes · 1 pourraient y entrer\n {2}\S+ \S+ · note · carte 1 · X 0\n/);
+  assert.match(t3, /pourraient y entrer \(ressemblance à son centre\) :\n {2}\S+ \S+ · note · carte 3 · X 0 · 0,71\n\nDans le reste :\n\nAmas 1 · /);
 }
 
 console.log(`amas : ok (${lu.amas.length} amas, seuil ${lu.seuil.toFixed(2)})`);
