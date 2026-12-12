@@ -56,6 +56,13 @@ public class AssistantSession extends VoiceInteractionSessionService {
             vue.addJavascriptInterface(new Pont(), "FloraBulle");
             vue.setWebViewClient(new android.webkit.WebViewClient() {
                 @Override
+                public boolean onRenderProcessGone(android.webkit.WebView v, android.webkit.RenderProcessGoneDetail d) {
+                    Journal.moteurArrete(getContext(), v, d, "l'assistant");
+                    vue = null;
+                    hide();
+                    return true;
+                }
+                @Override
                 public boolean shouldOverrideUrlLoading(android.webkit.WebView v, android.webkit.WebResourceRequest q) {
                     if ("periggouanvic.github.io".equals(q.getUrl().getHost())) return false;
                     try { getContext().startActivity(new Intent(Intent.ACTION_VIEW, q.getUrl()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }

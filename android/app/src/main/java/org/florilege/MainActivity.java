@@ -62,6 +62,17 @@ public class MainActivity extends Activity {
                 ouvrirDehors(u.toString());
                 return true;
             }
+            // le moteur des pages arrêté (plantage, manque de mémoire) : sans réponse, toute
+            // l'application tomberait. Noté (Journal) ; la carte repart, ou se ferme si elle
+            // n'est pas devant (la pastille et la Liseuse continuent).
+            @Override
+            public boolean onRenderProcessGone(WebView v, android.webkit.RenderProcessGoneDetail d) {
+                Journal.moteurArrete(MainActivity.this, v, d, pardessus() ? "l'espace par-dessus l'écran" : "la carte");
+                long maintenant = System.currentTimeMillis();
+                if (!devant || pardessus() || maintenant - relancee < 60000) finish();
+                else { relancee = maintenant; recreate(); }
+                return true;
+            }
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest q) {
                 String chemin = q.getUrl().getPath();
@@ -124,6 +135,7 @@ public class MainActivity extends Activity {
 
     static final int DEMANDE_NOTIFS = 2;
     static final int DEMANDE_AGENDA = 3;
+    static long relancee;   // la dernière fois que la carte est repartie après un arrêt du moteur
     static volatile boolean devant;   // la carte est à l'écran (la pastille se cache)
 
     @Override
@@ -372,6 +384,8 @@ public class MainActivity extends Activity {
 
     // Ce que la page peut demander à l'application (window.Florilege).
     class Pont {
+        // ce qui a fait tomber l'application depuis la dernière fois (Journal), puis oublié
+        @JavascriptInterface public String plantages() { return Journal.prendre(MainActivity.this); }
         @JavascriptInterface public String capturees() { return capteur.capturees(); }
         @JavascriptInterface public void demander(String ids) { capteur.demander(ids, false); }
         @JavascriptInterface public void prioriser(String ids) { capteur.demander(ids, true); }

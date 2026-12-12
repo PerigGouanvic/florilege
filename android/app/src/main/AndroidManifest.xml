@@ -20,6 +20,7 @@
     </queries>
 
     <application
+        android:name=".Appli"
         android:label="Florilège"
         android:icon="@mipmap/ic_flora"
         android:roundIcon="@mipmap/ic_flora"

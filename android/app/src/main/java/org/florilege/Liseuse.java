@@ -452,8 +452,8 @@ public class Liseuse extends AccessibilityService {
                         android.graphics.Bitmap petite = android.graphics.Bitmap.createScaledBitmap(logiciel, LARGEUR_PHOTO, h, true);
                         if (petite != logiciel) logiciel.recycle();
                         garderPhoto(p, petite);
-                    } catch (Exception e) { /* pas de photo cette fois */ }
-                    finally { hb.close(); }
+                    } catch (Throwable e) { /* pas de photo cette fois (même faute de mémoire) */ }
+                    finally { try { hb.close(); } catch (Throwable e) { /* déjà fermé */ } }
                 }
                 @Override public void onFailure(int code) { /* trop tôt après la dernière, écran protégé, ou refusée */ }
             };
@@ -463,7 +463,7 @@ public class Liseuse extends AccessibilityService {
                 int fenetre = android.os.Build.VERSION.SDK_INT >= 34 ? fenetreDe(p) : -1;
                 if (fenetre >= 0) takeScreenshotOfWindow(fenetre, A_PART, recevoir);
                 else if (android.os.Build.VERSION.SDK_INT < 34) takeScreenshot(android.view.Display.DEFAULT_DISPLAY, A_PART, recevoir);
-            } catch (Exception e) { /* le service ne peut pas photographier */ }
+            } catch (Throwable e) { /* le service ne peut pas photographier */ }
         });
     }
     // la fenêtre d'application de ce paquet (l'active d'abord) ; -1 s'il n'y en a pas

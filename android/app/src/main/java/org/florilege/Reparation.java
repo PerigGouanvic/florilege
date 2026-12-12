@@ -203,6 +203,12 @@ final class Reparation {
         CookieManager.getInstance().setAcceptThirdPartyCookies(wv, true);
         wv.setWebViewClient(new WebViewClient() {
             @Override
+            public boolean onRenderProcessGone(WebView v, android.webkit.RenderProcessGoneDetail d) {
+                Journal.moteurArrete(act, v, d, "la réparation");
+                if (v == wv) { wv = null; fermer(); }
+                return true;
+            }
+            @Override
             public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest q) {
                 String s = q.getUrl().getScheme();
                 return !("https".equals(s) || "http".equals(s));   // « ouvrir l'application TikTok » : ignoré

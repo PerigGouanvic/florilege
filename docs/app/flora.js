@@ -1650,6 +1650,46 @@ function decrocher() {
 
 // lasso : { debut(x, y), suivre(x, y), fin() } ; donné, l'appui long sur Flora le trace
 // (on la promène autour de quelques mots) au lieu d'appeler appuiLong
+// ── Le journal des plantages (Journal.java) ──────────────────────────────────
+// Ce qui a fait tomber l'application depuis la dernière fois, dit au retour, dans la carte comme
+// dans la bulle, à copier dans une séance (Perig, 12 déc. : « L'application Florilège s'est fermée,
+// car elle comporte un bogue », sans rien d'autre ; pas de console sur le téléphone).
+const CLE_PLANTAGES = 'florilege-plantages';
+const fmtPlantage = new Intl.DateTimeFormat('fr-CA', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+export function lirePlantages(texte) {
+  let l;
+  try { l = JSON.parse(texte || '[]'); } catch (_) { return []; }
+  return (Array.isArray(l) ? l : []).filter(p => p && Number.isFinite(+p.t));
+}
+// la première ligne de l'exception et la première ligne de chez nous (org.florilege)
+export function resumePlantage(p) {
+  const d = String(p.detail || '').split('\n').map(x => x.trim()).filter(Boolean);
+  if (p.genre === 'moteur') return `${p.ou} : ${d[0] || 'le moteur des pages s\'est arrêté'}`;
+  const chez = d.find(x => /^at org\.florilege\./.test(x));
+  return [d[0] || 'exception', chez ? chez.replace(/^at org\.florilege\./, '') : ''].filter(Boolean).join(' · ');
+}
+export function texteDesPlantages(l) {
+  return l.map(p => `${fmtPlantage.format(p.t)} · ${p.genre === 'moteur' ? 'moteur des pages, ' + p.ou : 'exception ' + (p.ou || '')} · appli ${p.appli || '?'} · Android ${p.android || '?'}\n${String(p.detail || '').trim()}`).join('\n\n');
+}
+function direPlantages() {
+  const pont = typeof window.Florilege?.plantages === 'function' ? window.Florilege : typeof window.FloraBulle?.plantages === 'function' ? window.FloraBulle : null;
+  if (!pont) return;
+  let l = [];
+  try { l = lirePlantages(pont.plantages()); } catch (_) { return; }
+  if (!l.length) return;
+  ecrire(CLE_PLANTAGES, texteDesPlantages(l));
+  const n = l.length;
+  direChoix({
+    texte: `L'appli est tombée${n > 1 ? ` ${n} fois` : ''} depuis la dernière fois. Voici ce qu'elle a noté :\n\n`
+      + l.slice(-3).map(p => `- ${fmtPlantage.format(p.t)} : ${resumePlantage(p)}`).join('\n')
+      + '\n\nCopie le rapport et donne-le à qui développe : on saura où réparer.',
+    choix: [['copier', 'Copier le rapport']], source: 'plantages', garde: ['copier'], annonce: true,
+  });
+}
+ecouter('flora:choix', ({ source, cle } = {}) => {
+  if (source === 'plantages' && cle === 'copier') copier(lire(CLE_PLANTAGES, '') || 'Plus rien de noté.');
+});
+
 export function initFlora({ appuiLong = () => {}, lasso = null, pied = '', seule: s = false } = {}) {
   seule = s;
   pastille = document.getElementById('flora');
@@ -1681,6 +1721,7 @@ export function initFlora({ appuiLong = () => {}, lasso = null, pied = '', seule
   if (new URLSearchParams(location.search).has('flora-bulle-essai'))
     import('./flora-bulle-essai.js').then(m => m.lancer());
 
+  setTimeout(direPlantages, 1200);   // ce qui a fait tomber l'application (Journal.java)
   if (seule) {
     initSaisie(); bulle.classList.add('seule', 'visible');
     // ouverte, la bulle seule a tout lu

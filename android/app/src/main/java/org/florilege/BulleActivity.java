@@ -34,6 +34,14 @@ public class BulleActivity extends Activity {
         vue.setBackgroundColor(fond());
         vue.addJavascriptInterface(pont(), "FloraBulle");
         vue.setWebViewClient(new WebViewClient() {
+            // le moteur des pages arrêté : noté (Journal), la bulle se ferme au lieu de tout faire tomber
+            @Override
+            public boolean onRenderProcessGone(WebView v, android.webkit.RenderProcessGoneDetail d) {
+                Journal.moteurArrete(BulleActivity.this, v, d, "la bulle");
+                vue = null;
+                finish();
+                return true;
+            }
             @Override
             public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest q) {
                 Uri u = q.getUrl();
@@ -128,6 +136,8 @@ public class BulleActivity extends Activity {
 
     // ce que l'assistant a vu à l'écran (AssistantSession), pris une seule fois
     class Pont {
+        // ce qui a fait tomber l'application depuis la dernière fois (Journal), puis oublié
+        @JavascriptInterface public String plantages() { return Journal.prendre(BulleActivity.this); }
         @JavascriptInterface
         public void ouvrirFlorilege() {
             startActivity(new Intent(BulleActivity.this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));

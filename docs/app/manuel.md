@@ -453,3 +453,8 @@ Rien n'est perdu : les cartes effacées vont dans la corbeille. **Ramener**, jus
 Pour le développement, et à retirer un jour : **Flora › tout › Outils › Essais**, ou dire « mode essais » à Flora. Le guide montre alors ce qui n'est pas encore vert, avec **✓ Ça marche**, **½ En partie**, **✗ Non** ou **… Plus tard**, et un mot si on veut. Remis à plus tard, c'est proposé de nouveau à l'ouverture suivante. **Bilan**, dans le guide, se copie et se colle dans la séance de développement, qui change les couleurs de ce manuel ; il dit aussi les favoris. « mode essais : non » l'éteint ; les résultats restent.
 
 *État : fait le 10 déc.*
+
+### 🟠 Quand l'appli tombe
+Si l'application se ferme sur un bogue, elle note avant de tomber ce qui s'est passé. Au retour, dans la carte ou dans la bulle, Flora le dit : quand, et la ligne qui a lâché. **Copier le rapport** copie tout, à coller dans la séance de développement. Quand le moteur des pages s'arrête (plantage, ou Android qui le coupe faute de mémoire), l'application ne tombe plus avec lui : elle le note, la carte repart si elle était devant, sinon elle se referme ; la bulle se referme.
+
+*État : fait le 12 déc. (Perig : « L'application Florilège s'est fermée, car elle comporte un bogue », avec la nouvelle application des fenêtres), nouvelle application, pas essayé.*

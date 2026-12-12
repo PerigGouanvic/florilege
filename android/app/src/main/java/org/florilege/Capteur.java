@@ -51,6 +51,7 @@ class Capteur {
 
     final Handler h = new Handler(Looper.getMainLooper());
     final WebView wv;
+    volatile boolean mort;   // son moteur s'est arrêté (Journal) : il ne sert plus
     final File dossier;
     final Context ctx;
     // les copies vers le dossier de sauvegarde, une à la fois, hors du fil principal
@@ -89,6 +90,11 @@ class Capteur {
         wv.getSettings().setDomStorageEnabled(true);
         wv.getSettings().setMediaPlaybackRequiresUserGesture(true);   // jamais de son
         wv.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean onRenderProcessGone(WebView v, android.webkit.RenderProcessGoneDetail d) {
+                mort = true;
+                return Journal.moteurArrete(v.getContext(), v, d, "le lecteur caché des vidéos");
+            }
             @Override
             public void onPageFinished(WebView v, String url) {
                 String id = enCours;
@@ -203,6 +209,7 @@ class Capteur {
             if (id == null) return;
             enCours = id;
         }
+        if (mort) return;
         wv.loadUrl(String.format(LECTEUR, id));
         h.postDelayed(() -> { if (id.equals(enCours)) echouer(id); }, 25000);
     }
@@ -225,7 +232,7 @@ class Capteur {
     }
 
     void photographier(String id) {
-        if (!id.equals(enCours)) return;
+        if (!id.equals(enCours) || mort) return;
         Bitmap b;
         try {
             b = Bitmap.createBitmap(largeurPx, hauteurPx, Bitmap.Config.ARGB_8888);

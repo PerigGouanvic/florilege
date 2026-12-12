@@ -60,6 +60,7 @@ final class Regard {
     final Handler h = new Handler(Looper.getMainLooper());
     final Context ctx;
     final WebView wv;
+    volatile boolean mort;   // son moteur s'est arrêté (Journal) : il ne sert plus
     final File dossier;
     final Capteur capteur;
 
@@ -85,6 +86,11 @@ final class Regard {
         // la vidéo doit pouvoir démarrer sans geste ; elle est rendue muette avant
         wv.getSettings().setMediaPlaybackRequiresUserGesture(false);
         wv.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean onRenderProcessGone(WebView v, android.webkit.RenderProcessGoneDetail d) {
+                mort = true;
+                return Journal.moteurArrete(v.getContext(), v, d, "le lecteur caché de Flora");
+            }
             @Override
             public void onPageFinished(WebView v, String url) {
                 String x = id;
@@ -131,6 +137,7 @@ final class Regard {
             if (vieilles != null) for (File f : vieilles) f.delete();
             capteur.mettreEnPause(true);
             r.rendre(demande, "etape", "ouverture du lecteur…");
+            if (mort) { echouer("le moteur des pages s'est arrêté"); return; }
             wv.loadUrl(String.format(LECTEUR, n));
             h.postDelayed(() -> { if (n.equals(id) && sondages == 0) echouer("le lecteur TikTok ne s'ouvre pas"); }, 30000);
         });
@@ -208,7 +215,7 @@ final class Regard {
 
     // Demander au lecteur l'adresse du fichier vidéo (il lui faut parfois un moment).
     void sonder(String x) {
-        if (!x.equals(id)) return;
+        if (!x.equals(id) || mort) return;
         wv.evaluateJavascript(SONDER, v -> {
             if (!x.equals(id) || trouvee != null) return;
             sondages++;
