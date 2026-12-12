@@ -395,8 +395,9 @@ public class Liseuse extends AccessibilityService {
     // ─── Les photos des applis (le coin en haut à droite, Fenetres) ───
     // La dernière photo de chaque appli de la liste, petite (240 points de large), en mémoire
     // seulement : prise une seconde après qu'elle est venue devant, puis au plus toutes les
-    // 20 secondes quand son contenu change, et quand on saisit la pastille. Jamais pendant
-    // qu'on emporte la pastille (elle et ses fenêtres seraient sur la photo). Android 11 et plus.
+    // 20 secondes quand son contenu change, et quand on saisit la pastille. Android 14 et plus :
+    // la fenêtre de l'appli seule (ni les pastilles, ni la barre d'état) ; Android 11 à 13 : tout
+    // l'écran, mais jamais pendant qu'on emporte la pastille.
     static final java.util.HashMap<String, android.graphics.Bitmap> photos = new java.util.HashMap<>();
     static final java.util.HashMap<String, Long> photosT = new java.util.HashMap<>();
     static final int LARGEUR_PHOTO = 240, ENTRE_PHOTOS = 20000;
@@ -436,8 +437,9 @@ public class Liseuse extends AccessibilityService {
         final String p = aPhotographier;
         if (p == null || (!saisie && Pastille.occupee())) return;
         synchronized (recentes) { if (recentes.isEmpty() || !recentes.get(0).equals(p)) return; }   // plus devant
-        try {
-            takeScreenshot(android.view.Display.DEFAULT_DISPLAY, A_PART, new TakeScreenshotCallback() {
+        // hors du fil de l'écran : chercher la fenêtre de l'appli demande quelques allers-retours
+        A_PART.execute(() -> {
+            TakeScreenshotCallback recevoir = new TakeScreenshotCallback() {
                 @Override public void onSuccess(ScreenshotResult r) {
                     android.hardware.HardwareBuffer hb = r.getHardwareBuffer();
                     try {
@@ -453,9 +455,30 @@ public class Liseuse extends AccessibilityService {
                     } catch (Exception e) { /* pas de photo cette fois */ }
                     finally { hb.close(); }
                 }
-                @Override public void onFailure(int code) { /* trop tôt après la dernière, ou refusée */ }
-            });
-        } catch (Exception e) { /* le service ne peut pas photographier */ }
+                @Override public void onFailure(int code) { /* trop tôt après la dernière, écran protégé, ou refusée */ }
+            };
+            try {
+                // Android 14 et plus : la fenêtre de l'appli seule (Perig, 12 déc. : « les pastilles de
+                // Messenger et Flora apparaissent sur la capture ») ; avant : tout l'écran
+                int fenetre = android.os.Build.VERSION.SDK_INT >= 34 ? fenetreDe(p) : -1;
+                if (fenetre >= 0) takeScreenshotOfWindow(fenetre, A_PART, recevoir);
+                else if (android.os.Build.VERSION.SDK_INT < 34) takeScreenshot(android.view.Display.DEFAULT_DISPLAY, A_PART, recevoir);
+            } catch (Exception e) { /* le service ne peut pas photographier */ }
+        });
+    }
+    // la fenêtre d'application de ce paquet (l'active d'abord) ; -1 s'il n'y en a pas
+    int fenetreDe(String p) {
+        int trouvee = -1;
+        try {
+            for (AccessibilityWindowInfo w : getWindows()) {
+                if (w.getType() != AccessibilityWindowInfo.TYPE_APPLICATION) continue;
+                AccessibilityNodeInfo racine = w.getRoot();
+                if (racine == null || racine.getPackageName() == null || !p.contentEquals(racine.getPackageName())) continue;
+                if (w.isActive() || w.isFocused()) return w.getId();
+                if (trouvee < 0) trouvee = w.getId();
+            }
+        } catch (Exception e) { /* aucune */ }
+        return trouvee;
     }
     static void garderPhoto(String p, android.graphics.Bitmap b) {
         synchronized (photos) {
