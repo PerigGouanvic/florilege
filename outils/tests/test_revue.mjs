@@ -3,7 +3,7 @@
 // qu'on a renvoyé), le reste libre ; l'ordre de la revue. Vecteurs inventés.
 import assert from 'node:assert/strict';
 import { lireGroupesAmas, ecrireGroupesAmas, nouveauGroupe, nouveauCentre, ajouterAuGroupe, partager, centreEtSeuil, ordreDeRevue,
-  sansLaSorte, retirerDuGroupe, effacerGroupe, CLE_GROUPES_AMAS, PROPOSEES } from '../../docs/app/revue.js';
+  sansLaSorte, baseSansSorte, projeter, retirerDuGroupe, effacerGroupe, CLE_GROUPES_AMAS, PROPOSEES, SEUIL_MIN, demandeDeRevue } from '../../docs/app/revue.js';
 
 // des sujets : un axe chacun, un peu de bruit (déterministe)
 let graine = 7;
@@ -33,7 +33,7 @@ assert.equal(part.groupes.length, 1);
 assert.equal(part.groupes[0].membres.length, 5);
 assert.deepEqual(part.groupes[0].candidats.map(c => c.e.cle).sort(), physique.slice(5).map(e => e.cle).sort());
 assert.ok(part.groupes[0].candidats.every((c, j, l) => !j || l[j - 1].ressemblance >= c.ressemblance), 'du plus proche au moins proche');
-assert.equal(part.libres.length, 7);   // le jardin et l'égarée
+assert.equal(part.libres.length, 10);   // les cartes d'aucun groupe, candidates comprises (elles restent aux amas : « 4c »)
 assert.ok(!('centre' in part.groupes[0]));
 
 // renvoyée pendant la revue des candidats : jamais reproposée à ce groupe, libre
@@ -53,7 +53,7 @@ assert.equal(j2.id, 2);
 const part3 = partager([...tous, element('jardin', 1)], g);
 assert.equal(part3.groupes[1].candidats.length, 3);   // deux du jardin, et le nouveau
 assert.ok(part3.groupes[0].candidats.every(c => c.e.cle.startsWith('ecrit:physique')));
-assert.ok(part3.libres.some(e => e.cle === egaree.cle) && !part3.libres.some(e => e.cle.startsWith('ecrit:jardin')));
+assert.ok(part3.libres.some(e => e.cle === egaree.cle) && part3.libres.length === tous.length + 1 - 7 - 4, part3.libres.length);   // moins les membres des deux groupes
 
 // une carte reconnue par son lien, même si sa clé a changé (un verso écrit change le texte)
 const change = { ...physique[0], cle: 'ecrit:autre-texte' };
@@ -97,7 +97,7 @@ const pc = partager(tous, gc, { proposees: 10 });
 assert.equal(pc.groupes[0].cherche, true);
 assert.equal(pc.groupes[0].candidats.length, 10);
 assert.ok(pc.groupes[0].candidats.slice(0, 8).every(c => c.e.cle.startsWith('ecrit:physique')), pc.groupes[0].candidats.map(c => c.e.cle));
-assert.equal(pc.libres.length, tous.length - 10);
+assert.equal(pc.libres.length, tous.length);   // proposées, pas prises
 assert.equal(PROPOSEES, 30);
 // deux cartes vues et gardées, une renvoyée : encore sans seuil ; le centre, le nom et elles
 ajouterAuGroupe(gc, c1.id, { elements: physique.slice(0, 2), exclues: [physique[2].cle] });
@@ -120,7 +120,7 @@ faux.groupes[0].centre = Array.from(vecteur(1, 0));   // celui du jardin
 assert.ok(partager(tous, faux).groupes[0].candidats.every(c => c.e.cle.startsWith('ecrit:physique')));
 
 // un groupe trop large (des cartes mêlées : son seuil tombe, il voudrait tout prendre) ne
-// cache pas à un nouveau centre ce qui en a le sens (Perig, 12 déc., « astrologie »)
+// cache pas à un nouveau centre ce qui en a le sens (Perig, 12 déc.)
 const gl = { groupes: [] };
 const astro = Array.from({ length: 6 }, () => element('astro', 7));
 const melange = [physique[0], jardin[0], egaree, astro[0]];
@@ -132,11 +132,33 @@ nouveauCentre(gl, { nom: 'astrologie', vecteur: vecteur(7, 0.05) });
 const pl = partager(toutes, gl, { proposees: 5 });
 assert.deepEqual(pl.groupes[1].candidats.map(c => c.e.cle).sort(), astro.slice(1).map(e => e.cle).sort(), pl.groupes[1].candidats.map(c => c.e.cle));
 assert.ok(!pl.groupes[0].candidats.some(c => c.e.cle.startsWith('ecrit:astro')), 'proposées au centre, plus au groupe large');
-assert.ok(!pl.libres.some(e => e.cle.startsWith('ecrit:astro')));
+assert.ok(pl.libres.some(e => e.cle.startsWith('ecrit:astro')));   // proposées, elles restent aux amas
 // deux centres : une carte n'est proposée qu'à un
 nouveauCentre(gl, { nom: 'astres', vecteur: vecteur(7, 0.05) });
 const pl2 = partager(toutes, gl, { proposees: 5 });
 assert.ok(!pl2.groupes[2].candidats.some(c => pl2.groupes[1].candidats.some(d => d.e === c.e)));
+
+// le plancher : un seuil effondré ne descend pas sous SEUIL_MIN (même gardé avant le plancher)
+assert.ok(centreEtSeuil([vecteur(0, 0), vecteur(1, 0), vecteur(2, 0), vecteur(3, 0)]).seuil >= SEUIL_MIN);
+const gp = { groupes: [] };
+nouveauGroupe(gp, { nom: 'Mêlé', elements: [physique[0], jardin[0]] }).seuil = -1;
+assert.ok(partager([physique[0], jardin[0], egaree], gp).groupes[0].candidats.length === 0, 'l\'égarée ne lui ressemble pas assez');
+
+// une conversation, pour un groupe, est représentée par son passage le plus proche
+// (« 4a ») : sa moyenne parle d'autre chose, un de ses passages du sujet du groupe
+const convMelee = { cle: 'uuid-conv', v: vecteur(9, 0.05), cartes: [{ lien: 'conv:1', t: 1, genre: 'conversation' }] };
+const gv = { groupes: [] };
+nouveauGroupe(gv, { nom: 'Physique', elements: physique.slice(0, 5) });
+assert.ok(!partager([...tous, convMelee], gv).groupes[0].candidats.some(c => c.e === convMelee), 'par sa moyenne, elle n\'en est pas');
+const parPassage = new Map([[gv.groupes[0].id, new Map([['uuid-conv', vecteur(0, 0.1)]])]]);
+const pv = partager([...tous, convMelee], gv, { vecteurs: parPassage });
+assert.ok(pv.groupes[0].candidats.some(c => c.e === convMelee), 'par son passage, elle pourrait y entrer');
+
+// la base des sortes, et un vecteur projeté hors d'elle (pour les passages des conversations)
+const sortes = [...Array.from({ length: 40 }, (_, j) => ({ v: (() => { const v = vecteur(j % 3, 0.1); v[20] += 2; return v; })(), cartes: [{ genre: 'vidéo' }] }))];
+const baseS = baseSansSorte(sortes, { min: 30 });
+assert.equal(baseS.length, 1);
+assert.ok(Math.abs(projeter((() => { const v = new Float32Array(D); v[20] = 1; v[0] = 1; return v; })(), baseS)[20]) < 0.3, 'la direction de la sorte, ôtée');
 
 // ─── nettoyer un groupe : une intruse en sort, et ne lui est plus proposée ; effacer ───
 const gn = { groupes: [] };
@@ -182,4 +204,18 @@ const net2 = parCle(sansLaSorte(seules));
 assert.ok(Math.abs(scal(net2.get('pain'), net2.get('garage'))) < 0.05, scal(net2.get('pain'), net2.get('garage')));
 assert.equal(sansLaSorte(els)[0].cartes, els[0].cartes, 'les cartes restent les mêmes');
 
-console.log('revue des amas : groupes gardés, membres, candidats, renvoyées, stockage, ordre ; centres d\'intérêt ; sans la sorte — ok');
+// la revue demandée en mots
+{
+  const gs = [{ id: 'a', nom: 'Jardin' }, { id: 'p', nom: 'Physique fondamentale' }, { id: 'pf', nom: 'Physique' }];
+  const d = t => demandeDeRevue(t, gs);
+  for (const t of ['revue', 'Passe en revue les groupes', 'passer en revue mes groupes', 'montre mes groupes', 'la revue des amas'])
+    assert.deepEqual(d(t), { id: null, quoi: 'lecture' }, t);
+  assert.deepEqual(d('revois jardin'), { id: 'a', quoi: 'menu' });
+  assert.deepEqual(d('groupe physique'), { id: 'pf', quoi: 'menu' });
+  assert.deepEqual(d('nettoie le groupe jardin'), { id: 'a', quoi: 'nettoyer' });
+  assert.deepEqual(d('ajoute des cartes à physique fondamentale'), { id: 'p', quoi: 'ajouter' }, 'le nom le plus long');
+  for (const t of ['jardin', 'où est mon jardin ?', 'au revoir', 'refais les groupes en 8', 'centre d\'intérêt : jardin', 'ajoute une fleur', 'revue de presse sur le climat ou les élections, tu peux chercher ?'])
+    assert.equal(d(t), null, t);
+}
+
+console.log('revue des amas : groupes gardés, membres, candidats, renvoyées, stockage, ordre ; centres d\'intérêt ; sans la sorte ; la revue demandée en mots — ok');

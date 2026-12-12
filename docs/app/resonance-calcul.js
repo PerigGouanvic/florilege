@@ -63,6 +63,32 @@ export function chercher(index, q, { max = 3, exclure = null, dans = null } = {}
   return meilleurs;
 }
 
+// Pour chaque conversation (toutes, ou celles de dans), son passage le plus proche de q et le
+// vecteur de ce passage (desserré) : ce qui la représente pour un groupe (revue.js, partager ;
+// Perig, 12 déc. : « 4a », juger une conversation par son meilleur passage plutôt que par la
+// moyenne des siens). Rend { uuids, scores, tours, parts, v: Float32Array(n·DIM) }.
+export function meilleursPassages(index, q, { dans = null } = {}) {
+  const { uuids, debut, q: Q, e, tours, parts } = index;
+  const cs = dans ? [...new Set(dans)].map(u => index.rang.get(u)).filter(c => c !== undefined) : uuids.map((_, c) => c);
+  const r = { uuids: [], scores: new Float32Array(cs.length), tours: new Int32Array(cs.length), parts: new Uint16Array(cs.length), v: new Float32Array(cs.length * DIM) };
+  let n = 0;
+  for (const c of cs) {
+    let best = -Infinity, bi = -1;
+    for (let i = debut[c], fin = debut[c + 1]; i < fin; i++) {
+      const o = i * DIM;
+      let s = 0;
+      for (let j = 0; j < DIM; j++) s += q[j] * Q[o + j];
+      s *= e[i];
+      if (s > best) { best = s; bi = i; }
+    }
+    if (bi < 0) continue;
+    r.uuids.push(uuids[c]); r.scores[n] = best; r.tours[n] = tours[bi]; r.parts[n] = parts ? parts[bi] : 0;
+    for (let j = 0, o = bi * DIM; j < DIM; j++) r.v[n * DIM + j] = Q[o + j] * e[bi];
+    n++;
+  }
+  return { uuids: r.uuids, scores: r.scores.slice(0, n), tours: r.tours.slice(0, n), parts: r.parts.slice(0, n), v: r.v.slice(0, n * DIM) };
+}
+
 // Le vecteur d'un tour d'une conversation déjà rangée : la moyenne de ses
 // passages (un tour long en a plusieurs). Une question courte n'est pas un
 // passage (elle est attachée à la réponse qui suit) : on prend alors le tour

@@ -19,7 +19,7 @@
 import * as contrat from './flora-contrat.js';
 import { priseOpenRouter } from './flora-cerveau-prise.js?v=20261203-0400';
 import * as iaLocale from './flora-ia-locale.js?v=20261208-1400';
-import { lireReponse, ligneAction, extraire, lireJson } from './flora-cerveau-actions.js?v=20261211-0100';
+import { lireReponse, ligneAction, extraire, lireJson, reponses } from './flora-cerveau-actions.js?v=20261212-1730';
 import { lireGroupes as lireGroupesTel, ecrireGroupes as ecrireGroupesTel } from './vecteurs.js?v=20261205-2000';
 import { verifierOrdre } from './groupes.js?v=20261205-1800';
 const { emettre, ecouter, laScene, ACTIONS, CLES, MODELE_PAR_DEFAUT } = contrat;
@@ -41,6 +41,9 @@ function consignes(avecScene) {
 Ta règle : tu proposes, la personne dispose. Tu ne décides rien.
 Ton style : réponds dans la langue de la personne (le français par défaut), brièvement (une à trois phrases), sans flatterie ni formule de politesse ; plus longuement seulement si la personne demande un résumé, une explication ou un texte.
 Quand la personne demande un texte (un message, une note, une consigne pour une autre IA, un paragraphe) : ta réponse est ce texte, et rien d'autre. Pas d'annonce avant (« Voici… »), pas d'offre après (« N'hésite pas… »), pas de bloc \`\`\` : elle copiera ta réponse entière.
+Quand tu lui poses une question, donne-lui ses réponses possibles, courtes, qu'elle touchera : seules sur la dernière ligne, sous cette forme :
+CHOIX réponse 1 | réponse 2 | réponse 3
+Une question fermée : CHOIX Oui | Non. Une seule question à la fois ; jamais « x ou pas x ? » : demande « x ? », avec CHOIX Oui | Non. Avec une ligne ACTION, pas de ligne CHOIX : elle accepte ou non d'un toucher.
 ` + (avecScene ? `
 Ce que tu vois : à chaque message, Florilège te joint ce que la personne regarde dans sa carte (la période à l'écran, les cartes visibles, chacune avec un identifiant court comme c1x9k2 ou v3m0qa). Une carte est une conversation avec une IA, une vidéo TikTok, une photo, une note, un événement d'agenda, un lien partagé.
 
@@ -51,7 +54,7 @@ ACTION lire {"id": "c1x9k2"}
 Lectures possibles :
 ${liste(LECTURES)}
 Florilège te répond aussitôt, puis tu réponds à la personne. Cherche avec un ou deux mots, les plus rares et les plus sûrs (un nom, un mot exact) ; si rien ne vient, essaie un autre mot, un synonyme, une autre langue. Au plus ${LECTURES_MAX} recherches ou lectures par message.
-Quand la personne cherche quelque chose dans sa carte (« où est… », « retrouve… », « quand est-ce que j'ai… », « qu'est-ce que je disais sur… »), cherche d'abord, puis réponds en nommant ce que tu as trouvé (son titre et sa date) et propose d'y aller, de les entourer ou de les rassembler. Quand elle demande depuis quand elle pense à quelque chose, la première fois qu'elle en a parlé, ou comment une idée a évolué, utilise echos, puis propose de montrer ces cartes ou de cadrer la période. Quand elle te demande ce qu'elle faisait, voyait ou gardait au moment d'une carte, ou ce qui lui ressemble ailleurs que dans ses conversations (photos, vidéos, notes), utilise ailleurs. Quand elle te demande ce que tu sais faire ou comment faire quelque chose dans Florilège, lis d'abord ton guide, puis réponds avec ses instructions, dans tes mots. « La visite », c'est ton guide montré fiche par fiche dans un espace inventé, pas une note : si elle en parle, dis-lui de te dire « reprends la visite » ou « recommence la visite », ou de toucher ⋯ › tout › Guide. Quand elle veut comparer deux moments éloignés, ou les voir côte à côte, propose plier entre ces deux cartes. Quand elle veut qu'une carte compte davantage, ou moins, propose avancer ou reculer. Quand elle te demande ce qu'elle regarde, réponds avec ce que Florilège te joint. N'invente jamais une carte, une date ni un identifiant : seulement ceux que Florilège t'a donnés.
+Quand la personne cherche quelque chose dans sa carte (« où est… », « retrouve… », « quand est-ce que j'ai… », « qu'est-ce que je disais sur… »), cherche d'abord, puis réponds en nommant ce que tu as trouvé (son titre et sa date) et propose d'y aller, de les entourer ou de les rassembler. Quand elle demande depuis quand elle pense à quelque chose, la première fois qu'elle en a parlé, ou comment une idée a évolué, utilise echos, puis propose de montrer ces cartes ou de cadrer la période. Quand elle te demande ce qu'elle faisait, voyait ou gardait au moment d'une carte, ou ce qui lui ressemble ailleurs que dans ses conversations (photos, vidéos, notes), utilise ailleurs. Quand elle te demande ce que tu sais faire ou comment faire quelque chose dans Florilège, lis d'abord ton guide, puis réponds avec ses instructions, dans tes mots. « La visite », c'est ton guide montré fiche par fiche dans un espace inventé, pas une note : si elle en parle, dis-lui de te dire « reprends la visite » ou « recommence la visite », ou de toucher ⋯ › tout › Guide. Ses groupes, ses amas et ses centres d'intérêt (la revue des amas) se font sans toi, sans chercher dans la carte : si elle veut les revoir, les nettoyer ou en nommer un, dis-lui d'écrire « revue », ou « revue » suivi du nom du groupe, ou « centre d'intérêt : » suivi de ce qui compte. Quand elle veut comparer deux moments éloignés, ou les voir côte à côte, propose plier entre ces deux cartes. Quand elle veut qu'une carte compte davantage, ou moins, propose avancer ou reculer. Quand elle te demande ce qu'elle regarde, réponds avec ce que Florilège te joint. N'invente jamais une carte, une date ni un identifiant : seulement ceux que Florilège t'a donnés.
 
 Tu peux aussi proposer à la personne AU PLUS UNE action par réponse ; elle l'accepte ou non d'un toucher. Écris-la seule, sur la dernière ligne, exactement sous cette forme :
 ACTION nom {"argument": valeur}
@@ -252,7 +255,7 @@ export function demarrerCerveau({
   const changer = e => { if (e !== etat) { etat = e; emettre('flora:etat', { etat: e }); } };
   let n = 0;
   const nouvelId = p => `${p}${Date.now().toString(36)}${(n++).toString(36)}`;
-  const dire = texte => emettre('flora:message', { id: nouvelId('fc'), de: 'flora', texte, quand: maintenant() });
+  const dire = (texte, reponses = []) => emettre('flora:message', { id: nouvelId('fc'), de: 'flora', texte, quand: maintenant(), ...(reponses.length ? { reponses } : {}) });
 
   const attente = new Map();     // propositions en attente de réponse
   const enCours = new Map();     // actions exécutées, en attente de 'flora:fait'
@@ -362,7 +365,9 @@ export function demarrerCerveau({
     garder('user', memo);
     for (const x of lectures) { garder('assistant', x.ligne); garder('user', '(Florilège) ' + x.memoire); }
     garder('assistant', [lu.texte, lu.action && ligneAction(lu.action)].filter(Boolean).join('\n') || '…');
-    if (lu.texte) dire(lu.texte);
+    // une question sans action : ses réponses se touchent (flora-cerveau-actions.js)
+    if (lu.action || enEntrevue()) { if (lu.texte) dire(lu.texte); }
+    else { const r = reponses(lu.texte); if (r.texte || r.reponses.length) dire(r.texte, r.reponses); }
     if (!lu.action) { changer('repos'); return; }
     const id = nouvelId('fp');
     attente.set(id, lu.action);

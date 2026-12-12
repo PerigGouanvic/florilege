@@ -175,3 +175,46 @@ export function lireReponse(reponse, scene, defauts) {
 
 // La forme canonique, pour garder dans la mémoire ce que l'IA a proposé.
 export const ligneAction = a => `ACTION ${a.action} ${JSON.stringify(a.args)}`;
+
+// Les réponses que Flora propose à sa question, à toucher (Perig, 12 déc. : « Flora demande :
+// veux-tu x, y ou z, ou veux-tu x ou non x, ce qui ne me permet jamais de dire oui ou non. Il
+// faut que les options qu'elle propose soient cliquables, toujours »). L'IA les écrit seules sur
+// la dernière ligne : CHOIX Oui | Non, ou CHOIX Les photos | Les vidéos | Les notes. Sans cette
+// ligne, une question finale donne les siennes : ses termes (« x, y ou z ? »), sinon Oui | Non.
+// Rend { texte (sans la ligne CHOIX), reponses : [] si elle ne finit pas par une question }.
+const LIGNE_CHOIX = /^[\s>*_`-]*CHOIX\b[*_`]*\s*:?\s*(.*)$/;
+const REPONSES_MAX = 6, REPONSE_MAX = 60;
+const propre = r => String(r).replace(/[*_`«»"]/g, '').replace(/^[\s\-–—•·,;:]+|[\s?.!,;:]+$/g, '').replace(/\s+/g, ' ').trim();
+const capitale = r => r.charAt(0).toUpperCase() + r.slice(1);
+export function reponses(texte) {
+  const garde = [];
+  let liste = null;
+  for (const l of String(texte ?? '').split('\n')) {
+    const m = l.match(LIGNE_CHOIX);
+    if (m && !liste) { liste = m[1].split(/\s*[|\/]\s*/).map(propre).filter(Boolean); continue; }
+    garde.push(l);
+  }
+  texte = garde.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  if (liste && liste.length >= 2) return { texte, reponses: [...new Set(liste.map(r => capitale(r).slice(0, REPONSE_MAX)))].slice(0, REPONSES_MAX) };
+  return { texte, reponses: devinees(texte) };
+}
+// La question finale (« … ? », à la fin) : « x, y ou z ? » → [x, y, z] ; « x ou non ? », ou
+// sans « ou » → Oui | Non.
+export function devinees(texte) {
+  const fin = String(texte ?? '').replace(/[\s\p{Extended_Pictographic}‍️]+$/u, '');
+  if (!fin.endsWith('?')) return [];
+  const phrases = fin.split(/(?<=[.!?…:])\s+|\n+/);
+  const q = phrases[phrases.length - 1].replace(/\?+$/, '').trim();
+  const OUI_NON = ['Oui', 'Non'];
+  if (!/\sou\s/i.test(q)) return OUI_NON;
+  const parts = q.split(/\s*,\s*|\s+ou\s+(?:bien\s+)?/i).map(propre).filter(Boolean);
+  if (parts.length < 2 || parts.length > REPONSES_MAX) return OUI_NON;
+  if (parts.slice(1).some(p => /^(?:non|pas|rien|autre chose)\b/i.test(p))) return OUI_NON;
+  // le cadre de la question (« Veux-tu que je … ») ne reste pas sur le premier terme :
+  // on le coupe au premier mot du terme suivant (« que je… », « les… »), sinon à sa longueur
+  const premier = parts[0], mots = premier.split(/\s+/), suivant = parts[1].split(/\s+/);
+  const k = mots.map(m => m.toLowerCase()).lastIndexOf(suivant[0].toLowerCase());
+  parts[0] = k > 0 ? mots.slice(k).join(' ') : mots.length > suivant.length ? mots.slice(-suivant.length).join(' ') : premier;
+  if (parts.some(p => p.length > REPONSE_MAX)) return OUI_NON;
+  return parts.map(capitale);
+}

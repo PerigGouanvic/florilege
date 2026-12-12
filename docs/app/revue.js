@@ -33,20 +33,24 @@ export function ecrireGroupesAmas(g, stockage = globalThis.localStorage) {
 // juge un nouveau venu comme amas.js juge les siens (detacher) : la ressemblance de chacun
 // au centre des autres, et ce qui n'en serait pas détaché est admis (médiane moins
 // ECARTS écarts) ; la revue renverra les intrus.
-export const ECARTS = 3;
+// Un plancher (Perig, 12 déc. : « 4c ») : un groupe aux cartes mêlées (des intrus gardés par
+// mégarde) avait un seuil effondré, et 1 622 cartes « pouvaient y entrer ». Sans ce que les
+// cartes d'une même sorte ont en commun (sansLaSorte), deux cartes sans rapport sont vers 0 ;
+// SEUIL_MIN est une estimation, à régler sur les ressemblances de l'analyse copiée.
+export const ECARTS = 3, SEUIL_MIN = 0.2;
 export function centreEtSeuil(vs) {
   const ws = vs.filter(v => v && v.length).map(v => tronquer(v, DIM_CENTRE));
   if (!ws.length) return null;
   const c = new Float32Array(ws[0].length);
   for (const w of ws) for (let j = 0; j < c.length; j++) c[j] += w[j];
   const centre = tronquer(c, c.length);
-  if (ws.length < 3) return { centre, seuil: Math.min(...ws.map(w => scal(w, centre))) - 0.1 };
+  if (ws.length < 3) return { centre, seuil: Math.max(SEUIL_MIN, Math.min(...ws.map(w => scal(w, centre))) - 0.1) };
   const rs = ws.map(w => { const a = c.map((x, j) => x - w[j]); return scal(w, a) / (Math.sqrt(scal(a, a)) || 1); });
   const med = quantile(rs, 0.5), mad = quantile(rs.map(r => Math.abs(r - med)), 0.5);
-  return { centre, seuil: med - ECARTS * Math.max(mad * 1.4826, 0.02) - MARGE };
+  return { centre, seuil: Math.max(SEUIL_MIN, med - ECARTS * Math.max(mad * 1.4826, 0.02) - MARGE) };
 }
 const arrondir = v => Array.from(v, x => Math.round(x * 1e4) / 1e4);
-const estDe = (g, e) => g.cles.includes(e.cle) || e.cartes.some(c => g.liens.includes(c.lien));
+export const estDe = (g, e) => g.cles.includes(e.cle) || e.cartes.some(c => g.liens.includes(c.lien));
 
 // Garder un groupe : elements, ceux qui en sont ({ cle, v, cartes }) ; exclues, les clés
 // renvoyées pendant la revue (jamais reproposées à ce groupe).
@@ -104,10 +108,12 @@ export function ajouterAuGroupe(g, id, { elements = [], exclues = [], membres = 
 // ressemblent à rien. Rend des éléments neufs ({ ...e, v, v0 : le vecteur d'avant, pour
 // chercher le passage d'une conversation) ; la sorte, celle de leur première carte (genre).
 export const SORTE_MIN = 30;
-export function sansLaSorte(elements, { min = SORTE_MIN } = {}) {
-  const ws = elements.map(e => tronquer(e.v, DIM_CENTRE));
-  if (ws.length < 2) return elements.map((e, k) => ({ ...e, v: ws[k], v0: ws[k] }));
-  const d = ws[0].length;
+// La base des directions communes (Gram-Schmidt) : les sortes assez nombreuses ; sinon (toutes
+// petites), la direction de toutes ensemble (pas les deux : celle de toutes, moins celles des
+// grandes, serait celle des petites).
+export function baseSansSorte(elements, { min = SORTE_MIN } = {}) {
+  if (elements.length < 2) return [];
+  const ws = elements.map(e => tronquer(e.v, DIM_CENTRE)), d = ws[0].length;
   const parSorte = new Map(), tout = new Float32Array(d);
   elements.forEach((e, k) => {
     const s = e.cartes?.[0]?.genre || '';
@@ -116,10 +122,7 @@ export function sansLaSorte(elements, { min = SORTE_MIN } = {}) {
     x.n++;
     for (let j = 0; j < d; j++) { x.m[j] += ws[k][j]; tout[j] += ws[k][j]; }
   });
-  // une base des directions communes (Gram-Schmidt)
   const base = [];
-  // les sortes assez nombreuses ; sinon (toutes petites), la direction de toutes ensemble
-  // (pas les deux : celle de toutes, moins celles des grandes, serait celle des petites)
   const grandes = [...parSorte.values()].filter(x => x.n >= min).map(x => x.m);
   for (const m of grandes.length ? grandes : [tout]) {
     const u = Float32Array.from(m);
@@ -127,71 +130,83 @@ export function sansLaSorte(elements, { min = SORTE_MIN } = {}) {
     const n = Math.sqrt(scal(u, u));
     if (n > 1e-6 * Math.sqrt(scal(m, m))) base.push(u.map(x => x / n));
   }
-  return elements.map((e, k) => {
-    const r = Float32Array.from(ws[k]);
-    for (const b of base) { const p = scal(r, b); for (let j = 0; j < d; j++) r[j] -= p * b[j]; }
-    return { ...e, v: scal(r, r) > 1e-6 ? tronquer(r, d) : ws[k], v0: ws[k] };
-  });
+  return base;
+}
+// un vecteur sans les directions de la base, renormé (tel quel s'il n'en reste presque rien)
+export function projeter(v, base) {
+  const w = tronquer(v, DIM_CENTRE), r = Float32Array.from(w), d = r.length;
+  for (const b of base) { if (b.length !== d) continue; const p = scal(r, b); for (let j = 0; j < d; j++) r[j] -= p * b[j]; }
+  return scal(r, r) > 1e-6 ? tronquer(r, d) : w;
+}
+export function sansLaSorte(elements, { min = SORTE_MIN } = {}) {
+  const base = baseSansSorte(elements, { min });
+  return elements.map(e => ({ ...e, v: projeter(e.v, base), v0: tronquer(e.v, DIM_CENTRE) }));
 }
 
 // Partager la lecture : pour chaque groupe gardé, ses membres présents et ses candidats (les
-// libres assez proches de son centre, du plus proche au moins proche ; un candidat ne va
-// qu'au groupe dont il est le plus proche, jamais à celui qui l'a renvoyé) ; le reste,
-// libre, cherchera de nouveaux amas. Rend { groupes: [{ groupe, membres (du plus central),
-// rMembres (leur ressemblance), candidats: [{ e, ressemblance }], cherche }], libres }.
+// cartes d'aucun groupe assez proches de son centre, du plus proche au moins proche ; un
+// candidat ne va qu'au groupe dont il est le plus proche, jamais à celui qui l'a renvoyé).
+// Rend { groupes: [{ groupe, membres (du plus central), rMembres (leur ressemblance),
+// candidats: [{ e, ressemblance }], cherche }], libres }. libres : les cartes d'aucun groupe,
+// candidates comprises (Perig, 12 déc. : « 4c » ; ce ne sont que des propositions, et les
+// amas, avant, n'avaient plus que 21 cartes où chercher).
 // Un groupe qui a assez de cartes dans la lecture est jugé par elles (son centre et son
 // seuil refaits, dans l'espace de cette lecture) ; sinon par son centre gardé. Un centre
-// d'intérêt sans seuil encore (cherche) : ses PROPOSEES libres les plus proches.
-export function partager(elements, g, { proposees = PROPOSEES } = {}) {
-  const parGroupe = g.groupes.map(groupe => ({ groupe, membres: [], candidats: [], centre: groupe.centre?.length ? Float32Array.from(groupe.centre) : null, seuil: groupe.seuil }));
+// d'intérêt sans seuil encore (cherche) : ses PROPOSEES plus proches.
+// vecteurs : Map id de groupe → Map clé → vecteur, ce qui représente une carte pour ce groupe
+// (une conversation : son passage le plus proche du groupe, plutôt que la moyenne des siens ;
+// Perig, 12 déc. : « 4a »).
+export function partager(elements, g, { proposees = PROPOSEES, vecteurs = null } = {}) {
+  const parGroupe = g.groupes.map(groupe => {
+    const vs = vecteurs && vecteurs.get(groupe.id);
+    return { groupe, membres: [], candidats: [], centre: groupe.centre?.length ? Float32Array.from(groupe.centre) : null, seuil: groupe.seuil,
+      ws: vs && vs.size ? new Map([...vs].map(([k, v]) => [k, tronquer(v, DIM_CENTRE)])) : null };
+  });
   const restants = [];
   for (const e of elements) {
     const de = parGroupe.find(x => estDe(x.groupe, e));
     if (de) de.membres.push(e); else restants.push(e);
   }
+  const ws = new Map(elements.map(e => [e, tronquer(e.v, DIM_CENTRE)]));
+  const wDe = (x, e) => (x.ws && x.ws.get(e.cle)) || ws.get(e);
   for (const x of parGroupe) {
-    if (x.membres.length >= MEMBRES_SEUIL) { const cs = centreEtSeuil(x.membres.map(e => e.v)); if (cs) { x.centre = cs.centre; x.seuil = cs.seuil; } }
-    else if (x.groupe.requete && x.membres.length) x.centre = centreAvecRequete(x.groupe.requete, x.membres.map(e => e.v));
+    if (x.membres.length >= MEMBRES_SEUIL) { const cs = centreEtSeuil(x.membres.map(e => wDe(x, e))); if (cs) { x.centre = cs.centre; x.seuil = cs.seuil; } }
+    else if (x.groupe.requete && x.membres.length) x.centre = centreAvecRequete(x.groupe.requete, x.membres.map(e => wDe(x, e)));
     x.cherche = x.seuil == null;
+    if (!x.cherche && x.seuil != null) x.seuil = Math.max(SEUIL_MIN, x.seuil);   // (aussi un seuil gardé avant le plancher)
   }
-  const ws = new Map(restants.map(e => [e, tronquer(e.v, DIM_CENTRE)]));
-  let libres = [];
   for (const e of restants) {
     let meilleur = null, r0 = -Infinity;
     for (const x of parGroupe) {
       if (!x.centre || x.cherche || x.groupe.exclues.includes(e.cle)) continue;
-      const r = scal(ws.get(e), x.centre);
+      const r = scal(wDe(x, e), x.centre);
       if (r >= x.seuil && r > r0) { meilleur = x; r0 = r; }
     }
     if (meilleur) meilleur.candidats.push({ e, ressemblance: Math.round(r0 * 100) / 100 });
-    else libres.push(e);
   }
   // Un centre d'intérêt cherche parmi toutes les cartes qui ne sont d'aucun groupe, même
   // celles qu'un autre groupe pourrait prendre : ce ne sont que des propositions (Perig,
-  // 12 déc. : « astrologie » ne trouvait que neuf cartes sans rapport, aucune des dizaines
-  // d'astrologie ; un groupe trop large, 1 622 candidates, les lui cachait). Celles qu'il
-  // prend ne sont plus proposées ailleurs.
+  // 12 déc. : un nouveau centre ne trouvait que neuf cartes sans rapport, aucune des dizaines
+  // qui en ont le sens ; un groupe trop large, 1 622 candidates, les lui cachait). Celles qu'il
+  // prend ne sont plus proposées aux autres groupes.
   const prisCentres = new Set();
   for (const x of parGroupe) {
     if (!x.cherche || !x.centre) continue;
-    const t = restants.filter(e => !prisCentres.has(e) && !x.groupe.exclues.includes(e.cle)).map(e => ({ e, r: scal(ws.get(e), x.centre) }))
+    const t = restants.filter(e => !prisCentres.has(e) && !x.groupe.exclues.includes(e.cle)).map(e => ({ e, r: scal(wDe(x, e), x.centre) }))
       .sort((a, b) => b.r - a.r).slice(0, proposees);
     for (const y of t) prisCentres.add(y.e);
     x.candidats = t.map(y => ({ e: y.e, ressemblance: Math.round(y.r * 100) / 100 }));
   }
-  if (prisCentres.size) {
-    for (const x of parGroupe) if (!x.cherche) x.candidats = x.candidats.filter(c => !prisCentres.has(c.e));
-    libres = libres.filter(e => !prisCentres.has(e));
-  }
+  if (prisCentres.size) for (const x of parGroupe) if (!x.cherche) x.candidats = x.candidats.filter(c => !prisCentres.has(c.e));
   for (const x of parGroupe) {
     x.candidats.sort((a, b) => b.ressemblance - a.ressemblance);
     // les membres aussi, du plus central au moins central (le plus central accueille la revue ;
     // rMembres, leur ressemblance au centre, pour nettoyer le groupe : les moins proches d'abord)
-    const t = x.centre ? x.membres.map(e => [e, scal(tronquer(e.v, DIM_CENTRE), x.centre)]).sort((a, b) => b[1] - a[1]) : x.membres.map(e => [e, 0]);
+    const t = x.centre ? x.membres.map(e => [e, scal(wDe(x, e), x.centre)]).sort((a, b) => b[1] - a[1]) : x.membres.map(e => [e, 0]);
     x.membres = t.map(([e]) => e);
     x.rMembres = t.map(([, r]) => Math.round(r * 100) / 100);
   }
-  return { groupes: parGroupe.map(({ centre, seuil, ...x }) => x), libres };
+  return { groupes: parGroupe.map(({ centre, seuil, ws: _, ...x }) => x), libres: restants };
 }
 
 // L'ordre de la revue : la plus centrale reste dans la première case (on sait de quoi il
@@ -229,4 +244,37 @@ export function effacerGroupe(g, id) {
   if (k < 0) return false;
   g.groupes.splice(k, 1);
   return true;
+}
+
+// La revue demandée en mots (Perig, 12 déc. : « Il faut une méthode simple pour demander à
+// Flora de passer en revue les groupes. La plupart du temps elle ne comprend pas mes demandes
+// et cherche ses mots dans la carte ») : « revue », « passe en revue mes groupes », « revois
+// le jardin », « nettoie le groupe jardin », « ajoute au jardin ». Rend null si ce
+// n'en est pas une, sinon { id (le groupe nommé, ou null), quoi : 'lecture' (sans nom),
+// 'menu', 'nettoyer' ou 'ajouter' }. Un nom de groupe seul n'en est pas une (on le cherche).
+const sansAccents = t => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[’']/g, ' ');
+const R_REVOIR = /\b(?:revue|revoi\w*|revis\w*|repass\w*)\b/;
+const R_NETTOYER = /\b(?:nettoi\w*|nettoy\w*|trie[rsz]?|trions)\b/;
+const R_AJOUTER = /\b(?:ajout\w*|complet\w*|complete\w*|agrandi\w*|candidat\w*)\b/;
+const R_GROUPES = /\b(?:groupes?|groupements?|amas|centres? d interets?)\b/;
+export function demandeDeRevue(texte, groupes = []) {
+  const t = sansAccents(texte).replace(/\s+/g, ' ').trim();
+  if (!t || /^(?:un |nouveau |mon )?centre d interets?\s*[:,]/.test(t)) return null;   // un centre à nommer
+  const echapper = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  let groupe = null;
+  for (const g of groupes) {
+    const n = sansAccents(g.nom).replace(/\s+/g, ' ').trim();
+    if (n.length >= 2 && new RegExp(`(?:^|[^\\p{L}\\p{N}])${echapper(n)}(?:$|[^\\p{L}\\p{N}])`, 'u').test(t) && (!groupe || n.length > sansAccents(groupe.nom).length)) groupe = g;
+  }
+  const revoir = R_REVOIR.test(t), nettoyer = R_NETTOYER.test(t), ajouter = R_AJOUTER.test(t), mot = R_GROUPES.test(t);
+  if (groupe) {
+    if (!revoir && !nettoyer && !ajouter && !mot) return null;
+    return { id: groupe.id, quoi: nettoyer ? 'nettoyer' : ajouter ? 'ajouter' : 'menu' };
+  }
+  // sans nom : la lecture, où sont les groupes (pas « refais les groupes en 8 » : l'IA)
+  if (/\b(?:refai\w*|regroup\w*|ordonn\w*|entrevue)\b/.test(t)) return null;
+  if ((revoir || nettoyer) && mot) return { id: null, quoi: 'lecture' };
+  if (/^(?:la |une |en |passe en |passer en |fais la |faire la |on fait la )?revue\b.{0,20}$/.test(t)) return { id: null, quoi: 'lecture' };
+  if (/\b(?:mes|tes|nos) (?:groupes|groupements|centres d interets?)\b/.test(t)) return { id: null, quoi: 'lecture' };
+  return null;
 }

@@ -4,7 +4,7 @@
 // par le sens), et la vitesse à l'échelle d'une vraie vie (199 000 passages).
 import assert from 'node:assert/strict';
 import { serrer, DIM } from '../../docs/app/vecteurs.js';
-import { indexer, chercher, vecteurDe } from '../../docs/app/resonance-calcul.js';
+import { indexer, chercher, vecteurDe, meilleursPassages } from '../../docs/app/resonance-calcul.js';
 
 const axe = (k, l = 1) => { const v = new Float32Array(DIM); v[k] = l; return v; };
 const unitaire = v => { let s = 0; for (const x of v) s += x * x; s = Math.sqrt(s); return v.map(x => x / s); };
@@ -36,6 +36,14 @@ r = chercher(ix, axe(3), { max: 5, dans: ['A', 'C', 'Z'] });
 assert.deepEqual(r.map(x => x.uuid).sort(), ['A', 'C']);
 r = chercher(ix, axe(3), { max: 5, dans: new Set(['B']) });
 assert.equal(r[0].uuid, 'B'); assert.equal(r[0].tour, 5); assert.equal(r.length, 1);
+
+// le meilleur passage de chaque conversation, et son vecteur (ce qui la représente pour un groupe)
+const mp = meilleursPassages(ix, axe(3));
+assert.deepEqual(mp.uuids, ['A', 'B', 'C']);
+assert.equal(mp.tours[1], 5); assert.equal(mp.parts[1], 1);
+assert.ok(mp.v[1 * DIM + 3] > 0.97 && mp.v.length === 3 * DIM, 'le vecteur du passage de B, sur l\'axe 3');
+assert.ok(mp.scores[1] > mp.scores[2] && mp.scores[2] > mp.scores[0]);
+assert.deepEqual(meilleursPassages(ix, axe(3), { dans: ['C', 'vide', 'Z'] }).uuids, ['C']);
 
 // le vecteur d'un tour : moyenne de ses passages ; une question (tour 4, non rangée) prend le tour suivant
 let v = vecteurDe(ix, 'B', 5);

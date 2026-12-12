@@ -186,7 +186,9 @@ function peindreNonlus() {
   pastilleNonlus.textContent = n > 9 ? '9+' : String(n);
   pastilleNonlus.hidden = n <= 0;
 }
+const nonlusVus = new Set();   // les cartes déjà comptées depuis la dernière ouverture
 function compterNonlus(n) {
+  if (n <= 0) nonlusVus.clear();
   ecrire(CLE_NONLUS, Math.max(0, n));
   peindreNonlus();
 }
@@ -485,9 +487,13 @@ export const intercepter = f => { intercepteurs.push(f); };
 function dire() {
   const texte = champ.value.trim();
   if (!texte) { champ.focus(); return; }
+  champ.value = ''; ajusterChamp();
+  direTexte(texte);
+}
+// ce qu'on dit à Flora, écrit ou touché (une réponse qu'elle propose)
+function direTexte(texte) {
   // une clé dite à Flora (le harnais la garde) ne reste pas en clair dans le fil
   ajouter({ de: 'personne', texte: /^sk-or-/.test(texte) ? '🔑 clé OpenRouter' : texte });
-  champ.value = ''; ajusterChamp();
   if (correction) {
     const id = correction;
     correction = null; changerMode('dire');
@@ -683,6 +689,13 @@ function initSaisie() {
       if (der && der.texte === m.texte) return;
     }
     if (m.de === 'note') { ajouter({ id: m.id, de: 'note', texte: m.texte, quand: m.quand }); return; }
+    // les réponses qu'elle propose se touchent (flora-cerveau.js, CHOIX)
+    if (m.de !== 'personne' && Array.isArray(m.reponses) && m.reponses.length) {
+      ajouter({ id: m.id, de: 'choix', texte: m.texte, quand: m.quand, source: 'reponse', etat: 'attente',
+        choix: m.reponses.map((r, k) => ['reponse:' + k, String(r)]) });
+      nouveauDeFlora(m.texte, m.id);
+      return;
+    }
     ajouter({ id: m.id, de: m.de === 'personne' ? 'personne' : 'flora', texte: m.texte, quand: m.quand });
     if (m.de !== 'personne') nouveauDeFlora(m.texte);
   });
@@ -719,11 +732,16 @@ function initSaisie() {
 }
 
 // Un mot de Flora, bulle fermée : un non-lu de plus, et un aperçu à côté de la tête.
-function nouveauDeFlora(texte) {
+// Une carte qui change (la lecture du passé récent, ses noms) ne compte qu'une fois
+// jusqu'à ce qu'on ouvre (Perig, 12 déc. : « Il faut un "1" qui indique qu'elle a fait
+// quelque chose ou dit quelque chose, par exemple quand elle écrit au sujet de ces groupements »).
+function nouveauDeFlora(texte, id = null) {
   if (seule ? !document.hidden : ouverte()) return;
-  compterNonlus((lire(CLE_NONLUS, 0) | 0) + 1);
+  if (!id || !nonlusVus.has(id)) compterNonlus((lire(CLE_NONLUS, 0) | 0) + 1);
+  if (id) nonlusVus.add(id);
   montrerReplie(texte);
 }
+const premiereLigne = texte => String(texte || '').replace(/[*_`]/g, '').split('\n').find(l => l.trim()) || '';
 
 // Préparer une adresse à poser au présent, sans écraser ce qu'on écrit.
 
@@ -983,6 +1001,7 @@ export function fermerCommandes() { const d = bulle?.querySelector('.flora-bulle
 export function remplacerChoix(id, changement = {}) {
   const m = messages.find(x => x.de === 'choix' && x.id === id);
   if (!m) return false;
+  if (changement.texte != null && changement.texte !== m.texte) nouveauDeFlora(premiereLigne(changement.texte), id);
   // une nouvelle liste repart de zéro ; la même, rouverte, garde ses lignes effacées
   Object.assign(m, changement, { etat: 'attente', faits: changement.choix ? [] : (m.faits || []) });
   if (m.liste && !m.garde) m.garde = ['aller:', 'x:'];
@@ -1022,12 +1041,21 @@ ecouter('flora:choix', ({ id, source, cle } = {}) => {
 });
 // liste : une ligne par chose (« aller:<clé> » à gauche, « x:<clé> » ✕ à droite), le reste
 // en pied ; une ligne effacée (x:) disparaît, la carte reste ouverte (garde).
-export function direChoix({ texte, choix = [], source = '', champ: mot = '', annonce = false, liste = false, garde } = {}) {
+// Bulle fermée, toute carte compte comme un non-lu (annonce : false pour s'en passer).
+export function direChoix({ texte, choix = [], source = '', champ: mot = '', annonce = true, liste = false, garde } = {}) {
   const m = ajouter({ de: 'choix', texte, choix, source, champ: mot, etat: choix.length ? 'attente' : 'dite',
     ...(liste ? { liste: true, garde: garde || ['aller:', 'x:'] } : garde ? { garde } : {}) });
-  if (annonce) nouveauDeFlora(String(texte).replace(/[*_`]/g, '').split('\n')[0]);
+  if (annonce) nouveauDeFlora(premiereLigne(texte), m.id);
   return m.id;
 }
+// Une réponse proposée par Flora, touchée : dite comme si on l'avait écrite (Perig, 12 déc. :
+// « Il faut que les options qu'elle propose soient cliquables, toujours »).
+ecouter('flora:choix', ({ id, source, cle } = {}) => {
+  if (source !== 'reponse') return;
+  const m = messages.find(x => x.id === id);
+  const mot = m && (m.choix.find(c => c[0] === cle) || [])[1];
+  if (mot) direTexte(mot);
+});
 function peindreChoix(li, m) {
   li.replaceChildren();
   li.classList.add('flora');

@@ -286,8 +286,16 @@ async def essai(port):
         if not await pg.evaluate("document.getElementById('bulle').classList.contains('visible')"):
             await pg.click("#flora")
             await pg.wait_for_timeout(250)
-        await pg.click(".flora-bulle-fil button.ligne:has-text('Physique fondamentale') >> nth=-1")
-        await pg.wait_for_timeout(300)
+        # demandée en mots, sans ⋯ : la lecture, ses groupes en tête ; puis le menu d'un groupe
+        avant = await pg.evaluate("document.querySelectorAll('.flora-bulle-fil > li').length")
+        await pg.fill("#texte", "Passe en revue mes groupes")
+        await pg.click("#poser")
+        await pg.wait_for_function(f"[...document.querySelectorAll('.flora-bulle-fil > li')].slice({avant}).some(li => /Tes groupes/.test(li.textContent))", timeout=15000)
+        await pg.fill("#texte", "revois physique fondamentale")
+        await pg.click("#poser")
+        await pg.wait_for_timeout(400)
+        menu = await pg.evaluate("[...document.querySelectorAll('.flora-bulle-fil > li')].at(-1).textContent")
+        assert "Physique fondamentale" in menu and "Nettoyer" in menu, menu
         await pg.click(".flora-bulle-fil button[data-choix=nettoyer] >> nth=-1")
         await pg.wait_for_timeout(300)
         rv = await pg.evaluate("__essai.revue()")

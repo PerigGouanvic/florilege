@@ -18,7 +18,7 @@ Sur Android, l'application fait ce qu'une page seule ne peut pas faire : photogr
 À chaque ouverture, l'application prend la dernière version de Florilège. Pour la reprendre sans fermer : **⋯ › tout › Outils › Recharger**. Les dates de la page et de l'application sont écrites tout en bas des commandes.
 
 ### Flora, la pastille et sa bulle
-C'est moi, la pastille qui flotte. Fais-moi glisser où tu veux. Touche-moi et ma bulle s'ouvre : notre conversation, un champ pour m'écrire, et **⋯** pour les commandes, dans son petit rond sombre. **⋯** montre le manuel et les quatre dernières commandes ; **tout** les montre toutes. Touche l'espace pour me refermer.
+C'est moi, la pastille qui flotte. Fais-moi glisser où tu veux. Touche-moi et ma bulle s'ouvre : notre conversation, un champ pour m'écrire, et **⋯** pour les commandes, dans son petit rond sombre. **⋯** montre le manuel et les quatre dernières commandes ; **tout** les montre toutes. Touche l'espace pour me refermer. Quand je suis fermée, le nombre sur moi dit combien de fois je t'ai dit ou fait quelque chose depuis.
 
 ### Le guide de Flora
 C'est ce que tu lis en ce moment : je te montre ce que je sais faire, une chose à la fois. **‹ Précédent** et **Suivant ›** passent d'une fiche à l'autre ; **Arrêter la visite**, et je me souviens où : dis-moi « reprends la visite ». Une fonction te plaît ? **☆ Mettre en favori** la garde ; **★ Favoris**, ou « mes favoris », t'y ramène. La visite se fait dans un espace inventé, à part du tien, oublié en sortant ; **Rentrer chez moi**, en haut, te ramène. En arrivant, je t'en fais le tour ; **👁 Voir l'espace** le rouvre. Là-bas, **▶ Montre-moi** : je fais le geste, puis c'est à toi. Tu peux aussi me demander « comment je fais pour… ».
@@ -164,18 +164,21 @@ Ce qui compte pour toi peut avancer. Appuie longtemps sur une carte, puis pose d
 **⋯ › tout › Outils › Vectoriser les notes** : ce que tu écris, partages ou plantes se place par le sens. Ensuite, chaque nouvelle note se place toute seule.
 
 ### Lire le passé récent
-Dis-moi « lis le passé récent », ou **⋯ › tout › Voir › Passé récent** : je cherche comment ce que tu as déposé ces derniers temps s'agglomère (les deux mille cartes les plus récentes dont je lis le sens), entre les cartes elles-mêmes, et je te dis les amas que j'y vois : des suggestions, que tes groupes et tes centres d'intérêt précèdent. Touche-en un : je le cadre et j'entoure ses cartes d'or, pour que tu voies où il est éparpillé aujourd'hui ; rien ne bouge. **Plus fin** ou **Plus large** si mes amas sont trop gros ou trop petits : un amas de plus, ou de moins, à chaque fois. **Copier l'analyse** te donne la liste, pour la montrer à qui t'aide.
+Dis-moi « lis le passé récent », ou **⋯ › tout › Voir › Passé récent** : je cherche comment ce que tu as déposé ces derniers temps s'agglomère (les deux mille cartes les plus récentes dont je lis le sens), entre les cartes elles-mêmes, et je te dis les amas que j'y vois : des suggestions, que tes groupes et tes centres d'intérêt précèdent. Touche-en un : je le cadre et j'entoure ses cartes d'or, pour que tu voies où il est éparpillé aujourd'hui ; rien ne bouge. **Plus fin** ou **Plus large** si mes amas sont trop gros ou trop petits : un amas de plus, ou de moins, à chaque fois. **Copier l'analyse** te donne la liste, pour la montrer à qui t'aide. Tes groupes, eux, je les cherche dans tout l'espace.
 
 ### La revue des amas
-Dans ma lecture du passé récent, touche **Revoir** à côté d'un amas : ses cartes viennent en grille, les plus proches d'abord. Lance vers le haut ou le bas celles qui n'en sont pas, puis **✓ Garder ces N, la suite**. **Fin** quand tu as assez gardé : je propose un nom, puis **Garder**. Pourquoi une carte est là ? Une conversation s'ouvre au passage qui ressemble au groupe, ses mots en or ; une vidéo porte le texte que je lis d'elle ; touche une carte, je te dis ce que j'en lis ; touche une vidéo, elle s'ouvre. Touche un groupe gardé pour le voir, le nettoyer, en ajouter ou l'effacer.
+Dans ma lecture du passé récent, touche **Revoir** à côté d'un amas : ses cartes viennent en grille, les plus proches d'abord. Lance vers le haut ou le bas celles qui n'en sont pas, puis **✓ Garder ces N, la suite**. **Fin** quand tu as assez gardé : je propose un nom, puis **Garder**. Pourquoi une carte est là ? Une conversation s'ouvre au passage qui ressemble au groupe, ses mots en or ; une vidéo porte le texte que je lis d'elle ; touche une carte, je te dis ce que j'en lis ; touche une vidéo, elle s'ouvre. Touche un groupe gardé pour le voir, le nettoyer, en ajouter ou l'effacer. Ou dis-le-moi : « revue », « revois le jardin », « nettoie le jardin ».
 
 ### Les centres d'intérêt
-Mes amas, je les trouve seule, et ils sont souvent mêlés. Dis-moi plutôt ce qui compte pour toi : « centre d'intérêt : physique fondamentale », ou **Nommer un centre d'intérêt** dans ma lecture du passé récent. Je fais venir les cartes qui en ont le sens, les plus proches d'abord ; tu lances celles qui n'en sont pas, **✓ Garder ces N, la suite** pour garder les autres et aller plus loin, **Fin** quand elles n'en sont plus. Chaque carte gardée m'aide à mieux chercher la fois suivante ; si des intruses s'y sont glissées, nettoie-le.
+Mes amas, je les trouve seule, et ils sont souvent mêlés. Dis-moi plutôt ce qui compte pour toi : « centre d'intérêt : physique fondamentale », ou **Nommer un centre d'intérêt** dans ma lecture du passé récent. Je fais venir les cartes de tout l'espace qui en ont le sens, les plus proches d'abord ; tu lances celles qui n'en sont pas, **✓ Garder ces N, la suite** pour garder les autres et aller plus loin, **Fin** quand elles n'en sont plus. Chaque carte gardée m'aide à mieux chercher la fois suivante ; si des intruses s'y sont glissées, nettoie-le.
 
 ## Flora
 
 ### Parler à Flora
 Pour que je te réponde, colle ta clé OpenRouter dans **⋯ › tout › Outils**. Je ne la montre plus jamais, et elle reste dans ton téléphone. Choisis le modèle et la confidentialité, puis écris-moi en 💬.
+
+### Les réponses à toucher
+Quand je te pose une question, tes réponses possibles sont des boutons sous mon message : **Oui**, **Non**, ou ce que je te propose. Touche-en une, c'est comme si tu me l'écrivais. Tu peux toujours m'écrire autre chose.
 
 ### Flora voit ce que tu regardes
 Je sais quelle période tu regardes, quelles cartes sont assez grandes pour être lues et laquelle est au milieu. Demande-moi « qu'est-ce que je regarde ? » ou « de quoi parle celle du milieu ? ».

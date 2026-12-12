@@ -4,7 +4,7 @@
 // inconnue, identifiant inexistant, erreur du réseau : le harnais doit tenir.
 import assert from 'node:assert/strict';
 import { emettre, ecouter, enregistrerScene, CLES, MODELE_PAR_DEFAUT } from '../../docs/app/flora-contrat.js';
-import { extraire, lireJson, enTemps, verifier } from '../../docs/app/flora-cerveau-actions.js';
+import { extraire, lireJson, enTemps, verifier, reponses } from '../../docs/app/flora-cerveau-actions.js';
 import { priseOpenRouter, ADRESSE_OPENROUTER } from '../../docs/app/flora-cerveau-prise.js';
 import { demarrerCerveau } from '../../docs/app/flora-cerveau.js';
 
@@ -78,6 +78,19 @@ const pause = (ms = 0) => new Promise(r => setTimeout(r, ms));
   assert.equal(verifier('chercher', { mots: ['a', 'b'] }, scene).args.mots, 'a b');
 }
 
+// ── les réponses à toucher : la ligne CHOIX, sinon les termes de la question finale ──
+{
+  assert.deepEqual(reponses('Je regarde où ?\nCHOIX Les photos | Les vidéos | **les notes**'), { texte: 'Je regarde où ?', reponses: ['Les photos', 'Les vidéos', 'Les notes'] });
+  assert.deepEqual(reponses('Voici.\nCHOIX : oui | non, plus tard').reponses, ['Oui', 'Non, plus tard']);
+  assert.deepEqual(reponses('Veux-tu que je les rassemble, que je les entoure ou que je cadre la période ?').reponses, ['Que je les rassemble', 'Que je les entoure', 'Que je cadre la période']);
+  assert.deepEqual(reponses('Tu préfères les photos, les vidéos ou les notes ?').reponses, ['Les photos', 'Les vidéos', 'Les notes']);
+  assert.deepEqual(reponses('On regarde 2019 ou 2020 ? 🌸').reponses, ['2019', '2020']);
+  assert.deepEqual(reponses('Veux-tu que je cherche encore ou non ?').reponses, ['Oui', 'Non'], 'x ou pas x : oui ou non');
+  assert.deepEqual(reponses('J\'ai trouvé trois cartes. On y va ?').reponses, ['Oui', 'Non']);
+  assert.deepEqual(reponses('Voilà, c\'est fait.'), { texte: 'Voilà, c\'est fait.', reponses: [] });
+  assert.deepEqual(reponses('Les choix : un | deux').reponses, [], 'CHOIX en capitales seulement');
+}
+
 // ── la prise : OpenRouter, fournisseurs qui ne gardent rien ──
 {
   const { f, appels } = fausseIA(['Bonjour.', { statut: 401 }, new Error('réseau')]);
@@ -127,6 +140,25 @@ const pause = (ms = 0) => new Promise(r => setTimeout(r, ms));
   assert.deepEqual(j.de('flora:message').map(m => m.texte), ['Bonjour, je t\'écoute.']);
   assert.equal(j.de('flora:proposition').length, 0);   // voler retiré : pas d'espace
   assert.deepEqual(j.de('flora:etat').map(e => e.etat), ['repos', 'ecoute', 'reflechit', 'repos']);
+  c.arreter(); j.arreter();
+}
+
+// ── une question : ses réponses partent avec le message, à toucher ; avec une action, non ──
+{
+  const st = stockage(); st.setItem(CLES.cleIA, 'sk-or-v1-essai');
+  const { f, appels } = fausseIA(['Je cherche dans tes notes ou dans tes vidéos ?\nCHOIX Dans mes notes | Dans mes vidéos', 'D\'accord. Tu veux que je continue ?']);
+  const j = journal();
+  const c = demarrerCerveau({ stockage: st, fetch: f });
+  emettre('flora:dire', { texte: 'Trouve mes idées de jardin' });
+  await c.attendre();
+  assert.match(appels[0].corps.messages[0].content, /CHOIX réponse 1 \| réponse 2/);
+  const m = j.de('flora:message').at(-1);
+  assert.equal(m.texte, 'Je cherche dans tes notes ou dans tes vidéos ?');
+  assert.deepEqual(m.reponses, ['Dans mes notes', 'Dans mes vidéos']);
+  assert.match(c.memoire().tours.at(-1).content, /CHOIX Dans mes notes/, 'la ligne reste dans la mémoire');
+  emettre('flora:dire', { texte: 'Dans mes notes' });
+  await c.attendre();
+  assert.deepEqual(j.de('flora:message').at(-1).reponses, ['Oui', 'Non'], 'sans ligne CHOIX : oui ou non');
   c.arreter(); j.arreter();
 }
 

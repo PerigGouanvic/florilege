@@ -186,6 +186,28 @@ async def essai(port):
         fil_garde = await pg.evaluate("JSON.parse(localStorage.getItem('florilege-flora-bulle-fil')).filter(m => m.de === 'proposition').map(m => [m.id, m.etat])")
         assert {k: v for k, v in fil_garde if k in ("p1", "p2", "p3")} == {"p1": "faite", "p2": "corrigee", "p3": "refusee"}, fil_garde
 
+        # ── une question de Flora : ses réponses se touchent, dites comme écrites ──
+        await pg.evaluate("window.__textes = []; __floraEssai.ecouter('flora:dire', d => __textes.push(d.texte)); 0")
+        await pg.evaluate("__floraEssai.emettre('flora:message', { id: 'q1', de: 'flora', texte: 'Je cherche où ?', reponses: ['Dans mes notes', 'Dans mes vidéos'], quand: Date.now() })")
+        assert await pg.eval_on_selector_all("li[data-id=q1] button", "l => l.map(b => b.textContent)") == ["Dans mes notes", "Dans mes vidéos"]
+        await pg.click("li[data-id=q1] button >> text=Dans mes vidéos")
+        await pg.wait_for_timeout(200)
+        assert await pg.evaluate("__textes.at(-1)") == "Dans mes vidéos"
+        assert "Dans mes vidéos" in await pg.text_content("li[data-id=q1]")
+        assert await pg.eval_on_selector_all("li[data-id=q1] button", "l => l.length") == 0
+        dits = await pg.eval_on_selector_all(".flora-bulle-fil li.personne", "l => l.map(x => x.textContent)")
+        assert dits and "Dans mes vidéos" in dits[-1], dits
+        await pg.screenshot(path=str(SORTIE / "13b-reponses.png"))
+        # bulle fermée, une question compte comme un non-lu
+        await pg.click("#flora")
+        await pg.wait_for_timeout(200)
+        await pg.evaluate("localStorage.setItem('florilege-flora-nonlus', '0')")
+        await pg.evaluate("__floraEssai.emettre('flora:message', { id: 'q2', de: 'flora', texte: 'On y va ?', reponses: ['Oui', 'Non'], quand: Date.now() })")
+        await pg.wait_for_timeout(200)
+        assert await pg.text_content(".flora-nonlus") == "1"
+        await pg.click("#flora")
+        await pg.wait_for_timeout(200)
+
         # ── Outils : la clé et le modèle ──────────────────────────────────────
         await pg.evaluate("window.__cles = 0; __floraEssai.ecouter('flora:cle', () => __cles++); 0")
         await pg.click(".flora-bulle-commandes summary")   # ⋯ : les plus utilisées

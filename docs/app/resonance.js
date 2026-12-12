@@ -7,13 +7,14 @@
 // où elle répond. Les vecteurs ne disent que le voisinage.
 
 import { vectoriserPaquet, normaliserA, magasinTelephone, DIM, ErreurVecteurs } from './vecteurs.js?v=20261205-2000';
-import { indexer, chercher, vecteurDe } from './resonance-calcul.js?v=20261212-1601';
+import { indexer, chercher, vecteurDe, meilleursPassages } from './resonance-calcul.js?v=20261212-1654';
 
 // Le chercheur : un fil de calcul qui garde les passages en mémoire
 // (resonance-travail.js) ; à défaut, le même calcul dans la page.
 //   chercheur().charger()                       → { conversations, passages }
 //   chercheur().chercher(q, { max, exclure, dans }) → [{ uuid, score, tour, part }]
 //   chercheur().parents(uuid, tour, { max })     → [{ uuid, score, tour, part }] | null
+//   chercheur().passages(q, { dans })            → { uuids, scores, tours, parts, v } (le meilleur passage de chacune)
 //   chercheur().vecteur(uuid, tour)              → Float32Array(DIM) | null
 let unique = null;
 export function chercheur({ magasin = magasinTelephone() } = {}) {
@@ -22,7 +23,7 @@ export function chercheur({ magasin = magasinTelephone() } = {}) {
   try {
     // l'espace inventé : pas de fil de calcul (le sien lirait les vrais vecteurs, hors de visite-isolement.js)
     if (typeof Worker === 'function' && !globalThis.florilegeVisite)
-      travail = new Worker(new URL('./resonance-travail.js?v=20261212-1601', import.meta.url), { type: 'module' });
+      travail = new Worker(new URL('./resonance-travail.js?v=20261212-1654', import.meta.url), { type: 'module' });
   } catch (_) { travail = null; }
   if (travail) {
     let n = 0;
@@ -38,6 +39,7 @@ export function chercheur({ magasin = magasinTelephone() } = {}) {
       charger: () => demander({ type: 'charger' }),
       chercher: (q, { max = 3, exclure = null, dans = null } = {}) => demander({ type: 'chercher', q, max, exclure, dans: dans && [...dans] }),
       parents: (uuid, tour, { max = 10 } = {}) => demander({ type: 'parents', uuid, tour, max }),
+      passages: (q, { dans = null } = {}) => demander({ type: 'passages', q, dans: dans && [...dans] }),
       vecteur: (uuid, tour) => demander({ type: 'vecteur', uuid, tour }),
       oublier: () => demander({ type: 'oublier' }),
     };
@@ -48,6 +50,7 @@ export function chercheur({ magasin = magasinTelephone() } = {}) {
       charger: async () => { const ix = await pret(); return { conversations: ix.uuids.length, passages: ix.total }; },
       chercher: async (q, o = {}) => chercher(await pret(), q, o),
       parents: async (uuid, tour, { max = 10 } = {}) => { const ix = await pret(); const q = vecteurDe(ix, uuid, tour); return q ? chercher(ix, q, { max, exclure: uuid }) : null; },
+      passages: async (q, o = {}) => meilleursPassages(await pret(), q, o),
       vecteur: async (uuid, tour) => vecteurDe(await pret(), uuid, tour),
       oublier: async () => { index = null; return true; },
     };
