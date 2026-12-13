@@ -65,14 +65,14 @@ De loin, les cartes sont minuscules : Flora t'y emmène. Fais glisser sa pastill
 
 - **Plonger** : arrête Flora un instant (0,4 s) sur une carte. La vue descend vers elle d'un seul mouvement, sans recul, et la pose dans la moitié de l'écran loin de Flora, lisible, ses voisines autour.
 - **Lire** : une fois arrivée, rien ne se passe tant que Flora ne bouge pas.
-- **De proche en proche** : Flora arrêtée sur une voisine visible, la vue y glisse. Tenue contre un bord, elle va à la voisine de ce côté : en haut, plus ancienne ; en bas, plus récente ; à gauche et à droite, de côté. L'une après l'autre tant que Flora y reste.
+- **De proche en proche** : Flora arrêtée sur une voisine visible, la vue y glisse. Tenue contre un bord, elle va à la voisine de ce côté : en haut, plus ancienne ; en bas, plus récente ; à gauche et à droite, de côté. L'une après l'autre tant que Flora y reste, sans avoir à la bouger.
 - **Manche à balai** : pendant le vol, deux doigts de l'autre main sur l'espace règlent la hauteur. Écartés, la vue descend et le texte grandit ; rapprochés, elle monte et montre plus de voisines. La hauteur est gardée pour les vols suivants. Avant la première plongée, deux doigts zooment comme d'habitude ; les fenêtres de conversation laissent passer les doigts.
 - **Lâcher** : Flora lâchée, la vue attend un instant (1,5 s, et tant que des doigts touchent l'espace) : deux doigts de la même main y règlent encore la hauteur, et reprendre Flora continue le vol.
 - **Revenir** : puis la vue remonte à la hauteur d'où tu es parti, au-dessus de là où tu es arrivé.
 - Les durées suivent le réglage « Lenteur des venues ».
 - Prendre une carte en vol : voir **Porter une carte avec Flora**.
 
-*État : fait le 13 déc. (« le vol de Flora », d'après le brief du 13 déc. ; Perig : « c'est oui », 11a). Il remplace la loupe de Flora (sa lentille ronde), retirée ; son code est gardé pour la rappeler. Essayé le 13 déc. (Perig : un recul au début de chaque vol, un extra à l'arrivée, un cadre autour de la carte visée inutile, « plus de fluidité » ; un temps au lâcher pour régler le zoom de la même main ; revenir à la hauteur de départ, pas à l'endroit de départ) : retouché le même jour, à essayer.*
+*État : fait le 13 déc. (« le vol de Flora », d'après le brief du 13 déc. ; Perig : « c'est oui », 11a). Il remplace la loupe de Flora (sa lentille ronde), retirée ; son code est gardé pour la rappeler. Essayé le 13 déc. (Perig : un recul au début de chaque vol, un extra à l'arrivée, un cadre autour de la carte visée inutile, « plus de fluidité » ; un temps au lâcher pour régler le zoom de la même main ; revenir à la hauteur de départ, pas à l'endroit de départ) : retouché le même jour. Deuxième essai, le 13 déc. (Perig : tenue au bord, le vol s'arrêtait après une voisine) : il continue tant qu'elle y est tenue ; à essayer.*
 
 ### 🟠 Vue normale et Tout voir
 **Flora › tout › Voir › Vue normale** revient à la vue habituelle d'un seul geste : de face, à plat, temps resserré, profondeur à zéro. Les plis faits à la main et la largeur choisie restent. **Tout voir** recule jusqu'à voir tout ce qui est chargé.
@@ -321,16 +321,17 @@ Appui long sur une carte, puis glisser de côté sans lever le doigt : elle suit
 
 *État : fait le 8 déc. Le 13 déc., l'aimant retiré (il retenait la carte près de sa place, puis la détachait ; Perig : « c'était juste une mauvaise idée »), pas encore essayé sans lui.*
 
-### 🟠 Porter une carte avec Flora
+### 🟡 Porter une carte avec Flora
 Plonge d'abord vers la carte (voir **Le vol de Flora**), puis bouge un peu Flora et arrête-la sur elle : un anneau d'or se remplit autour de la tête (0,8 s). Plein, la carte est prise : petite vibration, la tête de Flora s'allume, la consigne le dit. Juste après la plongée, Flora immobile ne prend rien : on lit sans risque.
 
-- Elle garde son heure : seul son X suit Flora, exactement. Pendant que tu l'emmènes, la vue monte pour voir plus loin ; quand Flora s'arrête, elle redescend à la hauteur du vol pour montrer ses futures voisines.
-- Flora tenue tout contre le bord gauche ou droit de l'écran : la vue défile, la carte avec elle.
-- Lâche Flora : la carte se pose là et y reste, gardée comme une carte déplacée à la main (ses voisines s'écartent s'il le faut). Rien ne l'aspire dans un groupe. Puis le temps du lâcher, et la vue remonte (voir **Le vol de Flora**).
+- Flora porte une image de la carte, en grand, au-dessus de sa tête (en dessous tout en haut de l'écran) : toujours la même taille, quelle que soit la hauteur de la vue. Ce n'est qu'une image : la vraie carte reste dans l'espace, à sa vraie taille, et c'est elle qui se déplace.
+- Elle garde son heure : seul son X suit Flora, exactement. Pendant que tu l'emmènes, la vue monte pour voir plus loin ; quand Flora s'arrête, elle redescend et montre la vraie carte hors de Flora et de son image, ses futures voisines autour.
+- Au milieu de l'écran, Flora ajuste finement, la vue ne bouge pas. Plus loin sur le côté, la vue file de ce côté, de plus en plus vite à mesure qu'on s'éloigne du milieu ; pas besoin d'aller jusqu'au bord.
+- Lâche Flora : la carte se pose là et y reste, gardée comme une carte déplacée à la main (ses voisines s'écartent s'il le faut). Rien ne l'aspire dans un groupe. L'image s'en va. Puis le temps du lâcher, et la vue remonte (voir **Le vol de Flora**).
 - Lâchée dans le couloir de sa place, elle y reprend sa place. Prise sans bouger, puis lâchée : rien ne change.
 - Pendant le transport, les coins de Flora (fenêtres des applis, appli d'avant) ne répondent pas.
 
-*État : fait le 13 déc. (« Flora transporte », étape 2 ; Perig : « 3a », s'attarder pour prendre), pas encore essayé. Le 13 déc., avec le vol de Flora (Perig : « 6a ») : on ne prend plus de loin, seulement après avoir plongé ; la vue monte et redescend pendant le transport. Le 13 déc., l'aimant retiré (Perig : « c'était juste une mauvaise idée ») : elle suit Flora exactement.*
+*État : fait le 13 déc. (« Flora transporte », étape 2 ; Perig : « 3a », s'attarder pour prendre), pas encore essayé. Le 13 déc., avec le vol de Flora (Perig : « 6a ») : on ne prend plus de loin, seulement après avoir plongé ; la vue monte et redescend pendant le transport. Le 13 déc., l'aimant retiré (Perig : « c'était juste une mauvaise idée ») : elle suit Flora exactement. Essayé le 13 déc. (Perig : la carte devrait « s'accrocher à Flora en grand format », une image éphémère ; au bord, « une sorte de bond », il ne faudrait pas avoir à pousser au bord) : l'image portée, la zone du milieu ; à essayer.*
 
 ### 🟠 La profondeur d'une carte
 Appui long pour la saisir, puis deux doigts : écartés, elle avance ; rapprochés, elle recule. Toucher l'écran la relâche.

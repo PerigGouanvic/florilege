@@ -32,7 +32,7 @@ Ici, le temps descend : le passé en haut, le présent en bas. Glisse un doigt p
 Pose deux doigts côte à côte et glisse-les vers le haut : la vue s'incline, et le passé file vers l'horizon. Vers le bas, elle se redresse. **⋯ › tout › Voir › Incliner** le fait aussi, en trois crans.
 
 ### Le vol de Flora
-De loin, les cartes sont minuscules : je t'y emmène. Promène-moi sur l'espace sans me lâcher, et arrête-moi un instant sur une carte : je descends vers elle d'un seul mouvement et je te la pose, lisible, avec ses voisines. Tant que tu ne me bouges pas, rien ne se passe : lis tranquille. Arrête-moi sur une voisine, j'y glisse ; tiens-moi contre un bord, je vais à la voisine de ce côté (en haut, plus ancienne ; en bas, plus récente). Avec deux doigts de l'autre main, écarte pour descendre et lire plus grand, rapproche pour monter : je garde cette hauteur pour la prochaine fois. Lâche-moi : j'attends un instant, le temps de régler la hauteur avec la même main, ou de me reprendre pour continuer ; puis je remonte à la hauteur d'où tu es parti, au-dessus de là où nous sommes arrivés.
+De loin, les cartes sont minuscules : je t'y emmène. Promène-moi sans me lâcher, arrête-moi un instant sur une carte : je descends vers elle et te la pose, lisible, avec ses voisines. Tant que tu ne me bouges pas, lis tranquille. Arrête-moi sur une voisine, j'y glisse ; tiens-moi contre un bord, je vais de voisine en voisine de ce côté (en haut, plus ancien ; en bas, plus récent). Deux doigts de l'autre main : écarte pour descendre, rapproche pour monter ; je garde cette hauteur. Lâche-moi : j'attends un instant, pour que tu règles la hauteur ou me reprennes ; puis je remonte à la hauteur de départ, au-dessus d'où nous sommes arrivés.
 
 ### Vue normale et Tout voir
 Perdu ? **⋯ › tout › Voir › Vue normale** te ramène d'un geste : de face, à plat, sans profondeur. Tes plis et ta largeur restent. **Tout voir** recule jusqu'à tout montrer.
@@ -155,7 +155,7 @@ Chaque conversation se pose près des groupes qui lui ressemblent : deux sujets 
 Appuie longtemps sur une carte, puis glisse de côté sans lever le doigt : elle te suit, son heure ne bouge pas. Elle reste où tu la lâches ; lâchée dans le couloir de sa place, elle la reprend. Une fenêtre se prend par son en-tête.
 
 ### Porter une carte avec Flora
-Une fois que j'ai plongé vers une carte, bouge-moi un peu puis arrête-moi sur elle : l'anneau d'or se remplit, et je la prends. Elle garde son heure et me suit de côté ; la vue monte pour voir loin, et redescend quand je m'arrête pour te montrer ses futures voisines (tout contre le bord, l'espace défile). Lâche-moi : elle se pose là. Lâchée dans le couloir de sa place, elle la reprend.
+Une fois que j'ai plongé vers une carte, bouge-moi un peu puis arrête-moi sur elle : l'anneau d'or se remplit, et je la prends. Je porte son image en grand au-dessus de ma tête ; la vraie carte, elle, reste dans l'espace à sa vraie taille. Elle garde son heure et me suit de côté. Au milieu de l'écran, je l'ajuste finement ; emmène-moi plus loin sur le côté, et la vue file de ce côté, de plus en plus vite, en montant pour voir loin. Arrête-moi : la vue redescend et te montre où elle irait. Lâche-moi : elle se pose là. Lâchée dans le couloir de sa place, elle la reprend.
 
 ### La profondeur d'une carte
 Ce qui compte pour toi peut avancer. Appuie longtemps sur une carte, puis pose deux doigts : écartés, elle avance ; rapprochés, elle recule. Touche l'écran pour la lâcher.

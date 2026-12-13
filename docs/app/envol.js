@@ -24,6 +24,10 @@ export const VOL = {
   repriseBord: 0.35,   // …et entre deux voisines, tant qu'on y reste
   montee: 5,           // portée en voyage, la caméra monte jusqu'à cette fois la hauteur du vol
   pause: 1.5,          // secondes : Flora lâchée, le temps de régler la hauteur (ou de la reprendre) avant le retour
+  zone: 0.22,          // portée : de chaque côté du milieu, cette part de la largeur où Flora ajuste sans que la vue bouge
+  vitesseZone: 1,      // au-delà, la vue file de côté, jusqu'à une largeur d'écran par seconde
+  teteBord: 37,        // pixels : la tête ne va pas plus près du bord (flora.js)
+  imageH: 192,         // pixels : la hauteur de l'image que porte Flora (sa tête fait 58 pixels)
   marge: 56,           // pixels entre la tête et la carte plongée
 };
 
@@ -98,6 +102,28 @@ export function dureeArc(a, b, o, c = a) {
 // garde le z de départ ») : au-dessus du point regardé maintenant, à la hauteur de départ.
 export function vueRetour(depart, ici) {
   return { x: ici.x, y: ici.y, z: depart.z, dist: depart.dist, incl: depart.incl, tour: depart.tour };
+}
+
+// Portée, Flora hors de la zone du milieu : la vitesse de la vue, en largeurs d'écran par
+// seconde (négative vers la gauche) ; nulle dans la zone, puis de plus en plus vite, en douceur,
+// jusqu'au plus près du bord où la tête peut aller (Perig : « on n'a pas à pousser au bord »).
+export function vitesseHorsZone(px, W) {
+  const demi = W / 2, z = VOL.zone * W, loin = Math.max(z + 1, demi - VOL.teteBord);
+  const d = Math.abs(px - demi) - z;
+  if (!(d > 0)) return 0;
+  const u = Math.min(1, d / (loin - z));
+  return Math.sign(px - demi) * VOL.vitesseZone * u * u;
+}
+
+// Où montrer la carte portée quand une bande de l'écran est prise (Flora et l'image qu'elle
+// porte, de haut à bas) : au milieu de la plus grande partie libre, et assez petite pour y
+// tenir (au plus la hauteur du vol f). Rend { v, f } (v : son milieu, part de la hauteur).
+export function placeHorsBande(haut, bas, Hs, f) {
+  f = partBornee(f);
+  const m = 12, enHaut = Math.max(0, haut - 2 * m), enBas = Math.max(0, Hs - bas - 2 * m);
+  const libre = Math.max(enHaut, enBas) / Hs;
+  const fl = Math.max(VOL.partMin, Math.min(f, libre));
+  return enHaut >= enBas ? { v: (m + enHaut / 2) / Hs, f: fl } : { v: (bas + m + enBas / 2) / Hs, f: fl };
 }
 
 // Le bord de l'écran où est la tête ('haut', 'bas', 'gauche', 'droite'), ou null ; les

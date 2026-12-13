@@ -1,7 +1,7 @@
 // node outils/tests/test_envol.mjs
 // Le vol de Flora : hauteur, place de la carte plongée, arc, bords, voisines (envol.js).
 import assert from 'node:assert/strict';
-import { VOL, partBornee, distancePour, placeVerticale, vueSur, arc, dureeArc, vueRetour, bordSous, voisine, partApresPincement } from '../../docs/app/envol.js';
+import { VOL, partBornee, distancePour, placeVerticale, vueSur, arc, dureeArc, vueRetour, vitesseHorsZone, placeHorsBande, bordSous, voisine, partApresPincement } from '../../docs/app/envol.js';
 
 const W = 384, Hs = 832;   // un téléphone en portrait (pixels CSS)
 const TAN = Math.tan(25 * Math.PI / 180);   // champ de 50°
@@ -75,6 +75,24 @@ const d1 = dureeArc(a, b, o, c), d2 = dureeArc(b, { ...b, x: b.x + 0.5 }, { ...o
 assert.ok(d1 >= 0.9 && d1 <= 3, `plonger ${d1}`);
 assert.ok(d2 >= 0.6 && d2 < d1, `sauter ${d2}`);
 assert.ok(dureeArc(b, r, o) > 0.9, 'remonter');
+
+// portée : la zone du milieu, où la vue ne bouge pas ; au-delà, de plus en plus vite
+assert.equal(vitesseHorsZone(W / 2, W), 0);
+assert.equal(vitesseHorsZone(W / 2 + VOL.zone * W - 1, W), 0, 'dans la zone');
+assert.equal(vitesseHorsZone(W / 2 - VOL.zone * W + 1, W), 0, 'dans la zone, à gauche');
+const v1 = vitesseHorsZone(W / 2 + VOL.zone * W + 10, W), v2 = vitesseHorsZone(W - VOL.teteBord, W);
+assert.ok(v1 > 0 && v1 < 0.05, `doucement d'abord : ${v1}`);
+assert.ok(pres(v2, VOL.vitesseZone), 'au plus près du bord : la plus grande vitesse');
+assert.ok(pres(vitesseHorsZone(VOL.teteBord, W), -VOL.vitesseZone), 'vers la gauche');
+assert.equal(vitesseHorsZone(W + 50, W), VOL.vitesseZone, 'bornée');
+// la carte portée se montre hors de la bande de Flora et de son image
+let pl = placeHorsBande(520, 740, Hs, 0.65);
+assert.ok(pl.v < 0.5 && pl.f <= 0.65, `au-dessus : ${JSON.stringify(pl)}`);
+assert.ok((pl.v + pl.f / 2) * Hs <= 520 && (pl.v - pl.f / 2) * Hs >= 0, 'elle tient au-dessus de la bande');
+pl = placeHorsBande(520, 740, Hs, 0.2);
+assert.ok(pres(pl.f, 0.2), 'petite : sa hauteur du vol');
+pl = placeHorsBande(60, 300, Hs, 0.65);
+assert.ok(pl.v > 0.5 && (pl.v - pl.f / 2) * Hs >= 300 && (pl.v + pl.f / 2) * Hs <= Hs, `en dessous : ${JSON.stringify(pl)}`);
 
 // les bords, et pas les coins
 assert.equal(bordSous(20, 400, W, Hs), 'gauche');

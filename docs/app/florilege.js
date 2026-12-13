@@ -32,7 +32,7 @@ import { brancherScene, sorteDe } from './flora-scene.js?v=20261212-1800';   // 
 import * as sauvegarde from './sauvegarde.js?v=20261210-0052';
 import { initPastille } from './pastille.js?v=20261212-1330';
 import * as lentille from './loupe.js?v=20261213-0250';
-import * as vols from './envol.js?v=20261213-2';   // le vol de Flora (géométrie)
+import * as vols from './envol.js?v=20261213-3';   // le vol de Flora (géométrie)
 import { rendre, brut, reglerImages } from './texte-riche.js?v=20261203-0400';
 import * as images from './images.js?v=20261212-2350';
 import * as conversations from './conversations.js?v=20261203-0500';
@@ -5912,6 +5912,8 @@ const envol = {
   cible: -1,         // la carte sous la tête
   vol: null,         // le chemin en cours (le nôtre)
   pauseT: 0,         // lâchée : l'heure du retour (secondes), repoussée tant que des doigts touchent l'espace
+  vit: 0,            // portée : la vitesse de la vue hors de la zone du milieu (pixels par seconde)
+  imageY: null,      // portée : le haut de l'image que porte Flora (pixels)
   sauts: 0,          // pour les essais
 };
 function mancheABalai() { return envol.etat === 'plonge' || envol.etat === 'pres' || envol.etat === 'porte' || envol.etat === 'pause'; }
@@ -5950,7 +5952,7 @@ function suivreEnvol(px, py) {
 }
 // près d'une poche de Flora (les coins de l'écran) : on n'y plonge pas
 const presDUnCoin = (px, py) => (px < vols.VOL.coin || px > innerWidth - vols.VOL.coin) && (py < vols.VOL.coin || py > innerHeight - vols.VOL.coin);
-async function plonger(j, saut = false) {
+async function plonger(j, saut = false, parBord = false) {
   const e = envol;
   if (!e.depart) { regarderDevant(performance.now() / 1000); arreterParcours(); e.depart = { ...vue }; }
   e.i = j; e.etat = 'plonge'; e.cible = -1;
@@ -5964,7 +5966,9 @@ async function plonger(j, saut = false) {
   if (e.etat !== 'plonge' || e.i !== j) return;
   e.etat = 'pres';   // (interrompu : on reste là où l'on est)
   const t = performance.now() / 1000;
-  e.bouge = false; e.ax = e.px; e.ay = e.py; e.at = t;
+  // arrivé, on lit ; mais venu par un bord où Flora est encore tenue, on continue (Perig, 13 déc. :
+  // « si Flora est poussée sur le bord ça veut dire qu'on veut continuer à voyager »)
+  e.bouge = parBord && !!e.bord; e.ax = e.px; e.ay = e.py; e.at = t;
   e.bordT = t; e.bordRepris = true;
   if (!loupe.active) { finirEnvol(); return; }
   if (fini) direConsigneVol();
@@ -5988,7 +5992,7 @@ function sauter(dir) {
     navigator.vibrate?.([6, 30, 6]);
     return;
   }
-  plonger(j, true);
+  plonger(j, true, true);
 }
 function avancerEnvol(maintenant, dt) {
   const e = envol, t = maintenant / 1000;
@@ -6014,21 +6018,24 @@ function avancerEnvol(maintenant, dt) {
   }
   if (e.cible >= 0 && e.cible !== e.i && t - e.at >= vols.VOL.arret && !ballet.bouge(e.cible)) plonger(e.cible, true);
 }
-// Portée : la caméra monte pendant le voyage (Flora bouge), redescend quand elle s'arrête ; la
-// carte garde sa place à l'écran en montant ; arrêtée, elle vient se montrer au milieu, dans la
-// partie de l'écran où Flora n'est pas, ses futures voisines autour.
+// Portée : la caméra monte pendant le voyage (Flora bouge, ou la vue file hors de la zone du
+// milieu), redescend quand elle s'arrête ; la carte garde sa place à l'écran en montant ; arrêtée,
+// elle vient se montrer au milieu, hors de la bande qu'occupent Flora et l'image qu'elle porte,
+// ses futures voisines autour.
 function porterEnVol(t, dt) {
   const g = prise.g;
   if (!g || vol) return;
-  const c = carteVol(g.i), voyage = t - envol.at < vols.VOL.arret;
-  const dPres = vols.distancePour(c.h, envol.f, TAN);
+  const c = carteVol(g.i), voyage = t - envol.at < vols.VOL.arret || Math.abs(envol.vit) > 20;
+  const bande = bandePortee();
+  const pl = vols.placeHorsBande(bande[0], bande[1], innerHeight, envol.f);
+  const dPres = vols.distancePour(c.h, pl.f, TAN);
   const dVoulue = voyage ? dPres * vols.VOL.montee : dPres;
   const k = 1 - Math.exp(-dt / ((voyage ? 0.35 : 0.6) * lenteur));
   const d1 = Math.exp(Math.log(vue.dist) + (Math.log(dVoulue) - Math.log(vue.dist)) * k), kd = d1 / vue.dist;
   vue.x = c.x - (c.x - vue.x) * kd; vue.y = c.y - (c.y - vue.y) * kd; vue.dist = d1;
   vue.z += (c.z - vue.z) * k; vue.incl += (0 - vue.incl) * k;
   if (!voyage) {
-    const b = vols.vueSur(c, envol.f, vols.placeVerticale(envol.py, innerHeight, envol.f), TAN, vue.tour);
+    const b = vols.vueSur(c, pl.f, pl.v, TAN, vue.tour);
     vue.x += (b.x - vue.x) * k; vue.y += (b.y - vue.y) * k;
   }
 }
@@ -6095,7 +6102,9 @@ function prendre(i) {
   flora.porter(true);
   cacherPosee();
   envol.etat = 'porte'; envol.at = performance.now() / 1000 - vols.VOL.arret;   // (pas de montée avant d'avoir bougé)
-  elConsigne.textContent = `Tu portes ${nomCarte(i)}. Elle garde son heure : emmène-la de côté, la vue monte ; arrête-toi pour voir où elle irait ; lâche Flora pour la poser.`;
+  envol.vit = 0;
+  montrerImagePortee(i);
+  elConsigne.textContent = `Tu portes ${nomCarte(i)}. Elle garde son heure : emmène-la de côté (hors du milieu de l'écran, la vue file) ; arrête-toi pour voir où elle irait ; lâche Flora pour la poser.`;
   elConsigne.style.display = 'block';
 }
 // la tête a bougé de dx pixels : la carte aussi, en X seulement, à sa profondeur, exactement
@@ -6111,6 +6120,7 @@ function finirPortee() {
   const g = prise.g;
   if (!g) return;
   prise.g = null;
+  elImagePortee.hidden = true; envol.imageY = null; envol.vit = 0;
   flora.porter(false);
   elConsigne.textContent = CONSIGNE_SAISIE;
   elConsigne.style.display = saisie >= 0 ? 'block' : 'none';
@@ -6118,21 +6128,67 @@ function finirPortee() {
   finirGlisseX(g);   // gardée dans le téléphone, comme à la main ; ses voisines s'écartent
   if (bouge && detachee) montrerMessage('Posée ici, à son heure.', 1800);
 }
-// Flora tenue près du bord gauche ou droit : la vue défile et la carte portée avec elle
-// (la tête ne sort pas de l'écran : on compte depuis là où elle s'arrête)
-const BORD_FLORA = 48, BORD_TETE = 37;   // la tête s'arrête à 37 pixels du bord
+// Portée, Flora hors de la zone du milieu : la vue file de ce côté, et la carte avec elle (elle
+// reste sous la tête) ; dans la zone, la tête ajuste finement sans que la vue bouge. La vitesse
+// monte et descend en douceur (Perig, 13 déc. : au bord, « une sorte de bond » ; « on n'a pas à
+// pousser au bord de l'écran », Flora et la carte restent dans une zone centrale).
 function porterAuBord(dt) {
   const g = prise.g;
-  if (!g || !loupe.active) return;
-  const x = loupe.px, W = innerWidth;
-  const k = x < BORD_FLORA ? -(BORD_FLORA - x) / (BORD_FLORA - BORD_TETE)
-    : x > W - BORD_FLORA ? (x - W + BORD_FLORA) / (BORD_FLORA - BORD_TETE) : 0;
-  if (!k) return;
-  const r = rectEcran(g.i), avant = g.aff;
-  const vite = Math.max(600, r ? 2.5 * r.w * 1.12 * ex : 0);
-  suivrePortee(g, Math.max(-1, Math.min(1, k)) * vite * dt);
-  vue.x += (g.aff - avant) * ex;   // la vue suit : la carte reste sous la tête
+  if (!g || !loupe.active) { envol.vit = 0; return; }
+  const voulue = vols.vitesseHorsZone(envol.px, innerWidth) * innerWidth;   // pixels par seconde
+  envol.vit += (voulue - envol.vit) * (1 - Math.exp(-dt / 0.2));
+  if (Math.abs(envol.vit) < 1) return;
+  const avant = S[g.i].x;
+  suivrePortee(g, envol.vit * dt);
+  vue.x += S[g.i].x - avant;   // la vue suit : la carte reste sous la tête
   vitesse.x = vitesse.y = 0;
+}
+
+// L'image que porte Flora (Perig, 13 déc. : « celle-ci doit s'accrocher à Flora en grand format,
+// exactement proportionnel et fixe par rapport à Flora » ; « une image éphémère, pas la carte
+// réellement ») : une copie de la carte, de taille fixe, au-dessus de la tête (en dessous si elle
+// est trop haut) ; la vraie carte reste dans l'espace, à sa vraie taille.
+const elImagePortee = document.createElement('canvas');
+elImagePortee.className = 'image-portee';
+elImagePortee.hidden = true;
+Object.assign(elImagePortee.style, { position: 'fixed', left: '0', top: '0', zIndex: '19', pointerEvents: 'none',
+  borderRadius: '6px', boxShadow: '0 0 0 1.5px rgba(255,214,120,0.8), 0 6px 18px rgba(0,0,0,0.55)' });
+document.body.append(elImagePortee);
+const TETE_PORTEE = 32;   // pixels : le rayon de la tête quand on la porte (58 × 1,1)
+function tailleImagePortee() { const h = vols.VOL.imageH; return [Math.round(h * L / H), h]; }
+function placerImagePortee(px, py) {
+  if (elImagePortee.hidden) return;
+  const [w, h] = tailleImagePortee();
+  let y = py - TETE_PORTEE - 6 - h;
+  if (y < 4) y = py + TETE_PORTEE + 6;   // tout en haut : en dessous
+  elImagePortee.style.transform = `translate(${(px - w / 2).toFixed(1)}px, ${y.toFixed(1)}px)`;
+  envol.imageY = y;
+}
+// la bande de l'écran que prennent la tête et l'image (de haut en bas)
+function bandePortee() {
+  const py = envol.py, y = envol.imageY ?? py - TETE_PORTEE - 6 - vols.VOL.imageH, h = vols.VOL.imageH;
+  return [Math.min(py - TETE_PORTEE, y), Math.max(py + TETE_PORTEE, y + h)];
+}
+function montrerImagePortee(i) {
+  const [w, h] = tailleImagePortee(), r = Math.min(2, devicePixelRatio || 1);
+  elImagePortee.width = Math.round(w * r); elImagePortee.height = Math.round(h * r);
+  elImagePortee.style.width = w + 'px'; elImagePortee.style.height = h + 'px';
+  const ctx = elImagePortee.getContext('2d'), cw = elImagePortee.width, ch = elImagePortee.height, s = S[i];
+  // l'image nette de la carte, si elle est déjà peinte (c'est le cas de près) ; sinon, la peindre
+  const n = nettes.find(x => x.i === i && x.taille > 0 && x.maille.visible && x.dos === coteDos);
+  if (n) ctx.drawImage(n.canvas, 0, 0, cw, ch);
+  else if (coteDos) dessinerVerso(ctx, cw, ch, s, { grand: true });
+  else if (s.photo || s.capturee) {
+    const m = photos.moyenneSiPrete(s);
+    peindrePhoto(ctx, cw, ch, s, m ? { img: m, orientation: m.tourner || 1 } : photos.petiteSiPrete(s), { date: dateFr.format(s.t) });
+  } else if (s.conv) {
+    const tr = corps.enMemoire(s.uuid);
+    dessinerConv(ctx, cw, ch, s, { coins: true, tours: tr === undefined ? null : tr || toursDeRepli(s) });
+  } else if (s.ecrit) dessinerEcrit(ctx, cw, ch, s, { date: dateFr.format(s.t) });
+  else if (enAttente(s)) dessinerAttente(ctx, cw, ch, s, { date: dateFr.format(s.t) });
+  else dessiner(ctx, 0, 0, cw, ch, s.inf, { fundus: s.fundus, date: dateFr.format(s.t) });
+  elImagePortee.hidden = false;
+  placerImagePortee(envol.px, envol.py);
 }
 
 // Les cartes que montre la lentille : le carré de l'écran autour de ce qu'elle regarde, sur
@@ -6266,6 +6322,7 @@ ecouterFlora('flora:portee', ({ px, py } = {}) => {
     suivreLoupe(px, py, -1);
     suivreEnvol(px, py);
     suivrePortee(prise.g, dx);
+    placerImagePortee(px, py);
     return;
   }
   const i = sousLeDoigt(px, py, rayonLoupe());
@@ -6511,7 +6568,8 @@ window.__essai = {
   capturer: i => { S[i].idv = S[i].idv || captures.idDe(S[i].lien); marquerCapturee(S[i]); },   // une capture arrivée (les jeux n'en ont pas)
   dernierePosee: () => dernierePosee.i,
   envol: () => ({ etat: envol.etat, i: envol.i, f: envol.f, depart: envol.depart && { ...envol.depart }, cible: envol.cible, bouge: envol.bouge,
-    bord: envol.bord, sauts: envol.sauts, at: envol.at, vol: !!vol, pause: envol.etat === 'pause' ? +(envol.pauseT - performance.now() / 1000).toFixed(2) : null, gardee: +localStorage.getItem(CLE_HAUTEUR_VOL) || null }),
+    bord: envol.bord, sauts: envol.sauts, at: envol.at, vol: !!vol, vit: envol.vit,
+    image: elImagePortee.hidden ? null : (r => ({ x: r.x, y: r.y, w: r.width, h: r.height }))(elImagePortee.getBoundingClientRect()), pause: envol.etat === 'pause' ? +(envol.pauseT - performance.now() / 1000).toFixed(2) : null, gardee: +localStorage.getItem(CLE_HAUTEUR_VOL) || null }),
   hauteurVol: f => { envol.f = vols.partBornee(f); },
   prise: () => ({ i: prise.i, p: prise.p, portee: prise.g ? prise.g.i : -1, attachee: prise.g ? prise.g.attachee : null, tient: !!document.getElementById('flora')?.classList.contains('tient'), consigne: elConsigne.style.display !== 'none' ? elConsigne.textContent : '' }),
   loupe: () => ({ active: loupe.active, visible: loupe.opacite > 0, opacite: loupe.opacite, z: loupe.z, voulu: loupe.voulu,
