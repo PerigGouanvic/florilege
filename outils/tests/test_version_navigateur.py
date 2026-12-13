@@ -1,0 +1,115 @@
+#!/usr/bin/env python3
+"""Une nouvelle version publiée pendant que la page reste ouverte (13 déc.), sans réseau.
+
+L'application garde la page en mémoire : au retour (window.florilegeSessions, appelé par
+l'application), en ouvrant Flora, la page relit index.html et compare le numéro de
+florilege.js au sien. Plus récent : une carte de Flora (et le « 1 »), avec Recharger.
+"""
+import asyncio
+import re
+import sys
+from pathlib import Path
+
+from playwright.async_api import async_playwright
+
+sys.path.insert(0, str(Path(__file__).parent))
+from test_epreuve_navigateur import servir, CHROME  # noqa: E402
+
+RACINE = Path(__file__).resolve().parents[2]
+ICI = re.search(r"florilege\.js\?v=([\d-]+)", (RACINE / "docs/app/index.html").read_text()).group(1)
+NOUVELLE = "<!DOCTYPE html><script type=\"module\" src=\"florilege.js?v=20991231-2359\"></script>"
+CARTES = "[...document.querySelectorAll('.flora-bulle-fil > li')].filter(l => l.textContent.includes('Une nouvelle version de Florilège')).length"
+
+
+async def essai(port):
+    async with async_playwright() as p:
+        b = await p.chromium.launch(executable_path=CHROME, args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
+        ctx = await b.new_context(viewport={"width": 412, "height": 860}, device_scale_factor=1, has_touch=True)
+        pg = await ctx.new_page()
+        erreurs = []
+        pg.on("pageerror", lambda e: erreurs.append(str(e)))
+        await pg.goto(f"http://127.0.0.1:{port}/app/?jeu=petit")
+        await pg.wait_for_timeout(1500)
+        await pg.evaluate("localStorage.removeItem('florilege-flora-bulle-fil'); localStorage.removeItem('florilege-flora-nonlus')")
+        await pg.reload()
+        await pg.wait_for_timeout(2500)
+
+        # la même version : rien à dire
+        assert await pg.evaluate("__essai.version()") == ICI
+        assert await pg.evaluate(CARTES) == 0
+
+        # publiée pendant qu'on était ailleurs : au retour dans l'application, Flora le dit
+        async def nouvelle(route):
+            await route.fulfill(body=NOUVELLE, content_type="text/html")
+        await ctx.route(re.compile(r".*/app/index\.html\?verifier=.*"), nouvelle)
+        await pg.evaluate("window.florilegeSessions()")
+        await pg.wait_for_function("(+localStorage.getItem('florilege-flora-nonlus') || 0) >= 1", timeout=5000)
+        await pg.click("#flora")
+        await pg.wait_for_timeout(400)
+        texte = await pg.evaluate("[...document.querySelectorAll('.flora-bulle-fil > li')].at(-1).textContent")
+        assert "Une nouvelle version de Florilège" in texte and "page du 31 déc. 23 h 59" in texte, texte
+        # une seule fois par version
+        assert await pg.evaluate("__essai.version()") == "20991231-2359"
+        assert await pg.evaluate(CARTES) == 1
+
+        # Recharger : la page se refait avec la nouvelle adresse
+        await pg.click(".flora-bulle-fil button[data-choix=recharger] >> nth=-1")
+        await pg.wait_for_url(re.compile(r".*[?&]r=.*"), timeout=8000)
+        await ctx.unroute(re.compile(r".*/app/index\.html\?verifier=.*"))
+        await pg.wait_for_timeout(2500)
+        assert await pg.evaluate("__essai.version()") == ICI
+        assert await pg.evaluate(CARTES) == 1
+
+        assert not erreurs, erreurs
+
+        # ── l'application : une nouvelle version dans Releases (la pré-version « apk ») ──
+        app = await b.new_context(viewport={"width": 412, "height": 860}, device_scale_factor=1, has_touch=True)
+        await app.add_init_script("window.Florilege = { version: () => '20261210-1200' }")
+        publiee = {"nom": "florilege-appli-2026-12-10-12h00.apk"}
+        demandes = []
+
+        async def release(route):
+            demandes.append(route.request.url)
+            await route.fulfill(json={"tag_name": "apk", "assets": [{"name": "florilege.apk"}, {"name": publiee["nom"]}]}, headers={"Access-Control-Allow-Origin": "*"})
+        await app.route("https://api.github.com/repos/PerigGouanvic/florilege/releases/tags/apk", release)
+        telechargee = []
+
+        async def apk(route):
+            telechargee.append(route.request.url)
+            await route.fulfill(body=b"apk", content_type="application/vnd.android.package-archive")
+        await app.route("https://github.com/PerigGouanvic/florilege/releases/download/apk/florilege.apk", apk)
+        pa = await app.new_page()
+        pa.on("pageerror", lambda e: erreurs.append(str(e)))
+        await pa.goto(f"http://127.0.0.1:{port}/app/?jeu=petit")
+        await pa.wait_for_timeout(2500)
+        APPLI = CARTES.replace("Une nouvelle version de Florilège", "Une nouvelle version de l\\'application")
+        # la même : rien à dire
+        assert await pa.evaluate("__essai.appli()") == "20261210-1200"
+        assert await pa.evaluate(APPLI) == 0
+        # publiée depuis : au retour dans l'application, Flora le dit
+        publiee["nom"] = "florilege-appli-2026-12-13-01h05.apk"
+        n = len(demandes)
+        await pa.evaluate("window.florilegeSessions()")
+        await pa.wait_for_function(f"{APPLI} === 1", timeout=5000)
+        assert len(demandes) == n + 1
+        await pa.click("#flora")
+        await pa.wait_for_timeout(400)
+        texte = await pa.evaluate("[...document.querySelectorAll('.flora-bulle-fil > li')].at(-1).textContent")
+        assert "dans Releases (du 13 déc. 01 h 05 ; tu as celle du 10 déc. 12 h 00). Veux-tu la télécharger ?" in texte, texte
+        # (ouvrir Flora ne redemande pas au service : une fois par demi-heure)
+        assert len(demandes) == n + 1
+        await pa.click(".flora-bulle-fil button[data-choix=telecharger] >> nth=-1")
+        await pa.wait_for_timeout(1500)
+        assert telechargee, "le téléchargement de l'application"
+        assert not erreurs, erreurs
+        await b.close()
+    print("nouvelle version : rien si c'est la même, Flora le dit au retour (et le « 1 »), une fois, Recharger ; "
+          "l'application : la version de Releases, Télécharger : ok")
+
+
+if __name__ == "__main__":
+    serveur = servir()
+    try:
+        asyncio.run(essai(serveur.server_address[1]))
+    finally:
+        serveur.shutdown()

@@ -15,7 +15,7 @@ outils/tests/test_guide.mjs vérifie que rien ne manque. -->
 Sur Android, l'application fait ce qu'une page seule ne peut pas faire : photographier les vidéos TikTok, recevoir ce que tu partages, lire ton agenda, et me laisser flotter par-dessus les autres applications. Télécharge `florilege.apk` dans la pré-version « apk » du dépôt public, ouvre-le et accepte l'installation. Une nouvelle version s'installe par-dessus l'ancienne : tu ne perds rien.
 
 ### Une page toujours à jour
-À chaque ouverture, l'application prend la dernière version de Florilège. Pour la reprendre sans fermer : **⋯ › tout › Outils › Recharger**. Les dates de la page et de l'application sont écrites tout en bas des commandes.
+À chaque ouverture, l'application prend la dernière version de Florilège. Si une nouvelle est publiée pendant qu'elle reste ouverte, je te le dis quand tu reviens : **Recharger** la prend (ce qui est en cours s'arrête), ou **Plus tard**. Une nouvelle version de l'application elle-même, dans Releases : je te le dis aussi, et **Télécharger** la prend ; ouvre-la, elle s'installe par-dessus. Sinon : **⋯ › tout › Outils › Recharger**. Les dates de la page et de l'application sont écrites tout en bas des commandes.
 
 ### Flora, la pastille et sa bulle
 C'est moi, la pastille qui flotte. Fais-moi glisser où tu veux. Touche-moi et ma bulle s'ouvre : notre conversation, un champ pour m'écrire, et **⋯** pour les commandes, dans son petit rond sombre. **⋯** montre le manuel et les quatre dernières commandes ; **tout** les montre toutes. Touche l'espace pour me refermer. Quand je suis fermée, le nombre sur moi dit combien de fois je t'ai dit ou fait quelque chose depuis.

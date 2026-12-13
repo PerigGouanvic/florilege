@@ -218,6 +218,9 @@ async def essai(port):
         await pg.click(f"{DERNIERE} button:text-is('{a_essayer}')")
         await pg.wait_for_timeout(150)
         premiere = await pg.text_content(DERNIERE)
+        assert premiere.startswith("🟠 Une page toujours à jour"), premiere
+        await toucher("… Plus tard")
+        premiere = await pg.text_content(DERNIERE)
         assert premiere.startswith("🟡 Flora, la pastille et sa bulle"), premiere
         assert await pg.eval_on_selector_all(DERNIERE + " button", "l => l.map(b => b.textContent)") == ["✓ Ça marche", "½ En partie", "✗ Non", "… Plus tard", "☆ Mettre en favori", "Arrêter"]
         await pg.fill(DERNIERE + " input.flora-choix-mot", "le bouton est loin")
@@ -237,14 +240,14 @@ async def essai(port):
         await toucher("Bilan (2)")
         bloc = await pg.text_content(DERNIERE + " .flora-bloc-texte")
         lignes = bloc.split("\n")
-        assert lignes[1:] == ["✓ Vue normale et Tout voir", "½ Flora, la pastille et sa bulle : le bouton est loin", "Plus tard : Le guide de Flora"], lignes
+        assert lignes[1:] == ["✓ Vue normale et Tout voir", "½ Flora, la pastille et sa bulle : le bouton est loin", "Plus tard : Une page toujours à jour ; Le guide de Flora"], lignes
         await toucher("Copier")
         assert (await pg.evaluate("window.__copie")).split("\n")[1:] == lignes[1:]
         await pg.screenshot(path=str(SORTIE / "5-bilan.png"))
         # remis à plus tard : proposé de nouveau à la prochaine ouverture, pas pendant celle-ci
         dit = await dire("le guide")
         a_essayer2 = await pg.eval_on_selector(DERNIERE + " button", "b => b.textContent")
-        assert int(a_essayer2.split("(")[1].rstrip(")")) == int(a_essayer.split("(")[1].rstrip(")")) - 3, (a_essayer, a_essayer2)
+        assert int(a_essayer2.split("(")[1].rstrip(")")) == int(a_essayer.split("(")[1].rstrip(")")) - 4, (a_essayer, a_essayer2)
         # éteint : les fiches redeviennent celles de tout le monde
         await dire("mode essais : non")
         assert await pg.text_content("#essais") == "Essais : non"

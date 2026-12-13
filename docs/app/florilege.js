@@ -3792,7 +3792,7 @@ function relireSessions() {
       + attendent.slice(0, 4).map(x => `${x.service} « ${x.titre} »`).join(', ') + '. Leur carte est dorée jusqu\'à ta prochaine visite.');
   return r;
 }
-window.florilegeSessions = relireSessions;
+window.florilegeSessions = (...a) => { verifierMisesAJour(); return relireSessions(...a); };   // (au retour dans l'application : et la version)
 // un sommaire posé dans Flora (flora.js) : la carte le montre, et revient si elle était effacée
 ecouterFlora('flora:sommaire', () => { corbeilleVue = corbeille.lire().length; relireSessions(); });
 setTimeout(relireSessions, 1500);   // à l'ouverture (l'application appelle aussi à chaque retour)
@@ -5247,11 +5247,75 @@ elCherche.addEventListener('keydown', e => { if (e.key === 'Enter') { clearTimeo
 // navigateur (le paramètre r change l'adresse, donc rien n'est resservi).
 // le manuel (manuel.js, manuel.md) : ce que Florilège sait faire, où en est chaque chose
 document.getElementById('manuel').addEventListener('click', () => { import('./manuel.js?v=2').then(m => m.ouvrir()).catch(err => montrerMessage('Le manuel n\'a pas pu s\'ouvrir : ' + err.message)); });
-document.getElementById('recharger').addEventListener('click', () => {
+function recharger() {
   const p = new URLSearchParams(location.search);
   p.set('r', Date.now().toString(36));
   location.replace(location.pathname + '?' + p.toString());
+}
+document.getElementById('recharger').addEventListener('click', recharger);
+// Une nouvelle version publiée pendant que la page reste ouverte (Perig, 13 déc. : ses essais
+// d'une soirée tournaient sur le code d'avant ; l'application garde la page en mémoire) : au
+// retour dans l'application, en ouvrant Flora, et de temps en temps, la page relit index.html
+// (sans cache) et compare le numéro de florilege.js au sien. Plus récent : Flora le dit, avec
+// Recharger ; elle ne recharge pas seule (une revue en cours serait coupée).
+const VERSION_ICI = /[?&]v=([\d-]+)/.exec(import.meta.url)?.[1] || null;
+let versionVerifiee = -Infinity, versionAnnoncee = null;
+async function verifierVersion({ toujours = false } = {}) {
+  if (!VERSION_ICI || (!toujours && performance.now() - versionVerifiee < 60000)) return null;
+  if (!toujours) versionVerifiee = performance.now();
+  let v = null;
+  try {
+    const r = await fetch(new URL('index.html?verifier=' + Date.now().toString(36), location.href), { cache: 'no-store' });
+    if (r.ok) v = /florilege\.js\?v=([\d-]+)/.exec(await r.text())?.[1] || null;
+  } catch (_) { return null; }   // hors ligne : on verra plus tard
+  if (!v || v <= VERSION_ICI || v === versionAnnoncee) return v;
+  versionAnnoncee = v;
+  flora.direChoix({ source: 'version', choix: [['recharger', 'Recharger'], ['plus-tard', 'Plus tard']],
+    texte: `**Une nouvelle version de Florilège** est là (page du ${dateVersion(v)} ; tu as celle du ${datePage}). **Recharger** la prend : l'espace se refait, et ce qui est en cours s'arrête.` });
+  return v;
+}
+ecouterFlora('flora:choix', ({ source, cle } = {}) => { if (source === 'version' && cle === 'recharger') recharger(); });
+// L'application elle-même (Perig, 13 déc. : « On peut avoir pour "une nouvelle version dans
+// Releases veux-tu télécharger" ? ») : la pré-version « apk » du dépôt public porte un fichier
+// florilege-appli-AAAA-MM-JJ-HHhMM.apk, à la même heure (du Québec) que Version.DATE de
+// l'application. Plus récente : Flora le dit, avec Télécharger (le navigateur la prend ;
+// l'ouvrir l'installe par-dessus). Au plus une question au service par demi-heure.
+const RELEASE_APK = 'https://api.github.com/repos/PerigGouanvic/florilege/releases/tags/apk';
+const APK = 'https://github.com/PerigGouanvic/florilege/releases/download/apk/florilege.apk';
+function versionApk(release) {
+  for (const a of (release && release.assets) || []) {
+    const m = /^florilege-appli-(\d{4})-(\d{2})-(\d{2})-(\d{2})h(\d{2})\.apk$/.exec(a.name || '');
+    if (m) return `${m[1]}${m[2]}${m[3]}-${m[4]}${m[5]}`;
+  }
+  return null;
+}
+let appliVerifiee = -Infinity, appliAnnoncee = null;
+async function verifierAppli({ toujours = false } = {}) {
+  const ici = captures.dansLAppli ? captures.versionAppli() : null;   // (« dev » : construite à la main)
+  if (!/^\d{8}-\d{4}$/.test(ici || '') || (!toujours && performance.now() - appliVerifiee < 30 * 60000)) return null;
+  if (!toujours) appliVerifiee = performance.now();
+  let v = null;
+  try {
+    const r = await fetch(RELEASE_APK, { cache: 'no-store' });
+    if (r.ok) v = versionApk(await r.json());
+  } catch (_) { return null; }
+  if (!v || v <= ici || v === appliAnnoncee) return v;
+  appliAnnoncee = v;
+  flora.direChoix({ source: 'appli', choix: [['telecharger', 'Télécharger'], ['plus-tard', 'Plus tard']],
+    texte: `**Une nouvelle version de l'application** est dans Releases (du ${dateVersion(v)} ; tu as celle du ${dateVersion(ici)}). Veux-tu la télécharger ? Ouvre-la une fois téléchargée : elle s'installe par-dessus l'ancienne, rien n'est perdu.` });
+  return v;
+}
+ecouterFlora('flora:choix', ({ source, cle } = {}) => {
+  if (source !== 'appli' || cle !== 'telecharger') return;
+  const a = document.createElement('a');   // (l'application confie le lien au navigateur)
+  a.href = APK; a.target = '_blank'; a.rel = 'noopener';
+  document.body.append(a); a.click(); a.remove();
 });
+function verifierMisesAJour() { verifierVersion(); verifierAppli(); }
+document.addEventListener('visibilitychange', () => { if (!document.hidden) verifierMisesAJour(); });
+document.getElementById('flora').addEventListener('click', verifierMisesAJour);
+setTimeout(verifierMisesAJour, 20000);   // (une page servie par le cache, à l'ouverture)
+setInterval(() => { if (!document.hidden) verifierMisesAJour(); }, 15 * 60000);
 
 // pied de la bulle : la date de la page, et celle de l'application quand on y est
 // (deux choses distinctes : la page se recharge, l'application se réinstalle)
@@ -5727,6 +5791,8 @@ initPastille();
 
 // pour les essais automatiques : aller à une spica, changer son importance
 window.__essai = {
+  version: () => verifierVersion({ toujours: true }),   // (la nouvelle version, sans attendre)
+  appli: () => verifierAppli({ toujours: true }),
   occ: () => { const o = Array.from(occupation).sort((a, b) => a - b); return [0.5, 0.9, 0.95, 0.97, 0.99, 1].map(q => o[Math.min(o.length - 1, Math.floor(o.length * q))]); },
   partagees: () => S.filter(s => s.videoPartagee).map(s => ({ i: s.i, idv: s.idv, tiktok: !!s.tiktok, ecrit: !!s.ecrit, t: s.t, capturee: !!s.capturee, url: s.url || '' })),
   conversations: () => S.filter(s => s.conv).map(s => ({ i: s.i, uuid: s.uuid, t: s.t, x: s.x, y: s.y })),

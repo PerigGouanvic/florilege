@@ -18,14 +18,18 @@ L'application Android porte la page et fait ce qu'une page seule ne peut pas : p
 
 - Télécharger `florilege.apk` dans la pré-version « apk » du dépôt public (le même fichier existe sous le nom `florilege-appli-<date>.apk`).
 - L'ouvrir, accepter l'installation d'une source inconnue.
-- Une nouvelle version s'installe par-dessus l'ancienne : rien n'est perdu.
+- Une nouvelle version s'installe par-dessus l'ancienne : rien n'est perdu. Quand il y en a une, Flora le dit (voir **Une page toujours à jour**).
 
 *État : en usage depuis le 30 nov.*
 
-### 🟢 Une page toujours à jour
+### 🟠 Une page toujours à jour
 L'application charge la dernière version publiée de la page à chaque ouverture. **Flora › tout › Outils › Recharger** la reprend sans fermer l'application. Les dates de la page et de l'application sont écrites au pied des commandes (« tout »).
 
-*État : en usage.*
+- **Une nouvelle version de la page**, publiée pendant que l'application reste ouverte : au retour dans l'application, en ouvrant Flora, et tous les quarts d'heure, la page regarde s'il y en a une plus récente. Flora le dit (le « 1 » sur la pastille), avec **Recharger** ou **Plus tard**. Elle ne recharge pas seule : une revue en cours serait coupée.
+- **Une nouvelle version de l'application**, dans Releases (la pré-version « apk ») : Flora le dit de même, au plus une fois par demi-heure, avec **Télécharger** (le navigateur la prend ; l'ouvrir l'installe par-dessus) ou **Plus tard**.
+- Chaque nouvelle version n'est annoncée qu'une fois.
+
+*État : en usage. Depuis le 13 déc. (Perig : ses essais d'une soirée tournaient sur la page d'avant, restée ouverte ; puis « On peut avoir pour "une nouvelle version dans Releases veux-tu télécharger" ? ») : Flora dit quand une nouvelle version de la page ou de l'application est là ; pas encore essayé.*
 
 ### 🟡 Flora, la pastille et sa bulle
 La pastille de Flora flotte sur l'espace ; on la déplace en la faisant glisser. La toucher ouvre sa bulle : le fil de la conversation, le champ pour écrire, et **⋯** pour les commandes (un rond sombre bordé de clair, qui se voit sur tout fond). ⋯ montre le manuel et les quatre dernières commandes utilisées ; **tout** les montre toutes ; **×** referme. Toucher l'espace referme la bulle. Bulle fermée, un nombre sur la pastille dit combien de fois Flora a dit ou fait quelque chose depuis : un message, une question, une carte (la lecture du passé récent, ce qu'elle dit d'un groupe) ; une carte qui change compte une fois.
