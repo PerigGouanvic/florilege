@@ -52,6 +52,7 @@ reglerImages(images.adresseLisible);   // dans l'application, les images des fle
 import { construireTemps, bPourNuit, dureeCourte } from './temps.js?v=1';
 import { lireAmas, texteAnalyse, seuilVoisin, VECTEURS_MAX } from './amas.js?v=20261212-2330';
 import { lireGroupesAmas, ecrireGroupesAmas, nouveauGroupe, nouveauCentre, ajouterAuGroupe, retirerDuGroupe, effacerGroupe, partager, ordreDeRevue, sansLaSorte, baseSansSorte, projeter, estDe, demandeDeRevue, affiner, PROPOSEES } from './revue.js?v=6';   // la revue des amas, les centres d'intérêt
+import { placerGroupes, couloirsReserves, deplacer as deplacerGroupe, demandeDePlace, DEMI_LARGEUR, RECUL_PILE, PILE_MAX } from './places-groupes.js?v=1';   // la place des groupes en X
 import { plier as plierPoint, deplier, ajouter, ecart, angleDeLEcart, part, ouverture, ANGLE_MAX } from './plis.js?v=6';
 // Les images TikTok en pause (Perig, 11 déc. : « c'est des refus à répétition, je pense que
 // je suis en train de me faire bannir ») : celles qui sont faites restent, on n'en demande
@@ -843,6 +844,19 @@ function pasParLeSens() {
   return l.join(' · ');
 }
 
+// Les groupes gardés et leur place en X (places-groupes.js). sens : i → son couloir d'avant
+// (par le sens, sinon par son thème). Garde dans ordreGroupesX l'ordre qui sert, pour Sa place en X.
+let ordreGroupesX = [];
+function placesDesGroupes(sens) {
+  const g = lireGroupesAmas();
+  if (!g.groupes.length) { ordreGroupesX = []; return { couloirs: new Map(), de: new Map(), ordre: [] }; }
+  const cartes = [];
+  for (const s of S) { const c = sens(s.i); if (c !== null) cartes.push({ i: s.i, cle: cleSens(s), lien: s.lien, couloir: c }); }
+  const r = placerGroupes(cartes, g.groupes, g.ordreX || [], { min: 0, max: COULOIRS - 1 });
+  ordreGroupesX = r.ordre.map(id => g.groupes.find(x => x.id === id)).filter(Boolean).map(x => ({ id: x.id, nom: x.nom }));
+  return r;
+}
+
 function poser() {
   calculerTemps();
   const PAS = L * 1.12, ESPACE = H * 1.06;
@@ -858,12 +872,21 @@ function poser() {
   const cv = couloirsDesConversations();
   const parTemps = S.map((_, i) => i).sort((a, b) => S[a].t - S[b].t);
   const bas = new Float64Array(COULOIRS).fill(Infinity);   // bas de la dernière spica posée dans chaque couloir
-  // le couloir libre le plus proche du centre, à ce moment-là
-  const chercher = (centre, a, b, y) => {
+  // les groupes gardés, chacun à sa place en X (places-groupes.js) ; autour, un vide
+  // où les cartes d'aucun groupe placées par le sens ne viennent pas
+  const pg = placesDesGroupes(i => {   // sa place par le sens, sinon celle de son thème
+    if (cv.centres.has(i)) return cv.centres.get(i);
+    const th = indiceTheme.get(S[i].inf.theme.nom);
+    return th === undefined ? MILIEU : centres[th];
+  });
+  const reserves = pg.couloirs.size ? couloirsReserves(pg.couloirs, COULOIRS) : null;
+  const pile = new Uint16Array(COULOIRS);   // combien de cartes d'un groupe se recouvrent dans ce couloir
+  // le couloir libre le plus proche du centre, à ce moment-là (interdit : les couloirs à éviter)
+  const chercher = (centre, a, b, y, interdit = null) => {
     let choisi = -1, meilleur = -Infinity;
     for (let k = 0; k < COULOIRS * 2; k++) {
       const c = centre + (k % 2 ? (k + 1) / 2 : -k / 2);    // du centre vers les bords
-      if (c < a || c > b) continue;
+      if (c < a || c > b || (interdit && interdit[c])) continue;
       if (y + ESPACE / 2 <= bas[c]) return c;
       if (bas[c] > meilleur) { meilleur = bas[c]; choisi = c; }
     }
@@ -882,14 +905,31 @@ function poser() {
     let pris = 0;
     for (let c = lo; c <= hi; c++) if (s.y + ESPACE / 2 > bas[c]) pris++;
     occupation[i] = pris;
-    // sa place par le sens ; déplacée à la main, elle garde son écart à cette place
-    const maison = chercher(centre, a, b, s.y), m = mainsX[s.lien];
+    // sa place par le sens, ou celle de son groupe ; déplacée à la main, elle garde son écart à cette place
+    const groupe = pg.de.get(i), m = mainsX[s.lien];
+    let maison, recul = 0;
+    if (groupe !== undefined) {
+      // dans son groupe : un des couloirs du groupe, sinon le sien, en reculant derrière celles qui l'occupent
+      const g = pg.couloirs.get(groupe);
+      maison = -1;
+      for (const k of [0, -1, 1, -2, 2].filter(k => Math.abs(k) <= DEMI_LARGEUR)) {
+        const c = g + k;
+        if (c >= 0 && c < COULOIRS && s.y + ESPACE / 2 <= bas[c]) { maison = c; break; }
+      }
+      if (maison < 0) { maison = g; pile[g]++; } else pile[maison] = 0;
+      recul = -Math.min(pile[maison], PILE_MAX) * RECUL_PILE;
+    } else {
+      maison = chercher(centre, a, b, s.y, reserves);
+      if (maison < 0) maison = chercher(centre, a, b, s.y);   // (tout réservé dans sa largeur)
+    }
+    const centreX = groupe !== undefined ? pg.couloirs.get(groupe) : centre;
     const decal = !m ? 0 : s.conv && m.s !== undefined && parUniteX ? Math.round(m.s * parUniteX) : m.c || 0;
-    const choisi = decal ? chercher(Math.max(0, Math.min(COULOIRS - 1, centre + decal)), 0, COULOIRS - 1, s.y) : maison;
-    s.centreX = centre; s.xMaison = (maison - MILIEU) * PAS;
+    const choisi = decal ? chercher(Math.max(0, Math.min(COULOIRS - 1, centreX + decal)), 0, COULOIRS - 1, s.y) : maison;
+    if (decal) recul = 0;
+    s.centreX = centreX; s.xMaison = (maison - MILIEU) * PAS; s.groupeX = groupe;
     bas[choisi] = Math.min(bas[choisi], s.y - ESPACE / 2);
     s.x = (choisi - MILIEU) * PAS;
-    s.zBase = s.z = th === undefined || parSens ? 0 : -(th % 3) * 1.5;   // les faux thèmes seulement
+    s.zBase = s.z = (th === undefined || parSens || groupe !== undefined ? 0 : -(th % 3) * 1.5) + recul;   // les faux thèmes ; les cartes d'un groupe qui ne tiennent pas côte à côte
     if (s.x < xMin) xMin = s.x; if (s.x > xMax) xMax = s.x;
   }
   X_GAUCHE = Math.min(-8, xMin - 2); X_DROITE = Math.max(8, xMax + 2);
@@ -3421,6 +3461,7 @@ function boucle(maintenant) {
   // mouvement
   compter('vol', () => avancerVol(maintenant));
   if (ballet.actif()) { compter('ballet', () => ballet.pas(dt, maintenant / 1000, poserMobile)); derniereVue = ''; }
+  if (glisse) avancerGlisse(maintenant / 1000);
   defilerBord(dt);
   if (!vol && doigts.size === 0 && (vitesse.x || vitesse.y)) {
     vue.x += vitesse.x * dt; vue.y += vitesse.y * dt;
@@ -4485,7 +4526,7 @@ function sauverRevue(r) {
   const ok = r.sorte === 'nettoyer'
     ? retirerDuGroupe(g, r.id, { elements: [...r.lancees.values()], restantes: x ? x.membres : [] })
     : ajouterAuGroupe(g, r.id, { elements: r.gardees.map(y => y.e), exclues: [...r.exclues], membres: x ? x.membres : [] });
-  if (ok && ecrireGroupesAmas(g)) return true;
+  if (ok && ecrireGroupesAmas(g)) { glisserVersPlaces(); return true; }
   direFlora('Je n\'ai pas pu le garder dans le téléphone.');
   return false;
 }
@@ -4520,6 +4561,7 @@ ecouterFlora('flora:choix', ({ id, source, cle, mot } = {}) => {
   const g = lireGroupesAmas();
   const groupe = nouveauGroupe(g, { nom: String(mot || '').trim() || d.nom, elements: d.elements, exclues: d.exclues });
   if (!ecrireGroupesAmas(g)) { direFlora('Je n\'ai pas pu le garder dans le téléphone.'); return; }
+  glisserVersPlaces();
   direFlora(`Gardé : « ${groupe.nom} ». Je relis le passé récent sans lui : je te dirai ce qui pourrait y entrer, et les amas du reste.`);
   direLecture().catch(e => direFlora('Je n\'ai pas pu relire le passé récent : ' + (e?.message || e)));
 });
@@ -4530,7 +4572,7 @@ function menuGroupe(id) {
   if (!x) return;
   const n = cartesDe(x.membres.map(e => ({ e }))), c = candidatsIci(x, lecture.lot).length;
   const choix = [['voir', 'Voir ses cartes'], ...(x.membres.length > 1 ? [['nettoyer', 'Nettoyer']] : []),
-    ...(c ? [['ajouter', `En ajouter (${f0(c)})`]] : []), ['effacer', 'Effacer ce groupe']];
+    ...(c ? [['ajouter', `En ajouter (${f0(c)})`]] : []), ...(ordreGroupesX.length > 1 ? [['place', 'Sa place en X']] : []), ['effacer', 'Effacer ce groupe']];
   const idc = flora.direChoix({ source: 'groupe', choix,
     texte: `**${x.groupe.nom}** : ${f0(n)} cartes.${x.membres.length > 1 ? ' **Nettoyer** : elles viennent, les moins proches d\'abord, et tu lances celles qui n\'en sont pas.' : ''}${c ? ' **En ajouter** : celles qui pourraient y entrer, les plus proches d\'abord.' : ''}` });
   menusGroupe.set(idc, { id });
@@ -4545,6 +4587,7 @@ ecouterFlora('flora:choix', ({ id, source, cle } = {}) => {
   if (cle === 'voir') montrerLecture(x.membres.flatMap(e => e.cartes), `✓ ${x.groupe.nom} · ${f0(cartesDe(x.membres.map(e => ({ e }))))} cartes`);
   else if (cle === 'nettoyer') nettoyerGroupe(m.id);
   else if (cle === 'ajouter') { if (!revoirCandidats(m.id)) direFlora(rienDeNouveau(m.id)); }
+  else if (cle === 'place') demanderPlaceGroupe(m.id);
   else if (cle === 'effacer' && !m.effacer) {
     const idc = flora.direChoix({ source: 'groupe', choix: [['effacer', 'Effacer'], ['garder', 'Le garder']],
       texte: `Effacer « ${x.groupe.nom} » ? Ses cartes redeviennent libres, et celles qu'il avait renvoyées aussi.` });
@@ -4552,6 +4595,7 @@ ecouterFlora('flora:choix', ({ id, source, cle } = {}) => {
   } else if (cle === 'effacer') {
     const g = lireGroupesAmas();
     if (!effacerGroupe(g, m.id) || !ecrireGroupesAmas(g)) { direFlora('Je n\'ai pas pu l\'effacer dans le téléphone.'); return; }
+    glisserVersPlaces();
     direFlora(`« ${x.groupe.nom} » est effacé. Je relis le passé récent.`);
     direLecture().catch(e => direFlora('Je n\'ai pas pu relire le passé récent : ' + (e?.message || e)));
   }
@@ -4580,6 +4624,49 @@ flora.intercepter(texte => {
   else demanderCentre();
   return true;
 });
+// Sa place en X (Perig, 13 déc. : « 4c ») : Flora propose l'ordre (là où les cartes de
+// chaque groupe tombaient par le sens) ; on le corrige en touchant, ou en mots (« mets le
+// jardin à droite de la cuisine »). L'ordre corrigé est gardé (ordreX), et les cartes glissent.
+const placesGroupe = new Map();   // carte de Flora → id du groupe
+function demanderPlaceGroupe(id) {
+  const ordre = ordreGroupesX, k = ordre.findIndex(x => x.id === id);
+  if (k < 0 || ordre.length < 2) { direFlora('Ce groupe n\'a pas encore de place en X : aucune de ses cartes n\'est posée par le sens.'); return; }
+  const nom = ordre[k].nom, autres = ordre.filter(x => x.id !== id);
+  const choix = [];
+  for (let r = 0; r <= autres.length; r++) {
+    if (r === k) continue;   // sa place d'aujourd'hui
+    const lib = r === 0 ? `Tout à gauche, avant « ${autres[0].nom} »` : r === autres.length ? `Tout à droite, après « ${autres.at(-1).nom} »`
+      : `Entre « ${autres[r - 1].nom} » et « ${autres[r].nom} »`;
+    choix.push([`rang:${r}`, lib]);
+  }
+  const idc = flora.direChoix({ source: 'place-groupe', choix,
+    texte: `**${nom}** : où le poser en X ? De gauche à droite aujourd'hui : ${ordre.map(x => x.id === id ? `**${x.nom}**` : x.nom).join(' · ')}.` });
+  placesGroupe.set(idc, id);
+  flora.ouvrir(true);
+}
+function placerGroupe(id, rang) {
+  const g = lireGroupesAmas(), autres = ordreGroupesX.map(x => x.id).filter(x => x !== id);
+  g.ordreX = deplacerGroupe(autres, id, rang);
+  if (!ecrireGroupesAmas(g)) { direFlora('Je n\'ai pas pu le garder dans le téléphone.'); return; }
+  glisserVersPlaces();
+  direFlora(`De gauche à droite : ${ordreGroupesX.map(x => x.id === id ? `**${x.nom}**` : x.nom).join(' · ')}.`);
+}
+ecouterFlora('flora:choix', ({ id, source, cle } = {}) => {
+  if (source !== 'place-groupe' || !placesGroupe.has(id)) return;
+  const g = placesGroupe.get(id);
+  placesGroupe.delete(id);
+  const m = /^rang:(\d+)$/.exec(cle || '');
+  if (m) placerGroupe(g, +m[1]);
+});
+flora.intercepter(texte => {
+  const d = demandeDePlace(texte, lireGroupesAmas().groupes);
+  if (!d) return false;
+  const autres = ordreGroupesX.map(x => x.id).filter(x => x !== d.id), k = autres.indexOf(d.de);
+  if (k < 0 || !ordreGroupesX.some(x => x.id === d.id)) { direFlora('Ces deux groupes n\'ont pas encore leur place en X : aucune de leurs cartes n\'est posée par le sens.'); return true; }
+  placerGroupe(d.id, d.cote === 'droite' ? k + 1 : k);
+  return true;
+});
+
 // La revue demandée en mots, sans passer par ⋯ ni par l'IA (revue.js, demandeDeRevue) :
 // « revue », « passe en revue mes groupes » → la lecture, ses groupes en tête, chacun à
 // toucher ; « revois le jardin » → le menu du groupe ; « nettoie le jardin », « ajoute au
@@ -5918,6 +6005,44 @@ ecouterFlora('flora:vecteurs-elements', async () => {
   sensX = await calculerSensX(groupesX).catch(() => null);
   if (N) reposerX();
 });
+// Les cartes glissent vers leur nouvelle place (Perig, 13 déc. : « 6a ») : après une page
+// gardée, un groupe nommé, nettoyé, effacé ou déplacé, l'espace se repose et chaque carte
+// qui change de place y va en GLISSE secondes ; celles qui sont en visite (la revue) y
+// rentreront à la fin.
+const GLISSE = 1.4;
+let glisse = null;   // { debut, de, vers: Float32Array (x, z), idx: [i] }
+function glisserVersPlaces() {
+  if (!N) return;
+  const de = new Float32Array(N * 2), vers = new Float32Array(N * 2);
+  for (let i = 0; i < N; i++) { de[i * 2] = S[i].x; de[i * 2 + 1] = S[i].z; }
+  if (glisse) for (const i of glisse.idx) { de[i * 2] = S[i].x; de[i * 2 + 1] = S[i].z; }   // (un glissement en cours repart d'où il en est)
+  reposerX();
+  const idx = [];
+  for (let i = 0; i < N; i++) {
+    vers[i * 2] = S[i].x; vers[i * 2 + 1] = S[i].z;
+    const chez = ballet.chez(i);
+    if (chez) { chez.x = S[i].x; chez.z = S[i].z; chez.echelle = S[i].echelle; continue; }   // en visite : elle rentrera là
+    if (Math.abs(de[i * 2] - vers[i * 2]) > 1e-6 || Math.abs(de[i * 2 + 1] - vers[i * 2 + 1]) > 1e-6) idx.push(i);
+  }
+  glisse = idx.length ? { debut: performance.now() / 1000, de, vers, idx } : null;
+  if (glisse) avancerGlisse(glisse.debut);
+}
+// la carte est vraiment à mi-chemin (S[i].x, S[i].z), pour que son image nette la suive
+function avancerGlisse(maintenant) {
+  if (!glisse || !aPos) return;
+  const u = Math.min(1, Math.max(0, (maintenant - glisse.debut) / GLISSE)), f = u * u * (3 - 2 * u);
+  const a = aPos.array, { de, vers } = glisse;
+  for (const i of glisse.idx) {
+    if (ballet.chez(i)) continue;
+    const sp = S[i];
+    sp.x = de[i * 2] + (vers[i * 2] - de[i * 2]) * f;
+    sp.z = de[i * 2 + 1] + (vers[i * 2 + 1] - de[i * 2 + 1]) * f;
+    a[i * 3] = sp.x; a[i * 3 + 2] = sp.z;
+  }
+  aPos.clearUpdateRanges(); aPos.needsUpdate = true;
+  derniereVue = '';
+  if (u >= 1) glisse = null;
+}
 // reposer toute la vie (le temps au centre de l'écran reste en place)
 function reposerX() {
   const tCentre = tDe(vue.y);
