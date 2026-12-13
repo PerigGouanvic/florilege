@@ -19,6 +19,9 @@
   .repere.pli { color: #8fc1ff; left: auto; right: 8px; }
   .repere.vide { color: rgba(143,193,255,0.62); }
   .repere.gauche { left: 0; right: auto; }
+  /* les dates de l'échelle allumées par Flora (le coin en bas à gauche) : en or, celle sous la tête en plein */
+  .repere.date { color: #e8c468; font-size: 13px; font-weight: 600; text-shadow: 0 1px 3px #000; }
+  .repere.date.choisie { color: #1b1608; background: #ffd678; border-radius: 9px; padding: 1px 7px; text-shadow: none; }
   #page { position: fixed; left: 0; top: 0; pointer-events: none; opacity: 0; transition: opacity 0.22s;
     overflow: hidden; transform-origin: 0 0; box-sizing: border-box; }
   #page.visible { opacity: 1; }
@@ -307,6 +310,6 @@
     d.textContent = 'Erreur : ' + (e.reason && e.reason.message || e.reason);
   });
 </script>
-<script type="module" src="florilege.js?v=20261213-1600"></script>
+<script type="module" src="florilege.js?v=20261213-1900"></script>
 </body>
 </html>

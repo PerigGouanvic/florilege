@@ -75,18 +75,19 @@ De loin, les cartes sont minuscules : Flora t'y emmène. Fais glisser sa pastill
 
 *État : fait le 13 déc. (« le vol de Flora », d'après le brief du 13 déc. ; Perig : « c'est oui », 11a). Il remplace la loupe de Flora (sa lentille ronde), retirée ; son code est gardé pour la rappeler. Essayé le 13 déc. (Perig : un recul au début de chaque vol, un extra à l'arrivée, un cadre autour de la carte visée inutile, « plus de fluidité » ; un temps au lâcher pour régler le zoom de la même main ; revenir à la hauteur de départ, pas à l'endroit de départ) : retouché le même jour. Deuxième essai, le 13 déc. (Perig : tenue au bord, le vol s'arrêtait après une voisine) : il continue tant qu'elle y est tenue. Le 13 déc. (Perig : « On peut garder la vue inclinée ? En ce moment ce processus de vol remet en vue 90 degrés ») : l'inclinaison reste ; à essayer.*
 
-### 🟠 Aller à un temps précis
+### 🟡 Aller à un temps précis
 Quand on s'est perdu dans le temps : emporte Flora jusqu'au coin en bas à gauche, sans la lâcher. Un quart de disque y paraît dès que Flora est emportée.
 
-- **La règle** : la tête entre dans le coin, il s'allume et le bord gauche devient une règle du temps, le plus ancien en haut, le plus récent en bas, avec les années et les mois. Un trait blanc montre où est la vue.
-- **Remonter le temps** : fais remonter Flora le long de la règle. Le mois sous la tête s'écrit à côté d'elle (« mars 2025 ») et la vue y va. L'inclinaison reste. Une petite vibration à chaque nouvelle année.
-- **Rester** : lâche Flora sur la règle. La vue reste à ce temps, sans revenir ; le vol en cours est fini.
-- **Annuler** : ramène Flora vers le milieu de l'écran sans la lâcher. La règle s'efface et la vue revient où elle était.
-- **Demander à Flora** : lâche Flora dans le coin sans avoir glissé, ou touche le mois écrit dans les trois secondes après le lâcher. Flora demande « Où veux-tu aller dans le temps ? » et propose les années où il y a des cartes ; une année touchée, la vue y va et Flora propose ses mois.
-- La règle suit le temps de l'espace : en temps resserré, les années pleines y prennent plus de place que les vides.
+- **Les dates s'allument** : la tête entre dans le coin, il s'allume, et les dates de l'échelle du temps (celles qui sont déjà à gauche de l'espace, avec leurs lignes) restent visibles et passent en or, à droite de la tête. Le bord gauche ne fait plus voyager vers la gauche : c'est là qu'on choisit.
+- **Choisir une date** : remonte Flora le long du bord. La date la plus proche de la tête se remplit d'or. Passer sur des dates ne fait rien : il faut que Flora reste immobile un instant (0,4 s) sur la date voulue.
+- **Le bond** : la vue y va comme le vol va à une carte, d'un seul mouvement, sans recul : sur la première carte de cette période, à la hauteur du vol, l'inclinaison gardée. Ensuite, tant que Flora ne bouge pas, rien ne se passe.
+- **De date en date** : Flora tenue contre le bord du haut, la date plus ancienne, puis la suivante tant qu'elle y reste ; en bas, ou revenue dans le coin, les plus récentes. Le pas est celui de l'échelle : deux doigts de l'autre main règlent la hauteur du vol, donc le pas (plus haut, des mois ou des années ; plus bas, des jours ou des heures).
+- **Lâcher** : comme le vol, un temps pour régler la hauteur, puis la vue remonte à la hauteur de départ, au-dessus de l'arrivée.
+- **Revenir aux cartes** : ramène Flora vers le milieu de l'écran. Les dates s'éteignent et le vol continue d'ici, de carte en carte.
+- **Demander à Flora** : lâche Flora dans le coin sans en être sortie. Flora demande « Où veux-tu aller dans le temps ? » et propose les années où il y a des cartes ; une année touchée, la vue y va et Flora propose ses mois.
 - Les périodes nommées (un été, un voyage) viendront plus tard.
 
-*État : fait le 13 déc. (Perig : « avec tous ces déplacements on peut parfois se sentir perdu », le coin en bas à gauche ; choix 3c, la règle et la question de Flora, et 4c, le calendrier d'abord). Pas encore essayé.*
+*État : fait le 13 déc. (Perig : « avec tous ces déplacements on peut parfois se sentir perdu », le coin en bas à gauche ; choix 3c et 4c). Essayé le même jour (Perig : il ne fallait pas une règle à part mais celle qui est déjà là ; le voyage partait dès qu'on passait sur une date ; la vue reculait et changeait d'angle, alors qu'il s'agit de reproduire le vol, « par bonds temporels plutôt que par carte ») : refait le même jour (choix 2a, l'immobilité ; 3b, la hauteur du vol). De près, les dates de l'échelle tombent maintenant en face de leurs cartes pendant qu'elles sont allumées. À essayer.*
 
 ### 🟠 Vue normale et Tout voir
 **Flora › tout › Voir › Vue normale** revient à la vue habituelle d'un seul geste : de face, à plat, temps resserré, profondeur à zéro. Les plis faits à la main et la largeur choisie restent. **Tout voir** recule jusqu'à voir tout ce qui est chargé.

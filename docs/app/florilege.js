@@ -33,7 +33,7 @@ import * as sauvegarde from './sauvegarde.js?v=20261210-0052';
 import { initPastille } from './pastille.js?v=20261212-1330';
 import * as lentille from './loupe.js?v=20261213-0250';
 import * as vols from './envol.js?v=20261213-4';   // le vol de Flora (géométrie)
-import * as regle from './regle.js?v=20261213-2';   // la règle du temps (géométrie)
+import * as regle from './regle.js?v=20261213-3';   // les dates de l'échelle (Flora dans le coin)
 import { rendre, brut, reglerImages } from './texte-riche.js?v=20261203-0400';
 import * as images from './images.js?v=20261212-2350';
 import * as conversations from './conversations.js?v=20261203-0500';
@@ -1815,22 +1815,7 @@ const PAS_TEMPS = [
   { ms: 365.25 * 86400e3, unite: 'a', n: 1 }, { ms: 5 * 365.25 * 86400e3, unite: 'a', n: 5 },
   { ms: 10 * 365.25 * 86400e3, unite: 'a', n: 10 }, { ms: 20 * 365.25 * 86400e3, unite: 'a', n: 20 },
 ];
-function arrondir(t, p) {   // premier repère après t, en heure locale
-  const d = new Date(t);
-  if (p.unite === 'h') { d.setMinutes(0, 0, 0); while (d.getTime() < t || d.getHours() % p.n) d.setHours(d.getHours() + 1); }
-  else if (p.unite === 'j') { d.setHours(0, 0, 0, 0); if (d.getTime() < t) d.setDate(d.getDate() + 1); }
-  else if (p.unite === 'm') { d.setHours(0, 0, 0, 0); d.setDate(1); while (d.getTime() < t || d.getMonth() % p.n) d.setMonth(d.getMonth() + 1); }
-  else { d.setHours(0, 0, 0, 0); d.setMonth(0, 1); while (d.getTime() < t || d.getFullYear() % p.n) d.setFullYear(d.getFullYear() + 1); }
-  return d;
-}
-function suivant(d, p) {
-  const e = new Date(d);
-  if (p.unite === 'h') e.setHours(e.getHours() + p.n);
-  else if (p.unite === 'j') e.setDate(e.getDate() + p.n);
-  else if (p.unite === 'm') e.setMonth(e.getMonth() + p.n);
-  else e.setFullYear(e.getFullYear() + p.n);
-  return e;
-}
+const { arrondir, suivant } = regle;   // les pas de l'échelle (regle.js)
 function libelle(d, p) {
   if (p.unite === 'a') return String(d.getFullYear());
   if (p.unite === 'm') return `${MOIS[d.getMonth()]} ${d.getFullYear()}`;
@@ -1864,7 +1849,8 @@ function dessinerReperes(yBas, yHaut, pxu) {
   // un point du tissu (x, Y droit), une fois plié
   const pt = (x, yd) => {
     plierPoint(plisY, x, yd, surTissu); plierPoint(plisX, yd, x, surTissuX);
-    return [surTissuX.y * ex, surTissu.y, Z_GRILLE + surTissu.dz + surTissuX.dz];
+    // (les dates allumées : sur le plan des cartes ; à Z_GRILLE, de près, elles ne tombaient pas en face de leurs cartes)
+    return [surTissuX.y * ex, surTissu.y, (temps.actif ? vue.z - 0.02 : Z_GRILLE) + surTissu.dz + surTissuX.dz];
   };
   // une ligne d'heure : droite sans pli, suivie point par point s'il y en a
   const seg = (yd, c, x0 = X_GAUCHE, x1 = X_DROITE) => {
@@ -1889,11 +1875,17 @@ function dessinerReperes(yBas, yHaut, pxu) {
     for (let k = 1; k < ys.length; k++) { const b = pt(x, ys[k]); segment(...a, ...b, c); a = b; }
   };
   let nEt = 0;
-  const etiquette = (yd, texte, cls, x = X_GAUCHE) => {
+  // les dates de l'échelle allumées (Flora dans le coin) : en or, à droite de la tête tenue au
+  // bord, celle sous la tête en plein ; retenues pour savoir laquelle est sous la tête
+  const enDates = temps.actif;
+  datesEcran.length = 0;
+  const etiquette = (yd, texte, cls, x = X_GAUCHE, t = null) => {
     const [xx, yy, zz] = pt(x, yd);
     const e = versEcran(xx, yy, zz);
     if (!e.devant || e.y < 20 || e.y > innerHeight + 10) return false;
-    poserEtiquette(nEt++, cls, e.y, cls === 'pli' ? null : Math.max(6, e.x + 4), texte);
+    const date = enDates && t != null;
+    if (date) { cls += t === temps.choisie ? ' date choisie' : ' date'; datesEcran.push({ t, y: e.y }); }
+    poserEtiquette(nEt++, cls, e.y, cls === 'pli' ? null : date ? regle.REGLE.xDates : Math.max(6, e.x + 4), texte);
     return e.y;
   };
   // ce que l'écran montre, en Y droit (avant les plis)
@@ -1906,7 +1898,7 @@ function dessinerReperes(yBas, yHaut, pxu) {
   const tPasse = N ? tsTries[0] : tMaintenant;
   const yPasse = N ? Math.max(yDe(tPasse), 10) : 10;
   colonne(X_GAUCHE, 0, Math.max(yPasse, Math.min(ydHaut, yDe(tMaintenant - 150 * 365.25 * 86400e3))), [0.5, 0.52, 0.6]);
-  etiquette(0, 'maintenant', 'present');
+  etiquette(0, 'maintenant', 'present', X_GAUCHE, tMaintenant);
   if (N) {
     seg(yPasse, [0.36, 0.6, 1]);
     etiquette(yPasse, `la plus ancienne : ${dateCourte.format(tPasse)}`, 'pli');
@@ -1922,6 +1914,7 @@ function dessinerReperes(yBas, yHaut, pxu) {
   // traçait des centaines de lignes (Perig, 7 déc. : « beaucoup de lignes superflues »)
   const LIGNES_MAX = 40;
   const p = PAS_TEMPS.find(q => q.ms / msParPx >= 46 && (tBas - tHaut) / q.ms <= LIGNES_MAX) || PAS_TEMPS[PAS_TEMPS.length - 1];
+  pasEchelle = p;
   let d = arrondir(tHaut, p), dernierY = -1e9, compte = 0;
   // une ligne et sa date seulement si quelque chose tombe dans la période qu'elle ouvre
   // (Perig, 7 déc. : tracées partout, même dans le vide, elles faisaient un effet massif) ;
@@ -1940,7 +1933,7 @@ function dessinerReperes(yBas, yHaut, pxu) {
     }
     seg(y, [0.32, 0.34, 0.42]);
     const [xx, yy, zz] = pt(X_GAUCHE, y), e = versEcran(xx, yy, zz);
-    if (e.y - dernierY > 28) { if (etiquette(y, libelle(d, p), '') !== false) dernierY = e.y; }
+    if (e.y - dernierY > 28) { if (etiquette(y, libelle(d, p), '', X_GAUCHE, d.getTime()) !== false) dernierY = e.y; }
     d = suivant(d, p); compte++;
   }
   // les colonnes, à un pas rond de couloirs, sur la largeur visible
@@ -3544,7 +3537,7 @@ let vueEchelle = '', bougeA = -1e9, echelleVis = 1, secEchelle = 0;
 function estomperEchelle(sec) {
   const dt = Math.min(0.1, Math.max(0, sec - secEchelle)); secEchelle = sec;
   const cle = `${vue.x},${vue.y},${vue.z},${vue.dist},${vue.incl},${regard.actif},${regard.fov},${modeTemps}`;
-  if (cle !== vueEchelle || doigts.size || vol) { vueEchelle = cle; bougeA = sec; }
+  if (cle !== vueEchelle || doigts.size || vol || temps.actif) { vueEchelle = cle; bougeA = sec; }   // (les dates allumées restent)
   const cible = sec - bougeA < 1.2 ? 1 : 0;
   const pas = dt / (cible ? 0.15 : 0.9);   // apparaît vite, s'efface doucement (secondes)
   echelleVis = cible ? Math.min(1, echelleVis + pas) : Math.max(0, echelleVis - pas);
@@ -3578,7 +3571,7 @@ function boucle(maintenant) {
   porterAuBord(dt);
   attendrePrise(maintenant);
   avancerEnvol(maintenant, dt);
-  avancerTemps(dt);
+  avancerTemps();
   if (!vol && doigts.size === 0 && (vitesse.x || vitesse.y)) {
     vue.x += vitesse.x * dt; vue.y += vitesse.y * dt;
     const f = Math.exp(-dt * 4.5);
@@ -5908,6 +5901,7 @@ const envol = {
   etat: 'repos',     // repos · loin (Flora emportée, pas encore plongé) · plonge (en route) · pres (plongé) · porte · pause (lâchée) · retour
   depart: null,      // la vue de départ, retenue au premier plongeon
   i: -1,             // la carte plongée
+  point: null,       // ou la date (les dates de l'échelle) : son point { x, y, z, h }
   f: vols.partBornee(+localStorage.getItem(CLE_HAUTEUR_VOL)),   // la hauteur du vol
   fChange: false,
   px: 0, py: 0,      // la tête
@@ -5960,7 +5954,7 @@ const presDUnCoin = (px, py) => (px < vols.VOL.coin || px > innerWidth - vols.VO
 async function plonger(j, saut = false, parBord = false) {
   const e = envol;
   if (!e.depart) { regarderDevant(performance.now() / 1000); arreterParcours(); e.depart = { ...vue }; }
-  e.i = j; e.etat = 'plonge'; e.cible = -1;
+  e.i = j; e.etat = 'plonge'; e.cible = -1; e.point = null;
   prise.i = -1; prise.p = 0;
   cacherPosee();   // (le cadre d'une offre ne suit pas la caméra)
   if (saut) e.sauts++;
@@ -5989,6 +5983,7 @@ function direConsigneVol() {
 function sauter(dir) {
   const e = envol;
   if (deDos() && (dir === 'gauche' || dir === 'droite')) dir = dir === 'gauche' ? 'droite' : 'gauche';
+  if (e.i < 0) { e.bordT = performance.now() / 1000 + 0.6; return; }   // arrivé par une date : pas de carte d'où partir
   const xs = new Float64Array(N), ys = new Float64Array(N);
   for (let k = 0; k < N; k++) { xs[k] = S[k].x * ex; ys[k] = S[k].y; }
   const j = vols.voisine(e.i, dir, { x: xs, y: ys, ordre: ordreY }, k => ballet.bouge(k));
@@ -6001,7 +5996,7 @@ function sauter(dir) {
 }
 function avancerEnvol(maintenant, dt) {
   const e = envol, t = maintenant / 1000;
-  if (temps.actif) return;   // la règle du temps tient la vue
+  if (temps.actif) return;   // les dates de l'échelle (avancerDates)
   if (e.etat === 'pause') {   // lâchée : des doigts sur l'espace (ou un chemin en cours) repoussent le retour
     if (doigts.size || (vol && vol === e.vol)) e.pauseT = t + vols.VOL.pause;
     else if (t >= e.pauseT) revenir();
@@ -6050,8 +6045,8 @@ function pincerHauteur(l0, l1) {
   if (e.f === f0) return;
   e.fChange = true;
   const kd = f0 / e.f, i = prise.g ? prise.g.i : e.i;
-  if (i < 0) return;
-  const c = carteVol(i);
+  const c = i >= 0 ? carteVol(i) : e.point;   // (une date : le point de la date)
+  if (!c) return;
   if (vol && vol.vers && vol === e.vol) {   // en route : l'arrivée change de hauteur
     const q = vol.vers;
     q.x = c.x - (c.x - q.x) * kd; q.y = c.y - (c.y - q.y) * kd; q.dist *= kd;
@@ -6074,51 +6069,45 @@ async function revenir() {
   const e = envol;
   if (e.fChange) garderHauteurVol();
   const depart = e.depart;
-  e.depart = null; e.i = -1; e.consigneDite = false; e.etat = 'retour';
+  e.depart = null; e.i = -1; e.point = null; e.consigneDite = false; e.etat = 'retour';
   await volerEnArc(vols.vueRetour(depart, vue));
   if (e.etat === 'retour') e.etat = loupe.active ? 'loin' : 'repos';
 }
 
-// ─── La règle du temps (13 déc. ; géométrie : regle.js) ─────────────────
+// ─── Les dates de l'échelle (13 déc. ; regle.js) ────────────────────────
 // Perig : « avec tous ces déplacements on peut parfois se sentir perdu […] la possibilité d'aller
-// à un temps précis » ; Flora poussée dans le coin en bas à gauche (la frise ne se prête pas : y
-// poser Flora, c'est aussi voyager vers x-). Choix 3c et 4c : la règle (le plus utilisé), et Flora
-// qui demande « où veux-tu aller ? », par années puis par mois (les périodes nommées plus tard).
-// Le coin paraît dès qu'on emporte Flora. La tête y entre : le bord gauche devient une règle, le
-// plus ancien en haut, le plus récent en bas. Flora remontée le long de la règle, la vue suit (le
-// mois s'écrit à côté de la tête) ; lâchée, on reste là ; ramenée vers le milieu, c'est annulé et
-// la vue revient où elle était. Lâchée dans le coin sans avoir glissé, ou son mot touché juste
-// après le lâcher : la question de Flora.
+// à un temps précis » ; Flora poussée dans le coin en bas à gauche (sans le coin, le bord gauche,
+// où sont les dates, veut dire voyager vers x-). Après le premier essai (même jour) : pas de règle
+// à part, l'échelle du temps qui est déjà là (« Lignes du temps et repères ») ; pas de voyage dès
+// qu'on passe sur une date ; pas de recul de la caméra : « reproduire la navigation créée dans
+// cette session, mais par bonds temporels plutôt que par carte » (choix 2a et 3b).
+// Le coin paraît dès qu'on emporte Flora ; la tête y entre : l'échelle reste allumée, ses dates
+// passent en or, à droite de la tête tenue au bord. La date la plus proche de la tête s'allume ;
+// Flora immobile dessus (0,4 s), la vue y va comme le vol va à une carte : en arc, à la hauteur du
+// vol, inclinaison gardée, sur la première carte de la période. Tenue en haut, la date
+// plus ancienne (au pas de l'échelle), puis la suivante ; en bas (ou de retour dans le coin), plus
+// récente. Deux doigts : la hauteur du vol, donc le pas de l'échelle. Lâchée : comme le vol (le
+// temps du lâcher, puis la hauteur de départ au-dessus de l'arrivée). Ramenée vers le milieu : on
+// revient aux cartes, le vol continue d'ici. Lâchée dans le coin sans en être sortie : Flora
+// demande où aller (choix 3c), par années puis par mois (4c ; les périodes nommées plus tard).
 const temps = {
-  actif: false,
-  bouge: false,      // la tête a remonté la règle : la vue suit
-  r: null,           // la règle (regle.js)
-  avant: null,       // la vue d'avant, pour annuler
-  volRetour: null,   // le chemin de l'annulation, en cours
-  y: 0, dist: 1,     // où la vue va (y plié), à quelle hauteur
-  fin: null,         // lâchée : la vue finit d'arriver là ({ y, dist })
-  t: 0, an: 0,       // le temps sous la tête
-  motJusqua: 0,      // le mot reste touchable jusque-là (ms), après le lâcher
-  questions: 0,      // pour les essais
+  actif: false,      // les dates de l'échelle sont le lieu où choisir
+  sorti: false,      // la tête a quitté le coin depuis qu'elles sont allumées
+  px: 0, py: 0, ax: 0, ay: 0, at: 0,   // la tête, où elle s'est arrêtée, depuis quand (secondes)
+  bouge: true,       // la tête a bougé depuis la dernière arrivée
+  choisie: null,     // la date sous la tête (ms)
+  date: null,        // la date où la vue est allée (ms)
+  bord: null, bordT: 0, bordRepris: false,
+  questions: 0, bonds: 0,   // pour les essais
 };
+const datesEcran = [];   // les dates que l'échelle a écrites à la dernière image : { t, y }
+let pasEchelle = null;   // et son pas
 const elCoinRegle = document.createElement('div');
 Object.assign(elCoinRegle.style, { position: 'fixed', left: '0', bottom: '0', zIndex: '19', width: '48px', height: '48px', boxSizing: 'border-box',
   borderTopRightRadius: '48px', background: 'rgba(30,30,40,0.6)', pointerEvents: 'none', transform: 'scale(0.85)', transformOrigin: 'bottom left',
   transition: 'transform 0.15s, background 0.15s', display: 'none', flexDirection: 'column', justifyContent: 'flex-end', gap: '3px', padding: '0 0 9px 8px' });
 for (const w of [12, 7, 12, 7]) { const s = document.createElement('span'); Object.assign(s.style, { display: 'block', width: w + 'px', height: '2px', background: '#e8c468', borderRadius: '1px' }); elCoinRegle.append(s); }
 document.body.append(elCoinRegle);
-const elRegle = document.createElement('div');
-Object.assign(elRegle.style, { position: 'fixed', left: '0', top: '0', bottom: '0', width: '128px', zIndex: '18', pointerEvents: 'none', display: 'none',
-  background: 'linear-gradient(to right, rgba(14,16,22,0.82), rgba(14,16,22,0.55) 60%, transparent)', font: '600 12px system-ui, sans-serif', color: '#e8c468' });
-document.body.append(elRegle);
-const elIciRegle = document.createElement('div');   // là où est la vue
-Object.assign(elIciRegle.style, { position: 'absolute', left: (regle.REGLE.x - 9) + 'px', top: '0', width: '18px', height: '3px', borderRadius: '2px', background: '#fff', boxShadow: '0 0 6px #ffd678' });
-const elMotRegle = document.createElement('div');   // le mois sous la tête
-Object.assign(elMotRegle.style, { position: 'fixed', left: '0', top: '0', zIndex: '21', display: 'none', pointerEvents: 'none', whiteSpace: 'nowrap',
-  padding: '6px 11px', borderRadius: '14px', background: 'rgba(24,27,35,0.94)', border: '1px solid rgba(255,214,120,0.6)',
-  color: '#ffd678', font: '600 15px system-ui, sans-serif', boxShadow: '0 4px 14px rgba(0,0,0,0.5)' });
-document.body.append(elMotRegle);
-elMotRegle.addEventListener('click', () => { if (performance.now() < temps.motJusqua) { cacherMotRegle(); demanderTemps(); } });
 function montrerCoinRegle(oui) {
   elCoinRegle.style.display = oui && N ? 'flex' : 'none';
   if (!oui) allumerCoinRegle(false);
@@ -6127,122 +6116,123 @@ function allumerCoinRegle(oui) {
   elCoinRegle.style.transform = oui ? 'scale(1)' : 'scale(0.85)';
   elCoinRegle.style.background = oui ? 'rgba(64,76,118,0.86)' : 'rgba(30,30,40,0.6)';
 }
-// la règle, ses années et ses mois (regle.graduations), là où est la vue
-function dessinerRegle() {
-  const r = temps.r;
-  elRegle.replaceChildren();
-  const ligne = document.createElement('div');
-  Object.assign(ligne.style, { position: 'absolute', left: (regle.REGLE.x - 1) + 'px', top: r.haut + 'px', height: (r.bas - r.haut) + 'px', width: '2px', background: 'rgba(255,214,120,0.75)' });
-  elRegle.append(ligne);
-  for (const g of regle.graduations(r, yDe, tsTries[0], tsTries[tsTries.length - 1])) {
-    const an = g.mois === 0, d = document.createElement('div');
-    Object.assign(d.style, { position: 'absolute', top: (g.py - 1) + 'px', height: '2px', borderRadius: '1px',
-      left: (regle.REGLE.x - (an ? 9 : 5)) + 'px', width: (an ? 18 : 10) + 'px', background: an ? '#ffd678' : 'rgba(255,214,120,0.5)' });
-    elRegle.append(d);
-    if (an && g.ecrit) {
-      const e = document.createElement('div');
-      e.textContent = g.an;
-      Object.assign(e.style, { position: 'absolute', left: (regle.REGLE.x + 14) + 'px', top: (g.py - 8) + 'px', lineHeight: '16px', textShadow: '0 1px 3px #000' });
-      elRegle.append(e);
-    }
-  }
-  elRegle.append(elIciRegle);
-  elRegle.style.display = 'block';
-}
-function cacherMotRegle() { elMotRegle.style.display = 'none'; elMotRegle.style.pointerEvents = 'none'; temps.motJusqua = 0; }
-function placerMotRegle(px, py) {
-  elMotRegle.style.display = 'block';
-  const h = elMotRegle.offsetHeight;
-  elMotRegle.style.transform = `translate(${Math.round(px + 40)}px, ${Math.round(Math.min(innerHeight - h - 4, Math.max(4, py - h / 2)))}px)`;
-}
-function ouvrirRegle() {
+function allumerDates() {
   const T = temps;
-  if (!(vol && vol === T.volRetour && T.avant)) T.avant = { ...vue };   // revenue pendant l'annulation : la même vue d'avant
-  if (vol) { const f = vol.fin; vol = null; f && f(); }   // un chemin en cours s'arrête là
-  vitesse.x = vitesse.y = 0;
-  T.actif = true; T.bouge = false; T.volRetour = null; T.fin = null; T.an = 0;
-  T.r = regle.regle(innerHeight, yDe(tsTries[tsTries.length - 1]), yDe(tsTries[0]));
-  dessinerRegle();
+  Object.assign(T, { actif: true, sorti: false, choisie: null, bouge: true, bord: null, ax: T.px, ay: T.py, at: performance.now() / 1000 });
   allumerCoinRegle(true);
   prise.i = -1; prise.p = 0; elPrise.style.display = 'none';
   cacherPosee();
   document.getElementById('flora')?.classList.remove('vise');
-  elMotRegle.textContent = '↑ remonte le temps';
+  derniereVue = '';
   navigator.vibrate?.(14);
 }
-function fermerRegle() {
-  temps.actif = false;
-  elRegle.style.display = 'none';
+function eteindreDates() {
+  temps.actif = false; temps.choisie = null;
   allumerCoinRegle(false);
+  derniereVue = '';
 }
-// la tête emportée est là : rend vrai si la règle s'en occupe (la suite du geste ne la voit pas)
-function suivreRegle(px, py) {
+// la tête emportée est là : rend vrai si les dates s'en occupent (la suite du geste ne la voit pas)
+function suivreDates(px, py) {
   const T = temps;
   if (!N || !tsTries.length || !Number.isFinite(px) || !Number.isFinite(py)) return false;
-  const dansLeCoin = regle.dansLeCoin(px, py, innerHeight);
+  const coin = regle.dansLeCoin(px, py, innerHeight), t = performance.now() / 1000;
+  T.px = px; T.py = py;
   if (!T.actif) {
-    allumerCoinRegle(dansLeCoin);
-    if (!dansLeCoin) return false;
-    ouvrirRegle();
+    allumerCoinRegle(coin);
+    if (!coin) return false;
+    allumerDates();
   }
-  if (px > regle.REGLE.annuler) { annulerRegle(); return false; }
-  if (!T.bouge && py < T.r.bas) T.bouge = true;
-  allumerCoinRegle(dansLeCoin);
-  if (T.bouge) {
-    const yd = regle.versY(py, T.r);
-    T.t = tDe(yd);
-    T.y = plierPoint(plisEnY(), vue.x, yd, { y: 0, dz: 0, incl: 0 }).y;
-    T.dist = Math.min(distMax, regle.hauteurVue(T.r, H * 3) / (2 * TAN));
-    const an = new Date(T.t).getFullYear();
-    if (an !== T.an) { if (T.an) navigator.vibrate?.(5); T.an = an; }
-    elMotRegle.textContent = regle.moisDe(T.t);
+  envol.px = px; envol.py = py;
+  if (px > innerWidth * regle.REGLE.quitter) {   // vers le milieu : on revient aux cartes, le vol continue d'ici
+    eteindreDates();
+    envol.ax = px; envol.ay = py; envol.at = t; envol.bord = null;
+    if (envol.etat === 'pres') envol.bouge = true;
+    return false;
   }
-  placerMotRegle(px, py);
+  if (!coin) T.sorti = true;
+  allumerCoinRegle(coin);
+  if (Math.hypot(px - T.ax, py - T.ay) > IMMOBILE) {
+    T.ax = px; T.ay = py; T.at = t;
+    if (envol.etat !== 'plonge') T.bouge = true;
+  }
+  // les bords : en haut, plus ancien ; en bas (et le coin, une fois sortie), plus récent
+  const b = py < vols.VOL.bord ? 'haut' : T.sorti && (coin || py > innerHeight - vols.VOL.bord) ? 'bas' : null;
+  if (b !== T.bord) { T.bord = b; T.bordT = t; T.bordRepris = false; }
   return true;
 }
-// ramenée vers le milieu : la vue revient où elle était, le vol reprend
-function annulerRegle() {
-  const T = temps;
-  fermerRegle();
-  cacherMotRegle();
-  if (T.bouge && T.avant) {
-    const v = T.avant;
-    volerEnArc(v);
-    T.volRetour = vol;
+// la vue sur une date : comme sur une carte posée là (hauteur du vol), au même X
+// (la première carte de la période, comme le vol plonge vers une carte : à la hauteur du vol, ses
+// voisines autour, Flora peut la prendre ou continuer de carte en carte ; de près, une date au
+// même X tombait le plus souvent dans le vide ; sans carte après la date : la date, au même X)
+function vueSurDate(td, v = null) {
+  const e = envol;
+  let tMin = Infinity;
+  for (let k = 0; k < N; k++) if (S[k].t >= td && S[k].t < tMin && !ballet.bouge(k)) tMin = S[k].t;
+  let j = -1;
+  for (let k = 0; k < N; k++) {
+    const s = S[k];
+    if (s.t < tMin || s.t > tMin + HEURE || ballet.bouge(k)) continue;
+    if (j < 0 || Math.abs(s.x - vue.x) < Math.abs(S[j].x - vue.x)) j = k;   // du même moment, la plus proche en X
   }
+  if (j >= 0) {
+    const c = carteVol(j);
+    e.i = j; e.point = null;
+    return { b: vols.vueSur(c, e.f, v ?? vols.placeVerticale(e.py, innerHeight, e.f), TAN, vue.tour, vue.incl, decalageVue(vue.incl)), c };
+  }
+  const c = { x: vue.x, y: plierPoint(plisEnY(), vue.x, yDe(td), { y: 0, dz: 0, incl: 0 }).y, z: vue.z, h: H };
+  e.i = -1; e.point = c;
+  return { b: vols.vueSur(c, e.f, regle.placeDate(e.f), TAN, vue.tour, vue.incl, decalageVue(vue.incl)), c };
 }
-// lâchée sur la règle : on reste là ; dans le coin, sans avoir glissé : la question
-function lacherRegle(px, py) {
-  const T = temps;
-  fermerRegle();
-  if (!T.bouge) { cacherMotRegle(); demanderTemps(); return; }
-  const e = envol;   // le vol ne revient pas : on est arrivé
-  if (e.fChange) garderHauteurVol();
-  Object.assign(e, { etat: 'repos', depart: null, i: -1, cible: -1, bord: null, consigneDite: false });
-  T.fin = { y: T.y, dist: T.dist };
-  // le mot reste un moment : le toucher, c'est la question
-  T.motJusqua = performance.now() + 3000;
-  elMotRegle.style.pointerEvents = 'auto';
-  placerMotRegle(px, py);
-  setTimeout(() => { if (performance.now() >= temps.motJusqua - 20) cacherMotRegle(); }, 3050);
+async function bondir(td, parBord = false) {
+  const e = envol, T = temps;
+  if (!e.depart) { regarderDevant(performance.now() / 1000); arreterParcours(); e.depart = { ...vue }; }
+  T.date = td; T.bouge = false; T.bonds++;
+  e.cible = -1; e.etat = 'plonge';
+  prise.i = -1; prise.p = 0;
+  cacherPosee();
+  if (parBord) e.sauts++;
+  navigator.vibrate?.(parBord ? 8 : 14);
+  const { b, c } = vueSurDate(td);
+  await volerEnArc(b, { saut: parBord, autour: c });
+  if (e.etat !== 'plonge' || T.date !== td) return;
+  e.etat = 'pres';   // (interrompu : on reste là où l'on est)
+  const t = performance.now() / 1000;
+  T.ax = T.px; T.ay = T.py; T.at = t; T.bordT = t; T.bordRepris = true;
+  T.bouge = parBord && !!T.bord;   // tenue au bord : on continue
+  e.bouge = false; e.ax = e.px; e.ay = e.py; e.at = t;
 }
-// la vue suit la tête sur la règle ; lâchée, elle finit d'arriver ; et là où est la vue, sur la règle
-function avancerTemps(dt) {
+// tenue au bord : la date voisine, au pas de l'échelle
+function bondVoisin(sens) {
   const T = temps;
-  if ((T.actif || elCoinRegle.style.display !== 'none') && !document.getElementById('flora')?.classList.contains('portee')) {   // (sans « lâchée » : rendue par un coin de l'appli)
-    if (T.actif) cacherMotRegle();
-    fermerRegle(); montrerCoinRegle(false);
+  const t0 = T.date ?? tDe(deplier(plisEnY(), vue.x, vue.y));
+  const td = pasEchelle ? regle.dateVoisine(t0, sens, pasEchelle, tsTries) : null;
+  if (td == null) {   // plus rien de ce côté : on attend un peu avant de chercher encore
+    T.bordT = performance.now() / 1000 + 0.6;
+    navigator.vibrate?.([6, 30, 6]);
     return;
   }
-  const but = T.actif ? (T.bouge ? T : null) : T.fin;
-  if (but && !vol && (T.actif || !doigts.size)) {
-    const k = 1 - Math.exp(-dt / 0.18);
-    vue.y += (but.y - vue.y) * k;
-    vue.dist = Math.exp(Math.log(vue.dist) + (Math.log(but.dist) - Math.log(vue.dist)) * k);
-    vitesse.x = vitesse.y = 0;
-    if (!T.actif && Math.abs(but.y - vue.y) < vue.dist * 1e-3 && Math.abs(Math.log(but.dist / vue.dist)) < 1e-3) T.fin = null;
-  } else if (!T.actif) T.fin = null;
-  if (T.actif) elIciRegle.style.top = (regle.versPy(deplier(plisEnY(), vue.x, vue.y), T.r) - 1.5).toFixed(1) + 'px';
+  bondir(td, true);
+}
+function avancerDates(t) {
+  const T = temps, e = envol;
+  const d = T.sorti && !T.bord && !regle.dansLeCoin(T.px, T.py, innerHeight) ? regle.plusProche(datesEcran, T.py) : null;
+  const choisie = d ? d.t : null;
+  if (choisie !== T.choisie) { T.choisie = choisie; T.at = Math.max(T.at, t); derniereVue = ''; }   // une autre date : le décompte repart
+  if (e.etat === 'plonge') return;   // en route
+  if (!T.bouge) return;   // arrivée : on lit, rien tant que Flora ne bouge pas
+  if (T.bord) {
+    if (t - T.bordT >= (T.bordRepris ? vols.VOL.repriseBord : vols.VOL.attenteBord) * Math.min(1.5, lenteur)) bondVoisin(T.bord === 'haut' ? -1 : 1);
+    return;
+  }
+  if (choisie != null && choisie !== T.date && t - T.at >= vols.VOL.arret) bondir(choisie);
+}
+// à chaque image : les dates (et, sans « lâchée », le coin rendu par un coin de l'appli)
+function avancerTemps() {
+  if ((temps.actif || elCoinRegle.style.display !== 'none') && !document.getElementById('flora')?.classList.contains('portee')) {
+    eteindreDates(); montrerCoinRegle(false);
+    return;
+  }
+  if (temps.actif) avancerDates(performance.now() / 1000);
 }
 // « Où veux-tu aller ? » : les années où il y a des cartes, puis les mois de l'année choisie
 function demanderTemps() {
@@ -6253,27 +6243,28 @@ function demanderTemps() {
     choix: regle.annees(tsTries).map(a => ['an:' + a.an, String(a.an)]), source: 'temps' });
   flora.ouvrir(true);
 }
-function allerAuTemps(a, b) {
-  const e = envol;   // un vol en attente de retour : on va ailleurs, il ne revient pas
-  if (e.etat === 'pause' || e.etat === 'retour') { if (e.fChange) garderHauteurVol(); Object.assign(e, { etat: 'repos', depart: null, i: -1, consigneDite: false }); }
-  temps.fin = null;
+// la réponse : un bond, comme sur la règle (Flora n'est pas tenue : pas de retour ensuite)
+function allerAuTemps(td) {
+  const e = envol;
+  if (e.etat !== 'repos') { if (e.fChange) garderHauteurVol(); Object.assign(e, { etat: 'repos', depart: null, i: -1, consigneDite: false }); }
   arreterParcours();
-  volerVers({ ...cadrerPeriode(a, b), incl: vue.incl, tour: vue.tour });
+  temps.date = td;
+  const { b, c } = vueSurDate(td, 0.5);
+  volerEnArc(b, { autour: c });
 }
 ecouterFlora('flora:choix', ({ source, cle } = {}) => {
   if (source !== 'temps' || typeof cle !== 'string') return;
   let m = /^an:(\d+)$/.exec(cle);
   if (m) {
-    const an = +m[1];
-    allerAuTemps(new Date(an, 0, 1).getTime(), new Date(an + 1, 0, 1).getTime());
-    const mois = regle.moisDeLAnnee(tsTries, an);
+    const an = +m[1], mois = regle.moisDeLAnnee(tsTries, an);
+    allerAuTemps(new Date(an, mois.length ? mois[0].mois : 0, 1).getTime());
     if (mois.length > 1) flora.direChoix({ texte: `${an} : quel mois ?`, choix: mois.map(x => [`mois:${an}-${x.mois}`, regle.nomMois(x.mois)]), source: 'temps' });
     return;
   }
   m = /^mois:(\d+)-(\d+)$/.exec(cle);
-  if (m) allerAuTemps(new Date(+m[1], +m[2], 1).getTime(), new Date(+m[1], +m[2] + 1, 1).getTime());
+  if (m) allerAuTemps(new Date(+m[1], +m[2], 1).getTime());
 });
-ecouterFlora('flora:levee', () => { cacherMotRegle(); temps.fin = null; montrerCoinRegle(true); });
+ecouterFlora('flora:levee', () => { montrerCoinRegle(true); });
 
 // ─── Prendre, porter, poser (étape 2) ───────────────────────────────────
 const ATTENTE_PRISE = 150, REMPLIR_PRISE = 650, IMMOBILE = 6;   // ms, ms, pixels
@@ -6515,8 +6506,8 @@ function dessinerLoupe(dt) {
   }
 }
 ecouterFlora('flora:portee', ({ px, py } = {}) => {
-  // la règle du temps (le coin en bas à gauche) : rien d'autre tant qu'elle est là
-  if (!prise.g && suivreRegle(px, py)) return;
+  // les dates de l'échelle (le coin en bas à gauche) : rien d'autre tant qu'elles sont allumées
+  if (!prise.g && suivreDates(px, py)) return;
   // une carte portée : elle suit la tête en X ; rien d'autre (ni prise, ni réparation)
   if (prise.g) {
     const dx = px - prise.dx;
@@ -6557,7 +6548,13 @@ const aReparer = new Map();   // carte de Flora → la vidéo { id, auteur }
 let dernierePosee = { i: -1, t: 0 };   // la carte où Flora a été lâchée (« répare son image »)
 ecouterFlora('flora:lachee', async ({ px, py } = {}) => {
   montrerCoinRegle(false);
-  if (temps.actif) { lacherRegle(px, py); return; }
+  if (temps.actif) {   // lâchée sur les dates : comme le vol ; dans le coin sans en être sortie, la question
+    const question = !temps.sorti;
+    eteindreDates();
+    finirLoupe();
+    if (question) demanderTemps();
+    return;
+  }
   // une carte portée : elle se pose là, et c'est tout
   if (prise.g) { finirLoupe(); return; }
   prise.i = -1;
@@ -6775,11 +6772,14 @@ window.__essai = {
     bord: envol.bord, sauts: envol.sauts, at: envol.at, vol: !!vol, vit: envol.vit,
     image: elImagePortee.hidden ? null : (r => ({ x: r.x, y: r.y, w: r.width, h: r.height }))(elImagePortee.getBoundingClientRect()), pause: envol.etat === 'pause' ? +(envol.pauseT - performance.now() / 1000).toFixed(2) : null, gardee: +localStorage.getItem(CLE_HAUTEUR_VOL) || null }),
   hauteurVol: f => { envol.f = vols.partBornee(f); },
-  temps: () => ({ actif: temps.actif, bouge: temps.bouge, mot: elMotRegle.style.display !== 'none' ? elMotRegle.textContent : '',
-    motTouchable: elMotRegle.style.pointerEvents === 'auto', regle: elRegle.style.display !== 'none', coin: elCoinRegle.style.display !== 'none',
-    allume: elCoinRegle.style.transform === 'scale(1)', r: temps.r && { ...temps.r }, questions: temps.questions, fin: !!temps.fin,
-    annees: elRegle.querySelectorAll('div').length, t: temps.t,
-    tVue: N ? tDe(deplier(plisEnY(), vue.x, vue.y)) : 0, avant: temps.avant && { ...temps.avant } }),
+  temps: () => ({ actif: temps.actif, sorti: temps.sorti, bouge: temps.bouge, choisie: temps.choisie, date: temps.date, bord: temps.bord,
+    questions: temps.questions, bonds: temps.bonds, coin: elCoinRegle.style.display !== 'none', allume: elCoinRegle.style.transform === 'scale(1)',
+    dates: datesEcran.map(d => ({ ...d })), pas: pasEchelle && pasEchelle.n + pasEchelle.unite,
+    enOr: [...document.querySelectorAll('#reperes .repere.date')].filter(x => x.style.display !== 'none').length,
+    pleine: document.querySelector('#reperes .repere.date.choisie:not([style*="display: none"])')?.textContent || '',
+    tVue: N ? tDe(deplier(plisEnY(), vue.x, vue.y)) : 0,
+    point: envol.point && (c => ({ ...versEcran(c.x * ex, c.y, c.z), f: envol.f, place: regle.placeDate(envol.f) }))(envol.point),
+    carte: envol.i >= 0 ? { i: envol.i, t: S[envol.i].t, rect: rectEcran(envol.i), f: envol.f } : null }),
   prise: () => ({ i: prise.i, p: prise.p, portee: prise.g ? prise.g.i : -1, attachee: prise.g ? prise.g.attachee : null, tient: !!document.getElementById('flora')?.classList.contains('tient'), consigne: elConsigne.style.display !== 'none' ? elConsigne.textContent : '' }),
   loupe: () => ({ active: loupe.active, visible: loupe.opacite > 0, opacite: loupe.opacite, z: loupe.z, voulu: loupe.voulu,
     D: loupe.D, cx: loupe.cx, cy: loupe.cy, cote: loupe.cote, i: loupe.i, cartes: loupe.cartes.length,

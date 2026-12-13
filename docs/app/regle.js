@@ -1,87 +1,79 @@
-// La règle du temps (13 déc. 2026). Perig : « avec tous ces déplacements on peut parfois se
-// sentir perdu. Je pense que l'on devrait avoir la possibilité d'aller à un temps précis » ;
-// Flora poussée dans le coin en bas à gauche ; choix 3c (la règle, et Flora qui demande « où
-// veux-tu aller ? ») et 4c (le calendrier d'abord, les périodes nommées plus tard).
-// Le bord gauche devient une règle : le plus ancien en haut, le plus récent en bas, comme
-// l'espace (le passé en haut). Flora remontée le long de la règle, la vue suit ; lâchée, on y
-// reste ; ramenée vers le milieu, c'est annulé. La règle suit le temps de l'espace (resserré
-// ou non) : une même longueur de règle, une même longueur d'espace.
-// Ici, la géométrie seule (essayée par test_regle.mjs) ; les gestes et la vue sont dans
-// florilege.js (« La règle du temps »).
+// Les dates de l'échelle du temps, quand Flora vole de date en date (13 déc. 2026).
+// Perig : « avec tous ces déplacements on peut parfois se sentir perdu […] la possibilité d'aller
+// à un temps précis » ; Flora poussée dans le coin en bas à gauche. Puis, après le premier essai :
+// pas de règle à part, mais l'échelle qui est déjà là (les lignes et les dates à gauche de
+// l'espace) ; le coin l'allume comme lieu où choisir. Le geste est celui du vol (choix 2a) :
+// Flora immobile un instant sur une date, la vue y va ; tenue en haut, plus ancien ; en bas, plus
+// récent ; à la hauteur du vol (3b). Ici, ce qui se calcule sans l'écran (essayé par
+// test_regle.mjs) ; les gestes et la vue sont dans florilege.js (« Les dates de l'échelle »).
 
 export const REGLE = {
-  coin: 80,        // pixels : la tête dans ce carré, en bas à gauche, ouvre la règle
-  haut: 64,        // pixels : le haut de la règle (le plus ancien)
-  basMarge: 112,   // pixels : le bas de la règle, au-dessus du coin (le plus récent)
-  x: 37,           // pixels : la ligne de la règle, sous la tête poussée au bord
-  annuler: 150,    // pixels : la tête plus loin du bord gauche, c'est annulé
-  fenetre: 90,     // pixels de règle autour de la tête : ce que montre l'écran
+  coin: 80,          // pixels : la tête dans ce carré, en bas à gauche, allume les dates
+  xDates: 74,        // pixels : les dates, à droite de la tête tenue au bord gauche
+  quitter: 0.4,      // part de la largeur : la tête plus loin du bord gauche, on revient aux cartes
+  proche: 40,        // pixels : la date choisie est la plus proche de la tête, à moins de ça
 };
 
 const borne = (v, a, b) => Math.min(b, Math.max(a, v));
 
-// la règle sur un écran de hauteur Hs, pour l'espace qui va de yRecent (en bas) à yAncien (en haut)
-export function regle(Hs, yRecent, yAncien) {
-  return { haut: REGLE.haut, bas: Math.max(REGLE.haut + 40, Hs - REGLE.basMarge), yRecent, yAncien };
-}
-
 // la tête dans le coin en bas à gauche
 export const dansLeCoin = (px, py, Hs) => px < REGLE.coin && py > Hs - REGLE.coin;
 
-// d'une hauteur de la règle (pixels) au y de l'espace, et retour ; hors de la règle, ses bouts
-export function versY(py, r) {
-  const u = borne((py - r.haut) / (r.bas - r.haut), 0, 1);
-  return r.yAncien + (r.yRecent - r.yAncien) * u;
-}
-export function versPy(y, r) {
-  const u = (y - r.yAncien) / (r.yRecent - r.yAncien);
-  return r.haut + (r.bas - r.haut) * borne(Number.isFinite(u) ? u : 1, 0, 1);
+// La place de la date à l'écran, à l'arrivée (part de la hauteur, depuis le haut) : en haut de la
+// place qu'aurait une carte au milieu, à la hauteur du vol f ; ce qui la suit est dessous.
+export const placeDate = f => borne(0.5 - f / 2, 0.12, 0.5);
+
+// La date de l'échelle la plus proche de la tête (py), parmi celles écrites à l'écran
+// ({ t, y } : y, la ligne de la date ; son nom est juste au-dessus) ; ou null.
+export function plusProche(dates, py) {
+  let m = null, dm = REGLE.proche;
+  for (const d of dates) { const e = Math.abs(d.y - 8 - py); if (e < dm) { dm = e; m = d; } }
+  return m;
 }
 
-// la hauteur d'espace que montre l'écran pendant qu'on suit la règle : la fenêtre autour de la
-// tête (au moins hMin, quelques cartes)
-export function hauteurVue(r, hMin) {
-  return Math.max(hMin, Math.abs(r.yAncien - r.yRecent) * REGLE.fenetre / (r.bas - r.haut));
+// Les pas de l'échelle : { unite : h, j, m ou a ; n ; ms } (florilege.js, PAS_TEMPS), en heure locale.
+export function arrondir(t, p) {   // premier repère après t
+  const d = new Date(t);
+  if (p.unite === 'h') { d.setMinutes(0, 0, 0); while (d.getTime() < t || d.getHours() % p.n) d.setHours(d.getHours() + 1); }
+  else if (p.unite === 'j') { d.setHours(0, 0, 0, 0); if (d.getTime() < t) d.setDate(d.getDate() + 1); }
+  else if (p.unite === 'm') { d.setHours(0, 0, 0, 0); d.setDate(1); while (d.getTime() < t || d.getMonth() % p.n) d.setMonth(d.getMonth() + 1); }
+  else { d.setHours(0, 0, 0, 0); d.setMonth(0, 1); while (d.getTime() < t || d.getFullYear() % p.n) d.setFullYear(d.getFullYear() + 1); }
+  return d;
+}
+export function suivant(d, p) {
+  const e = new Date(d);
+  if (p.unite === 'h') e.setHours(e.getHours() + p.n);
+  else if (p.unite === 'j') e.setDate(e.getDate() + p.n);
+  else if (p.unite === 'm') e.setMonth(e.getMonth() + p.n);
+  else e.setFullYear(e.getFullYear() + p.n);
+  return e;
+}
+// le dernier repère avant t (ou t lui-même)
+export function plancher(t, p) {
+  let d = arrondir(t - p.ms * 1.6, p);
+  while (suivant(d, p).getTime() <= t) d = suivant(d, p);
+  return d;
+}
+
+// La date voisine de t0 sur l'échelle de pas p, dans le sens donné (-1 : plus ancienne, +1 : plus
+// récente) : le repère de la période qui a la carte la plus proche de ce côté (l'échelle ne
+// nomme que les périodes où il y a quelque chose). ts : les dates des cartes, croissantes.
+// Rend un temps (ms), ou null s'il n'y a plus rien de ce côté.
+export function dateVoisine(t0, sens, p, ts) {
+  const premier = t => { let lo = 0, hi = ts.length; while (lo < hi) { const m = (lo + hi) >> 1; if (ts[m] < t) lo = m + 1; else hi = m; } return lo; };
+  if (sens < 0) {
+    const k = premier(plancher(t0, p).getTime()) - 1;
+    return k >= 0 ? plancher(ts[k], p).getTime() : null;
+  }
+  const k = premier(suivant(plancher(t0, p), p).getTime());
+  return k < ts.length ? plancher(ts[k], p).getTime() : null;
 }
 
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 export const nomMois = m => MOIS[m];
-// « mars 2024 »
-export function moisDe(t) { const d = new Date(t); return `${MOIS[d.getMonth()]} ${d.getFullYear()}`; }
-
-// Les graduations : les années (avec leur nom si la place le permet) et les mois (un trait, si
-// assez espacés), de tAncien à tRecent ; yDe : du temps au y de l'espace.
-export function graduations(r, yDe, tAncien, tRecent) {
-  const out = [];
-  if (!(tRecent > tAncien)) return out;
-  const a0 = new Date(tAncien).getFullYear(), a1 = new Date(tRecent).getFullYear();
-  const pyAn = a => versPy(yDe(new Date(a, 0, 1).getTime()), r);
-  // ce qu'on écrit dépend de la place autour de l'année (le temps resserré donne beaucoup de
-  // place aux années pleines, presque rien aux vides) ; du plus récent au plus ancien, pour que
-  // les dernières années aient toujours leur nom
-  let dernier = Infinity;
-  for (let a = a1 + 1; a >= a0; a--) {
-    const t = new Date(a, 0, 1).getTime();
-    if (t < tAncien || t > tRecent) continue;
-    const py = pyAn(a);
-    const pas = Math.max(Math.abs(pyAn(a + 1) - py), Math.abs(py - pyAn(a - 1)));
-    const tous = pas >= 16 ? 1 : pas >= 7 ? 2 : pas >= 3 ? 5 : 10;
-    const ecrit = a % tous === 0 && Math.abs(py - dernier) >= 14;
-    if (ecrit) dernier = py;
-    out.push({ py, an: a, mois: 0, ecrit });
-  }
-  out.reverse();
-  for (let a = a0; a <= a1; a++) for (let m = 1; m < 12; m++) {
-    const t = new Date(a, m, 1).getTime();
-    if (t < tAncien || t > tRecent) continue;
-    const py = versPy(yDe(t), r), pyAvant = versPy(yDe(new Date(a, m - 1, 1).getTime()), r);
-    if (Math.abs(py - pyAvant) >= 4) out.push({ py, an: a, mois: m, ecrit: false });
-  }
-  return out;
-}
 
 // Les années où il y a des cartes, la plus récente d'abord, avec leur nombre ; et les mois d'une
-// année. ts : les dates des cartes, croissantes.
+// année (la question de Flora). ts : les dates des cartes, croissantes.
 export function annees(ts) {
   const n = new Map();
   for (const t of ts) { const a = new Date(t).getFullYear(); n.set(a, (n.get(a) || 0) + 1); }
