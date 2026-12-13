@@ -46,6 +46,15 @@ async def prendre(pg, vers):
     await pg.mouse.move(*vers, steps=14)
 
 
+async def errer(pg, x, y, ms):
+    """Tient Flora près de (x, y) sans s'attarder (sinon elle prend la carte) : de petits
+    allers-retours verticaux de 14 pixels (plus que les 6 pixels où la tête passe pour immobile), plus souvent que l'attente de la prise."""
+    for k in range(max(1, ms // 200)):
+        await pg.mouse.move(x, y + (7 if k % 2 else -7), steps=1)
+        await pg.wait_for_timeout(200)
+    await pg.mouse.move(x, y, steps=1)
+
+
 def loin_du_fond(px):
     return sum(abs(a - b) for a, b in zip(px[:3], FOND)) > 30
 
@@ -76,7 +85,7 @@ async def essai(port):
         assert 120 < centre[1] < 760, centre
 
         await prendre(pg, centre)
-        await pg.wait_for_timeout(900)
+        await errer(pg, *centre, 1000)
         l = await pg.evaluate("__essai.loupe()")
         assert l["active"] and l["visible"] and l["opacite"] > 0.99, l
         assert l["i"] == cible, ("elle sait quelle carte est sous la tête", l["i"], cible)
@@ -85,7 +94,8 @@ async def essai(port):
         assert l["cote"] == "dessus" and abs(l["cx"] - centre[0]) < 2, l
         assert l["cy"] + l["D"] / 2 <= centre[1] - 30, ("au-dessus de la tête, hors du doigt", l, centre)
         assert l["cartes"] >= 1 and l["petites"] >= 1, l
-        await pg.wait_for_timeout(800)
+        await errer(pg, *centre, 800)
+        assert (await pg.evaluate("__essai.prise()"))["portee"] < 0, "en errant, Flora ne prend rien"
         l = await pg.evaluate("__essai.loupe()")
         assert l["fines"] >= 1, ("la carte grossie a son image fine", l)
         img = Image.open(io.BytesIO(await pg.screenshot(path=str(SORTIE / "1-loupe.png")))).convert("RGB")
@@ -101,7 +111,7 @@ async def essai(port):
 
         # ── promenée : la lentille suit ────────────────────────────────────────
         await pg.mouse.move(centre[0] + 40, centre[1] + 30, steps=6)
-        await pg.wait_for_timeout(500)
+        await errer(pg, centre[0] + 40, centre[1] + 30, 400)
         l2 = await pg.evaluate("__essai.loupe()")
         assert abs(l2["cx"] - (centre[0] + 40)) < 3 and l2["cy"] - l["cy"] > 25, (l, l2)
 
@@ -114,7 +124,7 @@ async def essai(port):
 
         # ── tout en haut de l'écran : sur le côté ──────────────────────────────
         await prendre(pg, (330, 70))
-        await pg.wait_for_timeout(700)
+        await errer(pg, 330, 70, 600)
         l = await pg.evaluate("__essai.loupe()")
         if l["visible"]:
             assert l["cote"] == "gauche" and l["cx"] + l["D"] / 2 <= 330 - 30, l
@@ -130,7 +140,7 @@ async def essai(port):
         r = await pg.evaluate(f"__essai.rectCarte({cible})")
         assert r["h"] > 200, r
         await prendre(pg, (r["x"] + r["w"] / 2, r["y"] + r["h"] * 0.6))
-        await pg.wait_for_timeout(700)
+        await errer(pg, r["x"] + r["w"] / 2, r["y"] + r["h"] * 0.6, 600)
         l = await pg.evaluate("__essai.loupe()")
         assert l["active"] and not l["visible"], ("de près, pas besoin de loupe", l)
         await pg.mouse.up()
@@ -144,7 +154,7 @@ async def essai(port):
         assert r["h"] < 1.5, r
         centre = (r["x"] + r["w"] / 2, r["y"] + r["h"] / 2)
         await prendre(pg, centre)
-        await pg.wait_for_timeout(1200)
+        await errer(pg, *centre, 1200)
         l = await pg.evaluate("__essai.loupe()")
         assert l["visible"] and l["z"] > 20, l
         assert l["cartes"] >= 1 and l["petites"] >= 1, ("même minuscules, elles ont leur image dans la lentille", l)

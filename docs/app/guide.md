@@ -32,7 +32,7 @@ Ici, le temps descend : le passé en haut, le présent en bas. Glisse un doigt p
 Pose deux doigts côte à côte et glisse-les vers le haut : la vue s'incline, et le passé file vers l'horizon. Vers le bas, elle se redresse. **⋯ › tout › Voir › Incliner** le fait aussi, en trois crans.
 
 ### La loupe de Flora
-Quand tu regardes de loin, emmène-moi sur l'espace sans me lâcher : au-dessus de ton doigt, je t'ouvre une lentille qui montre en grand ce qu'il y a sous moi, avec les voisines. La carte sous moi a un fin cadre d'or. Je grossis juste assez pour que tu la reconnaisses ; de près, pas besoin de moi. Lâche-moi, la lentille s'en va.
+Quand tu regardes de loin, emmène-moi sur l'espace sans me lâcher : au-dessus de ton doigt, je t'ouvre une lentille qui montre en grand ce qu'il y a sous moi, avec les voisines. La carte sous moi a un fin cadre d'or. Je grossis juste assez pour que tu la reconnaisses ; de près, pas besoin de moi. Lâche-moi, la lentille s'en va. Si je m'arrête sur une carte, je la prends : pour regarder seulement, garde-moi en mouvement.
 
 ### Vue normale et Tout voir
 Perdu ? **⋯ › tout › Voir › Vue normale** te ramène d'un geste : de face, à plat, sans profondeur. Tes plis et ta largeur restent. **Tout voir** recule jusqu'à tout montrer.
@@ -153,6 +153,9 @@ Chaque conversation se pose près des groupes qui lui ressemblent : deux sujets 
 
 ### Déplacer une carte à la main
 Appuie longtemps sur une carte, puis glisse de côté sans lever le doigt : elle te suit, son heure ne bouge pas. Près de sa place, un aimant la retient ; plus loin, elle se détache et reste où tu la lâches. Une fenêtre se prend par son en-tête.
+
+### Porter une carte avec Flora
+Arrête-moi sur une carte et attends un instant : le cadre d'or se remplit, et je la prends. Elle garde son heure ; emmène-moi de côté, aussi loin que tu veux (tout contre le bord, l'espace défile). Lâche-moi : elle se pose là. Ramenée près de chez elle, elle s'y recolle.
 
 ### La profondeur d'une carte
 Ce qui compte pour toi peut avancer. Appuie longtemps sur une carte, puis pose deux doigts : écartés, elle avance ; rapprochés, elle recule. Touche l'écran pour la lâcher.

@@ -106,8 +106,17 @@ function montrerCoins(oui) {
     coins.push({ ...c, el });
   }
 }
+// Flora porte une carte (l'espace le dit : florilege.js, « Flora transporte ») : plus de
+// coins jusqu'au lâcher (Perig, 13 déc. : pas atteignables pendant ce geste), la tête s'allume.
+let porte = false;
+export function porter(oui) {
+  porte = !!oui;
+  if (porte) montrerCoins(false);
+  pastille?.classList.toggle('tient', porte);
+}
 // le coin dont la poche (près de son angle) a le centre de la tête, ou null
 function coinSous(x, y) {
+  if (porte) return null;
   for (const c of coins) {
     const r = c.el.getBoundingClientRect();
     if (Math.hypot(x - r.right, y - (c.haut ? r.top : r.bottom)) < POCHE) return c;
@@ -1817,7 +1826,7 @@ export function initFlora({ appuiLong = () => {}, lasso = null, pied = '', seule
     const dx = e.clientX - depart.px, dy = e.clientY - depart.py;
     if (!depart.glisse && Math.hypot(dx, dy) < SEUIL_GLISSE) return;
     clearTimeout(depart.minuteur);
-    if (!depart.glisse) { cacherReplie(); emettre('flora:levee', {}); montrerCoins(true); }
+    if (!depart.glisse) { cacherReplie(); emettre('flora:levee', {}); if (!porte) montrerCoins(true); }
     depart.glisse = true;
     pastille.classList.add('portee');
     placer(depart.x + dx, depart.y + dy, coins.length > 0);
@@ -1856,6 +1865,7 @@ export function initFlora({ appuiLong = () => {}, lasso = null, pied = '', seule
       return;
     }
     if (glisse) {
+      porte = false;   // (l'espace pose la carte portée en entendant « lâchée »)
       // sortie à moitié vers la poche : elle revient dans l'écran (sa place, pas son rectangle,
       // encore agrandi de « portee »)
       placer(parseFloat(pastille.style.left), parseFloat(pastille.style.top));

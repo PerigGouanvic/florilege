@@ -26,7 +26,7 @@ import { lireLegendes, garderLegende, aDemander, depuisOembed, depuisPage, enVer
 import { reprendreExport, reprendre, garder } from './garde-export.js?v=11';
 import { infos, dessiner, THEMES, hacher } from './vignettes.js?v=11';
 import * as photos from './photos.js?v=12';
-import * as flora from './flora.js?v=20261212-2210';
+import * as flora from './flora.js?v=20261213-0330';
 import './flora-cerveau.js?v=20261212-2210';   // le cerveau de Flora (sans clé, il se tait)
 import { brancherScene, sorteDe } from './flora-scene.js?v=20261212-1800';   // l'espace prêté à Flora
 import * as sauvegarde from './sauvegarde.js?v=20261210-0052';
@@ -2435,14 +2435,14 @@ function suivreSaisie() {
   elSaisie.style.transform = `translate(${r.x - 4}px, ${r.y - 4}px)`;
   elSaisie.style.width = r.w + 8 + 'px'; elSaisie.style.height = r.h + 8 + 'px';
 }
-function sousLeDoigt(px, py) {
+function sousLeDoigt(px, py, rayon = 44) {
   let meilleur = -1, taille = 0;
   for (let k = 0; k < visibles.n; k++) {
     const r = visibles.rects[k];
     if (r.h > innerHeight * 1.3) continue;
     if (px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h && r.h > taille) { taille = r.h; meilleur = visibles.i[k]; }
   }
-  return meilleur >= 0 ? meilleur : plusProche(px, py, 44);
+  return meilleur >= 0 ? meilleur : plusProche(px, py, rayon);
 }
 
 el.addEventListener('pointerdown', e => {
@@ -2823,7 +2823,11 @@ const mat4 = new THREE.Matrix4();
 // La loupe de Flora (loupe.js, dessinerLoupe) : où est la tête, la carte dessous, le
 // grossissement voulu et celui de maintenant, la lentille (centre, diamètre, opacité),
 // les cartes qu'elle montre { i, h } (h : hauteur dans la lentille), les plus grandes d'abord.
-const loupe = { active: false, px: 0, py: 0, i: -1, voulu: null, z: undefined, D: 0, cx: 0, cy: 0, cote: 'dessus', opacite: 0, cartes: [] };
+const loupe = { active: false, px: 0, py: 0, sx: 0, sy: 0, i: -1, voulu: null, z: undefined, D: 0, cx: 0, cy: 0, cote: 'dessus', opacite: 0, cartes: [] };
+// Flora prend une carte en s'y attardant (choix 3a de Perig, 13 déc.) : la carte en vue (i),
+// depuis quand et d'où la tête est immobile, la part de l'anneau remplie (p) ; puis la carte
+// portée (g : le glissement en X de « Déplacer une carte à la main »), d'où elle vient (aff0).
+const prise = { i: -1, t0: 0, x: 0, y: 0, p: 0, g: null, dx: 0, dy: 0 };
 let derniereVue = '';
 function balayer(maintenant) {
   const cle = `${vue.x},${vue.y},${vue.z},${vue.dist},${vue.incl},${regard.actif},${regard.fov},${modeTemps},${innerWidth},${innerHeight},${N}`;
@@ -3558,6 +3562,8 @@ function boucle(maintenant) {
   if (ballet.actif()) { compter('ballet', () => ballet.pas(dt, maintenant / 1000, poserMobile)); derniereVue = ''; }
   if (glisse) avancerGlisse(maintenant / 1000);
   defilerBord(dt);
+  porterAuBord(dt);
+  attendrePrise(maintenant);
   if (!vol && doigts.size === 0 && (vitesse.x || vitesse.y)) {
     vue.x += vitesse.x * dt; vue.y += vitesse.y * dt;
     const f = Math.exp(-dt * 4.5);
@@ -5783,6 +5789,11 @@ function cacherPosee() {
 // a sous sa tête (un second rendu de l'espace, agrandi : aucune carte ne change de taille).
 // Le grossissement suit la carte sous la tête (choix 6a de Perig) ; une carte déjà assez
 // grande à l'écran n'en a pas besoin, la lentille s'efface. Géométrie : loupe.js.
+// Étape 2 (choix 3a) : Flora immobile sur une carte, un cadre d'or se remplit autour d'elle
+// dans la lentille (autour de la tête si la lentille n'est pas là) ; plein, la carte
+// s'accroche. Portée, elle garde son heure : seul son X suit Flora (c'est le glissement de
+// « Déplacer une carte à la main », aimant compris), la lentille la montre parmi ses
+// futures voisines, le bord de l'écran emporte la vue. Lâchée, elle se pose là.
 let cibleLoupe = null, camLoupe = null, camPlate = null, sceneLoupe = null, disqueLoupe = null;
 const OR_LINEAIRE = '1.0, 0.672, 0.188';   // #ffd678, l'or de Flora, en couleur linéaire
 function creerLoupe() {
@@ -5793,24 +5804,35 @@ function creerLoupe() {
   sceneLoupe = new THREE.Scene();
   disqueLoupe = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({
     uniforms: { uTex: { value: cibleLoupe.texture }, uOpacite: { value: 0 }, uPx: { value: 0.01 },
-      uRect: { value: new THREE.Vector4() }, uCadre: { value: 0 } },
+      uRect: { value: new THREE.Vector4() }, uCadre: { value: 0 }, uPlein: { value: 0 },
+      uMaison: { value: new THREE.Vector4() }, uAvecMaison: { value: 0 } },
     transparent: true, depthTest: false, depthWrite: false,
     vertexShader: `varying vec2 vUv;
       void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
     fragmentShader: `uniform sampler2D uTex; uniform float uOpacite; uniform float uPx; uniform vec4 uRect; uniform float uCadre;
+      uniform float uPlein; uniform vec4 uMaison; uniform float uAvecMaison;
       varying vec2 vUv;
+      // un fin cadre juste autour du rectangle r (UV de la lentille)
+      bool surCadre(vec4 r, float ecart, float epais) {
+        vec2 lo = r.xy - ecart * uPx, hi = r.zw + ecart * uPx;
+        return all(greaterThan(vUv, lo)) && all(lessThan(vUv, hi))
+          && !(all(greaterThan(vUv, lo + epais * uPx)) && all(lessThan(vUv, hi - epais * uPx)));
+      }
       void main() {
         float r = length(vUv - 0.5) * 2.0;           // 0 au centre, 1 au bord
         float bord = 1.0 - smoothstep(1.0 - 3.0 * uPx, 1.0, r);
         if (bord <= 0.0) discard;
         vec3 c = texture2D(uTex, vUv).rgb;
         vec3 dore = vec3(${OR_LINEAIRE});
-        // la carte sous la tête : un fin cadre d'or, juste autour
-        if (uCadre > 0.5) {
-          vec2 lo = uRect.xy - 2.5 * uPx, hi = uRect.zw + 2.5 * uPx;
-          bool dans = all(greaterThan(vUv, lo)) && all(lessThan(vUv, hi));
-          bool creux = all(greaterThan(vUv, lo + 1.5 * uPx)) && all(lessThan(vUv, hi - 1.5 * uPx));
-          if (dans && !creux) c = mix(c, dore, 0.9);
+        // d'où vient la carte portée : un cadre pâle
+        if (uAvecMaison > 0.5 && surCadre(uMaison, 2.5, 1.5)) c = mix(c, dore, 0.3);
+        // la carte sous la tête : un cadre pâle, qui se remplit d'or (depuis le haut, dans le
+        // sens des aiguilles) tant que Flora s'y attarde ; plein, elle est prise
+        if (uCadre > 0.5 && surCadre(uRect, 2.5, 2.5)) {
+          vec2 d = vUv - 0.5 * (uRect.xy + uRect.zw);
+          float a = atan(d.x, d.y) / 6.2831853;
+          if (a < 0.0) a += 1.0;
+          c = a <= uPlein ? dore : mix(c, dore * 0.35, 0.75);   // rempli : l'or ; à remplir : un or sombre
         }
         c = mix(c, dore * 0.85, smoothstep(1.0 - 9.0 * uPx, 1.0 - 6.0 * uPx, r));   // l'anneau, 3 px
         gl_FragColor = vec4(c, uOpacite * bord);
@@ -5820,28 +5842,113 @@ function creerLoupe() {
   disqueLoupe.frustumCulled = false;
   sceneLoupe.add(disqueLoupe);
 }
+// L'anneau de la prise autour de la tête, quand la lentille n'est pas là (de près)
+const elPrise = document.createElement('div');
+elPrise.style.cssText = 'position:fixed;left:0;top:0;width:80px;height:80px;border-radius:50%;pointer-events:none;z-index:21;display:none;'
+  + '-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 4.5px),#000 calc(100% - 4px));mask:radial-gradient(farthest-side,transparent calc(100% - 4.5px),#000 calc(100% - 4px))';
+document.body.appendChild(elPrise);
 // la tête emportée est là, sur la carte i (ou -1)
 function suivreLoupe(px, py, i) {
   if (!N || !Number.isFinite(px) || !Number.isFinite(py)) return;
   if (!loupe.active) { loupe.active = true; loupe.z = undefined; loupe.D = lentille.diametre(innerWidth, innerHeight); }
-  loupe.px = px; loupe.py = py; loupe.i = i;
+  loupe.px = px; loupe.py = py;
+  if (prise.g) return;   // la lentille suit la carte portée (dessinerLoupe)
+  loupe.sx = px; loupe.sy = py; loupe.i = i;
   // sans carte dessous : la hauteur d'une carte posée au plan regardé
   const r = i >= 0 ? rectEcran(i) : null;
   const h = r ? r.h : H * innerHeight / 2 / (vue.dist * TAN);
   loupe.voulu = lentille.grossissementVoulu(h, loupe.D);
 }
+// le rayon où chercher la carte sous la tête : ce que montre la lentille (de loin, une
+// carte à 44 pixels serait hors de la lentille, et c'est elle qu'on prendrait)
+const rayonLoupe = () => loupe.z > 0 ? Math.min(44, Math.max(2, loupe.D / (2 * loupe.z))) : 44;
 function finirLoupe() {
+  finirPortee();
   loupe.active = false; loupe.i = -1;
+  prise.i = -1; prise.p = 0; elPrise.style.display = 'none';
   cacherPosee();   // (rendue à sa place par un coin, Flora ne dit pas « lâchée »)
 }
-// Les cartes que montre la lentille : le carré de l'écran autour de la tête, sur une tranche
-// de temps assez large pour toutes les profondeurs ; même celles qui, à l'écran, font
-// moins d'un pixel (balayer les laisse).
+
+// ─── Prendre, porter, poser (étape 2) ───────────────────────────────────
+const ATTENTE_PRISE = 150, REMPLIR_PRISE = 650, IMMOBILE = 6;   // ms, ms, pixels
+function attendrePrise(maintenant) {
+  if (prise.g || prise.i < 0 || !loupe.active) { prise.p = 0; if (elPrise.style.display !== 'none') elPrise.style.display = 'none'; return; }
+  prise.p = Math.min(1, Math.max(0, (maintenant - prise.t0 - ATTENTE_PRISE) / REMPLIR_PRISE));
+  // de près (pas de lentille) : l'anneau autour de la tête
+  if (prise.p > 0 && loupe.opacite < 0.5) {
+    elPrise.style.display = 'block';
+    elPrise.style.transform = `translate(${loupe.px - 40}px, ${loupe.py - 40}px)`;
+    elPrise.style.background = `conic-gradient(#ffd678 ${(prise.p * 360).toFixed(1)}deg, rgba(255,214,120,0.22) 0)`;
+  } else if (elPrise.style.display !== 'none') elPrise.style.display = 'none';
+  if (prise.p >= 1) prendre(prise.i);
+}
+function prendre(i) {
+  const mg = modeGroupe;
+  modeGroupe = false;   // la carte seule (un groupe se déplace par la saisie à la main)
+  const g = debutGlisseX(i);
+  modeGroupe = mg;
+  g.aff0 = S[i].x;
+  prise.g = g; prise.i = -1; prise.p = 0;
+  elPrise.style.display = 'none';
+  loupe.i = i;
+  navigator.vibrate?.(30);
+  flora.porter(true);
+  cacherPosee();
+  elConsigne.textContent = `Tu portes ${nomCarte(i)}. Elle garde son heure : emmène-la de côté (le bord de l'écran fait défiler), lâche Flora où la poser.`;
+  elConsigne.style.display = 'block';
+}
+// la tête a bougé de dx pixels : la carte aussi, en X seulement, à sa profondeur. Près
+// d'où elle est placée, l'aimant la garde chez elle ; plus loin, elle suit la tête.
+function suivrePortee(g, dxp) {
+  const s = S[g.i], PAS = L * 1.12, w = ecranVersEspace(g.i, dxp, 0);
+  if (!w || !dxp) return;
+  g.aff += w.x;
+  g.brut = deplier(plisEnX(), s.yDroit, g.aff);
+  const d = Math.abs(g.brut - g.maison) / PAS, avant = g.attachee;
+  if (g.attachee && d > AIMANT) g.attachee = false;
+  else if (!g.attachee && d < RECOLLE) g.attachee = true;
+  if (g.attachee !== avant) {
+    navigator.vibrate?.(g.attachee ? [12, 40, 12] : 14);
+    elConsigne.textContent = g.attachee ? 'Revenue chez elle : lâchée ici, elle garde sa place.' : 'Détachée : elle se posera où tu lâches Flora.';
+  }
+  placerX(g.i, g.attachee ? g.maison : g.brut);
+}
+function finirPortee() {
+  const g = prise.g;
+  if (!g) return;
+  prise.g = null;
+  flora.porter(false);
+  elConsigne.textContent = CONSIGNE_SAISIE;
+  elConsigne.style.display = saisie >= 0 ? 'block' : 'none';
+  const bouge = g.brut !== g.x0, detachee = !g.attachee;
+  finirGlisseX(g);   // gardée dans le téléphone, comme à la main ; ses voisines s'écartent
+  if (bouge && detachee) montrerMessage('Posée ici, à son heure.', 1800);
+}
+// Flora tenue près du bord gauche ou droit : la vue défile et la carte portée avec elle
+// (la tête ne sort pas de l'écran : on compte depuis là où elle s'arrête)
+const BORD_FLORA = 48, BORD_TETE = 37;   // la tête s'arrête à 37 pixels du bord
+function porterAuBord(dt) {
+  const g = prise.g;
+  if (!g || !loupe.active) return;
+  const x = loupe.px, W = innerWidth;
+  const k = x < BORD_FLORA ? -(BORD_FLORA - x) / (BORD_FLORA - BORD_TETE)
+    : x > W - BORD_FLORA ? (x - W + BORD_FLORA) / (BORD_FLORA - BORD_TETE) : 0;
+  if (!k) return;
+  const r = rectEcran(g.i), avant = g.aff;
+  const vite = Math.max(600, r ? 2.5 * r.w * 1.12 * ex : 0);
+  suivrePortee(g, Math.max(-1, Math.min(1, k)) * vite * dt);
+  vue.x += (g.aff - avant) * ex;   // la vue suit : la carte reste sous la tête
+  vitesse.x = vitesse.y = 0;
+}
+
+// Les cartes que montre la lentille : le carré de l'écran autour de ce qu'elle regarde, sur
+// une tranche de temps assez large pour toutes les profondeurs ; même celles qui, à
+// l'écran, font moins d'un pixel (balayer les laisse).
 function listerLoupe() {
   const liste = loupe.cartes;
   liste.length = 0;
   if (!N || !(loupe.z > 0)) return;
-  const { px, py, D, z } = loupe;
+  const { sx: px, sy: py, D, z } = loupe;
   const s = lentille.source(px, py, D, z);
   let yLo = Infinity, yHi = -Infinity;
   for (const dz of [-12, 12])
@@ -5871,6 +5978,14 @@ function listerLoupe() {
   for (let k = k0; k < k1; k++) { const i = ordreY[k]; if (!(S[i].prof > 0) && !ballet.bouge(i)) examiner(i); }
   liste.sort((a, b) => b.h - a.h);
 }
+// le cadre d'or de l'écran autour de la part visible d'une carte
+function cadrerPosee(r) {
+  const m = 4, x0 = Math.max(r.x - 5, m), y0 = Math.max(r.y - 5, m),
+    x1 = Math.min(r.x + r.w + 5, innerWidth - m), y1 = Math.min(r.y + r.h + 5, innerHeight - m);
+  elPosee.hidden = false;
+  elPosee.style.transform = `translate(${x0}px, ${y0}px)`;
+  elPosee.style.width = Math.max(0, x1 - x0) + 'px'; elPosee.style.height = Math.max(0, y1 - y0) + 'px';
+}
 function dessinerLoupe(dt) {
   // une fois l'espace posé, la lentille se prépare en silence : dessiner dans une image à
   // part demande d'autres programmes à la carte graphique, sinon compilés au premier geste
@@ -5883,7 +5998,16 @@ function dessinerLoupe(dt) {
     renderer.compile(sceneLoupe, camPlate);
   }
   if (loupe.active && !document.getElementById('flora')?.classList.contains('portee')) finirLoupe();
+  const rPortee = prise.g ? rectEcran(prise.g.i) : null;
   if (loupe.active) {
+    if (prise.g) {   // elle regarde la carte portée, sur sa ligne du temps, là où la tête l'emmène
+      loupe.i = prise.g.i;
+      if (rPortee) {
+        loupe.sx = rPortee.x + rPortee.w / 2; loupe.sy = rPortee.y + rPortee.h / 2;
+        loupe.voulu = lentille.grossissementVoulu(rPortee.h, loupe.D);
+        cadrerPosee(rPortee);
+      }
+    }
     loupe.z = lentille.adoucir(loupe.z, loupe.voulu, dt);
     const p = lentille.placer(loupe.px, loupe.py, loupe.D, innerWidth, innerHeight);
     const k = loupe.opacite > 0 ? 1 - Math.exp(-dt / 0.06) : 1;   // elle paraît déjà en place
@@ -5897,7 +6021,7 @@ function dessinerLoupe(dt) {
   if (loupe.active) {   // (en s'effaçant, elle garde sa dernière image)
     listerLoupe();
     if (cibleLoupe.width !== dpx) cibleLoupe.setSize(dpx, dpx);
-    const s = lentille.source(loupe.px, loupe.py, D, loupe.z);
+    const s = lentille.source(loupe.sx, loupe.sy, D, loupe.z);
     camLoupe.copy(camera);
     camLoupe.setViewOffset(innerWidth, innerHeight, s.x, s.y, s.c, s.c);
     renderer.setRenderTarget(cibleLoupe);
@@ -5909,11 +6033,21 @@ function dessinerLoupe(dt) {
   const o = loupe.opacite;
   u.uOpacite.value = o * o * (3 - 2 * o);
   u.uPx.value = 1 / D;
-  const r = loupe.i >= 0 ? rectEcran(loupe.i) : null;
+  const r = loupe.i >= 0 ? (prise.g ? rPortee : rectEcran(loupe.i)) : null;
   u.uCadre.value = r ? 1 : 0;
+  u.uPlein.value = prise.g ? 1.01 : loupe.i >= 0 && loupe.i === prise.i ? prise.p : 0;
   if (r) {
-    const l = lentille.dansLaLentille(r, loupe.px, loupe.py, D, loupe.z, loupe.cx, loupe.cy);
+    const l = lentille.dansLaLentille(r, loupe.sx, loupe.sy, D, loupe.z, loupe.cx, loupe.cy);
     u.uRect.value.set(l.u0, l.v0, l.u1, l.v1);
+  }
+  u.uAvecMaison.value = 0;
+  if (prise.g && rPortee && !prise.g.attachee) {   // d'où elle vient
+    const sp = S[prise.g.i], e0 = versEcran(prise.g.aff0 * ex, sp.y, sp.z);
+    if (e0.devant) {
+      const l = lentille.dansLaLentille({ x: e0.x - rPortee.w / 2, y: rPortee.y, w: rPortee.w, h: rPortee.h },
+        loupe.sx, loupe.sy, D, loupe.z, loupe.cx, loupe.cy);
+      u.uMaison.value.set(l.u0, l.v0, l.u1, l.v1); u.uAvecMaison.value = 1;
+    }
   }
   camPlate.right = innerWidth; camPlate.top = innerHeight; camPlate.updateProjectionMatrix();
   disqueLoupe.position.set(loupe.cx, innerHeight - loupe.cy, 0);
@@ -5931,18 +6065,29 @@ function dessinerLoupe(dt) {
   }
 }
 ecouterFlora('flora:portee', ({ px, py } = {}) => {
-  const i = sousLeDoigt(px, py);
+  // une carte portée : elle suit la tête en X ; rien d'autre (ni prise, ni réparation)
+  if (prise.g) {
+    const dx = px - prise.dx;
+    prise.dx = px; prise.dy = py;
+    suivreLoupe(px, py, -1);
+    suivrePortee(prise.g, dx);
+    return;
+  }
+  const i = sousLeDoigt(px, py, rayonLoupe());
   suivreLoupe(px, py, i);
+  prise.dx = px; prise.dy = py;
+  // s'attarder pour prendre : la même carte, la tête presque immobile
+  if (i < 0 || ballet.bouge(i)) prise.i = -1;
+  else if (i !== prise.i || Math.hypot(px - prise.x, py - prise.y) > IMMOBILE) {
+    prise.i = i; prise.t0 = performance.now(); prise.x = px; prise.y = py;
+  }
   const o = i >= 0 ? offreDe(i) : null;
   const r = o && rectEcran(i);
   if (!r) { cacherPosee(); return; }
   if (i !== poseeSous) { poseeSous = i; navigator.vibrate?.(8); }
   // la part visible de la carte, un peu en retrait des bords de l'écran
-  const m = 4, x0 = Math.max(r.x - 5, m), y0 = Math.max(r.y - 5, m),
-    x1 = Math.min(r.x + r.w + 5, innerWidth - m), y1 = Math.min(r.y + r.h + 5, innerHeight - m);
-  elPosee.hidden = false;
-  elPosee.style.transform = `translate(${x0}px, ${y0}px)`;
-  elPosee.style.width = Math.max(0, x1 - x0) + 'px'; elPosee.style.height = Math.max(0, y1 - y0) + 'px';
+  cadrerPosee(r);
+  const m = 4;
   // le mot : au-dessus de la tête (en dessous si elle est tout en haut)
   elMot.textContent = o.mot;
   elMot.hidden = false;
@@ -5954,6 +6099,9 @@ ecouterFlora('flora:portee', ({ px, py } = {}) => {
 const aReparer = new Map();   // carte de Flora → la vidéo { id, auteur }
 let dernierePosee = { i: -1, t: 0 };   // la carte où Flora a été lâchée (« répare son image »)
 ecouterFlora('flora:lachee', async ({ px, py } = {}) => {
+  // une carte portée : elle se pose là, et c'est tout
+  if (prise.g) { finirLoupe(); return; }
+  prise.i = -1;
   cacherPosee();
   const i = sousLeDoigt(px, py);
   if (i >= 0) dernierePosee = { i, t: Date.now() };
@@ -6164,6 +6312,7 @@ window.__essai = {
   cadrer: (i, part) => volerVers(cadrerSpica(i, part), 300),
   capturer: i => { S[i].idv = S[i].idv || captures.idDe(S[i].lien); marquerCapturee(S[i]); },   // une capture arrivée (les jeux n'en ont pas)
   dernierePosee: () => dernierePosee.i,
+  prise: () => ({ i: prise.i, p: prise.p, portee: prise.g ? prise.g.i : -1, attachee: prise.g ? prise.g.attachee : null, tient: !!document.getElementById('flora')?.classList.contains('tient'), consigne: elConsigne.style.display !== 'none' ? elConsigne.textContent : '' }),
   loupe: () => ({ active: loupe.active, visible: loupe.opacite > 0, opacite: loupe.opacite, z: loupe.z, voulu: loupe.voulu,
     D: loupe.D, cx: loupe.cx, cy: loupe.cy, cote: loupe.cote, i: loupe.i, cartes: loupe.cartes.length,
     nettes: nettes.filter(nt => nt.i >= 0 && loupe.cartes.some(c => c.i === nt.i)).length,

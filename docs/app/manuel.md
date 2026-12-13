@@ -61,7 +61,7 @@ Deux doigts côte à côte, glissés ensemble vers le haut : la vue s'incline ju
 *État : essayée le 30 nov.*
 
 ### 🟠 La loupe de Flora
-De loin, les cartes sont minuscules. Fais glisser la pastille de Flora sur l'espace sans la lâcher : au-dessus de ton doigt, une lentille ronde bordée d'or montre en grand ce qu'il y a sous sa tête, les cartes voisines comprises. La carte sous la tête porte un fin cadre d'or. Le grossissement s'ajuste tout seul (jusqu'à ×24) : la carte paraît dans la lentille à peu près comme vue de près. Une carte déjà assez grande à l'écran n'en a pas besoin, la lentille ne paraît pas. Tout en haut de l'écran, elle passe sur le côté. Lâche Flora : elle s'efface. C'est une loupe : aucune carte ne change de taille dans l'espace.
+De loin, les cartes sont minuscules. Fais glisser la pastille de Flora sur l'espace sans la lâcher : au-dessus de ton doigt, une lentille ronde bordée d'or montre en grand ce qu'il y a sous sa tête, les cartes voisines comprises. La carte sous la tête porte un fin cadre d'or. Le grossissement s'ajuste tout seul (jusqu'à ×24) : la carte paraît dans la lentille à peu près comme vue de près. Une carte déjà assez grande à l'écran n'en a pas besoin, la lentille ne paraît pas. Tout en haut de l'écran, elle passe sur le côté. Lâche Flora : elle s'efface. C'est une loupe : aucune carte ne change de taille dans l'espace. Si Flora reste immobile sur une carte, elle la prend (voir **Porter une carte avec Flora**) : pour regarder sans prendre, garde-la en mouvement.
 
 *État : faite le 13 déc. (première étape de « Flora transporte » ; ensuite, porter une carte avec Flora), pas encore essayée.*
 
@@ -312,6 +312,18 @@ Appui long sur une carte, puis glisser de côté sans lever le doigt : elle suit
 - Une fenêtre se prend par son en-tête ; le doigt tenu au bord de l'écran fait défiler.
 
 *État : fait le 8 déc.*
+
+### 🟠 Porter une carte avec Flora
+De loin, sans avoir à t'approcher : fais glisser Flora sur une carte (la loupe te la montre) et garde-la immobile. Le cadre d'or autour de la carte se remplit dans la lentille (de près, sans lentille : un anneau autour de la tête). Plein, la carte est prise : petite vibration, la tête de Flora s'allume, la consigne le dit.
+
+- Elle garde son heure : seul son X suit Flora. La lentille la montre à sa nouvelle place, parmi ses futures voisines, et un cadre pâle marque d'où elle vient.
+- Près de chez elle, un aimant la garde à sa place ; plus loin, elle se détache (vibration) et suit Flora.
+- Flora tenue tout contre le bord gauche ou droit de l'écran : la vue défile, la carte avec elle.
+- Lâche Flora : la carte se pose là et y reste, gardée comme une carte déplacée à la main (ses voisines s'écartent s'il le faut). Rien ne l'aspire dans un groupe.
+- Ramenée près de chez elle, elle s'y recolle. Prise sans bouger, puis lâchée : rien ne change.
+- Pendant le transport, les coins de Flora (fenêtres des applis, appli d'avant) ne répondent pas.
+
+*État : fait le 13 déc. (« Flora transporte », étape 2 ; Perig : « 3a », s'attarder pour prendre), pas encore essayé.*
 
 ### 🟠 La profondeur d'une carte
 Appui long pour la saisir, puis deux doigts : écartés, elle avance ; rapprochés, elle recule. Toucher l'écran la relâche.
