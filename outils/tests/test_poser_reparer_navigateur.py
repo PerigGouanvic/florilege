@@ -168,7 +168,7 @@ async def essai(port):
 
         # ── lâchée sur le vide : rien ──────────────────────────────────────────
         n = await pg.evaluate("document.querySelectorAll('#bulle li').length")
-        vu = await emporter(pg, (30, 840), "__essai.posee()")
+        vu = await emporter(pg, (110, 840), "__essai.posee()")   # (hors du coin de la règle du temps)
         assert not vu, vu
         assert await pg.evaluate("document.querySelectorAll('#bulle li').length") == n
         assert len(await pg.evaluate("__repare")) == 2
