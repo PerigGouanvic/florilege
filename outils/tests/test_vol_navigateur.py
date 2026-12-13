@@ -1,0 +1,348 @@
+#!/usr/bin/env python3
+"""Essai : le vol de Flora (13 déc., brief « le vol de Flora » ; remplace la loupe).
+
+Ouvre Florilège avec le petit jeu et la fausse Flora (?flora-bulle-essai=1), dans un
+Chrome sans écran au format téléphone, puis, vu de loin (cartes d'une dizaine de pixels) :
+- Flora qui erre sur une carte n'y plonge pas ; un fin cadre d'or la vise ;
+- arrêtée, la caméra plonge en arc (elle monte d'abord) ; arrivée, la carte occupe la
+  hauteur du vol, au milieu en X, dans la moitié de l'écran où Flora n'est pas ;
+- immobile, on lit : rien ne se passe (ni saut, ni prise) ;
+- contre le bord du haut : la voisine plus ancienne ; une voisine visible, Flora arrêtée
+  dessus : on y passe ;
+- attardée sur la carte plongée : l'anneau se remplit, la carte est prise ;
+- portée de côté : la caméra monte, la carte garde son heure ; arrêtée, elle redescend ;
+- lâchée : la carte reste là (gardée comme à la main), la caméra revient à la vue de départ ;
+- le manche à balai (deux doigts de l'autre main pendant que Flora est tenue) : écartés, la
+  carte grandit ; la hauteur est gardée et sert au vol suivant ;
+- lâchée sans rien prendre : retour à la vue de départ, rien n'a bougé dans l'espace.
+Vérifie l'absence d'erreur ; garde des captures dans /tmp/vol/.
+
+Usage : python3 outils/tests/test_vol_navigateur.py [chemin de Chrome]
+"""
+
+import asyncio
+import math
+import sys
+from pathlib import Path
+
+from playwright.async_api import async_playwright
+
+sys.path.insert(0, str(Path(__file__).parent))
+from test_epreuve_navigateur import servir, CHROME  # noqa: E402
+
+SORTIE = Path("/tmp/vol")
+W, HS = 412, 860
+
+
+async def tete(pg):
+    return await pg.eval_on_selector("#flora", "f => { const r = f.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }")
+
+
+async def emporter(pg, vers):
+    """Emporte Flora jusqu'à vers, sans la lâcher."""
+    c = await tete(pg)
+    await pg.mouse.move(*c)
+    await pg.mouse.down()
+    await pg.mouse.move(c[0] + (60 if c[0] < W / 2 else -60), c[1] - 20, steps=4)
+    await pg.mouse.move(*vers, steps=14)
+
+
+async def errer(pg, x, y, ms):
+    """Tient Flora près de (x, y) sans s'arrêter : de petits allers-retours de 14 pixels."""
+    for k in range(max(1, ms // 150)):
+        await pg.mouse.move(x, y + (7 if k % 2 else -7), steps=1)
+        await pg.wait_for_timeout(150)
+    await pg.mouse.move(x, y, steps=1)
+
+
+async def envol(pg):
+    return await pg.evaluate("__essai.envol()")
+
+
+async def attendre_etat(pg, etat, ms=6000):
+    for _ in range(ms // 50):
+        e = await envol(pg)
+        if e["etat"] == etat:
+            return e
+        await pg.wait_for_timeout(50)
+    raise AssertionError(f"jamais « {etat} » : {await envol(pg)}")
+
+
+async def toucher(cdp, type_, pts):
+    """Des doigts de l'autre main sur l'écran (pendant que la souris tient Flora)."""
+    await cdp.send("Input.dispatchTouchEvent", {"type": type_, "touchPoints": [
+        {"x": x, "y": y, "id": k + 10, "radiusX": 4, "radiusY": 4, "force": 1} for k, (x, y) in enumerate(pts)]})
+
+
+async def visible(pg, exclure):
+    """Une vidéo bien à l'écran, loin des bords, qui n'est pas dans exclure."""
+    return await pg.evaluate(f"""(() => {{
+      const ex = new Set({list(exclure)});
+      for (const v of __essai.videos()) {{
+        if (ex.has(v.i)) continue;
+        const r = __essai.rectCarte(v.i);
+        if (!r) continue;
+        const cx = r.x + r.w / 2, cy = r.y + r.h / 2;
+        if (cx > 100 && cx < {W} - 100 && cy > 200 && cy < {HS} - 120 && r.h > 3) return v;
+      }}
+      return null;
+    }})()""")
+
+
+async def rect(pg, i):
+    r = await pg.evaluate(f"__essai.rectCarte({i})")
+    return r, (r["x"] + r["w"] / 2, r["y"] + r["h"] / 2)
+
+
+def proche(a, b, tol):
+    return abs(a - b) <= tol
+
+
+async def essai(port):
+    SORTIE.mkdir(exist_ok=True)
+    async with async_playwright() as p:
+        b = await p.chromium.launch(executable_path=CHROME, args=[
+            "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
+        ctx = await b.new_context(viewport={"width": W, "height": HS}, device_scale_factor=1, has_touch=True)
+        pg = await ctx.new_page()
+        erreurs = []
+        pg.on("pageerror", lambda e: erreurs.append(str(e)))
+        await pg.goto(f"http://127.0.0.1:{port}/app/?jeu=petit&flora-bulle-essai=1")
+        await pg.wait_for_timeout(3000)
+        cdp = await ctx.new_cdp_session(pg)
+        await pg.evaluate("__essai.lenteur(0.5)")
+
+        videos = await pg.evaluate("__essai.videos()")
+        assert len(videos) > 20, len(videos)
+        # la cible : une vidéo qui a une voisine assez proche pour se voir de près (le petit
+        # jeu est clairsemé : des heures entre deux cartes)
+        cible = await pg.evaluate("""(() => {
+          const n = __essai.n();
+          for (const v of __essai.videos()) {
+            const a = __essai.zDe(v.i);
+            for (let j = 0; j < n; j++) {
+              if (j === v.i) continue;
+              const b = __essai.zDe(j), dx = Math.abs(b.x - a.x), dy = Math.abs(b.y - a.y);
+              if (dx < 0.8 && dy > 0.9 && dy < 2.2) return v.i;
+            }
+          }
+          return -1;
+        })()""")
+        assert cible >= 0, "une vidéo avec une voisine proche"
+        v = next(x for x in videos if x["i"] == cible)
+        f0 = (await envol(pg))["f"]
+        assert proche(f0, 0.65, 1e-9), f0
+
+        # ── de loin ────────────────────────────────────────────────────────────
+        await pg.evaluate(f"__essai.cadrer({cible}, 0.012)")
+        await pg.wait_for_timeout(1500)
+        # la carte vers le bas de l'écran (Flora est tenue par le pouce, en bas) : un glisser
+        await pg.mouse.move(W / 2, 250)
+        await pg.mouse.down()
+        await pg.mouse.move(W / 2, 520, steps=12)
+        await pg.wait_for_timeout(150)
+        await pg.mouse.up()
+        await pg.wait_for_timeout(500)
+        vue0 = await pg.evaluate("__essai.vue()")
+        r0, c0 = await rect(pg, cible)
+        assert 4 < r0["h"] < 25 and c0[1] > 600, r0
+        await emporter(pg, c0)
+        await errer(pg, *c0, 1200)
+        e = await envol(pg)
+        assert e["etat"] == "loin" and e["cible"] == cible and e["visee"], ("errer ne plonge pas ; le cadre vise", e)
+        await pg.screenshot(path=str(SORTIE / "1-vise.png"))
+
+        # ── arrêtée : la caméra plonge en arc ──────────────────────────────────
+        d0 = vue0["dist"]
+        monte = d0
+        for _ in range(30):
+            await pg.wait_for_timeout(40)
+            vu = await pg.evaluate("__essai.vue()")
+            monte = max(monte, vu["dist"])
+        e = await envol(pg)
+        assert e["etat"] in ("plonge", "pres") and e["i"] == cible, e
+        assert monte > d0 * 1.02, ("l'arc monte un peu d'abord", d0, monte)
+        e = await attendre_etat(pg, "pres")
+        assert e["depart"] and proche(e["depart"]["dist"], d0, d0 * 1e-6), "la vue de départ retenue"
+        r1, c1 = await rect(pg, cible)
+        assert proche(r1["h"] / HS, f0, 0.02), ("à la hauteur du vol", r1["h"] / HS, f0)
+        assert proche(c1[0], W / 2, 2), ("au milieu en X", c1)
+        assert r1["y"] + r1["h"] < c0[1] - 20 and r1["y"] > -2, ("dans la moitié où Flora n'est pas", r1, c0)
+        assert not e["bouge"] and not e["visee"], e
+        await pg.screenshot(path=str(SORTIE / "2-plonge.png"))
+
+        # ── immobile, on lit : rien ne se passe ────────────────────────────────
+        await pg.wait_for_timeout(1500)
+        e = await envol(pg)
+        pr = await pg.evaluate("__essai.prise()")
+        assert e["etat"] == "pres" and e["i"] == cible and e["sauts"] == 0, e
+        assert pr["portee"] < 0 and pr["p"] == 0, pr
+
+        # ── le manche à balai : deux doigts de l'autre main qui se rapprochent, on vole plus haut ──
+        cour = cible
+        fx, fy = c0
+        a, bq = (40, 330), (370, 330)
+        await toucher(cdp, "touchStart", [a, bq])
+        for k in range(1, 13):
+            await toucher(cdp, "touchMove", [(a[0] + 11.25 * k, a[1]), (bq[0] - 11.25 * k, bq[1])])
+            await pg.mouse.move(fx, fy + (7 if k % 2 else -7), steps=1)
+            await pg.wait_for_timeout(40)
+        await toucher(cdp, "touchEnd", [])
+        await pg.mouse.move(fx, fy, steps=1)
+        e = await envol(pg)
+        f1 = e["f"]
+        assert proche(f1, f0 * 60 / 330, 0.01), ("rapprochés : plus haut", f0, f1)
+        assert e["etat"] == "pres" and e["i"] == cour, ("le vol continue, même carte", e)
+        rc, cc = await rect(pg, cour)
+        assert proche(rc["h"] / HS, f1, 0.02) and proche(cc[0], W / 2, 2), ("la carte rapetisse sur place", rc)
+        assert proche(e["gardee"] or 0, f1, 1e-3), ("hauteur gardée", e)
+        await pg.screenshot(path=str(SORTIE / "4-plus-haut.png"))
+
+        # ── une voisine visible, Flora arrêtée dessus : on y passe ─────────────
+        voisines = await pg.evaluate(f"""(() => {{
+          const out = [];
+          for (let i = 0; i < __essai.n(); i++) {{
+            if (i === {cour}) continue;
+            const r = __essai.rectCarte(i);
+            if (!r || r.h < 30) continue;
+            const cx = r.x + r.w / 2, cy = r.y + r.h / 2;
+            if (cx > 70 && cx < {W} - 70 && cy > 70 && cy < {HS} - 70) out.push({{ i, cx, cy, h: r.h }});
+          }}
+          return out;
+        }})()""")
+        # une voisine qui ne recouvre pas la carte plongée
+        hors = [x for x in voisines if not (rc["x"] <= x["cx"] <= rc["x"] + rc["w"] and rc["y"] <= x["cy"] <= rc["y"] + rc["h"])]
+        assert hors, ("des voisines visibles autour", voisines, rc)
+        nv = hors[0]
+        await pg.mouse.move(nv["cx"], nv["cy"], steps=10)
+        await pg.wait_for_timeout(250)
+        e = await envol(pg)
+        assert e["cible"] == nv["i"] and e["visee"], ("le cadre vise la voisine", e, nv)
+        await pg.wait_for_timeout(500)
+        e = await attendre_etat(pg, "pres")
+        assert e["i"] == nv["i"], ("passée à la voisine visible", e, nv)
+        cour = e["i"]
+        r2, c2 = await rect(pg, cour)
+        assert proche(r2["h"] / HS, f1, 0.02), ("à la nouvelle hauteur", r2["h"] / HS, f1)
+
+        # ── contre le bord du haut : la voisine plus ancienne ──────────────────
+        t_avant = (await pg.evaluate(f"__essai.spica({cour})"))["t"]
+        await pg.mouse.move(W / 2, 20, steps=12)
+        await pg.wait_for_timeout(150)
+        h = await tete(pg)
+        assert h[1] < 52, ("la tête au bord du haut", h)
+        await pg.wait_for_timeout(250)
+        e = await attendre_etat(pg, "pres")
+        assert e["sauts"] >= 2 and e["i"] != cour, ("on est passé à une voisine", e)
+        haut = e["i"]
+        t_haut = (await pg.evaluate(f"__essai.spica({haut})"))["t"]
+        assert t_haut < t_avant, ("en haut : plus ancienne", t_haut, t_avant)
+        # on quitte le bord (sinon la suivante, la suivante…), sans s'arrêter (on prendrait la carte)
+        await pg.mouse.move(W / 2, HS - 160, steps=10)
+        e = await attendre_etat(pg, "pres")
+        cour = e["i"]
+        await pg.screenshot(path=str(SORTIE / "3-bord-du-haut.png"))
+
+        # ── attardée sur la carte plongée : prise ──────────────────────────────
+        rc, cc = await rect(pg, cour)
+        await pg.mouse.move(cc[0], cc[1] + rc["h"] * 0.2, steps=10)
+        await pg.wait_for_timeout(500)
+        pr = await pg.evaluate("__essai.prise()")
+        assert pr["i"] == cour and 0.05 < pr["p"] < 0.95, ("l'anneau se remplit", pr)
+        await pg.screenshot(path=str(SORTIE / "5-se-remplit.png"))
+        await pg.wait_for_timeout(600)
+        pr = await pg.evaluate("__essai.prise()")
+        assert pr["portee"] == cour and pr["tient"], ("prise", pr)
+        assert (await envol(pg))["etat"] == "porte"
+        sp0 = await pg.evaluate(f"__essai.spica({cour})")
+        lien_cour = await pg.evaluate(f"__essai.videos().find(v => v.i === {cour})?.lien || ''")
+
+        # ── portée : la caméra monte pendant le voyage, redescend à l'arrêt ────
+        dpres = (await pg.evaluate("__essai.vue()"))["dist"]
+        h0 = await tete(pg)
+        haute = dpres
+        for k in range(16):
+            await pg.mouse.move(h0[0] - 8 * (k + 1), h0[1], steps=1)
+            await pg.wait_for_timeout(60)
+            haute = max(haute, (await pg.evaluate("__essai.vue()"))["dist"])
+        assert haute > dpres * 2, ("la caméra monte pendant le voyage", dpres, haute)
+        sp1 = await pg.evaluate(f"__essai.spica({cour})")
+        assert sp1["x"] < sp0["x"] and proche(sp1["y"], sp0["y"], 1e-9), ("de côté, à son heure", sp0, sp1)
+        await pg.screenshot(path=str(SORTIE / "6-en-voyage.png"))
+        await pg.wait_for_timeout(2500)
+        bas = (await pg.evaluate("__essai.vue()"))["dist"]
+        assert proche(bas, dpres, dpres * 0.08), ("redescendue à la hauteur du vol", dpres, bas)
+        r5, c5 = await rect(pg, cour)
+        assert proche(c5[0], W / 2, 6), ("elle se montre au milieu", c5)
+        await pg.screenshot(path=str(SORTIE / "7-redescendue.png"))
+
+        # ── lâchée : posée là, retour à la vue de départ ───────────────────────
+        await pg.mouse.up()
+        await pg.wait_for_timeout(100)
+        e = await envol(pg)
+        assert e["etat"] == "retour", e
+        await attendre_etat(pg, "repos")
+        vue2 = await pg.evaluate("__essai.vue()")
+        for k in ("x", "y", "z", "dist", "incl", "tour"):
+            assert proche(vue2[k], vue0[k], 1e-6 * max(1, abs(vue0[k]))), ("revenue à la vue de départ", k, vue0, vue2)
+        if lien_cour:
+            assert lien_cour in await pg.evaluate("__essai.mainsX()"), "gardée dans le téléphone"
+        pr = await pg.evaluate("__essai.prise()")
+        assert pr["portee"] < 0 and not pr["tient"], pr
+        await pg.screenshot(path=str(SORTIE / "8-retour.png"))
+
+        # ── le manche à balai, l'autre sens : écartés, on vole plus bas ─────────
+        w = await visible(pg, [cible, cour])
+        assert w, "une vidéo à l'écran"
+        rw, cw = await rect(pg, w["i"])
+        await emporter(pg, cw)
+        await attendre_etat(pg, "pres")
+        r6, _ = await rect(pg, w["i"])
+        assert proche(r6["h"] / HS, f1, 0.02), ("le vol suivant garde la hauteur", r6["h"] / HS, f1)
+        a, bq = (150, 380), (260, 380)
+        await toucher(cdp, "touchStart", [a, bq])
+        for k in range(1, 11):
+            await toucher(cdp, "touchMove", [(a[0] - 4 * k, a[1]), (bq[0] + 4 * k, bq[1])])
+            await pg.wait_for_timeout(30)
+        await toucher(cdp, "touchEnd", [])
+        await pg.wait_for_timeout(200)
+        e = await envol(pg)
+        f2 = e["f"]
+        assert proche(f2, f1 * (110 + 80) / 110, 0.01), ("écartés : on vole plus bas", f1, f2)
+        assert e["etat"] == "pres" and e["i"] == w["i"], ("le vol continue", e)
+        r7, c7 = await rect(pg, w["i"])
+        assert proche(r7["h"] / HS, f2, 0.02) and proche(c7[0], W / 2, 2), ("la carte grandit sur place", r7)
+        await pg.screenshot(path=str(SORTIE / "9-plus-bas.png"))
+        await pg.mouse.up()
+        await attendre_etat(pg, "repos")
+        vue3 = await pg.evaluate("__essai.vue()")
+        assert proche(vue3["dist"], vue0["dist"], vue0["dist"] * 1e-6), ("revenue", vue3)
+        assert w["lien"] not in await pg.evaluate("__essai.mainsX()"), "rien de pris, rien de bougé"
+        f1 = f2
+
+        # le vol suivant garde la hauteur choisie
+        u = await visible(pg, [cible, cour, w["i"]])
+        assert u, "une autre vidéo à l'écran"
+        ru, cu = await rect(pg, u["i"])
+        await emporter(pg, cu)
+        await attendre_etat(pg, "pres")
+        r8, _ = await rect(pg, u["i"])
+        assert proche(r8["h"] / HS, f1, 0.02), ("à la hauteur gardée", r8["h"] / HS, f1)
+        await pg.mouse.up()
+        await attendre_etat(pg, "repos")
+
+        # la loupe n'est plus montrée (choix 11a)
+        lp = await pg.evaluate("__essai.loupe()")
+        assert not lp["visible"], lp
+
+        assert not erreurs, erreurs
+        await b.close()
+        print("Le vol de Flora : errer vise sans plonger, arrêtée elle plonge en arc à la hauteur du vol, on lit sans risque, le bord et les voisines visibles mènent plus loin, attardée elle prend, portée la vue monte et redescend, lâchée la carte reste et la vue revient, le manche à balai règle et garde la hauteur : bon")
+
+
+if __name__ == "__main__":
+    serveur = servir()
+    try:
+        asyncio.run(essai(serveur.server_address[1]))
+    finally:
+        serveur.shutdown()

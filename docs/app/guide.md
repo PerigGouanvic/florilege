@@ -31,8 +31,8 @@ Ici, le temps descend : le passé en haut, le présent en bas. Glisse un doigt p
 ### Incliner la vue
 Pose deux doigts côte à côte et glisse-les vers le haut : la vue s'incline, et le passé file vers l'horizon. Vers le bas, elle se redresse. **⋯ › tout › Voir › Incliner** le fait aussi, en trois crans.
 
-### La loupe de Flora
-Quand tu regardes de loin, emmène-moi sur l'espace sans me lâcher : au-dessus de ton doigt, je t'ouvre une lentille qui montre en grand ce qu'il y a sous moi, avec les voisines. La carte sous moi a un fin cadre d'or. Je grossis juste assez pour que tu la reconnaisses ; de près, pas besoin de moi. Lâche-moi, la lentille s'en va. Si je m'arrête sur une carte, je la prends : pour regarder seulement, garde-moi en mouvement.
+### Le vol de Flora
+De loin, les cartes sont minuscules : je t'y emmène. Promène-moi sur l'espace sans me lâcher, et arrête-moi un instant sur une carte : je plonge vers elle et je te la pose, lisible, avec ses voisines. Tant que tu ne me bouges pas, rien ne se passe : lis tranquille. Arrête-moi sur une voisine, j'y saute ; tiens-moi contre un bord, je vais à la voisine de ce côté (en haut, plus ancienne ; en bas, plus récente). Avec deux doigts de l'autre main, écarte pour descendre et lire plus grand, rapproche pour monter : je garde cette hauteur pour la prochaine fois. Lâche-moi, et je te ramène d'où tu es parti.
 
 ### Vue normale et Tout voir
 Perdu ? **⋯ › tout › Voir › Vue normale** te ramène d'un geste : de face, à plat, sans profondeur. Tes plis et ta largeur restent. **Tout voir** recule jusqu'à tout montrer.
@@ -155,7 +155,7 @@ Chaque conversation se pose près des groupes qui lui ressemblent : deux sujets 
 Appuie longtemps sur une carte, puis glisse de côté sans lever le doigt : elle te suit, son heure ne bouge pas. Près de sa place, un aimant la retient ; plus loin, elle se détache et reste où tu la lâches. Une fenêtre se prend par son en-tête.
 
 ### Porter une carte avec Flora
-Arrête-moi sur une carte et attends un instant : le cadre d'or se remplit, et je la prends. Elle garde son heure ; emmène-moi de côté, aussi loin que tu veux (tout contre le bord, l'espace défile). Lâche-moi : elle se pose là. Ramenée près de chez elle, elle s'y recolle.
+Une fois que j'ai plongé vers une carte, bouge-moi un peu puis arrête-moi sur elle : l'anneau d'or se remplit, et je la prends. Elle garde son heure ; emmène-moi de côté, la vue monte pour voir loin, et redescend quand je m'arrête pour te montrer ses futures voisines (tout contre le bord, l'espace défile). Lâche-moi : elle se pose là, et je te ramène d'où tu étais parti. Ramenée près de chez elle, elle s'y recolle.
 
 ### La profondeur d'une carte
 Ce qui compte pour toi peut avancer. Appuie longtemps sur une carte, puis pose deux doigts : écartés, elle avance ; rapprochés, elle recule. Touche l'écran pour la lâcher.
@@ -208,7 +208,7 @@ Je peux aussi penser sans réseau : **⋯ › tout › Outils › Cerveau : sur 
 J'apprends à regarder une vidéo TikTok. Pour l'instant, c'est un essai, dans **⋯ › tout › Outils**.
 
 ### La pastille par-dessus l'écran
-Quand tu quittes Florilège, je reste par-dessus tes autres applications (donne la permission une fois, par **⋯ › tout › Outils › Pastille**). Touche-moi pour ouvrir notre conversation. Emporte-moi sur le × pour me retirer, ou sur la fleur pour revenir dans l'espace. Range-moi sur un côté, aussi haut que tu veux. Si tu ne te sers pas de moi, je pâlis peu à peu ; touche-moi et je reviens.
+Quand tu quittes Florilège, je reste par-dessus tes autres applications (donne la permission une fois, par **⋯ › tout › Outils › Pastille**). Touche-moi pour ouvrir notre conversation. Emporte-moi sur le × pour me retirer, ou sur la fleur pour revenir dans l'espace. Range-moi sur un côté, aussi haut que tu veux. Si tu ne te sers pas de moi, je pâlis vite ; ouvre-moi ou emporte-moi sur un coin et je reviens. Déplacée sans rien faire, je reste pâle, discrète.
 
 ### Les fenêtres des applis
 Pour passer vite d'une application à l'autre, pousse-moi dans le coin en haut à droite : les fenêtres des applis où tu es passé paraissent, comme celles de Florilège, avec leur dernière photo. Emmène-moi sur celle que tu veux et lâche-moi : tu y es. Lâchée dans l'angle, elles restent, et tu en touches une. Il me faut « Flora (lasso) » : c'est lui qui me dit par où tu passes et me laisse photographier l'écran (les photos restent dans le téléphone, en mémoire).

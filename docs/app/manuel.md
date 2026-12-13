@@ -60,10 +60,18 @@ Deux doigts côte à côte, glissés ensemble vers le haut : la vue s'incline ju
 
 *État : essayée le 30 nov.*
 
-### 🟠 La loupe de Flora
-De loin, les cartes sont minuscules. Fais glisser la pastille de Flora sur l'espace sans la lâcher : au-dessus de ton doigt, une lentille ronde bordée d'or montre en grand ce qu'il y a sous sa tête, les cartes voisines comprises. La carte sous la tête porte un fin cadre d'or. Le grossissement s'ajuste tout seul (jusqu'à ×24) : la carte paraît dans la lentille à peu près comme vue de près. Une carte déjà assez grande à l'écran n'en a pas besoin, la lentille ne paraît pas. Tout en haut de l'écran, elle passe sur le côté. Lâche Flora : elle s'efface. C'est une loupe : aucune carte ne change de taille dans l'espace. Si Flora reste immobile sur une carte, elle la prend (voir **Porter une carte avec Flora**) : pour regarder sans prendre, garde-la en mouvement.
+### 🟠 Le vol de Flora
+De loin, les cartes sont minuscules : Flora t'y emmène. Fais glisser sa pastille sur l'espace sans la lâcher ; la carte sous sa tête porte un fin cadre d'or.
 
-*État : faite le 13 déc. (première étape de « Flora transporte » ; ensuite, porter une carte avec Flora), pas encore essayée.*
+- **Plonger** : arrête Flora un instant (0,4 s) sur une carte. La vue s'envole vers elle en arc (elle monte un peu, glisse, redescend) et la pose dans la moitié de l'écran loin de Flora, lisible, ses voisines autour.
+- **Lire** : une fois arrivée, rien ne se passe tant que Flora ne bouge pas.
+- **De proche en proche** : Flora arrêtée sur une voisine visible, la vue y saute. Tenue contre un bord, elle va à la voisine de ce côté : en haut, plus ancienne ; en bas, plus récente ; à gauche et à droite, de côté. L'une après l'autre tant que Flora y reste.
+- **Manche à balai** : pendant le vol, deux doigts de l'autre main sur l'espace règlent la hauteur. Écartés, la vue descend et le texte grandit ; rapprochés, elle monte et montre plus de voisines. La hauteur est gardée pour les vols suivants. Avant la première plongée, deux doigts zooment comme d'habitude ; les fenêtres de conversation laissent passer les doigts.
+- **Revenir** : lâche Flora. La vue revient par le même arc à celle d'où tu es parti.
+- Les durées suivent le réglage « Lenteur des venues ».
+- Prendre une carte en vol : voir **Porter une carte avec Flora**.
+
+*État : fait le 13 déc. (« le vol de Flora », d'après le brief du 13 déc. ; Perig : « c'est oui », 11a), pas encore essayé. Il remplace la loupe de Flora (sa lentille ronde), retirée ; son code est gardé pour la rappeler.*
 
 ### 🟠 Vue normale et Tout voir
 **Flora › tout › Voir › Vue normale** revient à la vue habituelle d'un seul geste : de face, à plat, temps resserré, profondeur à zéro. Les plis faits à la main et la largeur choisie restent. **Tout voir** recule jusqu'à voir tout ce qui est chargé.
@@ -314,16 +322,16 @@ Appui long sur une carte, puis glisser de côté sans lever le doigt : elle suit
 *État : fait le 8 déc.*
 
 ### 🟠 Porter une carte avec Flora
-De loin, sans avoir à t'approcher : fais glisser Flora sur une carte (la loupe te la montre) et garde-la immobile. Le cadre d'or autour de la carte se remplit dans la lentille (de près, sans lentille : un anneau autour de la tête). Plein, la carte est prise : petite vibration, la tête de Flora s'allume, la consigne le dit.
+Plonge d'abord vers la carte (voir **Le vol de Flora**), puis bouge un peu Flora et arrête-la sur elle : un anneau d'or se remplit autour de la tête (0,8 s). Plein, la carte est prise : petite vibration, la tête de Flora s'allume, la consigne le dit. Juste après la plongée, Flora immobile ne prend rien : on lit sans risque.
 
-- Elle garde son heure : seul son X suit Flora. La lentille la montre à sa nouvelle place, parmi ses futures voisines, et un cadre pâle marque d'où elle vient.
+- Elle garde son heure : seul son X suit Flora. Pendant que tu l'emmènes, la vue monte pour voir plus loin ; quand Flora s'arrête, elle redescend à la hauteur du vol pour montrer ses futures voisines.
 - Près de chez elle, un aimant la garde à sa place ; plus loin, elle se détache (vibration) et suit Flora.
 - Flora tenue tout contre le bord gauche ou droit de l'écran : la vue défile, la carte avec elle.
-- Lâche Flora : la carte se pose là et y reste, gardée comme une carte déplacée à la main (ses voisines s'écartent s'il le faut). Rien ne l'aspire dans un groupe.
+- Lâche Flora : la carte se pose là et y reste, gardée comme une carte déplacée à la main (ses voisines s'écartent s'il le faut), puis la vue revient d'où tu étais parti. Rien ne l'aspire dans un groupe.
 - Ramenée près de chez elle, elle s'y recolle. Prise sans bouger, puis lâchée : rien ne change.
 - Pendant le transport, les coins de Flora (fenêtres des applis, appli d'avant) ne répondent pas.
 
-*État : fait le 13 déc. (« Flora transporte », étape 2 ; Perig : « 3a », s'attarder pour prendre), pas encore essayé.*
+*État : fait le 13 déc. (« Flora transporte », étape 2 ; Perig : « 3a », s'attarder pour prendre), pas encore essayé. Le 13 déc., avec le vol de Flora (Perig : « 6a ») : on ne prend plus de loin, seulement après avoir plongé ; la vue monte et redescend pendant le transport.*
 
 ### 🟠 La profondeur d'une carte
 Appui long pour la saisir, puis deux doigts : écartés, elle avance ; rapprochés, elle recule. Toucher l'écran la relâche.
@@ -447,9 +455,9 @@ En quittant Florilège, la pastille de Flora reste par-dessus les autres applica
 - La toucher : elle monte en haut à gauche et le fil s'ouvre dessous ; la toucher de nouveau referme.
 - L'emporter en bas sur le × la retire (elle revient au prochain départ) ; en haut sur la fleur, elle ramène dans l'espace ; poussée dans le coin en haut à droite, elle montre les fenêtres des applis (voir « Les fenêtres des applis ») ; dans le coin en bas à droite, elle ramène l'appli d'avant (voir « L'appli d'avant »).
 - Lâchée sur un côté, elle s'y range, jusque tout en haut, sous la barre d'état.
-- Sans usage, elle pâlit lentement : pleine pendant une minute, puis de plus en plus transparente pendant un quart d'heure, jusqu'au quart de sa couleur. La toucher, ou un mot d'elle, la ravive.
+- Sans usage, elle pâlit vite : pleine pendant cinq secondes, puis de plus en plus transparente pendant une demi-minute, jusqu'au quart de sa couleur. Une action (l'ouvrir, revenir dans l'espace, les coins) ou un mot d'elle la ravive ; la déplacer sans rien déclencher la laisse pâle.
 
-*État : en usage depuis le 5 déc. Le 10 déc., le × et la fleur sont restés à l'écran partout, même Florilège fermé (Perig) : ils étaient retirés avant d'être affichés quand on lâchait la pastille aussitôt emportée. Corrigé le 10 déc. (nouvelle application), à essayer. Le 12 déc. (Perig : « elle n'arrive pas à monter assez haut contrairement à la bulle Messenger », et qu'elle pâlisse quand on ne s'en sert pas) : rangée, elle monte jusque sous la barre d'état (avant : 90 dp plus bas), et elle pâlit ; nouvelle application, à essayer. Le 12 déc. au soir, Perig n'a rien vu de neuf : l'application installée était celle de 20 h 02, d'avant ces changements (la date est au pied des commandes, « tout ») ; il faut celle de 20 h 44 ou plus récente.*
+*État : en usage depuis le 5 déc. Le 10 déc., le × et la fleur sont restés à l'écran partout, même Florilège fermé (Perig) : ils étaient retirés avant d'être affichés quand on lâchait la pastille aussitôt emportée. Corrigé le 10 déc. (nouvelle application), à essayer. Le 12 déc. (Perig : « elle n'arrive pas à monter assez haut contrairement à la bulle Messenger », et qu'elle pâlisse quand on ne s'en sert pas) : rangée, elle monte jusque sous la barre d'état (avant : 90 dp plus bas), et elle pâlit ; nouvelle application, à essayer. Le 12 déc. au soir, Perig n'a rien vu de neuf : l'application installée était celle de 20 h 02, d'avant ces changements (la date est au pied des commandes, « tout ») ; il faut celle de 20 h 44 ou plus récente. Le 13 déc. (Perig : qu'elle pâlisse « beaucoup plus rapidement », et que la déplacer, pâle, ne la ravive pas, par discrétion) : pleine 5 s au lieu d'une minute, pâle en 30 s au lieu d'un quart d'heure, et déplacée sans action elle reste pâle ; nouvelle application, à essayer.*
 
 ### 🟠 Les fenêtres des applis
 Pour passer vite d'une application à l'autre : emporter Flora et la pousser dans le coin en haut à droite de l'écran. Un petit quart de disque y paraît et s'allume ; les fenêtres des applis par où l'on est passé paraissent dessous, comme les fenêtres de Florilège, plus hautes que larges : en tête l'icône et le nom, dessous la dernière photo de l'appli. La plus récente est dans l'angle, près de Flora. Emmener Flora sur une fenêtre (elle s'entoure d'or, petite vibration) et la lâcher : cette appli revient, là où on l'avait laissée. Lâchée dans l'angle, les fenêtres restent : en toucher une ; toucher à côté les referme. Lâchée ailleurs : rien. Dans Florilège, Flora poussée dans l'angle les ouvre aussi, à toucher. Il faut « Flora (lasso) » activé dans Réglages › Accessibilité : il note les applis par où l'on passe et photographie la fenêtre de celle qui est devant, sans les pastilles par-dessus (Android 14 et plus ; en arrivant, puis toutes les vingt secondes au plus quand elle change, et quand on saisit Flora) ; les photos, petites, restent en mémoire, une par appli, et partent avec elle. Avant qu'aucune autre appli soit connue : l'aperçu d'Android.

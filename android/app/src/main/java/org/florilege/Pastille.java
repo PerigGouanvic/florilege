@@ -68,7 +68,7 @@ import android.view.animation.OvershootInterpolator;
 //
 // Au repos (5 déc., Perig : « le changement de taille servira à autre chose ») :
 // pincer et toucher deux fois ne font rien (changerTaille reste). Sans usage, elle
-// pâlit lentement (palir).
+// pâlit vite (palir) ; déplacée sans rien faire, elle reste pâle (figer).
 // Dans Florilège même, elle se cache : une seule Flora, celle de la carte.
 public final class Pastille extends Service {
     static final String CANAL = "pastille";
@@ -303,10 +303,15 @@ public final class Pastille extends Service {
 
     // ─── Pâlir avec le temps (Perig, 12 déc. : « elle devrait devenir de plus en plus
     // transparente à mesure que le temps passe et que l'on ne se sert pas d'elle ») ───
-    // Pleine une minute après le dernier usage, puis de plus en plus transparente pendant
-    // quinze minutes, jusqu'à un quart ; jamais invisible. Un toucher, un mot d'elle (bulle
-    // brève, résultats), le retour de Florilège la ravivent. Dépliée, elle reste pleine.
-    static final long PLEINE = 60_000, PALIR = 15 * 60_000, PAS_PALIR = 10_000;
+    // Pleine cinq secondes après le dernier usage, puis de plus en plus transparente pendant
+    // trente secondes, jusqu'à un quart ; jamais invisible (Perig, 13 déc. : « beaucoup plus
+    // rapidement » ; c'était une minute, puis un quart d'heure). Une action (toucher, toucher
+    // deux fois, lasso, lâchée sur une zone, un coin, une fenêtre, une saisie, un bouton
+    // Copier), un mot d'elle (bulle brève, résultats), le retour de Florilège la ravivent.
+    // La déplacer sans rien faire ne la ravive pas (Perig : par discrétion, mal placée et
+    // pâle, elle reste pâle) : on la tient, elle garde sa transparence ; lâchée, elle reprend
+    // où elle en était. Dépliée, elle reste pleine.
+    static final long PLEINE = 5_000, PALIR = 30_000, PAS_PALIR = 1_000;
     static final float PLANCHER = 0.25f;
     long dernierUsage;
     final Runnable palir = this::palir;
@@ -318,10 +323,21 @@ public final class Pastille extends Service {
         rond.setAlpha(1f);
         rond.postDelayed(palir, PLEINE);
     }
+    // tenue : elle garde la transparence qu'elle a (rien ne change pendant le geste)
+    void figer() {
+        rond.removeCallbacks(palir);
+        rond.animate().cancel();
+    }
+    // lâchée sans rien faire : elle reprend où elle en était
+    void reprendrePalir() {
+        rond.removeCallbacks(palir);
+        long reste = dernierUsage + PLEINE - System.currentTimeMillis();
+        rond.postDelayed(palir, Math.max(0, reste));
+    }
     void palir() {
         if (filOuvert) { raviver(); return; }
         float f = Math.max(0f, Math.min(1f, (System.currentTimeMillis() - dernierUsage - PLEINE) / (float) PALIR));
-        rond.animate().alpha(1f - (1f - PLANCHER) * f).setDuration(PAS_PALIR / 2).start();
+        rond.animate().alpha(1f - (1f - PLANCHER) * f).setDuration(PAS_PALIR).setInterpolator(new android.view.animation.LinearInterpolator()).start();
         if (f < 1f) rond.postDelayed(palir, PAS_PALIR);
     }
 
@@ -336,14 +352,16 @@ public final class Pastille extends Service {
         GestureDetector g = new GestureDetector(this, new GestureDetector.SimpleOnGestureListener() {
             // le toucher simple attend d'être sûr qu'il n'y en aura pas un second
             @Override public boolean onSingleTapConfirmed(MotionEvent e) {
+                raviver();
                 effacerLasso();
                 basculerFil();
                 return true;
             }
             // toucher deux fois : « qu'est-ce que tu vois ? » (elle lit tout l'écran)
-            @Override public boolean onDoubleTap(MotionEvent e) { voir(); return true; }
+            @Override public boolean onDoubleTap(MotionEvent e) { raviver(); voir(); return true; }
             @Override public void onLongPress(MotionEvent e) {
                 if (glisse) return;
+                raviver();
                 rond.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
                 if (filOuvert) fermerFil(false);   // le lasso part de là où elle est
                 commencerLasso(e.getRawX(), e.getRawY());
@@ -353,7 +371,7 @@ public final class Pastille extends Service {
             g.onTouchEvent(e);
             switch (e.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
-                    raviver();
+                    figer();   // tenue, elle garde sa transparence ; seule une action la ravive
                     if (!filOuvert && fenetres == null) Liseuse.photographierDevant();   // on va peut-être la quitter
                     sansFenetres = false;
                     montrerZones(false);   // un reste d'un geste qui n'a pas fini
@@ -400,12 +418,14 @@ public final class Pastille extends Service {
                 case MotionEvent.ACTION_UP:
                 case MotionEvent.ACTION_CANCEL:
                     if (lasso) { finirLasso(); lasso = false; break; }
+                    if (!glisse) { reprendrePalir(); break; }   // un toucher : il la ravivera, s'il est confirmé
                     if (glisse) {
                         Zone z = zoneSous();
                         if (fenetres != null) {   // lâchée sur une fenêtre : son appli ; dans l'angle : elles restent, à toucher
                             int k = fenetres.sous(lpRond.x + taille / 2f, lpRond.y + taille / 2f);
                             montrerZones(false);
                             allerA(retourX, retourY);
+                            if (k >= 0 || z == applis) raviver(); else reprendrePalir();
                             if (k >= 0) {
                                 String paquet = fenetres.paquet(k);
                                 retirerFenetres();
@@ -420,6 +440,7 @@ public final class Pastille extends Service {
                                 versApplis = z != null && z == applis, versPrecedente = z != null && z == precedente;
                         montrerZones(false);
                         if (retirer) { stopSelf(); return true; }
+                        if (versApplis || versPrecedente || espace) raviver();
                         if (versApplis) { allerA(retourX, retourY); ouvrirApplis(); glisse = false; break; }
                         if (versPrecedente) { allerA(retourX, retourY); allerPrecedente(); glisse = false; break; }
                         if (espace) ouvrirFlorilege();
@@ -429,6 +450,7 @@ public final class Pastille extends Service {
                         // ou sur le bouton Copier d'un message : Flora le touche et prend le message entier
                         if (champ == null && !espace) champ = Liseuse.copierA(this, cx, cy, px(24));
                         if (champ != null) {
+                            raviver();
                             rond.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY);
                             getSharedPreferences("florilege", MODE_PRIVATE).edit().putString("ecran", champ).apply();
                             ouvrirFil(bord()[0], bord()[1]);
@@ -436,6 +458,7 @@ public final class Pastille extends Service {
                             break;
                         }
                         rangerAuBord();
+                        reprendrePalir();   // déplacée sans rien faire : elle reste comme elle était
                     }
                     glisse = false;
                     break;
