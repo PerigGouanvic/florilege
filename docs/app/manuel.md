@@ -60,6 +60,11 @@ Deux doigts côte à côte, glissés ensemble vers le haut : la vue s'incline ju
 
 *État : essayée le 30 nov.*
 
+### 🟠 La loupe de Flora
+De loin, les cartes sont minuscules. Fais glisser la pastille de Flora sur l'espace sans la lâcher : au-dessus de ton doigt, une lentille ronde bordée d'or montre en grand ce qu'il y a sous sa tête, les cartes voisines comprises. La carte sous la tête porte un fin cadre d'or. Le grossissement s'ajuste tout seul (jusqu'à ×24) : la carte paraît dans la lentille à peu près comme vue de près. Une carte déjà assez grande à l'écran n'en a pas besoin, la lentille ne paraît pas. Tout en haut de l'écran, elle passe sur le côté. Lâche Flora : elle s'efface. C'est une loupe : aucune carte ne change de taille dans l'espace.
+
+*État : faite le 13 déc. (première étape de « Flora transporte » ; ensuite, porter une carte avec Flora), pas encore essayée.*
+
 ### 🟠 Vue normale et Tout voir
 **Flora › tout › Voir › Vue normale** revient à la vue habituelle d'un seul geste : de face, à plat, temps resserré, profondeur à zéro. Les plis faits à la main et la largeur choisie restent. **Tout voir** recule jusqu'à voir tout ce qui est chargé.
 

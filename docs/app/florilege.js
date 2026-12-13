@@ -31,6 +31,7 @@ import './flora-cerveau.js?v=20261212-2210';   // le cerveau de Flora (sans clé
 import { brancherScene, sorteDe } from './flora-scene.js?v=20261212-1800';   // l'espace prêté à Flora
 import * as sauvegarde from './sauvegarde.js?v=20261210-0052';
 import { initPastille } from './pastille.js?v=20261212-1330';
+import * as lentille from './loupe.js?v=20261213-0250';
 import { rendre, brut, reglerImages } from './texte-riche.js?v=20261203-0400';
 import * as images from './images.js?v=20261212-2350';
 import * as conversations from './conversations.js?v=20261203-0500';
@@ -2819,6 +2820,10 @@ function plusProche(px, py, rayonPx) {
 // ─── Ce qui est à l'écran ────────────────────────────────────────────────
 const visibles = { n: 0, i: new Int32Array(0), rects: [] };
 const mat4 = new THREE.Matrix4();
+// La loupe de Flora (loupe.js, dessinerLoupe) : où est la tête, la carte dessous, le
+// grossissement voulu et celui de maintenant, la lentille (centre, diamètre, opacité),
+// les cartes qu'elle montre { i, h } (h : hauteur dans la lentille), les plus grandes d'abord.
+const loupe = { active: false, px: 0, py: 0, i: -1, voulu: null, z: undefined, D: 0, cx: 0, cy: 0, cote: 'dessus', opacite: 0, cartes: [] };
 let derniereVue = '';
 function balayer(maintenant) {
   const cle = `${vue.x},${vue.y},${vue.z},${vue.dist},${vue.incl},${regard.actif},${regard.fov},${modeTemps},${innerWidth},${innerHeight},${N}`;
@@ -2933,7 +2938,24 @@ function servirVignettes(maintenant) {
   mesures.manquantes = attentePetite.length - faitesPetite;
   mesures.manquantesFines = attenteFine.length - faitesFine;
   mesures.tuilesCompte += faitesPetite + faitesFine;
+  if (loupe.cartes.length) servirVignettesLoupe(maintenant);
   envoyerModifs();
+}
+// Dans la lentille, une carte minuscule à l'écran paraît grande : elle a sa petite image
+// (même sous un pixel, où l'écran ne la demande pas) et, assez grande, sa fine.
+function servirVignettesLoupe(maintenant) {
+  const debut = performance.now();
+  for (let k = 0; k < Math.min(loupe.cartes.length, 600); k++) {
+    if (performance.now() - debut > 2) break;
+    const { i, h } = loupe.cartes[k];
+    const c0 = petite.caseDe[i];
+    if (c0 >= 0) petite.vueA[c0] = imageNo;
+    else if (peindreTuile(petite, i, maintenant) === false) break;
+    if (h < SEUIL_FINE) continue;
+    const c1 = fine.caseDe[i];
+    if (c1 >= 0) fine.vueA[c1] = imageNo;
+    else if (peindreTuile(fine, i, maintenant) === false) break;
+  }
 }
 
 function servirNettes(maintenant, dt) {
@@ -2942,7 +2964,15 @@ function servirNettes(maintenant, dt) {
   for (let k = 0; k < visibles.n; k++) if (visibles.rects[k].h > 64 && !(Math.abs(S[visibles.i[k]].incl || 0) + Math.abs(S[visibles.i[k]].inclX || 0) > 0.35)) choix.push(k);
   choix.sort((a, b) => visibles.rects[b].h - visibles.rects[a].h);
   const voulues = new Map();
-  for (const k of choix.slice(0, NETTES_MAX)) voulues.set(visibles.i[k], visibles.rects[k].h);
+  // la lentille de Flora d'abord : les plus grandes qu'elle montre (loupe.cartes est trié)
+  for (const { i, h } of loupe.cartes) {
+    if (voulues.size >= 8 || h <= 64) break;
+    if (!(Math.abs(S[i].incl || 0) + Math.abs(S[i].inclX || 0) > 0.35)) voulues.set(i, h);
+  }
+  for (const k of choix) {
+    if (voulues.size >= NETTES_MAX) break;
+    if (!voulues.has(visibles.i[k])) voulues.set(visibles.i[k], visibles.rects[k].h);
+  }
   const hauteurs = voulues;
   for (const nt of nettes) if (nt.i >= 0 && !voulues.has(nt.i)) { nt.i = -1; nt.maille.visible = false; }
   let peintes = 0;
@@ -3564,6 +3594,7 @@ function boucle(maintenant) {
   if (maille) maille.material.uniforms.uTemps.value = secondes;
   compter('anneaux, échelle', () => { estomperEchelle(secondes); suivreSaisie(); suivreAnneaux(); suivreTextesLus(); sceneFlora.image(maintenant); });
   compter('rendu 3D', () => renderer.render(scene, camera));
+  compter('loupe', () => dessinerLoupe(dt));
 
   if (premiere && N) { premiere = false; mesures.chargement.premiereImage = performance.now() - t0Jeu; }
   if (maintenant - dernierAffichage > 500) {
@@ -5747,8 +5778,161 @@ function cacherPosee() {
   elPosee.hidden = elMot.hidden = true; poseeSous = -1;
   document.getElementById('flora')?.classList.remove('vise');
 }
+// ─── La loupe de Flora (13 déc. ; brief « Flora transporte », étape 1) ──────
+// Flora emportée sur la carte : au-dessus du doigt, une lentille montre en grand ce qu'il y
+// a sous sa tête (un second rendu de l'espace, agrandi : aucune carte ne change de taille).
+// Le grossissement suit la carte sous la tête (choix 6a de Perig) ; une carte déjà assez
+// grande à l'écran n'en a pas besoin, la lentille s'efface. Géométrie : loupe.js.
+let cibleLoupe = null, camLoupe = null, camPlate = null, sceneLoupe = null, disqueLoupe = null;
+const OR_LINEAIRE = '1.0, 0.672, 0.188';   // #ffd678, l'or de Flora, en couleur linéaire
+function creerLoupe() {
+  cibleLoupe = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: true });
+  cibleLoupe.texture.colorSpace = THREE.SRGBColorSpace;   // comme l'écran : pas de bandes dans le sombre
+  camLoupe = new THREE.PerspectiveCamera();
+  camPlate = new THREE.OrthographicCamera(0, innerWidth, innerHeight, 0, -1, 1);
+  sceneLoupe = new THREE.Scene();
+  disqueLoupe = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({
+    uniforms: { uTex: { value: cibleLoupe.texture }, uOpacite: { value: 0 }, uPx: { value: 0.01 },
+      uRect: { value: new THREE.Vector4() }, uCadre: { value: 0 } },
+    transparent: true, depthTest: false, depthWrite: false,
+    vertexShader: `varying vec2 vUv;
+      void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: `uniform sampler2D uTex; uniform float uOpacite; uniform float uPx; uniform vec4 uRect; uniform float uCadre;
+      varying vec2 vUv;
+      void main() {
+        float r = length(vUv - 0.5) * 2.0;           // 0 au centre, 1 au bord
+        float bord = 1.0 - smoothstep(1.0 - 3.0 * uPx, 1.0, r);
+        if (bord <= 0.0) discard;
+        vec3 c = texture2D(uTex, vUv).rgb;
+        vec3 dore = vec3(${OR_LINEAIRE});
+        // la carte sous la tête : un fin cadre d'or, juste autour
+        if (uCadre > 0.5) {
+          vec2 lo = uRect.xy - 2.5 * uPx, hi = uRect.zw + 2.5 * uPx;
+          bool dans = all(greaterThan(vUv, lo)) && all(lessThan(vUv, hi));
+          bool creux = all(greaterThan(vUv, lo + 1.5 * uPx)) && all(lessThan(vUv, hi - 1.5 * uPx));
+          if (dans && !creux) c = mix(c, dore, 0.9);
+        }
+        c = mix(c, dore * 0.85, smoothstep(1.0 - 9.0 * uPx, 1.0 - 6.0 * uPx, r));   // l'anneau, 3 px
+        gl_FragColor = vec4(c, uOpacite * bord);
+        #include <colorspace_fragment>
+      }`,
+  }));
+  disqueLoupe.frustumCulled = false;
+  sceneLoupe.add(disqueLoupe);
+}
+// la tête emportée est là, sur la carte i (ou -1)
+function suivreLoupe(px, py, i) {
+  if (!N || !Number.isFinite(px) || !Number.isFinite(py)) return;
+  if (!loupe.active) { loupe.active = true; loupe.z = undefined; loupe.D = lentille.diametre(innerWidth, innerHeight); }
+  loupe.px = px; loupe.py = py; loupe.i = i;
+  // sans carte dessous : la hauteur d'une carte posée au plan regardé
+  const r = i >= 0 ? rectEcran(i) : null;
+  const h = r ? r.h : H * innerHeight / 2 / (vue.dist * TAN);
+  loupe.voulu = lentille.grossissementVoulu(h, loupe.D);
+}
+function finirLoupe() {
+  loupe.active = false; loupe.i = -1;
+  cacherPosee();   // (rendue à sa place par un coin, Flora ne dit pas « lâchée »)
+}
+// Les cartes que montre la lentille : le carré de l'écran autour de la tête, sur une tranche
+// de temps assez large pour toutes les profondeurs ; même celles qui, à l'écran, font
+// moins d'un pixel (balayer les laisse).
+function listerLoupe() {
+  const liste = loupe.cartes;
+  liste.length = 0;
+  if (!N || !(loupe.z > 0)) return;
+  const { px, py, D, z } = loupe;
+  const s = lentille.source(px, py, D, z);
+  let yLo = Infinity, yHi = -Infinity;
+  for (const dz of [-12, 12])
+    for (const [qx, qy] of [[s.x, s.y], [s.x + s.c, s.y], [s.x, s.y + s.c], [s.x + s.c, s.y + s.c]]) {
+      const q = pointA(qx, qy, vue.z + dz);
+      if (q) { yLo = Math.min(yLo, q.y); yHi = Math.max(yHi, q.y); }
+    }
+  if (!(yHi >= yLo)) return;
+  mat4.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+  const m = mat4.elements, p5 = camera.projectionMatrix.elements[5];
+  const W = innerWidth, Hh = innerHeight;
+  const examiner = i => {
+    const sp = S[i];
+    const x = sp.x * ex, y = sp.y, zz = sp.z;
+    const w = m[3] * x + m[7] * y + m[11] * zz + m[15];
+    if (w <= 0) return;
+    const sx = ((m[0] * x + m[4] * y + m[8] * zz + m[12]) / w + 1) / 2 * W;
+    const sy = (1 - (m[1] * x + m[5] * y + m[9] * zz + m[13]) / w) / 2 * Hh;
+    const h = H * sp.echelle * p5 * 0.5 * Hh / w, l = h * L / H;
+    if (h * z > 3 * Hh) return;   // plus grande que l'écran dans la lentille : on la traverse
+    if (!lentille.touche({ x: sx - l / 2, y: sy - h / 2, w: l, h }, px, py, D, z)) return;
+    liste.push({ i, h: h * z });
+  };
+  for (const i of importantes) if (!ballet.bouge(i)) examiner(i);
+  for (const i of ballet.indices()) examiner(i);
+  const k0 = chercher(yLo - H), k1 = Math.min(chercher(yHi + H), k0 + 20000);
+  for (let k = k0; k < k1; k++) { const i = ordreY[k]; if (!(S[i].prof > 0) && !ballet.bouge(i)) examiner(i); }
+  liste.sort((a, b) => b.h - a.h);
+}
+function dessinerLoupe(dt) {
+  // une fois l'espace posé, la lentille se prépare en silence : dessiner dans une image à
+  // part demande d'autres programmes à la carte graphique, sinon compilés au premier geste
+  if (!loupe.prete && maille && imageNo > 90) {
+    loupe.prete = true;
+    if (!cibleLoupe) creerLoupe();
+    renderer.setRenderTarget(cibleLoupe);
+    renderer.render(scene, camera);
+    renderer.setRenderTarget(null);
+    renderer.compile(sceneLoupe, camPlate);
+  }
+  if (loupe.active && !document.getElementById('flora')?.classList.contains('portee')) finirLoupe();
+  if (loupe.active) {
+    loupe.z = lentille.adoucir(loupe.z, loupe.voulu, dt);
+    const p = lentille.placer(loupe.px, loupe.py, loupe.D, innerWidth, innerHeight);
+    const k = loupe.opacite > 0 ? 1 - Math.exp(-dt / 0.06) : 1;   // elle paraît déjà en place
+    loupe.cx += (p.cx - loupe.cx) * k; loupe.cy += (p.cy - loupe.cy) * k; loupe.cote = p.cote;
+  }
+  const montrer = loupe.active && loupe.z >= lentille.LOUPE.visible;
+  loupe.opacite = Math.min(1, Math.max(0, loupe.opacite + (montrer ? dt / 0.12 : -dt / 0.18)));
+  if (loupe.opacite <= 0) { loupe.cartes.length = 0; return; }
+  if (!cibleLoupe) creerLoupe();
+  const D = loupe.D, dpx = Math.round(D * DPR);
+  if (loupe.active) {   // (en s'effaçant, elle garde sa dernière image)
+    listerLoupe();
+    if (cibleLoupe.width !== dpx) cibleLoupe.setSize(dpx, dpx);
+    const s = lentille.source(loupe.px, loupe.py, D, loupe.z);
+    camLoupe.copy(camera);
+    camLoupe.setViewOffset(innerWidth, innerHeight, s.x, s.y, s.c, s.c);
+    renderer.setRenderTarget(cibleLoupe);
+    renderer.clear();
+    renderer.render(scene, camLoupe);
+    renderer.setRenderTarget(null);
+  }
+  const u = disqueLoupe.material.uniforms;
+  const o = loupe.opacite;
+  u.uOpacite.value = o * o * (3 - 2 * o);
+  u.uPx.value = 1 / D;
+  const r = loupe.i >= 0 ? rectEcran(loupe.i) : null;
+  u.uCadre.value = r ? 1 : 0;
+  if (r) {
+    const l = lentille.dansLaLentille(r, loupe.px, loupe.py, D, loupe.z, loupe.cx, loupe.cy);
+    u.uRect.value.set(l.u0, l.v0, l.u1, l.v1);
+  }
+  camPlate.right = innerWidth; camPlate.top = innerHeight; camPlate.updateProjectionMatrix();
+  disqueLoupe.position.set(loupe.cx, innerHeight - loupe.cy, 0);
+  disqueLoupe.scale.set(D, D, 1);
+  const ac = renderer.autoClear;
+  renderer.autoClear = false;
+  renderer.render(sceneLoupe, camPlate);
+  renderer.autoClear = ac;
+  // le mot de Flora (« Réparer l'image ») passe au-dessus de la lentille
+  if (!elMot.hidden && montrer) {
+    const lm = elMot.offsetWidth, hm = elMot.offsetHeight, m = 4;
+    let ym = loupe.cy - D / 2 - hm - 6;
+    if (ym < m) ym = loupe.cy + D / 2 + 6;
+    elMot.style.transform = `translate(${Math.min(Math.max(loupe.cx - lm / 2, m), innerWidth - lm - m)}px, ${ym}px)`;
+  }
+}
 ecouterFlora('flora:portee', ({ px, py } = {}) => {
   const i = sousLeDoigt(px, py);
+  suivreLoupe(px, py, i);
   const o = i >= 0 ? offreDe(i) : null;
   const r = o && rectEcran(i);
   if (!r) { cacherPosee(); return; }
@@ -5977,8 +6161,14 @@ window.__essai = {
   },
   corbeille: () => corbeille.lire(),
   rectCarte: i => rectEcran(i),
+  cadrer: (i, part) => volerVers(cadrerSpica(i, part), 300),
   capturer: i => { S[i].idv = S[i].idv || captures.idDe(S[i].lien); marquerCapturee(S[i]); },   // une capture arrivée (les jeux n'en ont pas)
   dernierePosee: () => dernierePosee.i,
+  loupe: () => ({ active: loupe.active, visible: loupe.opacite > 0, opacite: loupe.opacite, z: loupe.z, voulu: loupe.voulu,
+    D: loupe.D, cx: loupe.cx, cy: loupe.cy, cote: loupe.cote, i: loupe.i, cartes: loupe.cartes.length,
+    nettes: nettes.filter(nt => nt.i >= 0 && loupe.cartes.some(c => c.i === nt.i)).length,
+    fines: loupe.cartes.filter(c => c.h >= SEUIL_FINE && fine.caseDe[c.i] >= 0).length,
+    petites: loupe.cartes.filter(c => petite.caseDe[c.i] >= 0).length }),
   posee: () => !elPosee.hidden && { mot: elMot.textContent, rect: elPosee.getBoundingClientRect().toJSON(), motRect: elMot.getBoundingClientRect().toJSON(),
     vise: !!document.querySelector('#flora.vise') },
   fiche: () => fiche && { i: fiche.f.i, ...fiche.ref, rect: fiche.el.getBoundingClientRect().toJSON() },

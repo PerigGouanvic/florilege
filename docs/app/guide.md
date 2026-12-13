@@ -31,6 +31,9 @@ Ici, le temps descend : le passé en haut, le présent en bas. Glisse un doigt p
 ### Incliner la vue
 Pose deux doigts côte à côte et glisse-les vers le haut : la vue s'incline, et le passé file vers l'horizon. Vers le bas, elle se redresse. **⋯ › tout › Voir › Incliner** le fait aussi, en trois crans.
 
+### La loupe de Flora
+Quand tu regardes de loin, emmène-moi sur l'espace sans me lâcher : au-dessus de ton doigt, je t'ouvre une lentille qui montre en grand ce qu'il y a sous moi, avec les voisines. La carte sous moi a un fin cadre d'or. Je grossis juste assez pour que tu la reconnaisses ; de près, pas besoin de moi. Lâche-moi, la lentille s'en va.
+
 ### Vue normale et Tout voir
 Perdu ? **⋯ › tout › Voir › Vue normale** te ramène d'un geste : de face, à plat, sans profondeur. Tes plis et ta largeur restent. **Tout voir** recule jusqu'à tout montrer.
 
