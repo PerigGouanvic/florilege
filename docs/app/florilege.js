@@ -32,7 +32,7 @@ import { brancherScene, sorteDe } from './flora-scene.js?v=20261212-1800';   // 
 import * as sauvegarde from './sauvegarde.js?v=20261210-0052';
 import { initPastille } from './pastille.js?v=20261212-1330';
 import * as lentille from './loupe.js?v=20261213-0250';
-import * as vols from './envol.js?v=20261213-1';   // le vol de Flora (géométrie)
+import * as vols from './envol.js?v=20261213-2';   // le vol de Flora (géométrie)
 import { rendre, brut, reglerImages } from './texte-riche.js?v=20261203-0400';
 import * as images from './images.js?v=20261212-2350';
 import * as conversations from './conversations.js?v=20261203-0500';
@@ -2293,13 +2293,12 @@ function basculerModeGroupe() {
 }
 
 // ─── Déplacer une carte en X, à la main (Perig, 9 déc.) ──────────────────
-// Saisie (appui long), elle suit le doigt de côté ; son heure ne bouge pas.
-// Un aimant la tient près de sa place par le sens : en deçà de 3 couloirs elle
-// résiste (elle avance moins vite que le doigt) et, lâchée là, elle y revient.
-// Plus loin elle se détache et reste où on la lâche (gardée dans le téléphone,
-// en écart à sa place, pour qu'elle suive le reste). Ramenée à moins d'un
-// couloir et demi de sa place, elle s'y recolle et redevient placée par le sens.
-const AIMANT = 3, RECOLLE = 1.5, FREIN = 0.35;   // en couloirs ; la part du doigt que suit la carte retenue
+// Saisie (appui long), elle suit le doigt de côté, exactement ; son heure ne bouge pas.
+// Lâchée, elle reste où on la lâche (gardée dans le téléphone, en écart à sa place, pour
+// qu'elle suive le reste) ; lâchée dans le couloir de sa place par le sens, elle y
+// reprend sa place et redevient placée par le sens. Il y avait un aimant (retenue près
+// de sa place, puis détachée) ; Perig, 13 déc. : « c'était juste une mauvaise idée ».
+const chezElle = g => Math.abs(g.brut - g.maison) < L * 1.12 / 2;   // dans le couloir de sa place
 let dernierGlisseX = null;   // pour les essais
 function debutGlisseX(i) {
   const s = S[i], libre = !(s.lien in mainsX);
@@ -2312,7 +2311,7 @@ function debutGlisseX(i) {
 }
 function appliquerGlisseX(g) {
   if (g.groupe !== undefined) { const dx = g.brut - g.x0; for (const [m, x] of g.orig) placerX(m, x + dx); }
-  else placerX(g.i, g.attachee ? g.maison + (g.brut - g.maison) * FREIN : g.brut);
+  else placerX(g.i, g.brut);
 }
 function remettreGlisseX(g) {   // ce qui a glissé revient d'où il est parti
   if (g.groupe !== undefined) for (const [m, x] of g.orig) placerX(m, x);
@@ -2329,20 +2328,11 @@ function placerX(i, xd) {   // la carte à cet x (avant les plis), sur son heure
   derniereVue = '';
 }
 function suivreGlisseX(g, dxp, dyp) {
-  const s = S[g.i], PAS = L * 1.12, w = ecranVersEspace(g.i, dxp, dyp);
+  const s = S[g.i], w = ecranVersEspace(g.i, dxp, dyp);
   if (!w) return;
   g.aff += w.x;   // le doigt, à l'écran (après les plis) ; seul X compte
   g.brut = deplier(plisEnX(), s.yDroit, g.aff);
-  if (g.groupe !== undefined) { appliquerGlisseX(g); return; }
-  const d = Math.abs(g.brut - g.maison) / PAS;
-  const avant = g.attachee;
-  if (g.attachee && d > AIMANT) g.attachee = false;
-  else if (!g.attachee && d < RECOLLE) g.attachee = true;
-  if (g.attachee !== avant) {
-    if (navigator.vibrate) navigator.vibrate(g.attachee ? [12, 40, 12] : 14);
-    elConsigne.textContent = g.attachee ? 'Recollée : lâchée ici, elle revient à sa place.' : 'Détachée : elle restera où tu la lâches.';
-  }
-  placerX(g.i, g.attachee ? g.maison + (g.brut - g.maison) * FREIN : g.brut);
+  appliquerGlisseX(g);
 }
 // Le doigt tenu au bord de l'écran : la vue défile et la carte avec elle, pour
 // l'emmener plus loin que l'écran (de près, un couloir peut faire tout l'écran).
@@ -2363,11 +2353,12 @@ function finirGlisseX(g) {
   const s = S[g.i], PAS = L * 1.12, avant = mainsX[s.lien];
   if (g.brut === g.x0) return;   // elle n'a pas bougé
   if (g.groupe !== undefined) { finirGlisseGroupe(g); return; }
+  g.attachee = chezElle(g);
   dernierGlisseX = { i: g.i, attachee: g.attachee, couloirs: (g.brut - g.maison) / PAS };
   if (g.attachee) {
     if (!avant) { placerX(g.i, g.maison); return; }   // revenue à sa place : rien d'autre ne change
     delete mainsX[s.lien];
-    montrerMessage(s.conv ? 'Recollée : placée de nouveau par le sens.' : 'Recollée à sa place.', 2200);
+    montrerMessage(s.conv ? 'Revenue à sa place : placée de nouveau par le sens.' : 'Revenue à sa place.', 2200);
   } else {
     const decal = Math.round(s.xDroit / PAS) + MILIEU - s.centreX;
     const m = { c: decal };
@@ -5892,22 +5883,24 @@ function finirLoupe() {
 
 // ─── Le vol de Flora (13 déc. ; brief « le vol de Flora », géométrie : envol.js) ─────────
 // Perig, après l'essai de la loupe : « une navigation intelligente qui joue le rôle du zoom ».
-// Flora promenée de loin ; arrêtée sur une carte (0,4 s), la caméra y plonge en arc (monte un
-// peu, glisse, descend) jusqu'à la hauteur du vol, la carte dans la partie de l'écran où Flora
-// n'est pas, ses voisines autour. Arrivé, rien ne se passe tant que Flora ne bouge pas (on lit).
+// Flora promenée de loin ; arrêtée sur une carte (0,4 s), la caméra y descend d'un seul
+// mouvement jusqu'à la hauteur du vol, la carte dans la partie de l'écran où Flora n'est pas,
+// ses voisines autour. Arrivé, rien ne se passe tant que Flora ne bouge pas (on lit).
 // Puis : Flora arrêtée sur une voisine visible, on y passe ; tenue contre un bord, la voisine de
 // ce côté (haut : plus ancien ; bas : plus récent ; côtés : X), une après l'autre tant qu'elle y
 // reste ; attardée sur la carte plongée, l'anneau se remplit et la carte est prise (choix 6a).
-// Portée, la caméra monte pendant qu'on l'emmène et redescend quand Flora s'arrête (monter,
-// voyager, descendre, comme le regard des sœurs). Au lâcher, avec ou sans carte, la caméra
-// revient à la vue de départ par le même arc. La hauteur du vol (la part de l'écran qu'occupe la
-// carte plongée) se règle en direct, deux doigts de l'autre main, et reste pour les vols suivants.
-// Les durées suivent le curseur Lenteur des venues. La loupe n'est plus montrée (choix 11a).
+// Portée, la caméra monte pendant qu'on l'emmène et redescend quand Flora s'arrête. Lâchée, avec
+// ou sans carte : un temps pour régler la hauteur, deux doigts de la même main, ou reprendre
+// Flora et continuer ; puis la caméra remonte à la hauteur de départ, au-dessus de là où l'on est
+// arrivé. La hauteur du vol (la part de l'écran qu'occupe la carte plongée) reste pour les vols
+// suivants. Les durées suivent le curseur Lenteur des venues. La loupe n'est plus montrée (11a).
+// Perig, après le premier essai (13 déc.) : ni recul au départ, ni extra à l'arrivée, ni cadre
+// autour de la carte visée, « plus de fluidité » ; le temps au lâcher ; le retour en hauteur seule.
 const AVEC_LOUPE = false;   // la loupe (étape 1 de « Flora transporte ») : le code reste, pour la rappeler
 const CLE_HAUTEUR_VOL = 'florilege-hauteur-vol';
 const CLE_CONSIGNES_VOL = 'florilege-vol-consignes';
 const envol = {
-  etat: 'repos',     // repos · loin (Flora emportée, pas encore plongé) · plonge (en route) · pres (plongé) · porte · retour
+  etat: 'repos',     // repos · loin (Flora emportée, pas encore plongé) · plonge (en route) · pres (plongé) · porte · pause (lâchée) · retour
   depart: null,      // la vue de départ, retenue au premier plongeon
   i: -1,             // la carte plongée
   f: vols.partBornee(+localStorage.getItem(CLE_HAUTEUR_VOL)),   // la hauteur du vol
@@ -5917,42 +5910,24 @@ const envol = {
   bouge: false,      // la tête a bougé depuis l'arrivée
   bord: null, bordT: 0, bordRepris: false,   // le bord de l'écran où est la tête, depuis quand
   cible: -1,         // la carte sous la tête
-  vol: null,         // l'arc en cours (le nôtre)
+  vol: null,         // le chemin en cours (le nôtre)
+  pauseT: 0,         // lâchée : l'heure du retour (secondes), repoussée tant que des doigts touchent l'espace
   sauts: 0,          // pour les essais
 };
-function mancheABalai() { return envol.etat === 'plonge' || envol.etat === 'pres' || envol.etat === 'porte'; }
+function mancheABalai() { return envol.etat === 'plonge' || envol.etat === 'pres' || envol.etat === 'porte' || envol.etat === 'pause'; }
 function garderHauteurVol() {
   envol.fChange = false;
   try { localStorage.setItem(CLE_HAUTEUR_VOL, String(+envol.f.toFixed(4))); } catch (_) { /* rien */ }
 }
-const elVisee = document.createElement('div');
-elVisee.className = 'flora-posee';
-elVisee.hidden = true;
-elVisee.style.borderWidth = '1.5px';
-document.body.append(elVisee);
-// un fin cadre d'or autour de la carte sous la tête (au moins assez grand pour se voir autour
-// de la tête, de loin, où la carte est plus petite qu'elle)
-function viser(i) {
-  const r = i >= 0 ? rectEcran(i) : null;
-  if (!r || r.h > innerHeight * 1.3) { elVisee.hidden = true; return; }
-  const cx = r.x + r.w / 2, cy = r.y + r.h / 2, w = Math.max(r.w + 8, 66), h = Math.max(r.h + 8, 66);
-  const x0 = Math.max(cx - w / 2, 3), y0 = Math.max(cy - h / 2, 3), x1 = Math.min(cx + w / 2, innerWidth - 3), y1 = Math.min(cy + h / 2, innerHeight - 3);
-  elVisee.hidden = false;
-  elVisee.style.transform = `translate(${x0.toFixed(1)}px, ${y0.toFixed(1)}px)`;
-  elVisee.style.width = Math.max(0, x1 - x0).toFixed(1) + 'px'; elVisee.style.height = Math.max(0, y1 - y0).toFixed(1) + 'px';
-}
 // la carte vue par le vol : où elle est et sa hauteur (échelle comprise)
 const carteVol = i => { const s = S[i]; return { x: s.x, y: s.y, z: s.z, h: H * s.echelle }; };
-const optsArc = saut => ({ tan: TAN, ex, bosse: saut ? vols.VOL.bosseSaut : vols.VOL.bosse });
-// Un arc de la vue d'ici jusqu'à b ; inverse : de b jusqu'ici, à rebours (le même chemin).
-// Rend vrai si l'arc est allé jusqu'au bout.
-function volerEnArc(b, { saut = false, inverse = false } = {}) {
-  const ici = { ...vue }, o = optsArc(saut);
-  const [p, q] = inverse ? [b, ici] : [ici, b];
-  o.bosseCalculee = vols.bosseEntre(p, q, o);
-  const duree = vols.dureeArc(p, q, { ...o, saut }) * lenteur * 1000;
+// Le chemin de la vue d'ici jusqu'à b ; autour : le point qui glisse à l'écran jusqu'à sa place
+// (la carte visée ; sans lui, la caméra monte ou descend droit). Rend vrai s'il est allé au bout.
+function volerEnArc(b, { saut = false, autour = null } = {}) {
+  const ici = { ...vue }, c = autour || ici;
+  const duree = vols.dureeArc(ici, b, { tan: TAN, ex, saut }, c) * lenteur * 1000;
   if (vol && vol.fin) vol.fin();
-  const v = { chemin: u => vols.arc(p, q, inverse ? 1 - u : u, o), vers: inverse ? null : q, debut: performance.now(), duree };
+  const v = { chemin: u => vols.arc(ici, b, u, c), vers: b, debut: performance.now(), duree };
   vol = v; envol.vol = v;
   vitesse.x = vitesse.y = 0;
   return new Promise(r => { v.fin = r; }).then(() => !!v.fini);
@@ -5961,6 +5936,10 @@ function volerEnArc(b, { saut = false, inverse = false } = {}) {
 function suivreEnvol(px, py) {
   const e = envol, t = performance.now() / 1000;
   if (e.etat === 'repos') e.etat = 'loin';
+  if (e.etat === 'pause') {   // reprise pendant le temps du lâcher : on continue le vol d'ici
+    e.etat = 'pres'; e.bouge = false; e.ax = px; e.ay = py; e.at = t;
+    e.bord = vols.bordSous(px, py, innerWidth, innerHeight); e.bordT = t; e.bordRepris = true;
+  }
   e.px = px; e.py = py;
   if (Math.hypot(px - e.ax, py - e.ay) > IMMOBILE) {
     e.ax = px; e.ay = py; e.at = t;
@@ -5976,26 +5955,26 @@ async function plonger(j, saut = false) {
   if (!e.depart) { regarderDevant(performance.now() / 1000); arreterParcours(); e.depart = { ...vue }; }
   e.i = j; e.etat = 'plonge'; e.cible = -1;
   prise.i = -1; prise.p = 0;
-  elVisee.hidden = true; cacherPosee();   // (les cadres d'avant ne suivent pas la caméra)
+  cacherPosee();   // (le cadre d'une offre ne suit pas la caméra)
   if (saut) e.sauts++;
   navigator.vibrate?.(saut ? 8 : 14);
   const b = vols.vueSur(carteVol(j), e.f, vols.placeVerticale(e.py, innerHeight, e.f), TAN, vue.tour);
-  const fini = await volerEnArc(b, { saut });
+  const c = carteVol(j);
+  const fini = await volerEnArc(b, { saut, autour: c });
   if (e.etat !== 'plonge' || e.i !== j) return;
-  if (!fini) { e.etat = loupe.active ? 'pres' : 'repos'; }   // interrompu : on reste là où l'on est
-  else e.etat = 'pres';
+  e.etat = 'pres';   // (interrompu : on reste là où l'on est)
   const t = performance.now() / 1000;
   e.bouge = false; e.ax = e.px; e.ay = e.py; e.at = t;
   e.bordT = t; e.bordRepris = true;
   if (!loupe.active) { finirEnvol(); return; }
-  direConsigneVol();
+  if (fini) direConsigneVol();
 }
 function direConsigneVol() {
   let n = +localStorage.getItem(CLE_CONSIGNES_VOL) || 0;
   if (n >= 3 || envol.consigneDite) return;
   envol.consigneDite = true;
   try { localStorage.setItem(CLE_CONSIGNES_VOL, String(++n)); } catch (_) { /* rien */ }
-  montrerMessage('Flora sur une voisine ou contre un bord : la suivante. Attarde-toi sur cette carte : elle est prise. Deux doigts de l\'autre main : la hauteur du vol. Lâche Flora : retour.', 5000);
+  montrerMessage('Flora sur une voisine ou contre un bord : la suivante. Attarde-toi sur cette carte : elle est prise. Deux doigts de l\'autre main : la hauteur du vol. Lâche Flora : un temps pour la régler, puis la vue remonte.', 5000);
 }
 // la voisine de la carte plongée dans cette direction (de dos, la gauche et la droite s'échangent)
 function sauter(dir) {
@@ -6013,9 +5992,14 @@ function sauter(dir) {
 }
 function avancerEnvol(maintenant, dt) {
   const e = envol, t = maintenant / 1000;
+  if (e.etat === 'pause') {   // lâchée : des doigts sur l'espace (ou un chemin en cours) repoussent le retour
+    if (doigts.size || (vol && vol === e.vol)) e.pauseT = t + vols.VOL.pause;
+    else if (t >= e.pauseT) revenir();
+    return;
+  }
   if (e.etat === 'repos' || e.etat === 'retour' || !loupe.active) return;
   if (e.etat === 'loin') {
-    if (doigts.size) { e.cible = sousLeDoigt(e.px, e.py, rayonLoupe()); viser(e.cible); }   // l'autre main zoome : ce qui est sous la tête change
+    if (doigts.size) e.cible = sousLeDoigt(e.px, e.py, rayonLoupe());   // l'autre main zoome : ce qui est sous la tête change
     if (e.cible >= 0 && t - e.at >= vols.VOL.arret && !presDUnCoin(e.px, e.py) && !ballet.bouge(e.cible)) plonger(e.cible);
     return;
   }
@@ -6023,7 +6007,6 @@ function avancerEnvol(maintenant, dt) {
   if (e.etat === 'porte') { porterEnVol(t, dt); return; }
   // plongé : la carte sous la tête change aussi quand la hauteur change
   e.cible = sousLeDoigt(e.px, e.py);
-  viser(e.bouge ? e.cible : -1);
   if (!e.bouge) return;   // on lit : rien ne se passe tant que Flora ne bouge pas
   if (e.bord) {
     if (t - e.bordT >= (e.bordRepris ? vols.VOL.repriseBord : vols.VOL.attenteBord) * Math.min(1.5, lenteur)) sauter(e.bord);
@@ -6066,17 +6049,23 @@ function pincerHauteur(l0, l1) {
   }
   vue.x = c.x - (c.x - vue.x) * kd; vue.y = c.y - (c.y - vue.y) * kd; vue.dist *= kd;
 }
-// Flora lâchée (ou rendue à un coin) : la caméra revient à la vue de départ par le même arc
-async function finirEnvol() {
+// Flora lâchée (ou rendue à un coin) : un temps pour régler la hauteur (deux doigts) ou reprendre
+// Flora ; le retour vient ensuite (avancerEnvol)
+function finirEnvol() {
   const e = envol;
-  elVisee.hidden = true;
+  if (e.etat === 'repos' || e.etat === 'retour' || e.etat === 'pause') return;
+  e.cible = -1; e.bord = null;
+  if (!e.depart) { e.etat = 'repos'; e.i = -1; if (e.fChange) garderHauteurVol(); return; }
+  e.etat = 'pause'; e.pauseT = performance.now() / 1000 + vols.VOL.pause;
+}
+// le retour : la caméra remonte à la hauteur de départ, au-dessus de là où l'on est arrivé
+// (Perig : « on ne revient pas au xy de départ mais d'arrivée, mais on garde le z de départ »)
+async function revenir() {
+  const e = envol;
   if (e.fChange) garderHauteurVol();
-  if (e.etat === 'repos' || e.etat === 'retour') return;
-  e.i = -1; e.cible = -1; e.bord = null; e.consigneDite = false;
-  if (!e.depart) { e.etat = 'repos'; return; }
   const depart = e.depart;
-  e.depart = null; e.etat = 'retour';
-  await volerEnArc(depart, { inverse: true });
+  e.depart = null; e.i = -1; e.consigneDite = false; e.etat = 'retour';
+  await volerEnArc(vols.vueRetour(depart, vue));
   if (e.etat === 'retour') e.etat = loupe.active ? 'loin' : 'repos';
 }
 
@@ -6105,26 +6094,18 @@ function prendre(i) {
   navigator.vibrate?.(30);
   flora.porter(true);
   cacherPosee();
-  elVisee.hidden = true;
   envol.etat = 'porte'; envol.at = performance.now() / 1000 - vols.VOL.arret;   // (pas de montée avant d'avoir bougé)
   elConsigne.textContent = `Tu portes ${nomCarte(i)}. Elle garde son heure : emmène-la de côté, la vue monte ; arrête-toi pour voir où elle irait ; lâche Flora pour la poser.`;
   elConsigne.style.display = 'block';
 }
-// la tête a bougé de dx pixels : la carte aussi, en X seulement, à sa profondeur. Près
-// d'où elle est placée, l'aimant la garde chez elle ; plus loin, elle suit la tête.
+// la tête a bougé de dx pixels : la carte aussi, en X seulement, à sa profondeur, exactement
+// (sans aimant : Perig, 13 déc.)
 function suivrePortee(g, dxp) {
-  const s = S[g.i], PAS = L * 1.12, w = ecranVersEspace(g.i, dxp, 0);
+  const s = S[g.i], w = ecranVersEspace(g.i, dxp, 0);
   if (!w || !dxp) return;
   g.aff += w.x;
   g.brut = deplier(plisEnX(), s.yDroit, g.aff);
-  const d = Math.abs(g.brut - g.maison) / PAS, avant = g.attachee;
-  if (g.attachee && d > AIMANT) g.attachee = false;
-  else if (!g.attachee && d < RECOLLE) g.attachee = true;
-  if (g.attachee !== avant) {
-    navigator.vibrate?.(g.attachee ? [12, 40, 12] : 14);
-    elConsigne.textContent = g.attachee ? 'Revenue chez elle : lâchée ici, elle garde sa place.' : 'Détachée : elle se posera où tu lâches Flora.';
-  }
-  placerX(g.i, g.attachee ? g.maison : g.brut);
+  placerX(g.i, g.brut);
 }
 function finirPortee() {
   const g = prise.g;
@@ -6133,7 +6114,7 @@ function finirPortee() {
   flora.porter(false);
   elConsigne.textContent = CONSIGNE_SAISIE;
   elConsigne.style.display = saisie >= 0 ? 'block' : 'none';
-  const bouge = g.brut !== g.x0, detachee = !g.attachee;
+  const bouge = g.brut !== g.x0, detachee = !chezElle(g);
   finirGlisseX(g);   // gardée dans le téléphone, comme à la main ; ses voisines s'écartent
   if (bouge && detachee) montrerMessage('Posée ici, à son heure.', 1800);
 }
@@ -6290,7 +6271,7 @@ ecouterFlora('flora:portee', ({ px, py } = {}) => {
   const i = sousLeDoigt(px, py, rayonLoupe());
   suivreLoupe(px, py, i);
   suivreEnvol(px, py);
-  if (envol.etat === 'loin') { envol.cible = i; viser(i); }
+  if (envol.etat === 'loin') envol.cible = i;
   prise.dx = px; prise.dy = py;
   // s'attarder pour prendre : seulement plongé, sur la carte plongée, après avoir bougé (on lit
   // sans rien risquer), la même carte, la tête presque immobile
@@ -6530,7 +6511,7 @@ window.__essai = {
   capturer: i => { S[i].idv = S[i].idv || captures.idDe(S[i].lien); marquerCapturee(S[i]); },   // une capture arrivée (les jeux n'en ont pas)
   dernierePosee: () => dernierePosee.i,
   envol: () => ({ etat: envol.etat, i: envol.i, f: envol.f, depart: envol.depart && { ...envol.depart }, cible: envol.cible, bouge: envol.bouge,
-    bord: envol.bord, sauts: envol.sauts, at: envol.at, vol: !!vol, visee: !elVisee.hidden, gardee: +localStorage.getItem(CLE_HAUTEUR_VOL) || null }),
+    bord: envol.bord, sauts: envol.sauts, at: envol.at, vol: !!vol, pause: envol.etat === 'pause' ? +(envol.pauseT - performance.now() / 1000).toFixed(2) : null, gardee: +localStorage.getItem(CLE_HAUTEUR_VOL) || null }),
   hauteurVol: f => { envol.f = vols.partBornee(f); },
   prise: () => ({ i: prise.i, p: prise.p, portee: prise.g ? prise.g.i : -1, attachee: prise.g ? prise.g.attachee : null, tient: !!document.getElementById('flora')?.classList.contains('tient'), consigne: elConsigne.style.display !== 'none' ? elConsigne.textContent : '' }),
   loupe: () => ({ active: loupe.active, visible: loupe.opacite > 0, opacite: loupe.opacite, z: loupe.z, voulu: loupe.voulu,

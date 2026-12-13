@@ -32,7 +32,7 @@ Ici, le temps descend : le passé en haut, le présent en bas. Glisse un doigt p
 Pose deux doigts côte à côte et glisse-les vers le haut : la vue s'incline, et le passé file vers l'horizon. Vers le bas, elle se redresse. **⋯ › tout › Voir › Incliner** le fait aussi, en trois crans.
 
 ### Le vol de Flora
-De loin, les cartes sont minuscules : je t'y emmène. Promène-moi sur l'espace sans me lâcher, et arrête-moi un instant sur une carte : je plonge vers elle et je te la pose, lisible, avec ses voisines. Tant que tu ne me bouges pas, rien ne se passe : lis tranquille. Arrête-moi sur une voisine, j'y saute ; tiens-moi contre un bord, je vais à la voisine de ce côté (en haut, plus ancienne ; en bas, plus récente). Avec deux doigts de l'autre main, écarte pour descendre et lire plus grand, rapproche pour monter : je garde cette hauteur pour la prochaine fois. Lâche-moi, et je te ramène d'où tu es parti.
+De loin, les cartes sont minuscules : je t'y emmène. Promène-moi sur l'espace sans me lâcher, et arrête-moi un instant sur une carte : je descends vers elle d'un seul mouvement et je te la pose, lisible, avec ses voisines. Tant que tu ne me bouges pas, rien ne se passe : lis tranquille. Arrête-moi sur une voisine, j'y glisse ; tiens-moi contre un bord, je vais à la voisine de ce côté (en haut, plus ancienne ; en bas, plus récente). Avec deux doigts de l'autre main, écarte pour descendre et lire plus grand, rapproche pour monter : je garde cette hauteur pour la prochaine fois. Lâche-moi : j'attends un instant, le temps de régler la hauteur avec la même main, ou de me reprendre pour continuer ; puis je remonte à la hauteur d'où tu es parti, au-dessus de là où nous sommes arrivés.
 
 ### Vue normale et Tout voir
 Perdu ? **⋯ › tout › Voir › Vue normale** te ramène d'un geste : de face, à plat, sans profondeur. Tes plis et ta largeur restent. **Tout voir** recule jusqu'à tout montrer.
@@ -152,10 +152,10 @@ Une fois tes conversations vectorisées, je te propose les grands groupes de ta 
 Chaque conversation se pose près des groupes qui lui ressemblent : deux sujets proches sont proches dans l'espace. Le curseur **Densité en X** (dans Voir) les resserre ou les écarte.
 
 ### Déplacer une carte à la main
-Appuie longtemps sur une carte, puis glisse de côté sans lever le doigt : elle te suit, son heure ne bouge pas. Près de sa place, un aimant la retient ; plus loin, elle se détache et reste où tu la lâches. Une fenêtre se prend par son en-tête.
+Appuie longtemps sur une carte, puis glisse de côté sans lever le doigt : elle te suit, son heure ne bouge pas. Elle reste où tu la lâches ; lâchée dans le couloir de sa place, elle la reprend. Une fenêtre se prend par son en-tête.
 
 ### Porter une carte avec Flora
-Une fois que j'ai plongé vers une carte, bouge-moi un peu puis arrête-moi sur elle : l'anneau d'or se remplit, et je la prends. Elle garde son heure ; emmène-moi de côté, la vue monte pour voir loin, et redescend quand je m'arrête pour te montrer ses futures voisines (tout contre le bord, l'espace défile). Lâche-moi : elle se pose là, et je te ramène d'où tu étais parti. Ramenée près de chez elle, elle s'y recolle.
+Une fois que j'ai plongé vers une carte, bouge-moi un peu puis arrête-moi sur elle : l'anneau d'or se remplit, et je la prends. Elle garde son heure et me suit de côté ; la vue monte pour voir loin, et redescend quand je m'arrête pour te montrer ses futures voisines (tout contre le bord, l'espace défile). Lâche-moi : elle se pose là. Lâchée dans le couloir de sa place, elle la reprend.
 
 ### La profondeur d'une carte
 Ce qui compte pour toi peut avancer. Appuie longtemps sur une carte, puis pose deux doigts : écartés, elle avance ; rapprochés, elle recule. Touche l'écran pour la lâcher.

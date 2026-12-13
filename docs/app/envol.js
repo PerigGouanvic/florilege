@@ -1,12 +1,15 @@
 // Le vol de Flora (13 déc. 2026 ; brief « le vol de Flora », remplace la loupe).
 // Perig, après l'essai de la loupe : « ce qu'il faudrait en vérité, une navigation
 // intelligente qui joue le rôle du zoom ». Flora promenée de loin ; arrêtée sur une carte,
-// la caméra y plonge en arc (monte un peu, glisse, descend) jusqu'à la rendre lisible,
-// voisines autour ; au lâcher, elle revient à la vue de départ par le même arc. Plongé,
-// Flora passe de proche en proche (une voisine visible, ou le bord de l'écran) ; s'attarder
-// sur la carte plongée la prend ; portée, la caméra monte pendant le voyage et redescend
-// quand Flora s'arrête. La hauteur du vol se règle en direct, deux doigts de l'autre main
-// (le manche à balai) : écartés, on vole plus bas ; rapprochés, plus haut.
+// la caméra y descend d'un seul mouvement jusqu'à la rendre lisible, voisines autour.
+// Plongé, Flora passe de proche en proche (une voisine visible, ou le bord de l'écran) ;
+// s'attarder sur la carte plongée la prend ; portée, la caméra monte pendant le voyage et
+// redescend quand Flora s'arrête. Lâchée, un temps pour régler la hauteur ou reprendre Flora,
+// puis la caméra remonte à la hauteur de départ, au-dessus de là où l'on est arrivé. La
+// hauteur du vol se règle en direct, deux doigts de l'autre main (le manche à balai) :
+// écartés, on vole plus bas ; rapprochés, plus haut.
+// Perig, après le premier essai (13 déc.) : pas de recul au départ ni d'extra à l'arrivée,
+// « juste un vol fluide » ; au lâcher, revenir à la hauteur de départ, pas à l'endroit.
 // Ici, la géométrie seule (essayée par test_envol.mjs) ; les gestes et la caméra sont dans
 // florilege.js (« Le vol de Flora »). Aucune carte ne change de taille : seule la caméra bouge.
 
@@ -20,13 +23,12 @@ export const VOL = {
   attenteBord: 0.25,   // secondes au bord avant de partir…
   repriseBord: 0.35,   // …et entre deux voisines, tant qu'on y reste
   montee: 5,           // portée en voyage, la caméra monte jusqu'à cette fois la hauteur du vol
-  bosse: 0.22,         // l'arc monte toujours au moins un peu (en logarithme de la distance)
-  bosseSaut: 0.12,     // un peu moins pour passer à une voisine
+  pause: 1.5,          // secondes : Flora lâchée, le temps de régler la hauteur (ou de la reprendre) avant le retour
   marge: 56,           // pixels entre la tête et la carte plongée
 };
 
 const borne = (v, a, b) => Math.min(b, Math.max(a, v));
-const lisse = u => { u = borne(u, 0, 1); return u * u * u * (u * (u * 6 - 15) + 10); };
+const lisse = u => { u = borne(u, 0, 1); return u * u * (3 - 2 * u); };
 
 // la hauteur du vol, bornée
 export function partBornee(f) {
@@ -61,38 +63,41 @@ export function vueSur(c, f, v, tan, tour = 0) {
   return { x: c.x, y: c.y - (0.5 - v) * 2 * d * tan, z: c.z, dist: d, incl: 0, tour };
 }
 
-// La bosse de l'arc entre deux vues : assez haut pour voir le départ et l'arrivée ensemble,
-// et toujours au moins un peu (Perig : « monte un peu, se déplace, descend »).
-export function bosseEntre(a, b, o) {
-  const ecart = Math.hypot((b.x - a.x) * o.ex, b.y - a.y);
-  const voir = ecart > 0 ? Math.log(ecart / (2 * o.tan) * 1.1) - Math.max(Math.log(a.dist), Math.log(b.dist)) : -Infinity;
-  return Math.max(o.bosse ?? VOL.bosse, voir);
-}
-
-// Le point de l'arc à u (0 : a, 1 : b). On glisse d'abord (sur les quatre premiers
-// cinquièmes), on descend ensuite (à partir du premier cinquième) ; la bosse soulève le
-// milieu. Retourner exactement par le même arc : arc(b, a…) n'est pas le même chemin ;
-// c'est arc(a, b, 1 − u).
-export function arc(a, b, u, o) {
-  const bosse = o.bosseCalculee ?? bosseEntre(a, b, o);
-  const eL = lisse(u / 0.8), eD = lisse((u - 0.2) / 0.8);
-  const la = Math.log(a.dist), lb = Math.log(b.dist);
+// Le chemin de la vue a jusqu'à la vue b (u de 0 à 1), d'un seul mouvement : la hauteur
+// change au même pas que le reste, sans monter d'abord (Perig : « juste un vol fluide »).
+// Le point c ({ x, y }, la carte visée) glisse en ligne droite à l'écran, de là où il est
+// jusqu'à sa place à l'arrivée, pendant que la caméra descend vers lui (ou monte) ; si c
+// est le point regardé (c = a), la caméra monte ou descend droit au-dessus de lui.
+export function arc(a, b, u, c = a) {
+  const e = lisse(u);
+  const la = Math.log(a.dist), lb = Math.log(b.dist), d = Math.exp(la + (lb - la) * e);
+  // où est c, vu du point regardé, en distances de caméra (à l'écran, ce décalage est fixe)
+  const sx = (c.x - a.x) / a.dist + ((c.x - b.x) / b.dist - (c.x - a.x) / a.dist) * e;
+  const sy = (c.y - a.y) / a.dist + ((c.y - b.y) / b.dist - (c.y - a.y) / a.dist) * e;
   return {
-    x: a.x + (b.x - a.x) * eL,
-    y: a.y + (b.y - a.y) * eL,
-    z: a.z + (b.z - a.z) * eL,
-    incl: a.incl + (b.incl - a.incl) * eD,
-    tour: a.tour + (b.tour - a.tour) * eL,
-    dist: Math.exp(la + (lb - la) * eD + bosse * Math.sin(Math.PI * borne(u, 0, 1))),
+    x: c.x - d * sx,
+    y: c.y - d * sy,
+    z: a.z + (b.z - a.z) * e,
+    incl: a.incl + (b.incl - a.incl) * e,
+    tour: a.tour + (b.tour - a.tour) * e,
+    dist: d,
   };
 }
 
-// La durée d'un arc (secondes, avant la lenteur choisie) : plus long s'il change beaucoup
-// de hauteur ou s'il monte haut.
-export function dureeArc(a, b, o) {
-  const bosse = o.bosseCalculee ?? bosseEntre(a, b, o);
-  const base = o.saut ? 0.75 : 1.1;
-  return borne(base + 0.2 * Math.abs(Math.log(b.dist / a.dist)) + 0.45 * Math.max(0, bosse), o.saut ? 0.7 : 1.1, 3.6);
+// La durée d'un chemin (secondes, avant la lenteur choisie) : plus long s'il change
+// beaucoup de hauteur, ou si la carte traverse l'écran. o : { tan, ex, saut }.
+export function dureeArc(a, b, o, c = a) {
+  const ex = o.ex ?? 1;
+  // le chemin de c à l'écran, en hauteurs d'écran
+  const traverse = Math.hypot(((c.x - b.x) / b.dist - (c.x - a.x) / a.dist) * ex, (c.y - b.y) / b.dist - (c.y - a.y) / a.dist) / (2 * o.tan);
+  const base = o.saut ? 0.6 : 0.9;
+  return borne(base + 0.22 * Math.abs(Math.log(b.dist / a.dist)) + 0.15 * Math.min(3, traverse), base, 3);
+}
+
+// La vue du retour (Perig : « on ne revient pas au xy de départ mais d'arrivée, mais on
+// garde le z de départ ») : au-dessus du point regardé maintenant, à la hauteur de départ.
+export function vueRetour(depart, ici) {
+  return { x: ici.x, y: ici.y, z: depart.z, dist: depart.dist, incl: depart.incl, tour: depart.tour };
 }
 
 // Le bord de l'écran où est la tête ('haut', 'bas', 'gauche', 'droite'), ou null ; les

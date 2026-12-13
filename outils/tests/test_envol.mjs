@@ -1,7 +1,7 @@
 // node outils/tests/test_envol.mjs
 // Le vol de Flora : hauteur, place de la carte plongée, arc, bords, voisines (envol.js).
 import assert from 'node:assert/strict';
-import { VOL, partBornee, distancePour, placeVerticale, vueSur, bosseEntre, arc, dureeArc, bordSous, voisine, partApresPincement } from '../../docs/app/envol.js';
+import { VOL, partBornee, distancePour, placeVerticale, vueSur, arc, dureeArc, vueRetour, bordSous, voisine, partApresPincement } from '../../docs/app/envol.js';
 
 const W = 384, Hs = 832;   // un téléphone en portrait (pixels CSS)
 const TAN = Math.tan(25 * Math.PI / 180);   // champ de 50°
@@ -43,37 +43,38 @@ const vEcran = 0.5 - (c.y - b.y) / (2 * b.dist * TAN);
 assert.ok(pres(vEcran, 0.375, 1e-12), `${vEcran}`);
 assert.equal(vueSur(c, 0.65, 0.375, TAN, Math.PI).tour, Math.PI, 'de dos, on reste de dos');
 
-// l'arc : part de a, arrive en b, monte toujours un peu au milieu
+// le chemin : part de a, arrive en b, d'un seul mouvement
 const a = { x: 0, y: 0, z: 0, dist: 400, incl: 0.6, tour: 0 };
 const o = { tan: TAN, ex: 1 };
-const debut = arc(a, b, 0, o), fin = arc(a, b, 1, o);
-for (const k of ['x', 'y', 'z', 'incl', 'tour']) { assert.ok(pres(debut[k], a[k]), k); assert.ok(pres(fin[k], b[k]), k); }
-assert.ok(pres(debut.dist, a.dist, 1e-6) && pres(fin.dist, b.dist, 1e-9));
-// au début, la caméra monte (la distance grandit) avant de descendre
-assert.ok(arc(a, b, 0.12, o).dist > a.dist, 'monte un peu d\'abord');
-// elle glisse avant de descendre : au milieu, elle a fait plus de chemin de côté qu'en hauteur
-const m = arc(a, b, 0.5, o);
-const glisse = Math.hypot(m.x - a.x, m.y - a.y) / Math.hypot(b.x - a.x, b.y - a.y);
-const descend = (Math.log(a.dist) - Math.log(m.dist)) / (Math.log(a.dist) - Math.log(b.dist));
-assert.ok(glisse > descend, `glisse ${glisse}, descend ${descend}`);
-// la bosse : au moins le minimum, plus si départ et arrivée sont loin l'un de l'autre
-assert.ok(pres(bosseEntre(a, b, o), VOL.bosse));
-const loin = { ...b, x: 5000 };
-assert.ok(bosseEntre(b, loin, o) > 2, 'très loin : on monte pour voir les deux');
-assert.ok(bosseEntre(b, { ...b, x: b.x + 0.5 }, { ...o, bosse: VOL.bosseSaut }) === VOL.bosseSaut, 'un saut : une petite bosse');
-// revenir par le même arc : arc(a, b, 1 − u) repasse par les mêmes vues
-// (au retour, à l'avancée w, la vue est celle de l'aller à 1 − w)
-const retour = w => arc(a, b, 1 - w, o);
-for (const u of [0.1, 0.33, 0.8]) {
-  const aller = arc(a, b, u, o), r = retour(1 - u);
-  for (const k of Object.keys(aller)) assert.ok(pres(aller[k], r[k], 1e-9), k);
+const debut = arc(a, b, 0, c), fin = arc(a, b, 1, c);
+for (const k of ['x', 'y', 'z', 'incl', 'tour', 'dist']) { assert.ok(pres(debut[k], a[k], 1e-9), k); assert.ok(pres(fin[k], b[k], 1e-9), k); }
+// pas de recul : la caméra ne fait que descendre, sans à-coup à l'arrivée
+let dAvant = a.dist;
+for (let k = 1; k <= 40; k++) {
+  const m = arc(a, b, k / 40, c);
+  assert.ok(m.dist <= dAvant + 1e-12, `descend toujours (${k})`);
+  dAvant = m.dist;
 }
-assert.ok(pres(retour(0).dist, b.dist) && pres(retour(1).dist, a.dist, 1e-6), 'du plongé au départ');
-assert.ok(retour(0.88).dist > a.dist, 'en arrivant au départ, il redescend un peu (la bosse, à rebours)');
+// la carte glisse en ligne droite à l'écran, de là où elle est jusqu'à sa place
+const surEcran = v => [(c.x - v.x) / v.dist, (c.y - v.y) / v.dist];
+const [x0, y0] = surEcran(a), [x1, y1] = surEcran(b);
+for (const u of [0.2, 0.5, 0.9]) {
+  const [xu, yu] = surEcran(arc(a, b, u, c));
+  assert.ok(pres((xu - x0) * (y1 - y0) - (yu - y0) * (x1 - x0), 0, 1e-12), `en ligne droite à ${u}`);
+}
+// le retour : au-dessus de l'arrivée, à la hauteur de départ ; droit vers le haut
+const r = vueRetour(a, b);
+assert.equal(r.x, b.x); assert.equal(r.y, b.y); assert.equal(r.dist, a.dist); assert.equal(r.z, a.z); assert.equal(r.incl, a.incl);
+for (const u of [0.1, 0.5, 0.9]) {
+  const m = arc(b, r, u);
+  assert.ok(pres(m.x, b.x) && pres(m.y, b.y), 'droit au-dessus');
+  assert.ok(m.dist > b.dist && m.dist < a.dist);
+}
 // les durées
-const d1 = dureeArc(a, b, o), d2 = dureeArc(b, { ...b, x: b.x + 0.5 }, { ...o, saut: true, bosse: VOL.bosseSaut });
-assert.ok(d1 >= 1.1 && d1 <= 3.6, `plonger ${d1}`);
-assert.ok(d2 >= 0.7 && d2 < d1, `sauter ${d2}`);
+const d1 = dureeArc(a, b, o, c), d2 = dureeArc(b, { ...b, x: b.x + 0.5 }, { ...o, saut: true }, { x: b.x + 0.5, y: c.y });
+assert.ok(d1 >= 0.9 && d1 <= 3, `plonger ${d1}`);
+assert.ok(d2 >= 0.6 && d2 < d1, `sauter ${d2}`);
+assert.ok(dureeArc(b, r, o) > 0.9, 'remonter');
 
 // les bords, et pas les coins
 assert.equal(bordSous(20, 400, W, Hs), 'gauche');
@@ -113,4 +114,4 @@ assert.ok(pres(partApresPincement(0.5, 200, 100), 0.25));
 assert.equal(partApresPincement(0.5, 0, 100), 0.5);
 assert.equal(partApresPincement(1, 100, 400), VOL.partMax, 'borné');
 
-console.log('envol : hauteur, place, arc qui monte puis descend, retour par le même chemin, bords, voisines, manche à balai : bon');
+console.log('envol : hauteur, place, chemin sans recul, retour au-dessus de l\'arrivée, bords, voisines, manche à balai : bon');

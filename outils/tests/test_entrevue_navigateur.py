@@ -40,7 +40,7 @@ PAS = 0.45 * 1.12   # un couloir, dans l'espace
 
 
 async def deplacer_a_la_main(pg, port):
-    """Le déplacement en X à la main : appui long, glisser de côté, l'aimant."""
+    """Le déplacement en X à la main : appui long, glisser de côté ; sans aimant (13 déc.)."""
     cdp = await pg.context.new_cdp_session(pg)
     uuid = "u150"
     ind = lambda: pg.evaluate("u => __essai.conversations().find(c => c.uuid === u).i", uuid)
@@ -67,17 +67,21 @@ async def deplacer_a_la_main(pg, port):
     s0 = await pg.evaluate("i => __essai.spica(i)", i)
     assert s0["x"] == s0["xMaison"], s0
     cx, cy, pc = await cadrer()
-    # un appui long la saisit ; deux couloirs de côté : l'aimant la retient, elle avance moins que le doigt
+    # un appui long la saisit ; deux couloirs de côté : elle suit le doigt, exactement (plus d'aimant)
     pendant = await glisser(cx, cy, 2 * pc, appui=650)
     assert await pg.evaluate("__essai.saisie()") == i
-    assert 0.3 * PAS < pendant["x"] - s0["x"] < 1.2 * PAS, (pendant["x"] - s0["x"]) / PAS
+    assert 1.7 * PAS < pendant["x"] - s0["x"] < 2.3 * PAS, (pendant["x"] - s0["x"]) / PAS
     assert pendant["y"] == s0["y"], "son heure ne bouge pas"
     s1 = await pg.evaluate("i => __essai.spica(i)", i)
-    assert s1["x"] == s0["x"] and await pg.evaluate("__essai.mainsX()") == {}, "lâchée près de sa place : elle y revient"
-    # reprise sous le doigt (encore saisie), six couloirs à gauche : elle se détache et reste
-    cx, cy, pc = await cadrer()
-    await pg.wait_for_timeout(200)
-    await glisser(cx, cy, -6 * pc)
+    m = await pg.evaluate("__essai.mainsX()")
+    assert len(m) == 1 and abs(list(m.values())[0]["c"] - 2) <= 0.5, ("lâchée à deux couloirs : elle y reste", m)
+    assert abs((s1["x"] - s0["x"]) / PAS - 2) <= 0.5, (s1["x"] - s0["x"]) / PAS
+    # reprise sous le doigt (encore saisie), huit couloirs à gauche en deux fois (loin du bord,
+    # qui ferait défiler) : six couloirs à gauche de sa place
+    for _ in range(2):
+        cx, cy, pc = await cadrer()
+        await pg.wait_for_timeout(200)
+        await glisser(cx, cy, -4 * pc)
     g = await pg.evaluate("__essai.glisseX()")
     assert g and not g["attachee"] and abs(g["couloirs"] + 6) < 1, g
     m = await pg.evaluate("__essai.mainsX()")
@@ -99,7 +103,7 @@ async def deplacer_a_la_main(pg, port):
     i = await ind()
     s4 = await pg.evaluate("i => __essai.spica(i)", i)
     assert abs(s4["x"] - s2["x"]) < 1e-9, (s4, s2)
-    # ramenée près de sa place : elle s'y recolle et redevient placée par le sens
+    # lâchée dans le couloir de sa place : elle y reprend sa place, placée par le sens
     cx, cy, pc = await cadrer()
     await glisser(cx, cy, 6 * pc, appui=650)
     g = await pg.evaluate("__essai.glisseX()")
@@ -126,7 +130,7 @@ async def deplacer_a_la_main(pg, port):
     assert v1["x"] - v0["x"] > 2 * PAS, (v0["x"], v1["x"])   # la vue a suivi
     assert len(await pg.evaluate("__essai.mainsX()")) == 1
     await pg.screenshot(path=str(SORTIE / "5-fenetre-emportee.png"))
-    print("déplacement à la main : retenue", round((pendant["x"] - s0["x"]) / PAS, 2), "couloir ; détachée à", round(g["couloirs"], 1) if g else None)
+    print("déplacement à la main : suit le doigt", round((pendant["x"] - s0["x"]) / PAS, 2), "couloir ; posée à", round(g["couloirs"], 1) if g else None)
 
 
 async def videos_par_le_sens(pg, port):
