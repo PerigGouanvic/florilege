@@ -61,10 +61,20 @@ export function placeVerticale(py, Hs, f) {
 }
 
 // La vue (comme `vue` dans florilege.js) qui montre la carte (x, y, z, hauteur h) à la
-// part f de l'écran, son milieu à la part v de la hauteur (depuis le haut), de face.
-export function vueSur(c, f, v, tan, tour = 0) {
-  const d = distancePour(c.h, f, tan);
-  return { x: c.x, y: c.y - (0.5 - v) * 2 * d * tan, z: c.z, dist: d, incl: 0, tour };
+// hauteur du vol f, son milieu à la part v de la hauteur de l'écran (depuis le haut), en
+// gardant l'inclinaison de la vue (Perig, 13 déc. : « On peut garder la vue inclinée ? »).
+// La caméra est à la distance qui donne f vue de face ; inclinée, la carte paraît un peu
+// plus courte (le plan fuit), et sa place à l'écran se calcule à travers l'inclinaison : la
+// caméra, à la distance d du point regardé, penchée de a, voit un point du plan à δ au-dessus
+// de lui à la hauteur Y = δ cos a / ((δ sin a + d) tan) (−1 en bas de l'écran, 1 en haut).
+// decalage : inclinée, l'image entière descend de cette part de la hauteur de l'écran (la
+// contre-plongée de florilege.js, qui laisse la place au passé au-dessus).
+export function vueSur(c, f, v, tan, tour = 0, incl = 0, decalage = 0) {
+  const d = distancePour(c.h, f, tan), ca = Math.cos(incl), sa = Math.sin(incl);
+  let y = 1 - 2 * (v - decalage);
+  if (sa > 0) y = Math.min(y, 0.85 * ca / (sa * tan));   // sous l'horizon
+  const delta = y * tan * d / (ca - y * tan * sa);
+  return { x: c.x, y: c.y - delta, z: c.z, dist: d, incl, tour };
 }
 
 // Le chemin de la vue a jusqu'à la vue b (u de 0 à 1), d'un seul mouvement : la hauteur

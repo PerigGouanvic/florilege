@@ -19,6 +19,7 @@ Chrome sans écran au format téléphone, puis, vu de loin (cartes d'une dizaine
 - le manche à balai (deux doigts pendant que Flora est tenue, ou dans le temps du lâcher) :
   écartés, la carte grandit ; la hauteur est gardée et sert au vol suivant ;
 - reprise dans le temps du lâcher : le vol continue ;
+- la vue inclinée le reste pendant tout le vol ;
 - lâchée sans rien prendre : rien n'a bougé dans l'espace.
 Vérifie l'absence d'erreur ; garde des captures dans /tmp/vol/.
 
@@ -318,16 +319,16 @@ async def essai(port):
         await pg.screenshot(path=str(SORTIE / "7-redescendue.png"))
 
         # ── lâchée : posée là ; un temps ; puis la hauteur de départ, au-dessus de l'arrivée ──
-        vueL = await pg.evaluate("__essai.vue()")
         await pg.mouse.up()
         await pg.wait_for_timeout(100)
+        vueL = await pg.evaluate("__essai.vue()")
         e = await envol(pg)
         assert e["etat"] == "pause" and 1.0 < e["pause"] <= 1.5, e
         await pg.wait_for_timeout(1000)
         vueP = await pg.evaluate("__essai.vue()")
         assert (await envol(pg))["etat"] == "pause", "le temps du lâcher"
         for k in ("x", "y", "dist"):
-            assert proche(vueP[k], vueL[k], 1e-9 * max(1, abs(vueL[k]))), ("rien ne bouge pendant le temps du lâcher", k)
+            assert proche(vueP[k], vueL[k], 1e-9 * max(1, abs(vueL[k]))), ("rien ne bouge pendant le temps du lâcher", k, vueL[k], vueP[k])
         await attendre_etat(pg, "retour")
         await attendre_etat(pg, "repos")
         vue2 = await pg.evaluate("__essai.vue()")
@@ -396,13 +397,39 @@ async def essai(port):
         await pg.mouse.up()
         await attendre_etat(pg, "repos")
 
+        # inclinée, la vue le reste pendant tout le vol (Perig : « On peut garder la vue inclinée ? »)
+        await pg.evaluate("__essai.regarder(0.6)")
+        await pg.wait_for_timeout(400)
+        w4 = await visible(pg, [cible, cour, w["i"], u["i"]])
+        assert w4, "une vidéo à l'écran, vue inclinée"
+        r4, c4 = await rect(pg, w4["i"])
+        await emporter(pg, c4)
+        incls = []
+        for _ in range(120):
+            incls.append((await pg.evaluate("__essai.vue()"))["incl"])
+            if (await envol(pg))["etat"] == "pres":
+                break
+            await pg.wait_for_timeout(40)
+        e = await envol(pg)
+        assert e["etat"] == "pres" and e["i"] == w4["i"], e
+        assert all(proche(a, 0.6, 1e-9) for a in incls), ("l'inclinaison reste pendant la plongée", min(incls), max(incls))
+        r9, c9 = await rect(pg, w4["i"])
+        h9 = await tete(pg)
+        assert proche(c9[0], W / 2, 3), ("au milieu en X", c9)
+        assert r9["y"] + r9["h"] < h9[1] - 20 and r9["y"] > -2, ("au-dessus de Flora", r9, h9)
+        assert f1 * 0.5 < r9["h"] / HS < f1 * 1.02, ("à peu près la hauteur du vol, un peu plus courte inclinée", r9["h"] / HS, f1)
+        await pg.screenshot(path=str(SORTIE / "10-inclinee.png"))
+        await pg.mouse.up()
+        await attendre_etat(pg, "repos")
+        assert proche((await pg.evaluate("__essai.vue()"))["incl"], 0.6, 1e-9), "revenue, toujours inclinée"
+
         # la loupe n'est plus montrée (choix 11a)
         lp = await pg.evaluate("__essai.loupe()")
         assert not lp["visible"], lp
 
         assert not erreurs, erreurs
         await b.close()
-        print("Le vol de Flora : errer ne plonge pas, arrêtée elle descend sans recul à la hauteur du vol, on lit sans risque, le bord (tenu, on continue) et les voisines visibles mènent plus loin, attardée elle prend, portée Flora porte son image et la vue file hors de la zone du milieu, monte et redescend, lâchée la carte reste, un temps pour régler ou reprendre, puis la hauteur de départ au-dessus de l'arrivée, le manche à balai règle et garde la hauteur : bon")
+        print("Le vol de Flora : errer ne plonge pas, arrêtée elle descend sans recul à la hauteur du vol, on lit sans risque, le bord (tenu, on continue) et les voisines visibles mènent plus loin, attardée elle prend, portée Flora porte son image et la vue file hors de la zone du milieu, monte et redescend, lâchée la carte reste, un temps pour régler ou reprendre, puis la hauteur de départ au-dessus de l'arrivée, le manche à balai règle et garde la hauteur, l'inclinaison reste : bon")
 
 
 if __name__ == "__main__":

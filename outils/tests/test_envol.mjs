@@ -42,6 +42,24 @@ assert.ok(pres(b.dist, distancePour(H, 0.65, TAN)));
 const vEcran = 0.5 - (c.y - b.y) / (2 * b.dist * TAN);
 assert.ok(pres(vEcran, 0.375, 1e-12), `${vEcran}`);
 assert.equal(vueSur(c, 0.65, 0.375, TAN, Math.PI).tour, Math.PI, 'de dos, on reste de dos');
+// inclinée : l'inclinaison reste, la distance aussi ; la carte est bien à la part v de l'écran
+for (const incl of [0.6, 1.25]) {
+  for (const vv of [0.3, 0.5, 0.7]) {
+    const bi = vueSur(c, 0.65, vv, TAN, 0, incl);
+    assert.equal(bi.incl, incl);
+    assert.ok(pres(bi.dist, b.dist), 'la distance de face');
+    const dl = c.y - bi.y, Y = dl * Math.cos(incl) / ((dl * Math.sin(incl) + bi.dist) * TAN);
+    assert.ok(pres(0.5 - Y / 2, vv, 1e-12), `inclinée ${incl}, à ${vv} : ${0.5 - Y / 2}`);
+  }
+}
+// inclinée, l'image descend (la contre-plongée) : la carte reste à la part v de l'écran
+{
+  const incl = 0.6, o = 0.28, bi = vueSur(c, 0.65, 0.3, TAN, 0, incl, o);
+  const dl = c.y - bi.y, Y = dl * Math.cos(incl) / ((dl * Math.sin(incl) + bi.dist) * TAN);
+  assert.ok(pres(0.5 - Y / 2 + o, 0.3, 1e-12), 'avec le décalage');
+}
+// de face, la même chose qu'avant
+assert.ok(pres(vueSur(c, 0.65, 0.375, TAN, 0, 0).y, b.y));
 
 // le chemin : part de a, arrive en b, d'un seul mouvement
 const a = { x: 0, y: 0, z: 0, dist: 400, incl: 0.6, tour: 0 };

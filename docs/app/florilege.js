@@ -32,7 +32,7 @@ import { brancherScene, sorteDe } from './flora-scene.js?v=20261212-1800';   // 
 import * as sauvegarde from './sauvegarde.js?v=20261210-0052';
 import { initPastille } from './pastille.js?v=20261212-1330';
 import * as lentille from './loupe.js?v=20261213-0250';
-import * as vols from './envol.js?v=20261213-3';   // le vol de Flora (géométrie)
+import * as vols from './envol.js?v=20261213-4';   // le vol de Flora (géométrie)
 import { rendre, brut, reglerImages } from './texte-riche.js?v=20261203-0400';
 import * as images from './images.js?v=20261212-2350';
 import * as conversations from './conversations.js?v=20261203-0500';
@@ -2124,6 +2124,8 @@ function regarderDevant(t) {
   regard.retour = { t, q: regard.q.clone(), fov: regard.fov, h: regard.h };
   regard.suivi = null;
 }
+// Contre-plongée : inclinée, l'image descend de cette part de la hauteur de l'écran
+const decalageVue = a => 0.28 * Math.min(1, a / 0.6);
 function placerCamera() {
   const a = vue.incl;
   camera.aspect = innerWidth / innerHeight;
@@ -2147,7 +2149,7 @@ function placerCamera() {
   camera.aspect = innerWidth / innerHeight;
   // Contre-plongée : le point regardé descend vers le bas de l'écran à mesure
   // qu'on incline, pour laisser au-dessus toute la place au passé qui s'éloigne.
-  const decalage = innerHeight * 0.28 * Math.min(1, a / 0.6);
+  const decalage = innerHeight * decalageVue(a);
   if (decalage > 0.5) camera.setViewOffset(innerWidth, innerHeight, 0, -decalage, innerWidth, innerHeight);
   else camera.clearViewOffset();
   camera.updateProjectionMatrix();
@@ -5894,6 +5896,7 @@ function finirLoupe() {
 // Flora et continuer ; puis la caméra remonte à la hauteur de départ, au-dessus de là où l'on est
 // arrivé. La hauteur du vol (la part de l'écran qu'occupe la carte plongée) reste pour les vols
 // suivants. Les durées suivent le curseur Lenteur des venues. La loupe n'est plus montrée (11a).
+// L'inclinaison de la vue reste pendant tout le vol (Perig, 13 déc. : « On peut garder la vue inclinée ? »).
 // Perig, après le premier essai (13 déc.) : ni recul au départ, ni extra à l'arrivée, ni cadre
 // autour de la carte visée, « plus de fluidité » ; le temps au lâcher ; le retour en hauteur seule.
 const AVEC_LOUPE = false;   // la loupe (étape 1 de « Flora transporte ») : le code reste, pour la rappeler
@@ -5960,7 +5963,7 @@ async function plonger(j, saut = false, parBord = false) {
   cacherPosee();   // (le cadre d'une offre ne suit pas la caméra)
   if (saut) e.sauts++;
   navigator.vibrate?.(saut ? 8 : 14);
-  const b = vols.vueSur(carteVol(j), e.f, vols.placeVerticale(e.py, innerHeight, e.f), TAN, vue.tour);
+  const b = vols.vueSur(carteVol(j), e.f, vols.placeVerticale(e.py, innerHeight, e.f), TAN, vue.tour, vue.incl, decalageVue(vue.incl));   // l'inclinaison reste
   const c = carteVol(j);
   const fini = await volerEnArc(b, { saut, autour: c });
   if (e.etat !== 'plonge' || e.i !== j) return;
@@ -6028,16 +6031,13 @@ function porterEnVol(t, dt) {
   const c = carteVol(g.i), voyage = t - envol.at < vols.VOL.arret || Math.abs(envol.vit) > 20;
   const bande = bandePortee();
   const pl = vols.placeHorsBande(bande[0], bande[1], innerHeight, envol.f);
-  const dPres = vols.distancePour(c.h, pl.f, TAN);
+  const b = vols.vueSur(c, pl.f, pl.v, TAN, vue.tour, vue.incl, decalageVue(vue.incl)), dPres = b.dist;   // inclinée, elle le reste
   const dVoulue = voyage ? dPres * vols.VOL.montee : dPres;
   const k = 1 - Math.exp(-dt / ((voyage ? 0.35 : 0.6) * lenteur));
   const d1 = Math.exp(Math.log(vue.dist) + (Math.log(dVoulue) - Math.log(vue.dist)) * k), kd = d1 / vue.dist;
   vue.x = c.x - (c.x - vue.x) * kd; vue.y = c.y - (c.y - vue.y) * kd; vue.dist = d1;
-  vue.z += (c.z - vue.z) * k; vue.incl += (0 - vue.incl) * k;
-  if (!voyage) {
-    const b = vols.vueSur(c, pl.f, pl.v, TAN, vue.tour);
-    vue.x += (b.x - vue.x) * k; vue.y += (b.y - vue.y) * k;
-  }
+  vue.z += (c.z - vue.z) * k;
+  if (!voyage) { vue.x += (b.x - vue.x) * k; vue.y += (b.y - vue.y) * k; }
 }
 // le manche à balai : les doigts passent de l'écart l0 à l1 ; la carte plongée (ou portée)
 // garde sa place à l'écran, la caméra monte ou descend au-dessus d'elle
