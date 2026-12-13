@@ -34,6 +34,9 @@ Pose deux doigts côte à côte et glisse-les vers le haut : la vue s'incline, e
 ### Le vol de Flora
 De loin, les cartes sont minuscules : je t'y emmène. Promène-moi sans me lâcher, arrête-moi un instant sur une carte : je descends vers elle et te la pose, lisible, avec ses voisines. Si la vue est inclinée, elle le reste. Tant que tu ne me bouges pas, lis tranquille. Arrête-moi sur une voisine, j'y glisse ; tiens-moi contre un bord, je vais de voisine en voisine de ce côté (en haut, plus ancien ; en bas, plus récent). Deux doigts de l'autre main : écarte pour descendre, rapproche pour monter ; je garde cette hauteur. Lâche-moi : j'attends un instant, pour que tu règles la hauteur ou me reprennes ; puis je remonte à la hauteur de départ, au-dessus d'où nous sommes arrivés.
 
+### Aller à un temps précis
+Perdu dans le temps ? Emporte-moi jusqu'au coin en bas à gauche : le bord devient une règle, le plus ancien en haut. Remonte-moi le long de la règle : j'écris le mois à côté de moi et la vue y va. Lâche-moi, on reste là. Ramène-moi vers le milieu, on revient où l'on était. Lâche-moi dans le coin sans glisser, ou touche le mois juste après m'avoir lâchée : je te demande où aller, par années puis par mois.
+
 ### Vue normale et Tout voir
 Perdu ? **⋯ › tout › Voir › Vue normale** te ramène d'un geste : de face, à plat, sans profondeur. Tes plis et ta largeur restent. **Tout voir** recule jusqu'à tout montrer.
 
