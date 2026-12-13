@@ -173,7 +173,7 @@ Dans ma lecture du passé récent, touche **Revoir** à côté d'un amas : ses c
 Mes amas, je les trouve seule, et ils sont souvent mêlés. Dis-moi plutôt ce qui compte pour toi : « centre d'intérêt : physique fondamentale », ou **Nommer un centre d'intérêt** dans ma lecture du passé récent. Je fais venir les cartes qui en ont le sens, dans la période où tu en es ; tu lances celles qui n'en sont pas, **✓ Garder ces N, la suite** pour garder les autres et aller plus loin, **Fin** quand elles n'en sont plus. Chaque page gardée m'aide à mieux chercher la suivante ; si des intruses s'y sont glissées, nettoie-le.
 
 ### La place des groupes en X
-Chaque groupe que tu gardes a maintenant sa place dans l'espace : ses cartes s'y serrent, et celles qui ne tiennent pas côte à côte reculent un peu derrière. Un vide sépare deux groupes, pour que ton tri se voie. Je propose l'ordre de gauche à droite ; s'il ne te va pas, dis-moi « mets le jardin à droite de la cuisine », ou touche le groupe dans ma lecture du passé récent, puis **Sa place en X**. Les cartes glissent vers leur place chaque fois qu'un groupe change.
+Chaque groupe que tu gardes a maintenant sa place dans l'espace : ses cartes s'y serrent, et celles qui ne tiennent pas côte à côte reculent un peu derrière. Un vide sépare deux groupes, pour que ton tri se voie. Je propose l'ordre de gauche à droite ; s'il ne te va pas, dis-moi « mets le jardin à droite de la cuisine », ou touche le groupe dans ma lecture du passé récent, puis **Sa place en X**. Tu peux aussi le déplacer à la main : saisis une de ses cartes, touche **Tout « … »** sous la consigne, et glisse de côté ; le groupe suit et reste où tu le lâches. Les cartes glissent vers leur place chaque fois qu'un groupe change.
 
 ## Flora
 

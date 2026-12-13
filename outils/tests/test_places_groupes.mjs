@@ -44,6 +44,14 @@ const groupes = [
   const b = placerGroupes([{ i: 0, cle: 'a', couloir: 0 }], [{ id: 1, nom: 'a', cles: ['a'], liens: [] }], [], { min: 2, max: 50 });
   assert.equal(b.couloirs.get(1), 2, 'tenu dans les couloirs');
 }
+// 3b. un groupe posé à la main reste où on l'a mis ; ses voisins s'écartent des deux côtés
+{
+  const gs = groupes.map(g => g.id === 3 ? { ...g, placeX: 110 } : g);
+  const r = placerGroupes(cartes, gs, [1, 3, 2]);
+  assert.deepEqual(r.ordre, [1, 3, 2]);
+  assert.equal(r.couloirs.get(3), 110, 'les vélos où on les a lâchés');
+  assert.ok(110 - r.couloirs.get(1) >= ECART_GROUPES && r.couloirs.get(2) - 110 >= ECART_GROUPES, [...r.couloirs]);
+}
 // 4. déplacer dans l'ordre
 assert.deepEqual(deplacer([1, 2, 3], 3, 0), [3, 1, 2]);
 assert.deepEqual(deplacer([1, 2, 3], 1, 3), [2, 3, 1]);

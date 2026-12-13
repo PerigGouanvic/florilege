@@ -99,6 +99,84 @@ async def essai(port):
         fil = await pg.evaluate("document.querySelector('.flora-bulle-fil').textContent")
         assert "De gauche à droite" in fil, fil[-300:]
         print(f"  après « à {cote} » : jardin {cj}, physique {cp}, ordre gardé {ordreX}")
+
+        # à la main : une carte du jardin saisie ; au départ, elle glisse seule
+        cdp = await ctx.new_cdp_session(pg)
+        await pg.evaluate("localStorage.removeItem('florilege-x-main-v1')")
+        i = next(n["i"] for n in jardin if n["texte"] == NOTES[0]["texte"])
+
+        async def cadrer():
+            await pg.evaluate("i => __essai.cadrer(i, 0.05)", i)
+            await pg.wait_for_timeout(900)
+            r = await pg.evaluate("i => __essai.rect(i)", i)
+            return r["x"] + r["w"] / 2, r["y"] + r["h"] / 2, r["w"] * 1.12
+
+        async def glisser(x0, y0, dx, appui=0, pendant=None):
+            await cdp.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": x0, "y": y0, "id": 7}]})
+            await pg.wait_for_timeout(appui or 30)
+            for k in range(1, 13):
+                await cdp.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": [{"x": x0 + dx * k / 12, "y": y0, "id": 7}]})
+                await pg.wait_for_timeout(30)
+            if pendant:
+                await pendant()
+            await cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+            await pg.wait_for_timeout(1800)
+
+        await pg.keyboard.press("Escape")
+        await pg.evaluate("document.querySelector('.flora-bulle')?.classList.remove('ouverte')")
+        cx, cy, pc = await cadrer()
+        avant = {n["i"]: n["x"] for n in (await positions(pg))[0] if n["i"] != i}
+        avant_i = next(n["x"] for n in (await positions(pg))[0] if n["i"] == i)
+        await glisser(cx, cy, 6 * pc, appui=650)
+        assert await pg.evaluate("__essai.saisie()") == i
+        bouton = await pg.evaluate("document.getElementById('mode-groupe').textContent")
+        assert "Cette carte" in bouton and "le jardin" in bouton, bouton
+        assert (await pg.evaluate("__essai.glisseX()")).get("groupe") is None
+        j2, _, _ = await positions(pg)
+        bouges = [n for n in j2 if n["i"] != i and abs(n["x"] - avant[n["i"]]) > PAS * 1.5]
+        assert not bouges, ("les autres ne bougent pas", bouges)
+        assert abs(next(n["x"] for n in j2 if n["i"] == i) - avant_i) > PAS * 3, "elle a bougé"
+        assert await pg.evaluate("Object.keys(__essai.mainsX()).length") == 1, "la carte seule est déplacée à la main"
+
+        # Tout le groupe : on touche le bouton, puis la carte glisse de nouveau, et le groupe suit
+        await pg.evaluate("localStorage.removeItem('florilege-x-main-v1')")
+        await pg.reload()
+        await pg.wait_for_timeout(3000)
+        j0, p0, _ = await positions(pg)
+        mj0 = sorted(couloir(n["x"]) for n in j0)[5]
+        mp0 = sorted(couloir(n["x"]) for n in p0)[2]
+        cx, cy, pc = await cadrer()
+        sens = -1 if mj0 > mp0 else 1   # vers la physique, et au-delà (le bord de l'écran fait défiler)
+        dl = (abs(mj0 - mp0) + 12) * sens
+
+        # le bouton touché d'un autre doigt, pendant qu'on tient la carte
+        await cdp.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": cx, "y": cy, "id": 7}]})
+        await pg.wait_for_timeout(650)
+        r = await pg.evaluate("document.getElementById('mode-groupe').getBoundingClientRect().toJSON()")
+        await pg.mouse.click(r["x"] + r["width"] * 0.8, r["y"] + r["height"] / 2)   # (un autre pointeur : le bouton seul le reçoit)
+        assert "Tout" in await pg.evaluate("document.querySelector('#mode-groupe b').textContent")
+        for k in range(1, 25):
+            await cdp.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": [{"x": cx + dl * pc * k / 24, "y": cy, "id": 7}]})
+            await pg.wait_for_timeout(30)
+        pend, _, _ = await positions(pg)
+        cpend = sorted(couloir(n["x"]) for n in pend)
+        assert cpend[-1] - cpend[0] <= 3, ("tout le groupe suit le doigt", cpend)
+        await cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+        await pg.wait_for_timeout(1800)
+        g = await pg.evaluate("__essai.glisseX()")
+        assert g.get("groupe") == 1, g
+        G = await pg.evaluate("JSON.parse(localStorage.getItem('florilege-groupes-amas-v1'))")
+        jard = next(x for x in G["groupes"] if x["id"] == 1)
+        assert "placeX" in jard and G["ordreX"] == ([1, 2] if sens < 0 else [2, 1]), G["ordreX"]
+        j3, p3, _ = await positions(pg)
+        mj3 = sorted(couloir(n["x"]) for n in j3)[5]
+        mp3 = sorted(couloir(n["x"]) for n in p3)[2]
+        assert (mj3 - mp3) * sens >= 7, ("passé de l'autre côté, avec le vide", mj0, mp0, mj3, mp3)
+        await pg.reload()
+        await pg.wait_for_timeout(3000)
+        j4, _, _ = await positions(pg)
+        assert sorted(couloir(n["x"]) for n in j4)[5] == mj3, "gardé au rechargement"
+        print(f"  à la main : la carte seule d'abord ; puis tout le jardin, de {mj0} à {mj3} (la physique {mp0} → {mp3})")
         assert not erreurs, erreurs
         await b.close()
 

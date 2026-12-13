@@ -52,7 +52,7 @@ reglerImages(images.adresseLisible);   // dans l'application, les images des fle
 import { construireTemps, bPourNuit, dureeCourte } from './temps.js?v=1';
 import { lireAmas, texteAnalyse, seuilVoisin, VECTEURS_MAX } from './amas.js?v=20261212-2330';
 import { lireGroupesAmas, ecrireGroupesAmas, nouveauGroupe, nouveauCentre, ajouterAuGroupe, retirerDuGroupe, effacerGroupe, partager, ordreDeRevue, sansLaSorte, baseSansSorte, projeter, estDe, demandeDeRevue, affiner, PROPOSEES } from './revue.js?v=6';   // la revue des amas, les centres d'intérêt
-import { placerGroupes, couloirsReserves, deplacer as deplacerGroupe, demandeDePlace, DEMI_LARGEUR, RECUL_PILE, PILE_MAX } from './places-groupes.js?v=1';   // la place des groupes en X
+import { placerGroupes, couloirsReserves, deplacer as deplacerGroupe, demandeDePlace, DEMI_LARGEUR, RECUL_PILE, PILE_MAX } from './places-groupes.js?v=2';   // la place des groupes en X
 import { plier as plierPoint, deplier, ajouter, ecart, angleDeLEcart, part, ouverture, ANGLE_MAX } from './plis.js?v=6';
 // Les images TikTok en pause (Perig, 11 déc. : « c'est des refus à répétition, je pense que
 // je suis en train de me faire bannir ») : celles qui sont faites restent, on n'en demande
@@ -846,13 +846,14 @@ function pasParLeSens() {
 
 // Les groupes gardés et leur place en X (places-groupes.js). sens : i → son couloir d'avant
 // (par le sens, sinon par son thème). Garde dans ordreGroupesX l'ordre qui sert, pour Sa place en X.
-let ordreGroupesX = [];
+let ordreGroupesX = [], couloirsGroupesX = new Map();
 function placesDesGroupes(sens) {
   const g = lireGroupesAmas();
-  if (!g.groupes.length) { ordreGroupesX = []; return { couloirs: new Map(), de: new Map(), ordre: [] }; }
+  if (!g.groupes.length) { ordreGroupesX = []; couloirsGroupesX = new Map(); return { couloirs: new Map(), de: new Map(), ordre: [] }; }
   const cartes = [];
   for (const s of S) { const c = sens(s.i); if (c !== null) cartes.push({ i: s.i, cle: cleSens(s), lien: s.lien, couloir: c }); }
   const r = placerGroupes(cartes, g.groupes, g.ordreX || [], { min: 0, max: COULOIRS - 1 });
+  couloirsGroupesX = r.couloirs;
   ordreGroupesX = r.ordre.map(id => g.groupes.find(x => x.id === id)).filter(Boolean).map(x => ({ id: x.id, nom: x.nom }));
   return r;
 }
@@ -2245,9 +2246,43 @@ const elConsigne = document.getElementById('consigne');
 const CONSIGNE_SAISIE = 'Glisse de côté pour la déplacer (son heure ne bouge pas). Pose un second doigt : sa distance fixe le cercle des voisines. Écarte pour avancer, rapproche pour reculer. Touche l\'écran pour relâcher.';
 function saisir(i) {
   saisie = i;
+  modeGroupe = false;
   if (navigator.vibrate) navigator.vibrate(18);
   elConsigne.textContent = CONSIGNE_SAISIE;
   elConsigne.style.display = 'block';
+  peindreModeGroupe();
+}
+// Une carte d'un groupe, saisie (Perig, 13 déc. : « 3a mais par défaut juste la carte ») : un
+// bouton sous la consigne, à toucher d'un autre doigt, choisit ce qui glisse de côté : cette
+// carte seule (au départ) ou tout son groupe, qui garde alors le couloir où on le lâche.
+let modeGroupe = false;
+const elModeGroupe = document.createElement('button');
+elModeGroupe.id = 'mode-groupe';
+elModeGroupe.style.cssText = 'position:fixed;left:50%;top:calc(150px + env(safe-area-inset-top));transform:translateX(-50%);z-index:30;display:none;'
+  + 'padding:10px 16px;border-radius:22px;border:1px solid rgba(255,255,255,.5);background:rgba(20,20,28,.88);color:#eee;font:15px system-ui,sans-serif;max-width:90vw';
+document.body.appendChild(elModeGroupe);
+elModeGroupe.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); basculerModeGroupe(); });
+function peindreModeGroupe() {
+  const id = saisie >= 0 ? S[saisie].groupeX : undefined;
+  if (id === undefined) { elModeGroupe.style.display = 'none'; return; }
+  const nom = ordreGroupesX.find(x => x.id === id)?.nom || 'son groupe';
+  const part = (t, actif) => { const e = document.createElement(actif ? 'b' : 'span'); e.textContent = t; e.style.cssText = actif ? 'color:#f5d27a' : 'opacity:.55'; return e; };
+  elModeGroupe.replaceChildren(part('Cette carte', !modeGroupe), ' · ', part(`Tout « ${nom} »`, modeGroupe));
+  elModeGroupe.style.display = 'block';
+}
+function basculerModeGroupe() {
+  if (saisie < 0 || S[saisie].groupeX === undefined) return;
+  const g = geste && geste.glisseX;
+  if (g) remettreGlisseX(g);
+  modeGroupe = !modeGroupe;
+  if (navigator.vibrate) navigator.vibrate(12);
+  if (g) {   // pendant le glissement : la même distance, pour l'autre
+    const n = debutGlisseX(g.i);
+    n.aff = g.aff; n.brut = g.brut; n.attachee = false;
+    geste.glisseX = n;
+    appliquerGlisseX(n);
+  }
+  peindreModeGroupe();
 }
 
 // ─── Déplacer une carte en X, à la main (Perig, 9 déc.) ──────────────────
@@ -2261,7 +2296,20 @@ const AIMANT = 3, RECOLLE = 1.5, FREIN = 0.35;   // en couloirs ; la part du doi
 let dernierGlisseX = null;   // pour les essais
 function debutGlisseX(i) {
   const s = S[i], libre = !(s.lien in mainsX);
-  return { i, maison: libre ? s.xDroit : s.xMaison, x0: s.xDroit, brut: s.xDroit, aff: s.x, attachee: libre };
+  const g = { i, maison: libre ? s.xDroit : s.xMaison, x0: s.xDroit, brut: s.xDroit, aff: s.x, attachee: libre };
+  if (modeGroupe && s.groupeX !== undefined) {   // tout le groupe : chacune garde son écart à celle qu'on tient
+    g.groupe = s.groupeX; g.attachee = false;
+    g.orig = new Map(S.filter(x => x.groupeX === s.groupeX).map(x => [x.i, x.xDroit]));
+  }
+  return g;
+}
+function appliquerGlisseX(g) {
+  if (g.groupe !== undefined) { const dx = g.brut - g.x0; for (const [m, x] of g.orig) placerX(m, x + dx); }
+  else placerX(g.i, g.attachee ? g.maison + (g.brut - g.maison) * FREIN : g.brut);
+}
+function remettreGlisseX(g) {   // ce qui a glissé revient d'où il est parti
+  if (g.groupe !== undefined) for (const [m, x] of g.orig) placerX(m, x);
+  else placerX(g.i, g.x0);
 }
 function placerX(i, xd) {   // la carte à cet x (avant les plis), sur son heure
   const s = S[i];
@@ -2278,6 +2326,7 @@ function suivreGlisseX(g, dxp, dyp) {
   if (!w) return;
   g.aff += w.x;   // le doigt, à l'écran (après les plis) ; seul X compte
   g.brut = deplier(plisEnX(), s.yDroit, g.aff);
+  if (g.groupe !== undefined) { appliquerGlisseX(g); return; }
   const d = Math.abs(g.brut - g.maison) / PAS;
   const avant = g.attachee;
   if (g.attachee && d > AIMANT) g.attachee = false;
@@ -2306,6 +2355,7 @@ function defilerBord(dt) {
 function finirGlisseX(g) {
   const s = S[g.i], PAS = L * 1.12, avant = mainsX[s.lien];
   if (g.brut === g.x0) return;   // elle n'a pas bougé
+  if (g.groupe !== undefined) { finirGlisseGroupe(g); return; }
   dernierGlisseX = { i: g.i, attachee: g.attachee, couloirs: (g.brut - g.maison) / PAS };
   if (g.attachee) {
     if (!avant) { placerX(g.i, g.maison); return; }   // revenue à sa place : rien d'autre ne change
@@ -2320,8 +2370,23 @@ function finirGlisseX(g) {
   garderMainsX();
   reposerX();   // posée comme elle le sera à la prochaine ouverture ; ses voisines s'écartent s'il le faut
 }
+// le groupe lâché : il garde ce couloir (placeX) ; l'ordre suit les places ; les autres s'écartent en glissant
+function finirGlisseGroupe(g) {
+  const PAS = L * 1.12, dl = Math.round((g.brut - g.x0) / PAS);
+  const G = lireGroupesAmas(), gr = G.groupes.find(x => x.id === g.groupe), avant = couloirsGroupesX.get(g.groupe);
+  dernierGlisseX = { i: g.i, groupe: g.groupe, couloirs: dl };
+  if (!dl || !gr || avant === undefined) { remettreGlisseX(g); return; }
+  const places = new Map(couloirsGroupesX);
+  places.set(g.groupe, avant + dl);
+  gr.placeX = avant + dl;
+  G.ordreX = [...places.keys()].sort((a, b) => places.get(a) - places.get(b) || (a === g.groupe ? -1 : 1));
+  if (!ecrireGroupesAmas(G)) { remettreGlisseX(g); montrerMessage('Je n\'ai pas pu le garder dans le téléphone.', 2500); return; }
+  glisserVersPlaces();
+  montrerMessage(`« ${gr.nom} » posé ici.`, 2200);
+}
 function relacher() {
   saisie = -1;
+  modeGroupe = false; elModeGroupe.style.display = 'none';
   elSaisie.style.display = 'none';
   elConsigne.style.display = 'none';
   garderProfondeurs();
@@ -4647,6 +4712,8 @@ function demanderPlaceGroupe(id) {
 function placerGroupe(id, rang) {
   const g = lireGroupesAmas(), autres = ordreGroupesX.map(x => x.id).filter(x => x !== id);
   g.ordreX = deplacerGroupe(autres, id, rang);
+  const gr = g.groupes.find(x => x.id === id);
+  if (gr) delete gr.placeX;   // posé par l'ordre, plus à la main
   if (!ecrireGroupesAmas(g)) { direFlora('Je n\'ai pas pu le garder dans le téléphone.'); return; }
   glisserVersPlaces();
   direFlora(`De gauche à droite : ${ordreGroupesX.map(x => x.id === id ? `**${x.nom}**` : x.nom).join(' · ')}.`);

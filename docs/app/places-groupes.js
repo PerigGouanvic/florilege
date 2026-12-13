@@ -13,6 +13,8 @@
 // groupe), et l'ordre corrigé est gardé (ordreX, dans florilege-groupes-amas-v1).
 // Un groupe nouveau s'insère dans l'ordre gardé à côté du groupe dont les cartes tombent
 // le plus près des siennes.
+// À la main (Perig, 13 déc. : « 3a mais par défaut juste la carte ») : une carte saisie, le
+// bouton « Tout le groupe », et le groupe suit le doigt ; lâché, il garde ce couloir (placeX).
 // Une carte de deux groupes (5a) va à celui dont la place est la plus proche de la
 // sienne par le sens.
 
@@ -54,9 +56,16 @@ export function placerGroupes(cartes, groupes = [], ordre = [], { ecart = ECART_
   }
   // les places : au plus près des médianes, dans l'ordre, au moins ecart couloirs entre deux ;
   // le décalage moyen ramené à zéro, pour ne pas tout pousser d'un côté
+  // un groupe posé à la main (placeX, un couloir) y reste, sauf si l'ordre et le vide l'en
+  // poussent ; les autres s'écartent de lui, des deux côtés
+  const parId = new Map(groupes.map(g => [g.id, g]));
+  const fixe = id => Number.isFinite(parId.get(id)?.placeX);
+  const ancre = id => fixe(id) ? parId.get(id).placeX : medianes.get(id);
   const p = [];
-  for (let k = 0; k < final.length; k++) p.push(Math.max(medianes.get(final[k]), k ? p[k - 1] + ecart : -Infinity));
-  const d = p.length ? p.reduce((s, x, k) => s + x - medianes.get(final[k]), 0) / p.length : 0;
+  for (let k = 0; k < final.length; k++) p.push(Math.max(ancre(final[k]), k ? p[k - 1] + ecart : -Infinity));
+  const fixes = final.some(fixe);
+  if (fixes) for (let k = final.length - 2; k >= 0; k--) if (!fixe(final[k])) p[k] = Math.min(p[k], p[k + 1] - ecart);
+  const d = !fixes && p.length ? p.reduce((s, x, k) => s + x - medianes.get(final[k]), 0) / p.length : 0;
   const couloirs = new Map(final.map((id, k) => [id, Math.max(min, Math.min(max, Math.round(p[k] - d)))]));
   // chaque carte à un seul groupe : le plus proche de sa place par le sens
   const de = new Map(), parI = new Map(cartes.map(c => [c.i, c]));
