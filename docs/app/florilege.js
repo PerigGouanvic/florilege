@@ -26,7 +26,7 @@ import { lireLegendes, garderLegende, aDemander, depuisOembed, depuisPage, enVer
 import { reprendreExport, reprendre, garder } from './garde-export.js?v=11';
 import { infos, dessiner, THEMES, hacher } from './vignettes.js?v=11';
 import * as photos from './photos.js?v=12';
-import * as flora from './flora.js?v=20261214-0300';
+import * as flora from './flora.js?v=20261214-0400';
 import './flora-cerveau.js?v=20261212-2210';   // le cerveau de Flora (sans clé, il se tait)
 import { brancherScene, sorteDe } from './flora-scene.js?v=20261212-1800';   // l'espace prêté à Flora
 import * as sauvegarde from './sauvegarde.js?v=20261210-0052';
@@ -3384,7 +3384,8 @@ function accourir(i0, presents) {
   return groupes.length;
 }
 // Un mot de Flora dans son fil (comme ceux de la pastille par-dessus l'écran)
-const direFlora = texte => emettreFlora('flora:message', { id: 'appel-' + Date.now() + Math.random().toString(36).slice(2, 5), de: 'flora', texte, quand: Date.now(), systeme: true });
+// nouvelle : ce que personne n'a demandé attend derrière « N nouvelles › » (flora.js), sous cette clé
+const direFlora = (texte, nouvelle = '') => emettreFlora('flora:message', { id: 'appel-' + Date.now() + Math.random().toString(36).slice(2, 5), de: 'flora', texte, quand: Date.now(), systeme: true, ...(nouvelle ? { nouvelle } : {}) });
 
 // Le relief (relief.js) de conversations appelées : liste [{ uuid, tour, part }],
 // q le vecteur de ce qu'on cherche ; gardé dans l'appel, posé sur les fenêtres.
@@ -3886,7 +3887,7 @@ function relireAgenda({ annoncer = true } = {}) {
   if (annoncer && r.arrives.length) {
     const id = 'agenda-' + Date.now().toString(36);
     arrivesAgenda.set(id, r.arrives.map(e => e.id));
-    emettreFlora('flora:proposition', { id, resume: agenda.phraseArrivee(r.arrives) + (r.arrives.length > 1 ? ' Les garder dans l\'espace ?' : ' Le garder dans l\'espace ?') });
+    emettreFlora('flora:proposition', { id, nouvelle: true, resume: agenda.phraseArrivee(r.arrives) + (r.arrives.length > 1 ? ' Les garder dans l\'espace ?' : ' Le garder dans l\'espace ?') });
   }
   return r;
 }
@@ -3951,7 +3952,7 @@ function relireSessions() {
   const attendent = sessions.toutes().filter(x => x.visites?.length && sessions.attend(x) && r.reconnues.some(y => y.cle === x.cle));
   if (attendent.length && !document.hidden)
     direFlora((attendent.length > 1 ? 'Ont répondu pendant ton absence : ' : 'A répondu pendant ton absence : ')
-      + attendent.slice(0, 4).map(x => `${x.service} « ${x.titre} »`).join(', ') + '. Leur carte est dorée jusqu\'à ta prochaine visite.');
+      + attendent.slice(0, 4).map(x => `${x.service} « ${x.titre} »`).join(', ') + '. Leur carte est dorée jusqu\'à ta prochaine visite.', 'sessions-reponses');
   return r;
 }
 window.florilegeSessions = (...a) => { verifierMisesAJour(); return relireSessions(...a); };   // (au retour dans l'application : et la version)
@@ -5469,6 +5470,7 @@ document.getElementById('recharger').addEventListener('click', recharger);
 // (sans cache) et compare le numéro de florilege.js au sien. Plus récent : Flora le dit, avec
 // Recharger ; elle ne recharge pas seule (une revue en cours serait coupée).
 const VERSION_ICI = /[?&]v=([\d-]+)/.exec(import.meta.url)?.[1] || null;
+flora.retirerNouvelles('version', 'appli');   // la page vient de (re)charger : s'il y a du neuf, le contrôle le redira
 let versionVerifiee = -Infinity, versionAnnoncee = null;
 async function verifierVersion({ toujours = false } = {}) {
   if (!VERSION_ICI || (!toujours && performance.now() - versionVerifiee < 60000)) return null;
@@ -5480,7 +5482,7 @@ async function verifierVersion({ toujours = false } = {}) {
   } catch (_) { return null; }   // hors ligne : on verra plus tard
   if (!v || v <= VERSION_ICI || v === versionAnnoncee) return v;
   versionAnnoncee = v;
-  flora.direChoix({ source: 'version', choix: [['recharger', 'Recharger'], ['plus-tard', 'Plus tard']],
+  flora.direChoix({ source: 'version', nouvelle: 'version', choix: [['recharger', 'Recharger'], ['plus-tard', 'Plus tard']],
     texte: `**Une nouvelle version de Florilège** est là (page du ${dateVersion(v)} ; tu as celle du ${datePage}). **Recharger** la prend : l'espace se refait, et ce qui est en cours s'arrête.` });
   return v;
 }
@@ -5511,7 +5513,7 @@ async function verifierAppli({ toujours = false } = {}) {
   } catch (_) { return null; }
   if (!v || v <= ici || v === appliAnnoncee) return v;
   appliAnnoncee = v;
-  flora.direChoix({ source: 'appli', choix: [['telecharger', 'Télécharger'], ['plus-tard', 'Plus tard']],
+  flora.direChoix({ source: 'appli', nouvelle: 'appli', choix: [['telecharger', 'Télécharger'], ['plus-tard', 'Plus tard']],
     texte: `**Une nouvelle version de l'application** est dans Releases (du ${dateVersion(v)} ; tu as celle du ${dateVersion(ici)}). Veux-tu la télécharger ? Ouvre-la une fois téléchargée : elle s'installe par-dessus l'ancienne, rien n'est perdu.` });
   return v;
 }

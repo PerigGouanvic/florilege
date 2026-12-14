@@ -3,9 +3,9 @@
 
 Le titre d'une vidéo inventée, entouré au lasso de la pastille dans l'application de
 YouTube (pont Android simulé : prendreEcran, et chercher qui répond avec des réponses
-inventées de la forme de celles de YouTube) : Flora cherche la vidéo, lit ses infos et
-sa transcription, les montre, et une fausse IA (OpenRouter détourné) dit ce qu'elle
-vaut ; puis La transcription, Planter, Regarder. Ensuite : l'application trop ancienne
+inventées de la forme de celles de YouTube) : une seule carte, rien ne part seul ; au geste
+« Ce que vaut la vidéo », Flora cherche la vidéo, lit ses infos et sa transcription, les
+montre, et une fausse IA (OpenRouter détourné) dit ce qu'elle vaut ; puis La transcription, Planter, Regarder. Ensuite : l'application trop ancienne
 (pas de chercher), et un titre introuvable (les plus proches). Captures dans /tmp/youtube/.
 
 Usage : python3 outils/tests/test_youtube_navigateur.py [chemin de Chrome]
@@ -63,6 +63,16 @@ def pont(recherche=True, avec_chercher=True, transcription=True, lasso=None):
       pressePapiers: () => ''{chercher} }};"""
 
 
+async def demander(pg, plus=False):
+    """Le lasso donne une seule carte ; la vidéo ne se lit que sur le geste « Ce que vaut la vidéo »
+    (en tête de la rangée quand la page dit YouTube, derrière ⋯ pour un titre seul)."""
+    carte = ".flora-bulle-fil > li.passage:last-child"
+    await pg.wait_for_selector(carte + " button[data-choix=demander]")
+    if plus:
+        await pg.click(carte + " button[data-choix=plus]")
+    await pg.click(carte + " button[data-choix=video]")
+
+
 def dernier(pg, sel=".flora-bulle-fil > li"):
     return pg.eval_on_selector_all(sel, "l => l.length ? l.at(-1).textContent : ''")
 
@@ -95,6 +105,11 @@ async def essai(port):
         await pg.add_init_script("localStorage.setItem('florilege-flora-cle-openrouter', 'sk-or-v1-essai');"
                                  "localStorage.removeItem('florilege-flora-bulle-fil');" + pont())
         await pg.goto(f"http://127.0.0.1:{port}/app/bulle.html")
+        await pg.wait_for_selector(".flora-bulle-fil > li.passage button[data-choix=video]")
+        assert await pg.locator(".flora-bulle-fil > li").count() == 1, "le lasso donne une seule carte"
+        assert await pg.evaluate("window.__demandes.length") == 0 and not regardee, "rien ne part seul"
+        assert await pg.locator(".flora-bulle-fil > li.passage button").first.text_content() == "Ce que vaut la vidéo", "en tête de la rangée"
+        await demander(pg)
         await pg.wait_for_function("() => [...document.querySelectorAll('.flora-bulle-fil > li')].some(l => l.textContent.includes('promet'))",
                                    timeout=10000)
         fil = await pg.eval_on_selector_all(".flora-bulle-fil > li", "l => l.map(x => x.textContent)")
@@ -111,7 +126,7 @@ async def essai(port):
         dit = recus[-1][-1]["content"]
         assert "tient-elle la promesse de son titre" in dit, dit
         assert "Vidéo YouTube : « Pourquoi les mésanges chantent »" in dit and "[4:10] à l'aube surtout" in dit, dit
-        boutons = await pg.eval_on_selector_all(".flora-bulle-fil > li button[data-choix]", "l => l.map(x => x.dataset.choix)")
+        boutons = await pg.eval_on_selector_all(".flora-bulle-fil > li.choix button[data-choix]", "l => l.map(x => x.dataset.choix)")
         assert boutons[-4:] == ["regarder", "transcription", "planter", "laisser"], boutons
         await pg.screenshot(path=str(SORTIE / "1-ce-quelle-vaut.png"))
 
@@ -121,7 +136,7 @@ async def essai(port):
         corps = await pg.inner_text("li.page .flora-page-corps")
         assert corps.startswith("[0:00] Bonjour et bienvenue") and "[4:10] à l'aube surtout" in corps, corps
         # la carte de la vidéo reste ouverte : on lit, puis on décide
-        boutons = await pg.eval_on_selector_all(".flora-bulle-fil > li button[data-choix]", "l => l.map(x => x.dataset.choix)")
+        boutons = await pg.eval_on_selector_all(".flora-bulle-fil > li.choix button[data-choix]", "l => l.map(x => x.dataset.choix)")
         assert boutons == ["regarder", "planter", "laisser"], boutons
 
         await pg.eval_on_selector_all("button[data-choix=planter]", "l => l.at(-1).click()")
@@ -130,7 +145,7 @@ async def essai(port):
         assert (f"▶ Pourquoi les mésanges chantent — Chaîne Inventée (12 min)\nhttps://www.youtube.com/watch?v={ID}\n\n"
                 "Flora : Elle dit seulement que les mésanges chantent pour dire où elles vivent. "
                 "Le titre promet plus qu'elle ne donne ; le passage utile est à 4:10.") in ecrits, ecrits
-        boutons = await pg.eval_on_selector_all(".flora-bulle-fil > li button[data-choix]", "l => l.map(x => x.dataset.choix)")
+        boutons = await pg.eval_on_selector_all(".flora-bulle-fil > li.choix button[data-choix]", "l => l.map(x => x.dataset.choix)")
         assert boutons == ["regarder", "laisser"], boutons
         await pg.screenshot(path=str(SORTIE / "2-transcription-plantee.png"))
 
@@ -147,6 +162,7 @@ async def essai(port):
         await sc.add_init_script("localStorage.removeItem('florilege-flora-cle-openrouter');"
                                  "localStorage.removeItem('florilege-flora-bulle-fil');" + pont())
         await sc.goto(f"http://127.0.0.1:{port}/app/bulle.html")
+        await demander(sc)
         await sc.wait_for_function("() => [...document.querySelectorAll('.flora-bulle-fil > li')].some(l => l.textContent.startsWith('▶'))",
                                    timeout=10000)
         await sc.wait_for_timeout(300)
@@ -160,6 +176,7 @@ async def essai(port):
         await st.add_init_script("localStorage.setItem('florilege-flora-cle-openrouter', 'sk-or-v1-essai');"
                                  "localStorage.removeItem('florilege-flora-bulle-fil');" + pont(transcription=False))
         await st.goto(f"http://127.0.0.1:{port}/app/bulle.html")
+        await demander(st)
         await st.wait_for_function("() => [...document.querySelectorAll('.flora-bulle-fil > li')].some(l => l.textContent.startsWith('▶'))",
                                    timeout=10000)
         await st.wait_for_timeout(800)
@@ -167,7 +184,7 @@ async def essai(port):
         assert "Pas de transcription : je ne te dis pas ce qu'elle vaut, je l'inventerais." in carte, carte
         assert "(Essais : android : 1 piste, vide · vr : 1 piste, vide · ios : 1 piste, vide · tv : 1 piste, vide · page : réponse 404.)" in carte, carte
         assert len(recus) == n, "pas d'IA sans transcription"
-        boutons = await st.eval_on_selector_all(".flora-bulle-fil > li button[data-choix]", "l => l.map(x => x.dataset.choix)")
+        boutons = await st.eval_on_selector_all(".flora-bulle-fil > li.choix button[data-choix]", "l => l.map(x => x.dataset.choix)")
         assert boutons == ["regarder", "description", "planter", "laisser"], boutons
         await st.screenshot(path=str(SORTIE / "4-sans-transcription.png"))
         await st.eval_on_selector_all("button[data-choix=description]", "l => l.at(-1).click()")
@@ -188,7 +205,8 @@ async def essai(port):
         await nav.goto(f"http://127.0.0.1:{port}/app/bulle.html")
         await nav.wait_for_timeout(800)
         assert await nav.evaluate("window.__demandes.length") == 0, "pas reconnue : rien cherché d'office"
-        await nav.eval_on_selector_all("button[data-choix=video]", "l => l.at(-1).click()")
+        assert await nav.locator(".flora-bulle-fil > li.passage button[data-choix=video]").count() == 0, "derrière ⋯, pas dans la rangée"
+        await demander(nav, plus=True)
         await nav.wait_for_function("() => [...document.querySelectorAll('.flora-bulle-fil > li')].some(l => l.textContent.startsWith('▶'))", timeout=10000)
         await nav.close()
         # des vues et une date dans le lasso d'un navigateur : reconnue d'office
@@ -197,6 +215,9 @@ async def essai(port):
         await vu.add_init_script("localStorage.removeItem('florilege-flora-cle-openrouter');localStorage.removeItem('florilege-flora-bulle-fil');"
                                  + pont(lasso={"lasso": True, "app": "Chrome", "texte": "Pourquoi les mésanges chantent\nChaîne Inventée · 4,5 k vues · il y a 2 ans"}))
         await vu.goto(f"http://127.0.0.1:{port}/app/bulle.html")
+        await vu.wait_for_selector(".flora-bulle-fil > li.passage button[data-choix=video]")
+        assert await vu.evaluate("window.__demandes.length") == 0, "reconnue, mais rien ne part seul"
+        await demander(vu)
         await vu.wait_for_function("() => [...document.querySelectorAll('.flora-bulle-fil > li')].some(l => l.textContent.startsWith('▶'))", timeout=10000)
         await vu.close()
 
@@ -205,6 +226,7 @@ async def essai(port):
         vieux.on("pageerror", lambda e: erreurs.append(str(e)))
         await vieux.add_init_script("localStorage.removeItem('florilege-flora-bulle-fil');" + pont(avec_chercher=False))
         await vieux.goto(f"http://127.0.0.1:{port}/app/bulle.html")
+        await demander(vieux)
         await vieux.wait_for_timeout(1000)
         assert "il me faut la nouvelle application" in await dernier(vieux), await dernier(vieux)
         await vieux.close()
@@ -214,6 +236,7 @@ async def essai(port):
         loin.on("pageerror", lambda e: erreurs.append(str(e)))
         await loin.add_init_script("localStorage.removeItem('florilege-flora-bulle-fil');" + pont(recherche=False))
         await loin.goto(f"http://127.0.0.1:{port}/app/bulle.html")
+        await demander(loin)
         await loin.wait_for_timeout(1000)
         d = await dernier(loin)
         assert "Je ne retrouve pas de vidéo qui porte ce titre (« Pourquoi les mésanges chantent »)" in d and "Les volcans d'Islande" in d, d
@@ -222,7 +245,7 @@ async def essai(port):
 
         assert not erreurs, erreurs
         await b.close()
-    print("youtube (navigateur) : lasso, recherche, lecteur, transcription, ce qu'elle vaut, planter, regarder, sans clé, sans transcription, titre seul dans un navigateur, vieille application, introuvable : bon")
+    print("youtube (navigateur) : lasso (une carte, rien ne part seul), le geste, recherche, lecteur, transcription, ce qu'elle vaut, planter, regarder, sans clé, sans transcription, titre seul dans un navigateur, vieille application, introuvable : bon")
 
 
 if __name__ == "__main__":

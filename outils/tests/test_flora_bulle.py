@@ -359,6 +359,11 @@ async def essai(port):
         await pp.evaluate("localStorage.removeItem('florilege-flora-presse-papiers-vus')")
         await pp.reload()
         await pp.wait_for_timeout(600)
+        # personne ne l'a demandé : une nouvelle (14 déc.), qui n'entre dans le fil que si on la touche
+        assert await pp.text_content(".flora-nouvelles") == "1 nouvelle ›"
+        avant_adresses = await pp.eval_on_selector_all(".flora-bulle-fil li.adresse", "l => l.length")
+        await pp.click(".flora-nouvelles")
+        assert await pp.eval_on_selector_all(".flora-bulle-fil li.adresse", "l => l.length") == avant_adresses + 1
         dernier = await pp.eval_on_selector_all(".flora-bulle-fil li.adresse", "l => l.at(-1).textContent")
         assert "https://exemple.org/copiee/page?x=1" in dernier and "x=1." not in dernier, dernier
         assert await pp.input_value("#texte") == ""
@@ -368,9 +373,11 @@ async def essai(port):
         assert await pp.eval_on_selector_all(".flora-bulle-fil li", "l => l.length") == n
         await pp.evaluate("window.__presse = 'du texte sans adresse'; window.dispatchEvent(new Event('flora-focus'))")
         assert await pp.eval_on_selector_all(".flora-bulle-fil li", "l => l.length") == n
-        # une nouvelle adresse pendant qu'on écrit : montrée, mais le champ n'est pas écrasé
+        # une nouvelle adresse pendant qu'on écrit : mise de côté, et le champ n'est pas écrasé
         await pp.fill("#texte", "Ce que j'écris")
         await pp.evaluate("window.__presse = 'https://exemple.org/autre'; window.dispatchEvent(new Event('flora-focus'))")
+        assert await pp.text_content(".flora-nouvelles") == "1 nouvelle ›"
+        await pp.click(".flora-nouvelles")
         assert "exemple.org/autre" in await pp.eval_on_selector_all(".flora-bulle-fil li.adresse", "l => l.at(-1).textContent")
         assert await pp.input_value("#texte") == "Ce que j'écris"
         assert await pp.evaluate("localStorage.getItem('florilege-flora-nonlus')") == "0"   # ouverte, tout est lu

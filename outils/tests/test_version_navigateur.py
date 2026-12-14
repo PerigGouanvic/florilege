@@ -3,7 +3,8 @@
 
 L'application garde la page en mémoire : au retour (window.florilegeSessions, appelé par
 l'application), en ouvrant Flora, la page relit index.html et compare le numéro de
-florilege.js au sien. Plus récent : une carte de Flora (et le « 1 »), avec Recharger.
+florilege.js au sien. Plus récent : une nouvelle (« 1 nouvelle › » en haut du fil, pas le
+« 1 » de la pastille) ; la toucher fait entrer la carte de Flora, avec Recharger.
 """
 import asyncio
 import re
@@ -18,6 +19,7 @@ from test_epreuve_navigateur import servir, CHROME  # noqa: E402
 RACINE = Path(__file__).resolve().parents[2]
 ICI = re.search(r"florilege\.js\?v=([\d-]+)", (RACINE / "docs/app/index.html").read_text()).group(1)
 NOUVELLE = "<!DOCTYPE html><script type=\"module\" src=\"florilege.js?v=20991231-2359\"></script>"
+LIGNE = "document.querySelector('.flora-nouvelles') && !document.querySelector('.flora-nouvelles').hidden"
 CARTES = "[...document.querySelectorAll('.flora-bulle-fil > li')].filter(l => l.textContent.includes('Une nouvelle version de Florilège')).length"
 
 
@@ -43,9 +45,14 @@ async def essai(port):
             await route.fulfill(body=NOUVELLE, content_type="text/html")
         await ctx.route(re.compile(r".*/app/index\.html\?verifier=.*"), nouvelle)
         await pg.evaluate("window.florilegeSessions()")
-        await pg.wait_for_function("(+localStorage.getItem('florilege-flora-nonlus') || 0) >= 1", timeout=5000)
         await pg.click("#flora")
+        await pg.wait_for_function(LIGNE, timeout=5000)
+        assert await pg.evaluate("document.querySelector('.flora-nouvelles').textContent") == "1 nouvelle ›"
+        assert (await pg.evaluate("+localStorage.getItem('florilege-flora-nonlus') || 0")) == 0, "le « 1 » de la pastille ne compte pas les nouvelles"
+        assert await pg.evaluate(CARTES) == 0, "pas dans le fil tant qu'on ne le demande pas"
+        await pg.click(".flora-nouvelles")
         await pg.wait_for_timeout(400)
+        assert await pg.evaluate("document.querySelector('.flora-nouvelles').hidden"), "la ligne s'efface quand les nouvelles sont entrées"
         texte = await pg.evaluate("[...document.querySelectorAll('.flora-bulle-fil > li')].at(-1).textContent")
         assert "Une nouvelle version de Florilège" in texte and "page du 31 déc. 23 h 59" in texte, texte
         # une seule fois par version
@@ -90,10 +97,13 @@ async def essai(port):
         publiee["nom"] = "florilege-appli-2026-12-13-01h05.apk"
         n = len(demandes)
         await pa.evaluate("window.florilegeSessions()")
-        await pa.wait_for_function(f"{APPLI} === 1", timeout=5000)
+        await pa.wait_for_function(LIGNE, timeout=5000)
         assert len(demandes) == n + 1
+        assert await pa.evaluate(APPLI) == 0, "pas dans le fil tant qu'on ne le demande pas"
         await pa.click("#flora")
+        await pa.click(".flora-nouvelles")
         await pa.wait_for_timeout(400)
+        assert await pa.evaluate(APPLI) == 1
         texte = await pa.evaluate("[...document.querySelectorAll('.flora-bulle-fil > li')].at(-1).textContent")
         assert "dans Releases (du 13 déc. 01 h 05 ; tu as celle du 10 déc. 12 h 00). Veux-tu la télécharger ?" in texte, texte
         # (ouvrir Flora ne redemande pas au service : une fois par demi-heure)
@@ -103,7 +113,7 @@ async def essai(port):
         assert telechargee, "le téléchargement de l'application"
         assert not erreurs, erreurs
         await b.close()
-    print("nouvelle version : rien si c'est la même, Flora le dit au retour (et le « 1 »), une fois, Recharger ; "
+    print("nouvelle version : rien si c'est la même, une nouvelle au retour (pas le « 1 »), une fois, Recharger ; "
           "l'application : la version de Releases, Télécharger : ok")
 
 

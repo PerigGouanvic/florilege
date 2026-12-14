@@ -15,10 +15,10 @@ outils/tests/test_guide.mjs vérifie que rien ne manque. -->
 Sur Android, l'application fait ce qu'une page seule ne peut pas faire : photographier les vidéos TikTok, recevoir ce que tu partages, lire ton agenda, et me laisser flotter par-dessus les autres applications. Télécharge `florilege.apk` dans la pré-version « apk » du dépôt public, ouvre-le et accepte l'installation. Une nouvelle version s'installe par-dessus l'ancienne : tu ne perds rien.
 
 ### Une page toujours à jour
-À chaque ouverture, l'application prend la dernière version de Florilège. Si une nouvelle est publiée pendant qu'elle reste ouverte, je te le dis quand tu reviens : **Recharger** la prend (ce qui est en cours s'arrête), ou **Plus tard**. Une nouvelle version de l'application elle-même, dans Releases : je te le dis aussi, et **Télécharger** la prend ; ouvre-la, elle s'installe par-dessus. Sinon : **⋯ › tout › Outils › Recharger**. Les dates de la page et de l'application sont écrites tout en bas des commandes.
+À chaque ouverture, l'application prend la dernière version de Florilège. Si une nouvelle est publiée pendant qu'elle reste ouverte, je la range dans mes nouvelles, pour quand tu voudras : **Recharger** la prend (ce qui est en cours s'arrête), ou **Plus tard**. Une nouvelle version de l'application elle-même, dans Releases : je la range aussi, et **Télécharger** la prend ; ouvre-la, elle s'installe par-dessus. Sinon : **⋯ › tout › Outils › Recharger**. Les dates de la page et de l'application sont écrites tout en bas des commandes.
 
 ### Flora, la pastille et sa bulle
-C'est moi, la pastille qui flotte. Fais-moi glisser où tu veux. Touche-moi et ma bulle s'ouvre : notre conversation, un champ pour m'écrire, et **⋯** pour les commandes, dans son petit rond sombre. **⋯** montre le manuel et les quatre dernières commandes ; **tout** les montre toutes. Touche l'espace pour me refermer. Quand je suis fermée, le nombre sur moi dit combien de fois je t'ai dit ou fait quelque chose depuis.
+C'est moi, la pastille qui flotte. Fais-moi glisser où tu veux. Touche-moi et ma bulle s'ouvre : notre conversation, un champ pour m'écrire, et **⋯** pour les commandes, dans son petit rond sombre. **⋯** montre le manuel et les quatre dernières commandes ; **tout** les montre toutes. Touche l'espace pour me refermer. Quand je suis fermée, le nombre sur moi dit combien de fois je t'ai dit ou fait quelque chose depuis ; ce que tu ne m'as pas demandé, je le garde dans mes nouvelles, sans le compter.
 
 ### Le guide de Flora
 C'est ce que tu lis en ce moment : je te montre ce que je sais faire, une chose à la fois. **‹ Précédent** et **Suivant ›** passent d'une fiche à l'autre ; **Arrêter la visite**, et je me souviens où : dis-moi « reprends la visite ». Une fonction te plaît ? **☆ Mettre en favori** la garde ; **★ Favoris**, ou « mes favoris », t'y ramène. La visite se fait dans un espace inventé, à part du tien, oublié en sortant ; **Rentrer chez moi**, en haut, te ramène. En arrivant, je t'en fais le tour ; **👁 Voir l'espace** le rouvre. Là-bas, **▶ Montre-moi** : je fais le geste, puis c'est à toi. Tu peux aussi me demander « comment je fais pour… ».
@@ -79,13 +79,13 @@ Un fichier de versos (le résumé, la description et les paroles de chaque vidé
 **⋯ › tout › Ouvrir › Perplexity**, puis choisis le fichier de tes conversations. Chacune se pose à son heure ; approche-toi pour la lire en entier.
 
 ### L'agenda du téléphone
-**⋯ › tout › Ouvrir › Agenda** : accepte la permission une fois, puis coche les agendas qui entrent. Leurs événements se posent à leur heure, d'il y a un an à dans un an, et suivent l'agenda. Quand tu ajoutes un événement, je te demande s'il reste dans l'espace.
+**⋯ › tout › Ouvrir › Agenda** : accepte la permission une fois, puis coche les agendas qui entrent. Leurs événements se posent à leur heure, d'il y a un an à dans un an, et suivent l'agenda. Quand tu ajoutes un événement, je le mets dans mes nouvelles : je te demande là s'il reste dans l'espace.
 
 ### Les sessions ailleurs
 Tes conversations avec Claude, ChatGPT, Kagi et les autres, dans ton navigateur, deviennent des cartes mauves (◇), à l'heure de ta dernière visite. Je note seulement l'adresse et le titre de l'onglet, comme l'historique, et une photo de la page. Dans leurs applications, je ne note plus rien : j'y prenais pour des sessions ce qui passait en haut de l'écran. Un deuxième compte ? Ouvre-le dans un deuxième navigateur. **Rouvrir**, sur une carte, la rouvre où tu l'as vue. « Mes sessions » te les liste, les deux derniers jours d'abord : élargis, garde une provenance, touche une ligne pour y aller, **✕** pour l'effacer, efface en bloc, ou **copie la liste**. Effacée, une session ne revient pas ; « ramène ce que j'ai effacé » la remet.
 
 ### Les sessions qui ont répondu
-Si tu me laisses écouter les notifications (**⋯ › tout › Ouvrir › Sessions**), la carte d'une session qui t'a répondu devient dorée jusqu'à ta prochaine visite, et je te le dis quand tu reviens. Je n'écoute que celles des IA ; les autres, je ne les lis pas.
+Si tu me laisses écouter les notifications (**⋯ › tout › Ouvrir › Sessions**), la carte d'une session qui t'a répondu devient dorée jusqu'à ta prochaine visite, et je le mets dans mes nouvelles quand tu reviens. Je n'écoute que celles des IA ; les autres, je ne les lis pas.
 
 ### La photo d'une session
 La carte d'une session montre en haut la photo de sa page, telle que tu l'as quittée, et dessous son titre et le début de son sommaire : tu la reconnais d'un coup d'œil. Je la prends dans le navigateur quand une conversation d'IA est devant (« Flora (lasso) » activé, Android 14 ou plus). Elle reste dans ton téléphone ; la plus récente remplace l'ancienne. Je ne lis rien de la conversation : c'est une image.
@@ -94,7 +94,7 @@ La carte d'une session montre en haut la photo de sa page, telle que tu l'as qui
 Dans ma bulle, le bouton à gauche du champ passe de 💬 (me parler) à ✎ (poser un texte). En ✎, ce que tu écris se pose dans l'espace, maintenant, et la vue y va.
 
 ### Partager vers Florilège
-Depuis n'importe quelle application : **Partager › Florilège**. Un texte ou un lien devient une note, à l'heure du partage ; une image devient une photo, à l'heure où elle a été prise.
+Depuis n'importe quelle application : **Partager › Florilège**. Un texte ou un lien devient une note, à l'heure du partage ; une image devient une photo, à l'heure où elle a été prise. Une image ou une adresse que tu as copiée, je te la propose dans mes nouvelles.
 
 ### Les vidéos TikTok partagées
 Partage une vidéo depuis TikTok vers Florilège : l'application suit le lien jusqu'à la vidéo, et elle devient une vraie carte vidéo, avec son image. Ensuite, je cherche ce que son auteur a écrit dessous, sa légende, une vidéo à la fois : tu la lis au dos de la carte, et elle me sert à la placer par le sens.
@@ -190,7 +190,13 @@ Chaque groupe que tu gardes a maintenant sa place dans l'espace : ses cartes s'y
 Pour que je te réponde, colle ta clé OpenRouter dans **⋯ › tout › Outils**. Je ne la montre plus jamais, et elle reste dans ton téléphone. Choisis le modèle et la confidentialité, puis écris-moi en 💬.
 
 ### Les réponses à toucher
-Quand je te pose une question, tes réponses possibles sont des boutons sous mon message : **Oui**, **Non**, ou ce que je te propose. Touche-en une, c'est comme si tu me l'écrivais. Tu peux toujours m'écrire autre chose.
+Quand je te pose une question, tes réponses possibles sont des boutons sous mon message : **Oui**, **Non**, ou ce que je te propose. Touche-en une, c'est comme si tu me l'écrivais. Tu peux toujours m'écrire autre chose. Une fois que tu as répondu, ma carte se replie.
+
+### Les cartes qui se replient
+Mes cartes ne restent pas toutes ouvertes dans notre conversation. Quand tu as répondu à l'une, elle se replie sur une ligne : ce que je t'avais demandé, et ce que tu as choisi. Si tu ne réponds pas, elle se replie quand un nouveau geste arrive, ou quand tu refermes ma bulle. Touche la ligne, elle se rouvre avec ses boutons.
+
+### Les nouvelles de Flora
+Je ne t'envahis pas. Ce que tu ne m'as pas demandé (une nouvelle version, une fiche du guide qui a changé, une proposition de ranger tes vidéos, une adresse que tu viens de copier, un événement ajouté à ton agenda), je le garde de côté. En haut de la conversation, une petite ligne dit **3 nouvelles ›** ; touche-la et je les fais paraître, comme des cartes. S'il n'y a rien, elle n'est pas là. Ce que tu me demandes, lui, reste dans la conversation : un plantage, je te le dis tout de suite.
 
 ### Flora voit ce que tu regardes
 Je sais quelle période tu regardes, quelles cartes sont assez grandes pour être lues et laquelle est au milieu. Demande-moi « qu'est-ce que je regarde ? » ou « de quoi parle celle du milieu ? ».
@@ -220,25 +226,25 @@ Pour passer vite d'une application à l'autre, pousse-moi dans le coin en haut �
 Pour revenir à l'application d'avant, pousse-moi dans le coin en bas à droite, ici comme ailleurs : le petit quart de disque aux deux flèches s'allume, lâche-moi, et elle revient là où tu l'avais laissée. Recommence, et tu retournes d'où tu viens : un va-et-vient. Ici, où je me range en bas à droite, pousse-moi tout au fond de l'angle. Il me faut « Flora (lasso) » : c'est lui qui me dit par où tu passes.
 
 ### Le lasso hors de Florilège
-Dans n'importe quelle application, appuie longtemps sur moi et emmène-moi autour d'un passage : je le lis, et les conversations qui en parlent paraissent à côté de moi. Touche-en une pour l'ouvrir. Il faut activer « Flora (lasso) » une fois, dans Réglages › Accessibilité. Si je ne lis rien, je te dis en petit ce que j'ai vu : recommence, ou, pour un message qui dépasse l'écran, lâche-moi sur son bouton Copier.
+Dans n'importe quelle application, appuie longtemps sur moi et emmène-moi autour d'un passage : je le lis et je te montre une seule carte : le passage, sur deux lignes (touche-le pour le déplier), et quelques gestes. **✿ Lemme** pour y laisser un commentaire, **Demander** pour m'en parler, **Planter** pour le poser dans Florilège avec sa source, et **⋯** pour le reste : ce qui y résonne (les conversations qui en parlent paraissent à côté de moi ; touches-en une pour l'ouvrir), planter la page, copier. Rien ne se lance sans que tu le demandes. Il faut activer « Flora (lasso) » une fois, dans Réglages › Accessibilité. Si je ne lis rien, je te dis en petit ce que j'ai vu : recommence, ou, pour un message qui dépasse l'écran, lâche-moi sur son bouton Copier.
 
 ### Les lemmes dehors
-Tu lis quelque chose ailleurs, sur un site ou dans une application, et un passage t'arrête : entoure-le avec moi, touche **✿ Lemme**, et écris ce que tu en penses. Je plante ton lemme dans Florilège, à cette heure-ci, avec le passage et l'adresse. Et sur la page, au bout du passage, je laisse une toute petite fleur rose au cœur d'or, comme un chiffre en exposant : quand tu reviens, elle est là. Touche-la, et je te redis ton lemme. Je ne regarde ta page que là où tu as déjà posé un lemme, et je ne garde rien de ce que j'y vois.
+Tu lis quelque chose ailleurs, sur un site ou dans une application, et un passage t'arrête : entoure-le avec moi, touche **✿ Lemme** sur ma carte, et écris ce que tu en penses. Je plante ton lemme dans Florilège, à cette heure-ci, avec le passage et l'adresse. Et sur la page, au bout du passage, je laisse une toute petite fleur rose au cœur d'or, comme un chiffre en exposant : quand tu reviens, elle est là. Touche-la, et je te redis ton lemme. Je ne regarde ta page que là où tu as déjà posé un lemme, et je ne garde rien de ce que j'y vois.
 
 ### « Qu'est-ce que tu vois ? »
-Hors de Florilège, touche-moi deux fois : je lis tout l'écran, je le résume et je cherche ce qui résonne dans ta carte.
+Hors de Florilège, touche-moi deux fois : je lis tout l'écran et je te le résume. Ce qui résonne dans ta carte, c'est derrière **⋯**, si tu veux.
 
 ### Les fleurs vues à l'écran
 Si une IA t'écrit des fleurs (une ligne « 🌸 Fleur · » avec la date et l'heure, le texte, puis 🌸 pour finir), entoure-les avec mon lasso : un appui long sur moi, puis fais le tour, de la tête au 🌸 de la fin. Je te les nomme et je te propose de les planter, chacune à son heure. Celles qui sont déjà plantées, je les laisse ; une fleur que le lasso a coupée, entoure-la en entier.
 
 ### Le sommaire d'une session
-Une session dont tu ne te rappelles plus où elle en était ? Demande à l'IA, dans la conversation, un sommaire : où vous en étiez, où vous allez. Puis entoure-le avec mon lasso, ou, s'il dépasse l'écran, lâche-moi sur son bouton Copier : je prends le message entier. Je te demande si c'est le sommaire de cette session ; dis oui, et sa carte le montre, en entier quand tu t'en approches. Le prochain le remplacera, les anciens restent au dos. Je n'en écris aucun moi-même : tout vient de ta conversation.
+Une session dont tu ne te rappelles plus où elle en était ? Demande à l'IA, dans la conversation, un sommaire : où vous en étiez, où vous allez. Puis entoure-le avec mon lasso, ou, s'il dépasse l'écran, lâche-moi sur son bouton Copier : je prends le message entier. Sur ma carte, touche **Sommaire de la session** : sa carte le montre, en entier quand tu t'en approches. Le prochain le remplacera, les anciens restent au dos. Je n'en écris aucun moi-même : tout vient de ta conversation.
 
 ### Ce que vaut une vidéo YouTube
-Un titre qui t'interpelle sur YouTube ? Avant de lui donner ton temps, entoure-le avec mon lasso. Je retrouve la vidéo, je lis sa transcription, et je te dis en une ou deux phrases ce qu'elle dit vraiment, si elle tient la promesse de son titre, et où est le moment qui vaut le détour. Ensuite c'est toi qui décides : la regarder, lire la transcription, la planter avec ce que j'en ai dit, ou la laisser. Si je ne reconnais pas la vidéo (dans un navigateur, un titre seul), touche « ▶ Une vidéo YouTube ? » sous ce que j'ai lu. Si je n'arrive pas à avoir la transcription, je te le dis, et je ne devine pas ce qu'elle raconte : un titre seul, ça ne suffit pas pour juger.
+Un titre qui t'interpelle sur YouTube ? Avant de lui donner ton temps, entoure-le avec mon lasso, puis touche **Ce que vaut la vidéo** sur ma carte. Je retrouve la vidéo, je lis sa transcription, et je te dis en une ou deux phrases ce qu'elle dit vraiment, si elle tient la promesse de son titre, et où est le moment qui vaut le détour. Ensuite c'est toi qui décides : la regarder, lire la transcription, la planter avec ce que j'en ai dit, ou la laisser. Si je ne reconnais pas la vidéo (dans un navigateur, un titre seul), ce geste est derrière **⋯** sur ma carte. Si je n'arrive pas à avoir la transcription, je te le dis, et je ne devine pas ce qu'elle raconte : un titre seul, ça ne suffit pas pour juger.
 
 ### Écrire à ta place
-Emporte-moi et lâche-moi sur la zone où tu tapes ton message à une IA : je te propose ce que je peux y écrire pour toi. Pour l'instant, une seule chose : lui demander un sommaire de la conversation. Touche-la, je l'écris dans la zone ; c'est toi qui envoies. Lâche-moi sur le bouton Copier d'un message, et je le prends en entier. Pendant que tu m'emportes, je te montre avant de me lâcher ce que je vais faire : la zone s'entoure d'or et je te le dis au-dessus de moi.
+Emporte-moi et lâche-moi sur la zone où tu tapes ton message à une IA : je te propose ce que je peux y écrire pour toi. Pour l'instant, une seule chose : lui demander un sommaire de la conversation. Touche-la, je l'écris dans la zone ; c'est toi qui envoies. Lâche-moi sur le bouton Copier d'un message, et je le prends en entier : tu le retrouves sur ma carte du passage. Pendant que tu m'emportes, je te montre avant de me lâcher ce que je vais faire : la zone s'entoure d'or et je te le dis au-dessus de moi.
 
 ### L'assistant du téléphone
 Choisis Florilège comme application d'assistance, dans les réglages du téléphone. Le geste de l'assistant m'ouvre avec ce qui est à l'écran : demande-moi un résumé, puis plante-le.

@@ -87,6 +87,9 @@ async def essai(port):
         await pg.evaluate("localStorage.removeItem('florilege-flora-bulle-fil')")
         await pg.reload(); await pg.wait_for_timeout(2500)
         await pg.click("#flora"); await pg.wait_for_timeout(1200)
+        # la reproposition est une nouvelle (14 déc.) : elle entre dans le fil quand on la touche
+        await pg.locator(".flora-nouvelles").wait_for(state="visible", timeout=10000)
+        await pg.click(".flora-nouvelles")
         carte = pg.locator(".flora-bulle-fil li.vecteurs").last
         assert "100 conversations sur 150 sont faites" in await carte.text_content(), await pg.text_content(".flora-bulle-fil")
         assert await pg.locator(".flora-bulle-fil li.vecteurs").count() == 1

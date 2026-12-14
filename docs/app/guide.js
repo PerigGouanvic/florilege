@@ -368,7 +368,7 @@ export function annoncer(g = guide) {
     if (!o) return false;
     e.reprise.propose = true;
     ecrire(CLE_ETAT, e);
-    dire(`La visite s'était arrêtée en route. Elle reprend à « ${o.f.titre} » : on y va ?`, [['reprendre', 'Reprendre'], ['fin', MOT.pasMaintenant]], { annonce: true });
+    dire(`La visite s'était arrêtée en route. Elle reprend à « ${o.f.titre} » : on y va ?`, [['reprendre', 'Reprendre'], ['fin', MOT.pasMaintenant]], { nouvelle: 'guide' });
     return true;
   }
   for (const f of nouv) e.annonces[f.titre] = f.empreinte;
@@ -384,7 +384,7 @@ export function annoncer(g = guide) {
   const autres = nouv.length - noms.length;
   const liste = noms.length > 1 ? noms.slice(0, -1).join(', ') + (autres ? ', ' : ' et ') + noms.at(-1) : noms[0];
   dire(`J'ai appris du nouveau : ${liste}${autres ? ` et ${autres} autre${autres > 1 ? 's' : ''}` : ''}. Je te montre ?`,
-    [['liste:neuf:0', 'Montre-moi'], ['fin', MOT.pasMaintenant]], { annonce: true });
+    [['liste:neuf:0', 'Montre-moi'], ['fin', MOT.pasMaintenant]], { nouvelle: 'guide' });   // pas dans le fil : « N nouvelles » (Perig, 14 déc.)
   return true;
 }
 

@@ -98,6 +98,10 @@ async def essai(port):
         claude = next(x for x in await pg.evaluate(cartes) if x["service"] == "Claude")
         assert claude["attend"] is True, claude
         assert "A répondu à" in claude["texte"]
+        # personne ne l'a demandé : c'est une nouvelle (14 déc.), qui n'entre dans le fil que si on la touche
+        assert await pg.text_content(".flora-nouvelles") == "1 nouvelle ›"
+        assert await pg.locator(".flora-bulle-fil li", has_text="pendant ton absence").count() == 0
+        await pg.evaluate("document.querySelector('.flora-nouvelles').click()")
         dit = await pg.locator(".flora-bulle-fil li", has_text="pendant ton absence").last.text_content()
         assert "Claude « Recette du pain au levain »" in dit, dit
 

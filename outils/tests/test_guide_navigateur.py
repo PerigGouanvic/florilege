@@ -102,12 +102,12 @@ async def essai(port):
         assert dit.startswith("Je peux te montrer ce que je sais faire, une chose à la fois. La visite reprend à « Écrire au dos d'une carte » : on y va ?"), dit
         assert await pg.eval_on_selector(DERNIERE + " button", "b => b.textContent") == "Reprendre (« Écrire au dos d'une carte »)"
         await toucher("Flora")
-        await toucher("Suivant (17) ›")
+        await toucher("Suivant (20) ›")
         fiche = await pg.text_content(DERNIERE)
-        assert fiche.startswith("Les réponses à toucher") and fiche.endswith("C'est tout neuf.‹ PrécédentSuivant (16) ›☆ Mettre en favoriArrêter la visite"), fiche
-        await toucher("Suivant (16) ›")
+        assert fiche.startswith("Les réponses à toucher") and fiche.endswith("C'est tout neuf.‹ PrécédentSuivant (19) ›☆ Mettre en favoriArrêter la visite"), fiche
+        await toucher("Suivant (19) ›")
         fiche = await pg.text_content(DERNIERE)
-        assert fiche.startswith("Flora voit ce que tu regardes") and fiche.endswith("C'est tout neuf.‹ PrécédentSuivant (15) ›☆ Mettre en favoriArrêter la visite"), fiche
+        assert fiche.startswith("Les cartes qui se replient") and fiche.endswith("C'est tout neuf.‹ PrécédentSuivant (18) ›☆ Mettre en favoriArrêter la visite"), fiche
 
         # ── ce qu'on lui demande, sans IA ──
         async def dire(texte):
@@ -128,7 +128,7 @@ async def essai(port):
 
         # ── la reprise ──
         dit = await dire("Reprends la visite")
-        assert dit.startswith("Flora voit ce que tu regardes"), dit
+        assert dit.startswith("Les cartes qui se replient"), dit
         dit = await dire("recommence la visite")
         assert dit.startswith("Installer l'application"), dit
         await toucher("Suivant (3) ›")
@@ -140,8 +140,11 @@ async def essai(port):
         # interrompue sans « Arrêter la visite » : à l'ouverture suivante, Flora propose de reprendre, une fois
         await pg.evaluate("localStorage.setItem('florilege-flora-nonlus', '0')")
         await pg.goto(base + "?jeu=petit&visite=non&guide=annonce")
-        await pg.wait_for_function("document.querySelector('.flora-nonlus') && !document.querySelector('.flora-nonlus').hidden", timeout=10000)
+        # personne ne l'a demandé : une nouvelle (14 déc.), pas le « 1 » de la pastille
+        await pg.wait_for_function("document.querySelector('.flora-nouvelles') && !document.querySelector('.flora-nouvelles').hidden", timeout=10000)
+        assert await pg.evaluate("document.querySelector('.flora-nonlus').hidden"), "la pastille ne compte pas les nouvelles"
         await pg.click("#flora")
+        await pg.click(".flora-nouvelles")
         await pg.wait_for_timeout(300)
         dit = await pg.text_content(DERNIERE)
         assert dit.startswith("La visite s'était arrêtée en route. Elle reprend à « Une page toujours à jour » : on y va ?"), dit
@@ -186,7 +189,7 @@ async def essai(port):
 
         # ── ce qui est neuf : une fiche changée, annoncée une fois ──
         await pg.evaluate("""async () => {
-          const g = await import('./guide.js?v=20261210-1120'); const G = await g.charger();
+          const g = await import('./guide.js?v=20261214-0400'); const G = await g.charger();
           const e = { vus: {}, annonces: {} };
           for (const f of G.fiches) e.vus[f.titre] = e.annonces[f.titre] = f.empreinte;
           e.vus['Le relief'] = e.annonces['Le relief'] = 'autrefois';
@@ -194,8 +197,9 @@ async def essai(port):
           localStorage.setItem('florilege-flora-nonlus', '0');
         }""")
         await pg.goto(base + "?jeu=petit&visite=non&guide=annonce")
-        await pg.wait_for_function("document.querySelector('.flora-nonlus') && !document.querySelector('.flora-nonlus').hidden", timeout=10000)
+        await pg.wait_for_function("document.querySelector('.flora-nouvelles') && !document.querySelector('.flora-nouvelles').hidden", timeout=10000)
         await pg.click("#flora")
+        await pg.click(".flora-nouvelles")
         await pg.wait_for_timeout(300)
         assert (await pg.text_content(DERNIERE)).startswith("J'ai appris du nouveau : « Le relief ». Je te montre ?")
         await toucher("Montre-moi")
@@ -229,7 +233,7 @@ async def essai(port):
         assert (await pg.text_content(".flora-bulle-fil > li:nth-last-child(2) .suite")) == "½ En partie : « le bouton est loin »"
         assert (await pg.text_content(DERNIERE)).startswith("🟠 Le guide de Flora")
         await toucher("… Plus tard")
-        assert (await pg.text_content(DERNIERE)).startswith("🟠 Vue normale et Tout voir")
+        assert (await pg.text_content(DERNIERE)).startswith("🟡 Le vol de Flora")
         await toucher("✓ Ça marche")
         await toucher("Arrêter")
         assert (await pg.text_content(DERNIERE)).startswith("D'accord. Les essais reprennent quand tu veux")
@@ -240,7 +244,7 @@ async def essai(port):
         await toucher("Bilan (2)")
         bloc = await pg.text_content(DERNIERE + " .flora-bloc-texte")
         lignes = bloc.split("\n")
-        assert lignes[1:] == ["✓ Vue normale et Tout voir", "½ Flora, la pastille et sa bulle : le bouton est loin", "Plus tard : Une page toujours à jour ; Le guide de Flora"], lignes
+        assert lignes[1:] == ["✓ Le vol de Flora", "½ Flora, la pastille et sa bulle : le bouton est loin", "Plus tard : Une page toujours à jour ; Le guide de Flora"], lignes
         await toucher("Copier")
         assert (await pg.evaluate("window.__copie")).split("\n")[1:] == lignes[1:]
         await pg.screenshot(path=str(SORTIE / "5-bilan.png"))

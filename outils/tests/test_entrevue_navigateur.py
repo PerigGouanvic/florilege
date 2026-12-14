@@ -154,6 +154,9 @@ async def videos_par_le_sens(pg, port):
     # Flora le propose dans le fil ; on accepte, une fois pour le premier paquet, une fois pour le reste
     await pg.click("#flora"); await pg.wait_for_timeout(300)
     await pg.click(".flora-bulle-commandes summary"); await pg.click(".flora-bulle-commandes summary")
+    # la proposition est une nouvelle (14 déc.) : elle entre dans le fil quand on touche la ligne
+    await pg.locator(".flora-nouvelles").wait_for(state="visible", timeout=10000)
+    await pg.click(".flora-nouvelles")
     carte = pg.locator(".flora-bulle-fil li.vecteurs", has_text="Tes vidéos TikTok").last
     await carte.locator("button[data-choix=continuer]").wait_for(timeout=10000)
     await carte.locator("button[data-choix=continuer]").click()
@@ -229,6 +232,8 @@ async def agenda_par_le_sens(pg, port):
     assert not bx.get("agendaSens") and not bx.get("agendaTemps"), "pas encore de vecteurs : l'agenda reste où il était"
     await pg.click("#flora"); await pg.wait_for_timeout(300)
     await pg.click(".flora-bulle-commandes summary"); await pg.click(".flora-bulle-commandes summary")
+    await pg.locator(".flora-nouvelles").wait_for(state="visible", timeout=10000)
+    await pg.click(".flora-nouvelles")
     carte = pg.locator(".flora-bulle-fil li.vecteurs", has_text="Ton agenda a 64 événements différents").last
     await carte.locator("button[data-choix=continuer]").wait_for(timeout=10000)
     assert "pas les invités" in await carte.text_content()
@@ -264,8 +269,8 @@ async def agenda_par_le_sens(pg, port):
     await pg.goto(f"http://127.0.0.1:{port}/app/?jeu=petit&conversations=1")
     await pg.wait_for_function("__essai.bilanX() && __essai.bilanX().agendaSens === 67", timeout=10000)
     await pg.click("#flora"); await pg.wait_for_timeout(300)
-    fil = await pg.text_content(".flora-bulle-fil")
-    assert fil.count("Ton agenda a") == 1, "rien demandé la seconde fois"
+    # (une carte repliée garde son texte entier sous sa ligne : on compte les cartes, pas les mots)
+    assert await pg.locator(".flora-bulle-fil li.vecteurs", has_text="Ton agenda a").count() == 1, "rien demandé la seconde fois"
     await pg.click("#flora"); await pg.wait_for_timeout(300)
 
 
@@ -284,6 +289,8 @@ async def notes_par_le_sens(pg, port):
     assert not bx.get("notesSens"), "pas encore de vecteurs : les notes restent où elles étaient"
     await pg.click("#flora"); await pg.wait_for_timeout(300)
     await pg.click(".flora-bulle-commandes summary"); await pg.click(".flora-bulle-commandes summary")
+    await pg.locator(".flora-nouvelles").wait_for(state="visible", timeout=10000)
+    await pg.click(".flora-nouvelles")
     carte = pg.locator(".flora-bulle-fil li.vecteurs", has_text="Tes notes et partages (30 avec du texte)").last
     await carte.locator("button[data-choix=continuer]").wait_for(timeout=10000)
     await carte.locator("button[data-choix=continuer]").click()

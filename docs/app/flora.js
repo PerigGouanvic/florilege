@@ -62,12 +62,13 @@ const CLE_FIL = 'florilege-flora-bulle-fil';   // ce que la bulle montre (le har
 const CLE_MODE = 'florilege-flora-bulle-mode';
 const CLE_NONLUS = 'florilege-flora-nonlus';
 const CLE_PRESSE = 'florilege-flora-presse-papiers-vus';   // adresses déjà proposées
+const CLE_NOUVELLES = 'florilege-flora-nouvelles-v1';   // ce que Flora a à dire sans qu'on le lui ait demandé
 const TAILLE = 58, MARGE = 8, ECART = 8, SEUIL_GLISSE = 8, APPUI_LONG = 550;
 const HAUTEUR_DEFAUT = 300, HAUTEUR_COMMANDES = 460, HAUTEUR_MIN = 170, FIL_MAX = 200, ATTENTE_CERVEAU = 2500;
 const DUREE_REPLIE = 6000;
 const ETATS = ['repos', 'ecoute', 'reflechit', 'propose', 'agit', 'erreur', 'sans-ia'];
 
-let pastille, bulle, fil, champ, boutonMode, pastilleNonlus, replie;
+let pastille, bulle, fil, champ, boutonMode, pastilleNonlus, replie, ligneNouvelles;
 let mode = 'dire';           // 'dire' (💬) ou 'poser' (✎)
 let messages = [];           // [{ id, de: 'flora'|'personne'|'fleur'|'note'|'proposition', texte, quand, etat?, suite? }]
 let cerveauVu = false;       // un harnais a-t-il déjà répondu ?
@@ -177,6 +178,7 @@ function placerBulle() {
 
 export function ouvrir(oui = !ouverte()) {
   if (seule) { descendre(); return; }
+  if (!oui && ouverte() && plierTout('', true)) ecrire(CLE_FIL, messages);   // le fil se ferme : ses cartes se replient
   bulle.classList.toggle('visible', oui);
   pastille.classList.toggle('ouverte', oui);
   if (oui) { placerBulle(); descendre(); cacherReplie(); compterNonlus(0); }
@@ -242,6 +244,91 @@ const SUITES = {
   ratee: 'Pas fait.',
 };
 
+// ── Le ménage du fil (Perig, 14 déc. : « il faut qu'elles apparaissent seulement quand on le veut ») ──
+// Un geste, une réponse ; le reste, quand on le demande. Deux moyens :
+// 1. Les cartes se replient. Une carte à laquelle on a répondu tient en une ligne (son début, ce
+//    qui a été choisi) ; une carte en attente se replie quand un nouveau geste arrive ou que le fil
+//    se ferme ; la toucher la rouvre, choix compris (m.plie : vrai, faux, ou absent = selon la réponse).
+// 2. Les nouvelles : ce que Flora aurait dit sans qu'on lui demande (une version, un événement
+//    d'agenda, des sessions qui ont répondu, une adresse copiée…) attend derrière « N nouvelles › »,
+//    en haut du fil ; la toucher fait entrer les cartes dans le fil, telles quelles.
+const CARTES = new Set(['proposition', 'lasso', 'adresse', 'choix', 'vecteurs', 'passage']);
+const estCarte = m => CARTES.has(m.de);
+const enAttente = m => (m.etat || 'attente') === 'attente';
+const estPlie = m => typeof m.plie === 'boolean' ? m.plie : estCarte(m) && !enAttente(m) && m.etat !== 'dite';
+// les cartes ouvertes se replient (sauf `sauf`) ; vrai si quelque chose a changé (à garder par l'appelant).
+// À la fermeture du fil, les listes (les amas du passé récent, les sessions) restent ouvertes : on y revient
+// de l'espace pour toucher la ligne suivante ; seul un nouveau geste les replie.
+function plierTout(sauf = '', gardeListes = false) {
+  let change = false;
+  for (const m of messages) {
+    if (!estCarte(m) || m.id === sauf || m.etat === 'dite' || estPlie(m) || (gardeListes && m.liste)) continue;
+    m.plie = true; change = true;
+    [...(fil?.children || [])].find(x => x.dataset.id === m.id)?.majPli?.();
+  }
+  return change;
+}
+// Au bout d'une carte peinte : sa ligne repliée (le début, puis ce qui a été choisi) ; la toucher la rouvre.
+// La ligne n'existe que tant que la carte est repliée : ouverte, le texte de la carte n'a rien de plus.
+function plier(li, m, debut, choisi = '') {
+  const majPli = () => {
+    li.querySelector(':scope > .flora-pli-ligne')?.remove();
+    const plie = estPlie(m);
+    if (plie) {
+      const l = document.createElement('div'); l.className = 'flora-pli-ligne';
+      const d = document.createElement('span'); d.className = 'debut'; d.textContent = debut;
+      l.append(d);
+      if (choisi) { const c = document.createElement('span'); c.className = 'choisi'; c.textContent = choisi; l.append(c); }
+      li.prepend(l);
+    }
+    li.classList.toggle('plie', plie);
+  };
+  li.majPli = majPli;
+  majPli();
+  li.onclick = e => {
+    if (!li.classList.contains('plie')) return;
+    e.floraDeplie = true;   // (le toucher n'ouvre pas aussi les outils du message)
+    m.plie = false; ecrire(CLE_FIL, messages);
+    majPli();
+  };
+}
+// une réponse : la carte se replie d'elle-même (sauf si elle garde ses choix : une liste)
+const repondue = m => { delete m.plie; };
+
+const lireNouvelles = () => { const l = lire(CLE_NOUVELLES, []); return Array.isArray(l) ? l.filter(x => x && x.cle && x.m && x.m.id) : []; };
+function peindreNouvelles() {
+  if (!ligneNouvelles) return;
+  const n = lireNouvelles().length;
+  ligneNouvelles.hidden = !n;
+  ligneNouvelles.textContent = `${n} nouvelle${n > 1 ? 's' : ''} ›`;
+}
+const nouvelId = () => 'b' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+// Mettre une carte de côté : elle entrera dans le fil quand on touche « N nouvelles ». `cle` : une
+// nouvelle qui revient (une nouvelle version) remplace la précédente. Rend l'id de la carte.
+export function mettreDeCote(m, cle = '') {
+  m = { id: m.id || nouvelId(), quand: m.quand || Date.now(), ...m };
+  ecrire(CLE_NOUVELLES, [...lireNouvelles().filter(x => x.cle !== (cle || m.id)), { cle: cle || m.id, m }].slice(-30));
+  peindreNouvelles();
+  return m.id;
+}
+// une nouvelle devenue sans objet (la page a été rechargée : plus de nouvelle version à annoncer)
+export function retirerNouvelles(...cles) {
+  const l = lireNouvelles();
+  if (!l.some(x => cles.includes(x.cle))) return;
+  ecrire(CLE_NOUVELLES, l.filter(x => !cles.includes(x.cle)));
+  peindreNouvelles();
+}
+const aEnReserve = pred => lireNouvelles().some(x => pred(x.m));
+function entrerNouvelles() {
+  const l = lireNouvelles();
+  if (!l.length) return;
+  ecrire(CLE_NOUVELLES, []);
+  peindreNouvelles();
+  if (plierTout()) ecrire(CLE_FIL, messages);
+  for (const { m } of l) ajouter(m, false);   // toutes ouvertes : c'est ce qu'on a demandé
+  descendre();
+}
+
 function peindreProposition(li, m) {
   li.innerHTML = '';
   li.dataset.etat = m.etat || 'attente';
@@ -260,6 +347,7 @@ function peindreProposition(li, m) {
     s.textContent = [SUITES[m.etat], m.suite].filter(Boolean).join(' ');
     li.append(s);
   }
+  plier(li, m, premiereLigne(m.texte), enAttente(m) ? '' : [SUITES[m.etat], m.suite].filter(Boolean).join(' '));
 }
 
 // Le texte entier d'une page vue par l'assistant du téléphone : replié sous son
@@ -371,7 +459,7 @@ function brancherSelection() {
 function brancherCopieLongue() {
   fil.addEventListener('click', e => {
     const li = e.target.closest('li.flora');
-    if (!li || e.target.closest('button, a') || !getSelection()?.isCollapsed) return;
+    if (!li || e.floraDeplie || e.target.closest('button, a') || !getSelection()?.isCollapsed) return;
     let b = li.querySelector(':scope > .flora-message-copier');
     if (!b) {
       b = document.createElement('button'); b.type = 'button'; b.className = 'flora-message-copier'; b.textContent = '⧉';
@@ -412,6 +500,7 @@ function peindre(m) {
   else if (m.de === 'vecteurs') peindreVecteurs(li, m);
   else if (m.de === 'lasso') peindreLasso(li, m);
   else if (m.de === 'choix') peindreChoix(li, m);
+  else if (m.de === 'passage') peindrePassage(li, m);
   else if (m.de === 'flora') peindreAvecBlocs(li, m.texte);
   else if (m.de === 'personne' || m.de === 'fleur') rendre(li, m.texte);
   else { li.textContent = m.texte; if (m.regard) bandeRegard(li, m.regard); }
@@ -430,14 +519,16 @@ function peindreTout() {
 }
 const descendre = () => { fil.scrollTop = fil.scrollHeight; };
 
-function ajouter(m) {
-  m = { id: m.id || 'b' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), quand: m.quand || Date.now(), ...m };
+function ajouter(m, plie = true) {
+  m = { id: m.id || nouvelId(), quand: m.quand || Date.now(), ...m };
+  // un nouveau geste : les cartes d'avant se replient (une carte sans choix, « C'est noté… », n'est qu'un mot de plus)
+  if (plie && ((estCarte(m) && m.etat !== 'dite') || m.de === 'personne')) plierTout(m.id);
   messages.push(m);
   if (messages.length > FIL_MAX) messages = messages.slice(-FIL_MAX);
   // les pages pèsent lourd : seules les trois dernières gardent leur texte entier
   let pages = 0;
   for (let i = messages.length - 1; i >= 0; i--)
-    if (messages[i].de === 'page' && ++pages > 3 && messages[i].texte.length > 2000)
+    if ((messages[i].de === 'page' || messages[i].de === 'passage') && ++pages > 3 && messages[i].texte.length > 2000)
       messages[i] = { ...messages[i], texte: messages[i].texte.slice(0, 2000) + '\n[…]' };
   ecrire(CLE_FIL, messages);
   peindre(m);
@@ -449,6 +540,7 @@ function changerProposition(id, changement) {
   const m = messages.find(x => x.de === 'proposition' && x.id === id);
   if (!m) return null;
   Object.assign(m, changement);
+  repondue(m);
   ecrire(CLE_FIL, messages);
   const li = [...fil.children].find(x => x.dataset.id === id);
   if (li) peindreProposition(li, m);
@@ -686,21 +778,6 @@ function montrerVideo(r) {
   if (juge) emettre('flora:dire', { texte: youtube.consigne(v.titre) });
 }
 ecouter('flora:choix', ({ id, source, cle } = {}) => {
-  if (source !== 'lasso-video' || cle !== 'lemme') return;
-  const m = messages.find(x => x.id === id), a = m?.lasso && lemmes.ancre(m.lasso);
-  if (!a) { ajouter({ de: 'flora', texte: 'Je n\'ai plus le passage : entoure-le de nouveau.' }); return; }
-  lemmeAttendu = a;
-  correction = null;
-  changerMode('dire');
-  champ.placeholder = 'Ton lemme sur ce passage…';
-  champ.focus();
-});
-ecouter('flora:choix', ({ id, source, cle } = {}) => {
-  if (source !== 'lasso-video' || cle !== 'video') return;
-  const m = messages.find(x => x.id === id);
-  if (m?.lasso && !regarderVideo(m.lasso, '')) ajouter({ de: 'flora', texte: 'Je ne vois pas de titre dans ce lasso : entoure le titre de la vidéo.' });
-});
-ecouter('flora:choix', ({ id, source, cle } = {}) => {
   if (source !== 'youtube') return;
   const m = messages.find(x => x.id === id), v = m?.video;
   if (!v) return;
@@ -760,6 +837,8 @@ function initSaisie() {
       const der = [...messages].reverse().find(x => x.de === 'personne');
       if (der && der.texte === m.texte) return;
     }
+    // ce que personne n'a demandé (des sessions qui ont répondu) : une nouvelle, pas un mot dans le fil
+    if (m.nouvelle && m.de !== 'personne') { mettreDeCote({ id: m.id, de: 'flora', texte: m.texte, quand: m.quand }, String(m.nouvelle)); return; }
     if (m.de === 'note') { ajouter({ id: m.id, de: 'note', texte: m.texte, quand: m.quand }); return; }
     // les réponses qu'elle propose se touchent (flora-cerveau.js, CHOIX)
     if (m.de !== 'personne' && Array.isArray(m.reponses) && m.reponses.length) {
@@ -775,6 +854,10 @@ function initSaisie() {
   ecouter('flora:proposition', p => {
     cerveauVu = true;
     if (!p || !p.id || messages.some(x => x.de === 'proposition' && x.id === p.id)) return;
+    if (p.nouvelle) {   // l'événement d'agenda qui vient d'arriver : une nouvelle, chacune à part
+      mettreDeCote({ id: p.id, de: 'proposition', texte: p.resume || p.action || 'Une proposition', etat: 'attente', action: p.action || '' }, p.id);
+      return;
+    }
     ajouter({ id: p.id, de: 'proposition', texte: p.resume || p.action || 'Une proposition', etat: 'attente', action: p.action || '' });
     nouveauDeFlora(p.resume || 'Une proposition');
   });
@@ -847,26 +930,14 @@ function recevoirEcran() {
 // Le sommaire d'une session (Perig, 12 déc. : « rendre les fenêtres lisibles ») : sur une page
 // de conversation d'IA, ce qu'on entoure peut devenir ce que montre sa carte. C'est Perig qui
 // demande le sommaire à l'IA (« où on en était, où on s'en va ») ; Florilège n'en écrit aucun.
-function proposerSommaire(o) {
-  if (o.vu || !o.url || o.texte.length < 40) return;
-  const r = sessionsAilleurs.reconnaitre(o.url);
-  if (!r) return;
-  const connue = (lire('florilege-sessions-v1', {}).sessions || {})[r.cle];
-  const titre = connue?.titre || sessionsAilleurs.nettoyerTitre(o.titre || '');
-  ajouter({ de: 'choix', source: 'sommaire', etat: 'attente', sommaire: { url: o.url, titre: o.titre || '', texte: o.texte },
-    texte: `C'est le sommaire de cette session ${r.service}${titre ? ` (« ${titre} »)` : ''} ? Sa carte le montrera${connue ? '' : ' (je la crée : je ne l\'avais pas encore vue)'}.`,
-    choix: [['oui', 'Oui, son sommaire'], ['non', 'Non']] });
-}
-ecouter('flora:choix', ({ id, source, cle } = {}) => {
-  if (source !== 'sommaire' || cle !== 'oui') return;
-  const m = messages.find(x => x.id === id), o = m?.sommaire;
-  if (!o) return;
-  const r = sessionsAilleurs.poserSommaire(o.url, o.titre, o.texte);
-  if (!r) { ajouter({ de: 'flora', texte: 'Je ne reconnais plus cette adresse comme une conversation.' }); return; }
+// Depuis le 14 déc., c'est un geste de la carte du passage (« Sommaire de la session »), plus une question.
+function poserSommaireDe(o) {
+  const r = sessionsAilleurs.poserSommaire(o.url, o.titre || '', o.texte);
+  if (!r) { ajouter({ de: 'flora', texte: 'Je ne reconnais pas cette adresse comme une conversation.' }); return; }
   if (corbeille.liens().has('session:' + r.cle)) corbeille.ramener(['session:' + r.cle]);   // effacée : elle revient
   ajouter({ de: 'flora', texte: `C'est noté : la carte de ${r.service}${r.titre ? ` « ${r.titre} »` : ''} montre ce sommaire${seule ? ' (l\'espace la reprendra)' : ''}. Un prochain le remplacera ; celui-ci restera au dos.` });
   emettre('flora:sommaire', { cle: r.cle });
-});
+}
 
 // La pastille posée sur une zone de saisie (Perig, 12 déc. : « si on déplace la pastille dans la
 // zone de saisie Flora propose différentes choses qu'elle pourrait écrire à ma place »).
@@ -911,8 +982,9 @@ ecouter('flora:choix', ({ source, cle } = {}) => {
   }
 });
 
-// Ce que Flora a lu dans le lasso de sa pastille (Pastille.java, Liseuse.java) :
-// elle le dit, le garde comme contexte du prochain échange, propose l'adresse.
+// Ce que Flora a lu dans le lasso de sa pastille (Pastille.java, Liseuse.java) : une seule carte
+// (Perig, 14 déc. : « il y a plusieurs fonctionnalités qui se disputent mon attention »), et le
+// contexte du prochain échange, posé. Rien d'autre ne part seul : voir peindrePassage.
 function recevoirLasso(o) {
   const chez = o.app ? ` (${o.app})` : '';
   if (o.sansAcces) {
@@ -930,47 +1002,99 @@ function recevoirLasso(o) {
     return;
   }
   const ou = o.app ? ` dans ${o.app}` : '';
-  const lu = o.copie ? 'dans le message copié' : 'dans ton lasso';
-  // des fleurs marquées, prises au lasso : les planter, plutôt que dire le passage ;
-  // le titre d'une vidéo YouTube (sans fleur dedans) : la lire, puis dire ce qu'elle vaut
-  const avecFleur = /🌸[\s*_]*fleur\b/iu.test(o.texte);
-  if (!o.vu && !avecFleur && youtube.estYouTube(o) && regarderVideo(o, ou)) return;
-  if (!o.vu && proposerFleurs(o.texte, ou)) {
+  const garderEcran = () => {
     try { localStorage.setItem('florilege-flora-ecran', JSON.stringify({ url: o.url, titre: o.titre, app: o.app, texte: o.texte, quand: Date.now() })); } catch (_) { /* trop grand */ }
     emettre('flora:ecran', { url: o.url, titre: o.titre, app: o.app, texte: o.texte });
-    return;
-  }
-  if (o.vu) {
-    // « qu'est-ce que tu vois ? » : tout l'écran, en page repliée ; puis un résumé et ce qui résonne
-    ajouter({ de: 'flora', texte: `Je vois${o.titre ? ` « ${o.titre} »` : ''}${ou} : ${o.texte.length} caractères. Touche la page pour la lire en entier.` });
-    ajouter({ de: 'page', texte: o.texte, titre: o.titre || 'Ce que je vois', app: o.app });
-  } else if (o.texte.length <= 800) {
-    // court : le texte brut, déplié (sans passer par le Markdown, où un texte lu à
-    // l'écran peut s'effacer) ; long : une page repliée, qu'on touche pour la lire
-    // un titre de vidéo que je n'ai pas reconnu (Perig, 11 déc. : rien n'indiquait un essai) : on peut me le dire
-    // ✿ Lemme : un commentaire qui reste au bout du passage, dehors (lemmes-dehors.js)
-    const choix = [...(lemmeDehorsPossible(o) ? [['lemme', '✿ Lemme']] : []), ...(o.texte.length <= 300 ? [['video', '▶ Une vidéo YouTube ? Ce qu\'elle vaut']] : [])];
-    if (choix.length) ajouter({ de: 'choix', source: 'lasso-video', etat: 'attente', lasso: { ...o, texte: o.texte, url: o.url || '', app: o.app || '' },
-      texte: `Voici ce que j'ai lu ${lu}${chez} :`, choix });
-    else ajouter({ de: 'flora', texte: `Voici ce que j'ai lu ${lu}${chez} :` });
-    ajouter({ de: 'page', texte: o.texte, titre: o.titre || 'Lasso', app: o.app, ouverte: true });
-  } else {
-    if (lemmeDehorsPossible(o)) ajouter({ de: 'choix', source: 'lasso-video', etat: 'attente', lasso: { passage: o.passage, paquet: o.paquet, app: o.app, url: o.url, titre: o.titre, texte: o.texte.slice(-4000) },
-      texte: `J'ai lu ${o.texte.length} caractères ${lu}${chez}. Touche la page pour la lire.`, choix: [['lemme', '✿ Lemme']] });
-    else ajouter({ de: 'flora', texte: `J'ai lu ${o.texte.length} caractères ${lu}${chez}. Touche la page pour la lire.` });
-    ajouter({ de: 'page', texte: o.texte, titre: o.titre || 'Lasso', app: o.app });
-  }
-  proposerSommaire(o);
-  try { localStorage.setItem('florilege-flora-ecran', JSON.stringify({ url: o.url, titre: o.titre, app: o.app, texte: o.texte, quand: Date.now() })); } catch (_) { /* trop grand */ }
-  emettre('flora:ecran', { url: o.url, titre: o.titre, app: o.app, texte: o.texte });
-  // le résumé : demandé au cerveau (sans clé, il se tait), qui a l'écran pour contexte
+  };
+  // des fleurs marquées, prises au lasso : les planter, plutôt que dire le passage (c'est déjà une seule carte)
+  if (!o.vu && proposerFleurs(o.texte, ou)) { garderEcran(); return; }
+  ajouter({ de: 'passage', etat: 'attente', texte: o.texte, titre: o.titre || '', app: o.app || '', url: o.url || '', vu: !!o.vu, copie: !!o.copie,
+    ...(lemmeDehorsPossible(o) ? { lasso: { passage: o.passage, paquet: o.paquet, app: o.app || '', url: o.url || '', titre: o.titre || '', texte: o.texte.slice(-4000) } } : {}) });
+  garderEcran();
+  // « qu'est-ce que tu vois ? » : ce qu'on demande, c'est un résumé (le cerveau, sans clé, se tait)
   if (o.vu) emettre('flora:dire', { texte: "Résume en trois ou quatre phrases ce que je regarde à l'écran, puis dis en une phrase ce qui pourrait m'y intéresser. Réponds en français." });
-  // la résonance (resonance-vue.js), par-dessus l'écran : pour tout l'écran, le début suffit au sens
-  emettre('flora:lasso', { texte: o.vu ? o.texte.slice(0, 2400) : o.texte, app: o.app, vu: !!o.vu });
-  if (o.url) {
-    ajouter({ de: 'adresse', intro: 'La page' + ou, url: o.url, titre: o.titre, texte: o.url });
-    vuDansPressePapiers(o.url);
+  if (o.url) vuDansPressePapiers(o.url);   // cette adresse ne sera pas reproposée comme une adresse copiée
+}
+
+// La carte d'un lasso : le passage replié en deux lignes (le toucher le déplie), puis une rangée
+// courte : ✿ Lemme (dehors, si la nouvelle application envoie le paquet), Demander, Planter (le
+// passage, avec sa source), ⋯. Derrière ⋯ : Ce qui résonne (plus de pastilles autour de Flora sans
+// demande), Ce que vaut la vidéo, Planter la page (l'adresse), Copier. Quand la page s'y prête (une
+// conversation d'IA reconnue, YouTube), le geste qui lui va passe en tête de la rangée.
+const MOTS_PASSAGE = { lemme: '✿ Lemme', demander: 'Demander', planter: 'Planter', resonance: 'Ce qui résonne', sommaire: 'Sommaire de la session',
+  video: 'Ce que vaut la vidéo', page: 'Planter la page', copier: 'Copier' };
+const contexteIA = m => !m.vu && !!m.url && m.texte.length >= 40 && !!sessionsAilleurs.reconnaitre(m.url);
+// 'tete' : la page dit que c'est une vidéo ; 'plus' : un titre court, peut-être celui d'une vidéo
+const contexteVideo = m => m.vu ? '' : youtube.estYouTube({ app: m.app, url: m.url, texte: m.texte }) ? 'tete' : m.texte.length <= 300 ? 'plus' : '';
+function gestesPassage(m) {
+  const ia = contexteIA(m), video = contexteVideo(m), faits = m.faits || [];
+  const rangee = [ia && 'sommaire', video === 'tete' && 'video', m.lasso && 'lemme', 'demander', !m.vu && 'planter'];
+  const plus = ['resonance', video === 'plus' && 'video', m.url && 'page', 'copier'];
+  return { rangee: rangee.filter(c => c && !faits.includes(c)), plus: plus.filter(c => c && !faits.includes(c)) };
+}
+function peindrePassage(li, m) {
+  li.replaceChildren();
+  li.classList.add('flora');
+  li.dataset.etat = 'attente';
+  const n = m.texte.length.toLocaleString('fr-CA'), chez = m.app ? ` (${m.app})` : '', lu = m.copie ? 'dans le message copié' : 'dans ton lasso';
+  const tete = document.createElement('div'); tete.className = 'flora-adresse-tete';
+  tete.textContent = m.vu ? `Je vois${m.titre ? ` « ${m.titre} »` : ''}${m.app ? ` dans ${m.app}` : ''} : ${n} caractères`
+    : m.texte.length <= 800 ? `Voici ce que j'ai lu ${lu}${chez} :` : `J'ai lu ${n} caractères ${lu}${chez} :`;
+  const corps = document.createElement('div'); corps.className = 'flora-passage-texte' + (m.deplie ? ' deplie' : '');
+  corps.textContent = m.texte;
+  corps.addEventListener('click', e => { e.stopPropagation(); m.deplie = !m.deplie; corps.classList.toggle('deplie', m.deplie); ecrire(CLE_FIL, messages); });
+  li.append(tete, corps);
+  const g = gestesPassage(m);
+  const rang = (liste, plus) => {
+    const c = document.createElement('div'); c.className = 'flora-proposition-choix flora-lasso-choix' + (plus ? ' plus' : '');
+    for (const cle of liste) {
+      const b = document.createElement('button'); b.type = 'button'; b.dataset.choix = cle; b.textContent = MOTS_PASSAGE[cle];
+      b.addEventListener('click', e => { e.stopPropagation(); traiterPassage(m.id, cle); });
+      c.append(b);
+    }
+    return c;
+  };
+  const premiere = rang(g.rangee, false);
+  if (!m.plus && g.plus.length) {
+    const b = document.createElement('button'); b.type = 'button'; b.dataset.choix = 'plus'; b.textContent = '⋯'; b.title = 'D\'autres choses à faire';
+    b.addEventListener('click', e => { e.stopPropagation(); m.plus = true; ecrire(CLE_FIL, messages); peindrePassage(li, m); descendre(); });
+    premiere.append(b);
   }
+  li.append(premiere);
+  if (m.plus && g.plus.length) li.append(rang(g.plus, true));
+  const court = m.texte.replace(/\s+/g, ' ').trim();
+  plier(li, m, `${m.vu ? 'Je vois' : 'Passage'} : « ${court.length > 70 ? court.slice(0, 69) + '…' : court} »`, (m.faits || []).map(c => MOTS_PASSAGE[c]).join(', '));
+}
+// le passage avec sa source (le titre, l'application, l'adresse)
+function passageAvecSource(m) {
+  const src = [m.titre && `« ${m.titre} »`, m.app].filter(Boolean).join(', ');
+  const fin = [src && '— ' + src, m.url].filter(Boolean).join('\n');
+  return fin ? `${m.texte}\n\n${fin}` : m.texte;
+}
+function traiterPassage(id, quoi) {
+  const m = messages.find(x => x.de === 'passage' && x.id === id);
+  if (!m) return;
+  m.faits = [...new Set([...(m.faits || []), quoi])];
+  m.plie = true;   // on a répondu : la carte se replie
+  ecrire(CLE_FIL, messages);
+  const li = [...fil.children].find(x => x.dataset.id === id);
+  if (li) peindrePassage(li, m);
+  if (quoi === 'demander') { changerMode('dire'); champ.placeholder = 'Ta question sur ce passage…'; champ.focus(); }   // Flora a le passage (flora:ecran)
+  else if (quoi === 'lemme') {
+    const a = m.lasso && lemmes.ancre(m.lasso);
+    if (!a) { ajouter({ de: 'flora', texte: 'Je n\'ai plus le passage : entoure-le de nouveau.' }); return; }
+    lemmeAttendu = a;
+    correction = null;
+    changerMode('dire');
+    champ.placeholder = 'Ton lemme sur ce passage…';
+    champ.focus();
+  }
+  else if (quoi === 'planter') planter(passageAvecSource(m));
+  else if (quoi === 'resonance') emettre('flora:lasso', { texte: m.vu ? m.texte.slice(0, 2400) : m.texte, app: m.app, vu: !!m.vu });   // resonance-vue.js
+  else if (quoi === 'sommaire') poserSommaireDe({ url: m.url, titre: m.titre, texte: m.texte });
+  else if (quoi === 'video') { if (!regarderVideo({ texte: m.texte, url: m.url }, m.app ? ` dans ${m.app}` : '')) ajouter({ de: 'flora', texte: 'Je ne vois pas de titre dans ce lasso : entoure le titre de la vidéo.' }); }
+  else if (quoi === 'page') planterAdresse(m);
+  else if (quoi === 'copier') copier(passageAvecSource(m));
 }
 
 // Une adresse reçue (presse-papiers, assistant du téléphone) : un seul message de
@@ -999,6 +1123,7 @@ function peindreAdresse(li, m) {
     suite.textContent = m.etat === 'posee' ? 'Plantée.' : 'Laissée.';
     li.append(suite);
   }
+  plier(li, m, `${m.intro || 'Tu as copié'} ${m.image ? 'une image' : (m.titre || m.url || '')}`.trim(), enAttente(m) ? '' : m.etat === 'posee' ? 'Plantée.' : 'Laissée.');
 }
 // Un lasso dans l'espace (florilege.js) : ce qui est entouré, et ce que Flora
 // propose d'en faire (Perig, 7 déc. : le lasso fera « une tonne de choses » ; pour
@@ -1050,11 +1175,13 @@ function peindreLasso(li, m) {
     suite.textContent = SUITES_LASSO[m.etat] || '';
     li.append(suite);
   }
+  plier(li, m, `Tu as entouré${m.titre ? `, dans « ${m.titre} »` : ''} : « ${m.texte.replace(/\s+/g, ' ').trim().slice(0, 60)} »`, enAttente(m) ? '' : SUITES_LASSO[m.etat] || '');
 }
 function traiterLasso(id, quoi) {
   const m = messages.find(x => x.de === 'lasso' && x.id === id);
   if (!m || (m.etat || 'attente') !== 'attente') return;
   m.etat = quoi;
+  repondue(m);
   ecrire(CLE_FIL, messages);
   const li = [...fil.children].find(x => x.dataset.id === id);
   if (li) peindreLasso(li, m);
@@ -1081,6 +1208,7 @@ export function remplacerChoix(id, changement = {}) {
   if (changement.texte != null && changement.texte !== m.texte) nouveauDeFlora(premiereLigne(changement.texte), id);
   // une nouvelle liste repart de zéro ; la même, rouverte, garde ses lignes effacées
   Object.assign(m, changement, { etat: 'attente', faits: changement.choix ? [] : (m.faits || []) });
+  delete m.plie;   // refaite : on la voit
   if (m.liste && !m.garde) m.garde = ['aller:', 'x:'];
   ecrire(CLE_FIL, messages);
   const li = [...fil.children].find(x => x.dataset.id === id);
@@ -1119,9 +1247,13 @@ ecouter('flora:choix', ({ id, source, cle } = {}) => {
 // liste : une ligne par chose (« aller:<clé> » à gauche, « x:<clé> » ✕ à droite), le reste
 // en pied ; une ligne effacée (x:) disparaît, la carte reste ouverte (garde).
 // Bulle fermée, toute carte compte comme un non-lu (annonce : false pour s'en passer).
-export function direChoix({ texte, choix = [], source = '', champ: mot = '', annonce = true, liste = false, garde } = {}) {
-  const m = ajouter({ de: 'choix', texte, choix, source, champ: mot, etat: choix.length ? 'attente' : 'dite',
-    ...(liste ? { liste: true, garde: garde || ['aller:', 'x:'] } : garde ? { garde } : {}) });
+// nouvelle : la carte n'est pas la réponse à un geste ou à une phrase, elle est mise de côté
+// (« N nouvelles ›») sous cette clé ; une nouvelle de même clé remplace la précédente.
+export function direChoix({ texte, choix = [], source = '', champ: mot = '', annonce = true, liste = false, garde, nouvelle = '' } = {}) {
+  const carte = { de: 'choix', texte, choix, source, champ: mot, etat: choix.length ? 'attente' : 'dite',
+    ...(liste ? { liste: true, garde: garde || ['aller:', 'x:'] } : garde ? { garde } : {}) };
+  if (nouvelle) return mettreDeCote(carte, nouvelle);
+  const m = ajouter(carte);
   if (annonce) nouveauDeFlora(premiereLigne(texte), m.id);
   return m.id;
 }
@@ -1168,6 +1300,10 @@ function peindreChoix(li, m) {
     suite.textContent = mot + (m.mot ? ` : « ${m.mot} »` : '');
     li.append(suite);
   }
+  // ce qui a été choisi : la réponse, ou (une carte qui garde ses choix) ce qui a déjà été fait
+  const choisi = m.etat === 'attente' ? (m.faits || []).map(c => (m.choix.find(x => x[0] === c) || [])[1]).filter(Boolean).join(', ')
+    : m.etat === 'dite' ? '' : ((m.choix.find(c => c[0] === m.etat) || [, ''])[1] + (m.mot ? ` : « ${m.mot} »` : ''));
+  plier(li, m, premiereLigne(m.texte), choisi);
 }
 function basculer(m, k, b) {
   const [cle, mot, autre] = m.choix[k];
@@ -1182,7 +1318,7 @@ function choisir(id, cle, mot = '') {
   // m.garde : les choix qui laissent les autres (lire la transcription, puis regarder)
   const garde = m.garde?.some(g => cle === g || (g.endsWith(':') && cle.startsWith(g)));
   if (garde) { if (!cle.startsWith('aller:') && !cle.startsWith('revoir:')) m.faits = [...new Set([...(m.faits || []), cle])]; }
-  else { m.etat = cle; if (mot) m.mot = mot; }
+  else { m.etat = cle; if (mot) m.mot = mot; repondue(m); }
   ecrire(CLE_FIL, messages);
   const li = [...fil.children].find(x => x.dataset.id === id);
   if (li) peindreChoix(li, m);
@@ -1211,15 +1347,25 @@ function peindreVecteurs(li, m) {
     suite.textContent = m.etat === 'lancee' ? 'Lancé.' : 'Plus tard : ⋯ › tout › Outils › Continuer, tout en bas.';
     li.append(suite);
   }
+  plier(li, m, premiereLigne(m.texte), enAttente(m) ? '' : m.etat === 'lancee' ? 'Lancé.' : 'Plus tard.');
 }
 function traiterVecteurs(id, quoi) {
   const m = messages.find(x => x.de === 'vecteurs' && x.id === id);
   if (!m) return;
   m.etat = quoi === 'continuer' ? 'lancee' : 'plus-tard';
+  repondue(m);
   ecrire(CLE_FIL, messages);
   const li = [...fil.children].find(x => x.dataset.id === id);
   if (li) peindreVecteurs(li, m);
   if (quoi === 'continuer') (m.quoi ? continuerElements[m.quoi] : continuerVecteurs)?.();
+}
+// le chemin ordinaire de ✎, comme si on l'avait écrit : la bulle seule garde, la carte plante
+function planterAdresse({ url, titre }) {
+  const avant = champ.value, modeAvant = mode;
+  changerMode('poser');
+  champ.value = (titre ? titre + '\n' : '') + url;
+  document.getElementById('poser').click();
+  champ.value = avant; ajusterChamp(); changerMode(modeAvant);
 }
 function traiterAdresse(id, quoi) {
   const m = messages.find(x => x.de === 'adresse' && x.id === id);
@@ -1228,15 +1374,9 @@ function traiterAdresse(id, quoi) {
     // une image : elle rejoint la liste des écrits comme une photo, à l'heure de sa prise de vue
     images.planter({ image: m.image, recu: Date.now(), source: 'presse-papiers' })
       .then(e => { if (!e) ajouter({ de: 'note', texte: 'Impossible de garder l\'image dans le téléphone.' }); });
-  } else if (quoi === 'poser') {
-    // le chemin ordinaire de ✎, comme si on l'avait écrit : la bulle seule garde, la carte plante
-    const avant = champ.value, modeAvant = mode;
-    changerMode('poser');
-    champ.value = (m.titre ? m.titre + '\n' : '') + m.url;
-    document.getElementById('poser').click();
-    champ.value = avant; ajusterChamp(); changerMode(modeAvant);
-  }
+  } else if (quoi === 'poser') planterAdresse(m);
   m.etat = quoi === 'poser' ? 'posee' : 'laissee';
+  repondue(m);
   ecrire(CLE_FIL, messages);
   const li = [...fil.children].find(x => x.dataset.id === id);
   if (li) peindreAdresse(li, m);
@@ -1255,12 +1395,12 @@ function lirePressePapiers() {
   // une image copiée : l'application l'a déjà gardée ; Flora la montre une fois
   let nom = null;
   try { nom = window.FloraBulle?.imagePressePapiers?.(); } catch (_) { nom = null; }
-  if (nom && !vuDansPressePapiers('image:' + nom)) ajouter({ de: 'adresse', intro: 'Tu as copié une image', image: nom, texte: '' });
+  if (nom && !vuDansPressePapiers('image:' + nom)) mettreDeCote({ de: 'adresse', intro: 'Tu as copié une image', image: nom, texte: '' }, 'presse:image:' + nom);
   let texte = null;
   try { texte = window.FloraBulle?.pressePapiers?.(); } catch (_) { return; }
   const url = (texte || '').match(/https?:\/\/[^\s<>"']+/)?.[0]?.replace(/[.,;:!?)\]»]+$/, '');
   if (!url || vuDansPressePapiers(url)) return;
-  ajouter({ de: 'adresse', intro: 'Tu as copié', url, texte: url });
+  mettreDeCote({ de: 'adresse', intro: 'Tu as copié', url, texte: url }, 'presse:' + url);
 }
 
 // ── La clé et le modèle (Outils) ─────────────────────────────────────────────
@@ -1369,11 +1509,12 @@ function brancherVecteurs() {
       // tout est fait, et pas encore de groupes : l'entrevue d'accueil commence (une fois)
       if (!e.restantes && e.faits && !enCours && !(await lireGroupes())) debroussaillerEtOuvrir();
       // commencé mais pas fini, ou fait à l'ancienne, et rien dans le fil pour continuer : on le propose (une fois par ouverture)
-      if (!propose && !enCours && (e.faits && e.restantes || e.ancien) && !messages.some(x => x.de === 'vecteurs' && !x.quoi && x.etat === 'attente')) {
+      const attendue = x => x.de === 'vecteurs' && !x.quoi && x.etat === 'attente';
+      if (!propose && !enCours && (e.faits && e.restantes || e.ancien) && !messages.some(attendue) && !aEnReserve(attendue)) {
         propose = true;
-        ajouter({ de: 'vecteurs', etat: 'attente', texte: e.ancien
+        mettreDeCote({ de: 'vecteurs', etat: 'attente', texte: e.ancien
           ? `Tes vecteurs ne couvrent que le début de chaque conversation : une conversation qui explore y est réduite à son point de départ. Je les refais sur les conversations entières, passage par passage ? Je te dirai le prix après un premier paquet.`
-          : `Vecteurs : ${n(e.faits)} conversations sur ${n(e.total)} sont faites (${e.modele}). Le reste (${n(e.restantes)}) coûterait environ ${dollars(e.estimeReste)}. Je continue ?` });
+          : `Vecteurs : ${n(e.faits)} conversations sur ${n(e.total)} sont faites (${e.modele}). Le reste (${n(e.restantes)}) coûterait environ ${dollars(e.estimeReste)}. Je continue ?` }, 'vecteurs');
       }
     } catch (err) { elEtat.textContent = 'Vecteurs : ' + err.message; }
   }
@@ -1525,7 +1666,7 @@ function brancherElements(quoi) {
       + (e.restants ? ` Reste ${n0(e.restants)}, environ ${dollars(e.estimeReste)}.` : ' Tout est fait.');
     bLancer.textContent = `Continuer (environ ${dollars(e.estimeReste)})`;
   }
-  const attend = () => messages.some(x => x.de === 'vecteurs' && x.quoi === quoi && x.etat === 'attente');
+  const attend = () => { const att = x => x.de === 'vecteurs' && x.quoi === quoi && x.etat === 'attente'; return messages.some(att) || aEnReserve(att); };
   async function peindre() {
     try {
       const e = await v.etat();
@@ -1536,7 +1677,7 @@ function brancherElements(quoi) {
       // après le premier oui : ce qui arrive se vectorise de lui-même (l'agenda ; quelques versos de vidéos)
       if (G.auto && e.faits && G.auto(e)) { if (lireBrut(CLES.cleIA)) lancer({ discret: true }); return; }
       // sinon on le propose dans le fil (une fois par ouverture)
-      if (!propose && !attend()) { propose = true; ajouter({ de: 'vecteurs', quoi, etat: 'attente', texte: G.proposer(e) }); }
+      if (!propose && !attend()) { propose = true; mettreDeCote({ de: 'vecteurs', quoi, etat: 'attente', texte: G.proposer(e) }, 'vecteurs:' + quoi); }
     } catch (err) { elEtat.textContent = `${G.nom} : ${err.message}`; }
   }
   async function lancer({ discret = false } = {}) {
@@ -1819,12 +1960,17 @@ export function initFlora({ appuiLong = () => {}, lasso = null, pied = '', seule
 
   messages = lire(CLE_FIL, []);
   if (!Array.isArray(messages)) messages = [];
+  ligneNouvelles = document.createElement('button');
+  ligneNouvelles.type = 'button'; ligneNouvelles.className = 'flora-nouvelles'; ligneNouvelles.hidden = true;
+  ligneNouvelles.addEventListener('click', e => { e.stopPropagation(); entrerNouvelles(); });
+  fil.before(ligneNouvelles);
+  peindreNouvelles();
   peindreTout();
   synchroniserLemmes();
   changerMode(lire(CLE_MODE, 'dire') === 'poser' ? 'poser' : 'dire');
 
   // le guide de Flora (guide.js) : à la demande, pas à pas, et ce qui est neuf
-  import('./guide.js?v=20261210-1120').then(g => g.brancher({ direChoix, intercepter, copier, seule, ouvrir: () => ouvrir(true), fermer: () => ouvrir(false),
+  import('./guide.js?v=20261214-0400').then(g => g.brancher({ direChoix, intercepter, copier, seule, ouvrir: () => ouvrir(true), fermer: () => ouvrir(false),
     fermerCommandes: () => { const d = bulle.querySelector('.flora-bulle-commandes'); for (let k = 0; k < 2 && d?.open; k++) d.querySelector('summary').click(); },
     aUnCerveau: () => { try { return !!localStorage.getItem(CLES.cleIA) || /local/.test(localStorage.getItem(CLES.cerveau) || ''); } catch (_) { return false; } },
   })).catch(() => { /* sans guide, Flora parle quand même */ });
@@ -1832,8 +1978,12 @@ export function initFlora({ appuiLong = () => {}, lasso = null, pied = '', seule
   addEventListener('storage', e => {
     if (e.key === CLE_FIL) relireFil();
     if (e.key === CLE_NONLUS) peindreNonlus();
+    if (e.key === CLE_NOUVELLES) peindreNouvelles();
   });
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) { relireFil(); peindreNonlus(); } });
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) { relireFil(); peindreNonlus(); peindreNouvelles(); }
+    else if (seule && plierTout('', true)) ecrire(CLE_FIL, messages);   // la bulle seule se ferme : ses cartes se replient
+  });
 
   // essais : ?flora-bulle-essai=1 charge une fausse Flora qui répond
   if (new URLSearchParams(location.search).has('flora-bulle-essai'))

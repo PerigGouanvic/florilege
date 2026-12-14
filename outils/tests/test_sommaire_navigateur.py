@@ -2,8 +2,9 @@
 """Le sommaire d'une session, et la pastille lâchée sur une zone de saisie (12 déc.).
 
 Dans la bulle seule (pont Android simulé) : un lasso sur une page de conversation
-d'IA → « C'est le sommaire de cette session ? » → Oui : la session (inconnue,
-puis effacée) le garde ; dans l'espace, sa carte le montre. Puis la pastille
+d'IA → une seule carte, dont le geste « Sommaire de la session » (rien ne part seul :
+plus de question) : la session (inconnue, puis effacée) le garde ; dans l'espace,
+sa carte le montre. Puis la pastille
 lâchée sur la zone de saisie d'une IA → « J'y écris » → Demander un sommaire :
 le texte part vers l'application (ecrireIci). Données inventées.
 
@@ -46,14 +47,18 @@ async def essai(port):
         # déjà effacée : poser son sommaire la ramène
         await seule.evaluate("localStorage.setItem('florilege-corbeille-v1', JSON.stringify([{ lien: 'session:Claude:dddddddd-0000-4000-8000-000000000004', titre: 'session', t: null, jete: Date.now() }]))")
 
-        # un lasso hors d'une conversation : pas de proposition
+        # un lasso hors d'une conversation : une carte, sans le geste du sommaire
         await poser(seule, {"lasso": True, "app": "Chrome", "url": "https://exemple.org/page", "texte": "Un paragraphe inventé assez long pour être lu en entier ici."})
-        assert await seule.locator('.flora-bulle-fil li button[data-choix="oui"]').count() == 0
-        # sur une conversation : la proposition, puis Oui
+        assert await seule.locator(".flora-bulle-fil li.passage").count() == 1
+        assert await seule.locator('.flora-bulle-fil li button[data-choix="sommaire"]').count() == 0
+        # sur une conversation : une seule carte de plus, le geste en tête de la rangée ; rien ne part seul
+        avant = await seule.locator(".flora-bulle-fil > li").count()
         await poser(seule, {"lasso": True, "app": "Chrome", "url": U, "titre": "Balcon inventé - Claude", "texte": SOMMAIRE})
-        carte = seule.locator(".flora-bulle-fil li", has_text="C'est le sommaire de cette session Claude").last
-        assert "je la crée" in await carte.text_content()
-        await carte.locator('button[data-choix="oui"]').click()
+        assert await seule.locator(".flora-bulle-fil > li").count() == avant + 1, "une seule carte pour le lasso"
+        assert await seule.evaluate("JSON.parse(localStorage.getItem('florilege-sessions-v1') || '{}').sessions?.['Claude:dddddddd-0000-4000-8000-000000000004'] === undefined"), "rien n'est posé sans le geste"
+        carte = seule.locator(".flora-bulle-fil li", has_text="Voici ce que j'ai lu dans ton lasso (Chrome)").last
+        assert await carte.locator("button").first.text_content() == "Sommaire de la session", "le geste qui va à la page passe en tête"
+        await carte.locator('button[data-choix="sommaire"]').click()
         await seule.wait_for_timeout(400)
         dit = await seule.locator(".flora-bulle-fil li").last.text_content()
         assert "C'est noté" in dit and "Balcon inventé" in dit, dit
@@ -79,14 +84,16 @@ async def essai(port):
         await poser(seule, {"copie": True, "app": "Chrome", "url": U, "titre": "Balcon inventé - Claude"})
         await seule.evaluate(f"window.__presse = {json.dumps(LONG)}; window.dispatchEvent(new Event('flora-focus'))")
         await seule.wait_for_timeout(500)
-        carte = seule.locator(".flora-bulle-fil li", has_text="C'est le sommaire de cette session Claude").last
-        await carte.locator('button[data-choix="oui"]').click()
+        carte = seule.locator(".flora-bulle-fil li", has_text="dans le message copié (Chrome)").last
+        await carte.locator('button[data-choix="sommaire"]').click()
         await seule.wait_for_timeout(300)
         g = await seule.evaluate("JSON.parse(localStorage.getItem('florilege-sessions-v1'))")
         s = g["sessions"]["Claude:dddddddd-0000-4000-8000-000000000004"]
         assert s["sommaires"][-1]["texte"] == LONG and len(s["sommaires"]) == 2, s["sommaires"]
-        fil = await seule.eval_on_selector_all(".flora-bulle-fil > li", "l => l.map(x => x.textContent.slice(0, 90))")
+        fil = await seule.eval_on_selector_all(".flora-bulle-fil > li", "l => l.map(x => x.textContent.slice(0, 400))")
         assert any("message copié" in x for x in fil), fil[-6:]
+        choisis = await seule.eval_on_selector_all(".flora-bulle-fil .flora-pli-ligne .choisi", "l => l.map(x => x.textContent)")
+        assert "Sommaire de la session" in choisis, "la carte repliée dit ce qui a été choisi"
         # rien n'est arrivé dans le presse-papiers : elle le dit
         await seule.evaluate("window.__presse = null")
         await poser(seule, {"copie": True, "app": "Chrome", "url": U})
@@ -105,7 +112,7 @@ async def essai(port):
         assert c and "Sommaire du" in c[0]["texte"] and "Fin inventée." in c[0]["texte"], "le dernier, en entier"
         assert not erreurs, erreurs
         await b.close()
-        print("sommaire : proposé sur une conversation seulement, posé, session créée et ramenée, carte qui le montre ; "
+        print("sommaire : un geste de la carte du lasso, sur une conversation seulement, posé, session créée et ramenée, carte qui le montre ; "
               "pastille sur une zone de saisie : écrire à ma place ; sur le bouton Copier : le message entier : bon")
 
 

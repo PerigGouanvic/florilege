@@ -85,6 +85,11 @@ async def essai(port):
         assert "Dentiste" in [x["titre"] for x in await pg.evaluate(cartes)]
         await pg.click("#flora")
         await pg.wait_for_timeout(800)
+        # personne ne l'a demandé : une nouvelle, pas une carte dans le fil, tant qu'on ne la touche pas
+        assert await pg.locator(".flora-bulle-fil li", has_text="Dentiste").count() == 0
+        assert await pg.text_content(".flora-nouvelles") == "1 nouvelle ›"
+        await pg.click(".flora-nouvelles")
+        await pg.wait_for_timeout(300)
         prop = pg.locator(".flora-bulle-fil li", has_text="Dentiste").last
         texte = await prop.text_content()
         assert "Planté" in texte and "Le garder dans l'espace" in texte, texte
@@ -120,7 +125,7 @@ async def essai(port):
 
         assert not erreurs, erreurs
         await b.close()
-        print("agenda dans la page : permission, cartes à leur heure, arrivée et accusé, écarter, suivre l'agenda : bon")
+        print("agenda dans la page : permission, cartes à leur heure, arrivée (une nouvelle) et accusé, écarter, suivre l'agenda : bon")
 
 
 if __name__ == "__main__":

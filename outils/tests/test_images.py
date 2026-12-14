@@ -130,6 +130,7 @@ async def essai(port):
         await bulle.evaluate("localStorage.removeItem('florilege-flora-presse-papiers-vus'); localStorage.removeItem('florilege-ecrits-v1')")
         await bulle.reload()
         await bulle.wait_for_timeout(800)
+        await bulle.click(".flora-nouvelles")   # l'image copiée est une nouvelle, pas un mot dans le fil (14 déc.)
         assert await bulle.is_visible("li.adresse img.flora-image-recue")
         await bulle.screenshot(path="/tmp/florilege-images-bulle.png")
         await bulle.eval_on_selector_all("li.adresse button[data-choix=poser]", "l => l.at(-1).click()")
