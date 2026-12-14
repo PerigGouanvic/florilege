@@ -100,6 +100,7 @@ async def essai(port):
         # en bas ; la vue est libre (Perig, 14 déc. : « on ne peut pas avoir toute la conversation qui bouche la vue »)
         dessus = await ctx.new_page()
         await dessus.add_init_script(BULLE)
+        await dessus.add_init_script("window.__ferme = 0; window.FloraBulle.fermer = () => { window.__ferme++; };")
         dessus.on("pageerror", lambda e: erreurs.append(str(e)))
         await dessus.goto(f"http://127.0.0.1:{port}/app/bulle.html?pardessus=1")
         await dessus.wait_for_timeout(800)
@@ -118,6 +119,8 @@ async def essai(port):
         await dessus.wait_for_timeout(400)
         assert not await dessus.evaluate("document.getElementById('bulle').classList.contains('lemme')")
         assert await dessus.locator(".flora-bulle-fil").is_visible(), "le lemme posé, le fil revient"
+        await dessus.wait_for_timeout(500)
+        assert await dessus.evaluate("window.__ferme") == 1, "le lemme posé, le fil se referme de lui-même : la fleur est à la vue"
         await dessus.close()
 
         assert not erreurs, erreurs
