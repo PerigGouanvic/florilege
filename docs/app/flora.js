@@ -654,8 +654,6 @@ function poserLemme(commentaire) {
   ajouter({ de: 'flora', texte: a.precis
     ? '✿ Lemme posé. Sa fleur reste au bout du passage, et le lemme est dans Florilège, à cette heure-ci.'
     : '✿ Lemme posé. Cette application ne me dit pas où finit chaque mot : sa fleur se pose au bout du texte entouré.' });
-  // par-dessus l'écran, le fil se referme de lui-même : la page et la fleur sont à la vue (la confirmation reste dans le fil)
-  if (document.documentElement.classList.contains('pardessus')) setTimeout(() => window.FloraBulle?.fermer?.(), 350);
 }
 // Ce que l'application doit retrouver dehors : les lemmes qui ne sont pas à la corbeille
 export function synchroniserLemmes() {
