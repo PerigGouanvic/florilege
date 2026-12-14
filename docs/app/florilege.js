@@ -26,7 +26,7 @@ import { lireLegendes, garderLegende, aDemander, depuisOembed, depuisPage, enVer
 import { reprendreExport, reprendre, garder } from './garde-export.js?v=11';
 import { infos, dessiner, THEMES, hacher } from './vignettes.js?v=11';
 import * as photos from './photos.js?v=12';
-import * as flora from './flora.js?v=20261213-0330';
+import * as flora from './flora.js?v=20261214-0300';
 import './flora-cerveau.js?v=20261212-2210';   // le cerveau de Flora (sans clé, il se tait)
 import { brancherScene, sorteDe } from './flora-scene.js?v=20261212-1800';   // l'espace prêté à Flora
 import * as sauvegarde from './sauvegarde.js?v=20261210-0052';
@@ -49,6 +49,7 @@ import { creerParente } from './parente.js?v=20261204-1';
 import { chercheur, vecteurDuTexte } from './resonance.js?v=20261212-1654';
 import { creerLasso, dedans } from './lasso-carte.js?v=20261211-0231';
 import * as corbeille from './corbeille.js?v=20261211-0231';
+import { estLemme, peindreFleur, fleurSVG, FLEUR_DEDANS } from './lemmes-dehors.js?v=1';   // les lemmes posés dehors
 import { creerBallet, placesOrganiques } from './ballet.js?v=20261207-0100';
 import { creerFenetre, fournisseur, SANS, LARGEUR as L_FEN, HAUTEUR as H_FEN, TAILLE, INTERLIGNE } from './roulette.js?v=20261208-1530';
 reglerImages(images.adresseLisible);   // dans l'application, les images des fleurs sont gardées
@@ -330,8 +331,17 @@ function dessinerFleur(ctx, w, h, s, { papier = false } = {}) {
   if (ombre) { ctx.shadowColor = 'rgba(0,0,0,0.9)'; ctx.shadowBlur = fs * 0.35; }
   let y = h * 0.02;
   if (reste.length) {
-    ctx.font = `600 ${fs * 0.62}px system-ui, sans-serif`; ctx.fillStyle = 'rgba(255,214,120,0.85)';
-    ctx.fillText(tete, marge, y); y += fs * 1.2;
+    ctx.font = `600 ${fs * 0.62}px system-ui, sans-serif`;
+    let x = marge, t = tete;
+    if (s.lemme) {   // un lemme posé dehors : sa fleur d'or au cœur rose, en indice, au début (le lien arrive)
+      const d = fs * 0.5;
+      ctx.shadowColor = 'transparent';
+      peindreFleur(ctx, x + d / 2, y + fs * 0.62 * 0.95, d, FLEUR_DEDANS);
+      if (ombre) ctx.shadowColor = 'rgba(0,0,0,0.9)';
+      x += d * 1.25; t = tete.replace(/^[^\p{L}\p{N}]+/u, '');
+    }
+    ctx.fillStyle = 'rgba(255,214,120,0.85)';
+    ctx.fillText(t, x, y); y += fs * 1.2;
   }
   ctx.font = `400 ${fs}px ${POLICE_FLEUR}`; ctx.fillStyle = '#f1eee6';
   lignes.forEach((l, k) => { if (y + (k + 1) * fs * 1.4 <= h) ctx.fillText(l, marge, y + k * fs * 1.4); });
@@ -1507,12 +1517,13 @@ function remplirPage(i) {
     a.href = s.adresse || '#'; a.textContent = s.appli ? `ouvrir l'appli ${s.service}` : `rouvrir chez ${s.service}`;
     a.addEventListener('click', e => { if (sessions.rouvrir(s)) e.preventDefault(); else if (!s.adresse) e.preventDefault(); });
   }
-  else if (s.ecrit) { const a = elPage.querySelector('.lien'); a.href = s.adresse; a.textContent = 'ouvrir le lien'; }
+  else if (s.ecrit) { const a = elPage.querySelector('.lien'); a.href = s.adresse; a.textContent = s.lemme ? 'ouvrir la page' : 'ouvrir le lien'; }
   if (s.fleur) {   // sa tête en petit, dorée ; puis le texte, sur la nuit
     const [tete, ...reste] = s.texte.split('\n');
     const lg = elPage.querySelector('.legende');
     if (reste.join('').trim()) {
       const d = document.createElement('div'); d.className = 'tete'; d.textContent = brut(tete).trim();
+      if (s.lemme) { d.textContent = brut(tete).replace(/^[^\p{L}\p{N}]+/u, '').trim(); d.insertAdjacentHTML('afterbegin', fleurSVG(FLEUR_DEDANS, 11)); }
       const c = document.createElement('div'); rendre(c, reste.join('\n').replace(/^\s*\n/, ''));
       lg.replaceChildren(d, c);
     } else rendre(lg, s.texte);
@@ -5025,7 +5036,7 @@ function lireEcrits() {
       ...e, ecrit: true, lien: 'ecrit:' + e.t + (e.n ? '-' + e.n : ''), tPlantation: e.recu || e.t, fundus: false,
       adresse: premierLien(e.texte), texte: avecApercu(e, images.urlImage), note: e.texte,   // avec l'aperçu de son lien (apercus.js)
     })).map(enVideo).map(images.enImage)   // une vidéo TikTok partagée : une carte vidéo ; une image reçue : une photo
-      .map(s => s.ecrit && !s.videoPartagee && !s.imageRecue && estFleur(s.note) ? { ...s, fleur: true } : s);
+      .map(s => s.ecrit && !s.videoPartagee && !s.imageRecue && (estFleur(s.note) || estLemme(s.note)) ? { ...s, fleur: true, lemme: estLemme(s.note) } : s);
   } catch (_) { return []; }
 }
 // nouveaux : [{ texte, t, recu? }] ; rend vrai si tout est gardé
@@ -5683,7 +5694,7 @@ function nomCarte(i) {
   else if (s.tiktok) { const mv = machineDe(s); titre = (mv && (mv.resume || mv.description)) || (s.auteur ? '@' + s.auteur : ''); }
   titre = courtTitre(titre, 60);
   const quand = Number.isFinite(s.t) ? dateCourte.format(s.t) : '';
-  return `${s.fleur ? 'fleur' : sorteDe(s)[0]}${quand ? ', ' + quand : ''}${titre ? ` : « ${titre} »` : ''}`;
+  return `${s.lemme ? 'lemme' : s.fleur ? 'fleur' : sorteDe(s)[0]}${quand ? ', ' + quand : ''}${titre ? ` : « ${titre} »` : ''}`;
 }
 const aEffacer = new Map();   // carte de Flora → les cartes entourées { lien, titre, t }
 function proposerEffacer(ix) {
@@ -6741,7 +6752,7 @@ window.__essai = {
   videos: () => S.filter(s => s.tiktok).map(s => ({ i: s.i, id: s.idv || captures.idDe(s.lien), lien: s.lien, t: s.t, x: s.x, z: s.zBase })),
   bilanX: () => bilanX, mainsX: () => ({ ...mainsX }), glisseX: () => dernierGlisseX, saisie: () => saisie,
   agenda: () => S.filter(s => s.agenda).map(s => ({ i: s.i, lien: s.lien, titre: s.titre, texte: s.texte, t: s.t, x: s.x, y: s.y, z: s.z })),
-  notes: () => S.filter(s => s.ecrit && !s.agenda).map(s => ({ i: s.i, lien: s.lien, texte: s.texte, t: s.t, x: s.x, z: s.z, fleur: !!s.fleur })),
+  notes: () => S.filter(s => s.ecrit && !s.agenda).map(s => ({ i: s.i, lien: s.lien, texte: s.texte, t: s.t, x: s.x, z: s.z, fleur: !!s.fleur, lemme: !!s.lemme })),
   sessions: () => S.filter(s => s.session).map(s => ({ i: s.i, lien: s.lien, titre: s.titre, service: s.service, texte: s.texte, t: s.t, y: s.y, attend: s.attend, adresse: s.adresse, appli: s.appli, paquet: s.paquet, photo: !!s.photo, photoSession: s.photoSession || '' })),
   page: () => elPage.classList.contains('visible') ? { lien: elPage.querySelector('.lien')?.textContent || '', href: elPage.querySelector('.lien')?.href || '' } : null,
   // la face d'une carte telle que l'espace la peint (pour regarder, dans les essais)

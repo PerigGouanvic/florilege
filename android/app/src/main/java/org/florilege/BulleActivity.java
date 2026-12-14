@@ -140,6 +140,8 @@ public class BulleActivity extends Activity {
     class Pont {
         // ce qui a fait tomber l'application depuis la dernière fois (Journal), puis oublié
         @JavascriptInterface public String plantages() { return Journal.prendre(BulleActivity.this); }
+        // les lemmes posés dehors, que la Liseuse retrouve et fleurit (Lemmes.java)
+        @JavascriptInterface public void lemmes(String json) { Lemmes.garder(BulleActivity.this, json); }
         @JavascriptInterface
         public void ouvrirFlorilege() {
             startActivity(new Intent(BulleActivity.this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));

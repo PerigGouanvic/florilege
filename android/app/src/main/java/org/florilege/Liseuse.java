@@ -36,7 +36,7 @@ public class Liseuse extends AccessibilityService {
     static volatile Liseuse ici;
     static final int MAX_NOEUDS = 4000, MAX_NOEUDS_PAGE = 30000;
 
-    @Override protected void onServiceConnected() { ici = this; }
+    @Override protected void onServiceConnected() { ici = this; Lemmes.chargerSiBesoin(this); Lemmes.reglerEcoute(this); }
     @Override public void onInterrupt() { }
     @Override public void onDestroy() { if (ici == this) ici = null; attente.removeCallbacks(regarder); attente.removeCallbacks(photographier); super.onDestroy(); }
 
@@ -54,6 +54,7 @@ public class Liseuse extends AccessibilityService {
     @Override
     public void onAccessibilityEvent(AccessibilityEvent e) {
         if (e == null || e.getPackageName() == null) return;
+        Lemmes.evenement(this, e);   // les fleurs des lemmes posés dehors (rien quand il n'y en a pas)
         String p = e.getPackageName().toString();
         boolean moi = p.equals(getPackageName());
         if (e.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && (moi ? MainActivity.devant : appli(p))) {
@@ -731,6 +732,9 @@ public class Liseuse extends AccessibilityService {
             String s = t.toString().trim();
             o.put("texte", s.length() > 100000 ? s.substring(0, 100000) : s);
             if (s.isEmpty()) o.put("essais", r.essais(largeur, hauteur));
+            if (r.paquet != null) o.put("paquet", r.paquet);
+            // le passage, aux lettres près quand l'application en donne la place (un lemme dehors)
+            if (!vu && !r.morceaux.isEmpty()) try { o.put("passage", passage(r.morceaux, r.region)); } catch (Throwable e) { }
             o.put("t", System.currentTimeMillis());
             return o.toString();
         } catch (Throwable e) {
@@ -745,8 +749,9 @@ public class Liseuse extends AccessibilityService {
         final List<Morceau> morceaux = new ArrayList<>();
         final List<Morceau> proches = new ArrayList<>();   // touchés par la boucle, sans la moitié
         final StringBuilder fenetres = new StringBuilder();
-        String app, titre, url;
+        String app, titre, url, paquet;
         Rect zone;
+        Region region;
         int textes;   // des textes dont le cadre touche celui de la boucle
         boolean relu;
         String essais(int largeur, int hauteur) {
@@ -774,6 +779,7 @@ public class Liseuse extends AccessibilityService {
             zone.setPath(boucle, new Region((int) Math.floor(b.left) - 1, (int) Math.floor(b.top) - 1,
                     (int) Math.ceil(b.right) + 1, (int) Math.ceil(b.bottom) + 1));
             r.zone = zone.getBounds();
+            r.region = zone;
             aireZone = Math.max(1L, (long) r.zone.width() * r.zone.height());
             if (zone.isEmpty()) { r.fenetres.append("boucle vide"); return r; }
         }
@@ -798,6 +804,7 @@ public class Liseuse extends AccessibilityService {
             r.fenetres.append(" (").append(Math.min(compte[0], MAX_NOEUDS_PAGE)).append(compte[0] > MAX_NOEUDS_PAGE ? "+" : "").append(" nœuds)");
             if (r.morceaux.size() > avant && r.app == null) {
                 r.app = nomApp(c, paquet.toString());
+                r.paquet = paquet.toString();
                 if (w.getTitle() != null) r.titre = w.getTitle().toString();
                 r.url = chercherAdresse(racine);
             }
@@ -814,7 +821,56 @@ public class Liseuse extends AccessibilityService {
 
     static final class Morceau {
         final Rect r; final String texte;
-        Morceau(Rect r, String texte) { this.r = r; this.texte = texte; }
+        final AccessibilityNodeInfo n; final String brut;   // le texte du nœud tel quel (null : une description)
+        Morceau(Rect r, String texte) { this(r, texte, null, null); }
+        Morceau(Rect r, String texte, AccessibilityNodeInfo n, String brut) { this.r = r; this.texte = texte; this.n = n; this.brut = brut; }
+    }
+
+    // Le passage entouré : les morceaux dans l'ordre, le premier et le dernier coupés aux
+    // lettres dont le centre est dans la boucle, quand l'application en donne la place
+    // (Chrome, les champs de texte) ; sinon les morceaux entiers. Avec ce qui le précède et
+    // le suit, et sa fin dans le dernier nœud (là où la fleur du lemme se posera).
+    static JSONObject passage(List<Morceau> ms, Region zone) throws Exception {
+        StringBuilder t = new StringBuilder();
+        boolean precis = false;
+        String avant = "", apres = "", fin = "";
+        int n = ms.size();
+        for (int k = 0; k < n; k++) {
+            Morceau m = ms.get(k);
+            String src = m.brut != null ? m.brut : m.texte;
+            int a = 0, b = src.length();
+            if (m.brut != null && m.n != null && zone != null && (k == 0 || k == n - 1)) {
+                int[] x = dansLaBoucle(m.n, src.length(), zone);
+                if (x != null) { precis = true; if (k == 0) a = x[0]; if (k == n - 1) b = Math.min(src.length(), x[1] + 1); }
+            }
+            if (b <= a) { a = 0; b = src.length(); }
+            if (k == 0) avant = src.substring(Math.max(0, a - 60), a);
+            if (k == n - 1) {
+                apres = src.substring(b, Math.min(src.length(), b + 60));
+                String dernier = src.substring(a, b).trim();
+                fin = dernier.length() > 48 ? dernier.substring(dernier.length() - 48) : dernier;
+            }
+            if (t.length() > 0) t.append(' ');
+            t.append(src, a, b);
+        }
+        JSONObject o = new JSONObject();
+        o.put("texte", t.length() > 20000 ? t.substring(0, 20000) : t.toString());
+        o.put("avant", avant); o.put("apres", apres); o.put("fin", fin); o.put("precis", precis);
+        return o;
+    }
+    // le premier et le dernier indice des lettres dont le centre est dans la boucle
+    static int[] dansLaBoucle(AccessibilityNodeInfo n, int longueur, Region zone) {
+        int premier = -1, dernier = -1;
+        for (int d = 0; d < Math.min(longueur, 8000); d += 1000) {
+            android.graphics.RectF[] r = Lemmes.lettres(n, d, Math.min(1000, longueur - d));
+            if (r == null) break;
+            for (int k = 0; k < r.length; k++) {
+                android.graphics.RectF b = r[k];
+                if (b == null || b.isEmpty()) continue;
+                if (zone.contains(Math.round(b.centerX()), Math.round(b.centerY()))) { if (premier < 0) premier = d + k; dernier = d + k; }
+            }
+        }
+        return premier < 0 ? null : new int[]{premier, dernier};
     }
 
     // en profondeur : le texte le plus fin l'emporte (pas de doublon parent / enfant)
@@ -830,11 +886,12 @@ public class Liseuse extends AccessibilityService {
             enfants |= parcourir(n.getChild(k), zone, aireZone, sortie, compte, max);
         if (enfants) return true;
         if (n.isPassword()) return false;
-        CharSequence cs = n.getText();
+        CharSequence txt = n.getText(), cs = txt;
         if (cs == null || cs.length() == 0) cs = n.getContentDescription();
         if (cs == null) return false;
         String texte = cs.toString().trim();
         if (texte.isEmpty()) return false;
+        String brut = cs == txt ? txt.toString() : null;
         if (zone == null) { sortie.morceaux.add(new Morceau(r, texte)); return true; }
         sortie.textes++;
         // dans la boucle : la moitié du morceau, ou la moitié de la boucle (un paragraphe plus grand qu'elle)
@@ -842,8 +899,8 @@ public class Liseuse extends AccessibilityService {
         if (!dedans.op(zone, Region.Op.INTERSECT)) return false;
         Rect bi = dedans.getBounds();
         long aire = (long) bi.width() * bi.height(), aireNoeud = Math.max(1L, (long) r.width() * r.height());
-        if (aire * 2 < aireNoeud && aire * 2 < aireZone) { sortie.proches.add(new Morceau(r, texte)); return false; }
-        sortie.morceaux.add(new Morceau(r, texte));
+        if (aire * 2 < aireNoeud && aire * 2 < aireZone) { sortie.proches.add(new Morceau(r, texte, n, brut)); return false; }
+        sortie.morceaux.add(new Morceau(r, texte, n, brut));
         return true;
     }
 

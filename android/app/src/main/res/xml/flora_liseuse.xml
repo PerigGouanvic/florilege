@@ -4,7 +4,9 @@
      dans une application d'IA le titre de la conversation, d'où les changements de fenêtre
      et de contenu (filtrés sur les navigateurs et les applications d'IA). Les applis par où l'on
      passe et leur dernière photo, petite, en mémoire seulement : les coins de droite de la
-     pastille (l'appli d'avant, les fenêtres). -->
+     pastille (l'appli d'avant, les fenêtres). Les lemmes posés dehors (Lemmes.java) : dans
+     l'application et sur le site où il y en a, le texte visible est relu pour y remettre leurs
+     fleurs ; le défilement s'ajoute alors aux événements, et l'attente descend à 40 ms. -->
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/liseuse_description"
     android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged"

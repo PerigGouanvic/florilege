@@ -1,0 +1,110 @@
+#!/usr/bin/env python3
+"""Les lemmes dehors (14 déc.) : dans la bulle seule (pont Android simulé), un lasso
+de la pastille dans Chrome → « ✿ Lemme » → le commentaire → le lemme est planté
+(un écrit qui garde son ancre) et l'application reçoit la fin du passage ; la fleur
+touchée dehors montre le lemme ; Effacer l'envoie à la corbeille et sa fleur s'en
+va. Dans l'espace : le lemme est une carte sur la nuit. Données inventées.
+
+Usage : python3 outils/tests/test_lemmes_dehors_navigateur.py
+"""
+
+import asyncio
+import json
+import sys
+from pathlib import Path
+
+from playwright.async_api import async_playwright
+
+sys.path.insert(0, str(Path(__file__).parent))
+from test_epreuve_navigateur import servir, CHROME  # noqa: E402
+from test_sessions_navigateur import PONT  # noqa: E402
+
+BULLE = """window.__ecrans = []; window.__lemmes = [];
+window.FloraBulle = { prendreEcran: () => window.__ecrans.shift() || null, pressePapiers: () => '',
+  lemmes: j => window.__lemmes.push(JSON.parse(j)), ouvrirFlorilege: () => {} };"""
+LASSO = {
+    "lasso": True, "app": "Chrome", "paquet": "com.android.chrome", "url": "https://www.exemple.org/essai.html",
+    "titre": "Un essai inventé", "texte": "Un paragraphe inventé où la boucle a pris quelques mots, et le reste du paragraphe.",
+    "passage": {"texte": "la boucle a pris quelques mots", "avant": "Un paragraphe inventé où ",
+                "apres": ", et le reste du paragraphe.", "fin": "la boucle a pris quelques mots", "precis": True},
+}
+
+
+async def poser(pg, o):
+    await pg.evaluate(f"window.__ecrans.push({json.dumps(json.dumps(o))}); document.dispatchEvent(new Event('visibilitychange'))")
+    await pg.wait_for_timeout(500)
+
+
+async def essai(port):
+    erreurs = []
+    async with async_playwright() as p:
+        b = await p.chromium.launch(**({"executable_path": CHROME} if CHROME else {}))
+        ctx = await b.new_context(viewport={"width": 360, "height": 640})
+        seule = await ctx.new_page()
+        await seule.add_init_script(BULLE)
+        seule.on("pageerror", lambda e: erreurs.append(str(e)))
+        await seule.goto(f"http://127.0.0.1:{port}/app/bulle.html")
+        await seule.wait_for_timeout(800)
+        assert await seule.evaluate("window.__lemmes.length") >= 1, "à l'ouverture, l'application reçoit la liste"
+
+        # une application d'avant (sans le paquet) : pas de ✿ Lemme
+        await poser(seule, {**LASSO, "paquet": None, "passage": None})
+        assert await seule.locator('.flora-bulle-fil li button[data-choix="lemme"]').count() == 0
+
+        # le lasso, ✿ Lemme, le commentaire
+        await poser(seule, LASSO)
+        carte = seule.locator(".flora-bulle-fil li", has_text="Voici ce que j'ai lu").last
+        await carte.locator('button[data-choix="lemme"]').click()
+        await seule.wait_for_timeout(200)
+        assert await seule.get_attribute("#texte", "placeholder") == "Ton lemme sur ce passage…"
+        await seule.fill("#texte", "Un commentaire inventé sur ce passage.")
+        await seule.press("#texte", "Enter")
+        await seule.wait_for_timeout(400)
+        ecrits = await seule.evaluate("JSON.parse(localStorage.getItem('florilege-ecrits-v1'))")
+        e = ecrits[-1]
+        assert e["texte"].startswith("✿ Lemme · Un essai inventé\nUn commentaire inventé sur ce passage."), e["texte"]
+        assert e["dehors"]["citation"] == "la boucle a pris quelques mots" and e["dehors"]["hote"] == "exemple.org", e["dehors"]
+        envoye = await seule.evaluate("window.__lemmes[window.__lemmes.length - 1]")
+        assert len(envoye) == 1 and envoye[0]["fin"] == "la boucle a pris quelques mots" and envoye[0]["paquet"] == "com.android.chrome", envoye
+        assert envoye[0]["apres"] == ", et le reste du paragraphe."
+        assert "Lemme posé" in await seule.locator(".flora-bulle-fil li").last.text_content()
+        assert await seule.get_attribute("#texte", "placeholder") == "Dire à Flora…", "le champ redevient le champ"
+        ident = envoye[0]["id"]
+
+        # la fleur touchée dehors : le lemme, en petit
+        await poser(seule, {"lemmeVu": ident})
+        vu = seule.locator(".flora-bulle-fil li", has_text="Ton lemme du").last
+        txt = await vu.text_content()
+        assert "Un commentaire inventé" in txt and "la boucle a pris quelques mots" in txt, txt
+
+        # dans l'espace : une carte sur la nuit, un lemme
+        pg = await ctx.new_page()
+        await pg.add_init_script(PONT)
+        pg.on("pageerror", lambda e: erreurs.append(str(e)))
+        await pg.goto(f"http://127.0.0.1:{port}/app/index.html?jeu=petit")
+        await pg.wait_for_timeout(4000)
+        notes = [n for n in await pg.evaluate("__essai.notes()") if n["texte"].startswith("✿ Lemme")]
+        assert len(notes) == 1 and notes[0]["fleur"] and notes[0]["lemme"], notes
+        await pg.close()
+
+        # Effacer : à la corbeille, et l'application reçoit une liste vide
+        await vu.locator('button[data-choix="effacer"]').click()
+        await seule.wait_for_timeout(300)
+        assert await seule.evaluate("window.__lemmes[window.__lemmes.length - 1].length") == 0
+        assert await seule.evaluate(f"JSON.parse(localStorage.getItem('florilege-corbeille-v1')).some(x => x.lien === {json.dumps(ident)})")
+        # une fleur restée dehors, touchée : Flora dit qu'il n'y est plus
+        await poser(seule, {"lemmeVu": ident})
+        assert "n'est plus dans Florilège" in await seule.locator(".flora-bulle-fil li").last.text_content()
+
+        assert not erreurs, erreurs
+        await b.close()
+        print("lemmes dehors : ✿ Lemme après un lasso, commentaire, lemme planté avec son ancre, fin envoyée à l'application, "
+              "fleur touchée, carte sur la nuit, effacé : bon")
+
+
+if __name__ == "__main__":
+    serveur = servir()
+    try:
+        asyncio.run(essai(serveur.server_address[1]))
+    finally:
+        serveur.shutdown()

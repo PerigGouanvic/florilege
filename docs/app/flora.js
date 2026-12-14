@@ -52,6 +52,7 @@ import * as fleursVues from './fleurs.js?v=20261211-0231';
 import * as youtube from './youtube.js?v=20261211-1708';
 import { chercher } from './chercher.js?v=20261211-0300';
 import { lireLegendes, texteLegende } from './legendes.js?v=1';
+import * as lemmes from './lemmes-dehors.js?v=1';
 reglerImages(images.adresseLisible);
 
 const CLE_POS = 'florilege-flora-pos';
@@ -503,6 +504,7 @@ function dire() {
 function direTexte(texte) {
   // une clé dite à Flora (le harnais la garde) ne reste pas en clair dans le fil
   ajouter({ de: 'personne', texte: /^sk-or-/.test(texte) ? '🔑 clé OpenRouter' : texte });
+  if (lemmeAttendu) { poserLemme(texte); return; }
   if (correction) {
     const id = correction;
     correction = null; changerMode('dire');
@@ -522,11 +524,11 @@ function direTexte(texte) {
 // (florilege.js, CLE_ECRITS ; la carte la relit quand on y revient).
 const CLE_ECRITS = 'florilege-ecrits-v1';
 const lireEcrits = () => { const l = lire(CLE_ECRITS, []); return Array.isArray(l) ? l : []; };
-function poserSeule(texte, t = Date.now()) {
+function poserSeule(texte, t = Date.now(), plus = null) {
   let liste = [];
   try { liste = JSON.parse(localStorage.getItem(CLE_ECRITS)) || []; } catch (_) { /* rien */ }
   const n = liste.filter(x => x.t === t).length;   // deux à la même milliseconde
-  liste.push(n ? { t, n, recu: Date.now(), texte } : { t, recu: Date.now(), texte });
+  liste.push({ ...(n ? { t, n, recu: Date.now(), texte } : { t, recu: Date.now(), texte }), ...(plus || {}) });
   try { localStorage.setItem(CLE_ECRITS, JSON.stringify(liste)); return true; }
   catch (_) { ajouter({ de: 'note', texte: 'Impossible de le garder dans le téléphone.' }); return false; }
 }
@@ -539,6 +541,57 @@ function planter(texte, t) {
   if (!seule) dispatchEvent(new CustomEvent('florilege-ecrits', { detail: { voler: true } }));
   return true;
 }
+
+// ── Les lemmes dehors (lemmes-dehors.js) ─────────────────────────────────────
+// Un passage entouré par la pastille, dans une autre application : ✿ Lemme, puis le
+// commentaire. Le lemme est planté à son heure (un écrit qui garde son ancre) ; dehors,
+// l'application pose une petite fleur au bout du passage et la retrouve au retour.
+let lemmeAttendu = null;   // l'ancre du passage dont on écrit le lemme
+// seulement depuis la pastille d'une application qui sait le faire (le paquet vient avec)
+const lemmeDehorsPossible = o => !o.vu && !o.copie && !!o.paquet && !!o.texte;
+function poserLemme(commentaire) {
+  const a = lemmeAttendu;
+  lemmeAttendu = null;
+  changerMode('dire');
+  const ecrit = lemmes.texteLemme(commentaire, a);
+  if (!poserSeule(ecrit, Date.now(), { dehors: a })) return;
+  ajouter({ de: 'fleur', texte: ecrit });
+  if (!seule) dispatchEvent(new CustomEvent('florilege-ecrits', { detail: { voler: false } }));
+  synchroniserLemmes();
+  ajouter({ de: 'flora', texte: a.precis
+    ? '✿ Lemme posé. Sa fleur reste au bout du passage, et le lemme est dans Florilège, à cette heure-ci.'
+    : '✿ Lemme posé. Cette application ne me dit pas où finit chaque mot : sa fleur se pose au bout du texte entouré.' });
+}
+// Ce que l'application doit retrouver dehors : les lemmes qui ne sont pas à la corbeille
+export function synchroniserLemmes() {
+  const pont = window.FloraBulle?.lemmes ? window.FloraBulle : window.Florilege?.lemmes ? window.Florilege : null;
+  if (!pont) return;
+  const jetes = corbeille.liens();
+  try { pont.lemmes(JSON.stringify(lemmes.pourAndroid(lireEcrits().filter(e => !jetes.has(lemmes.idEcrit(e)))))); } catch (_) { /* rien */ }
+}
+// Une fleur touchée dehors (Liseuse.java) : le lemme, en petit
+function montrerLemme(id) {
+  const e = lireEcrits().find(x => lemmes.idEcrit(x) === id && x.dehors);
+  if (!e || corbeille.liens().has(id)) {
+    ajouter({ de: 'flora', texte: 'Ce lemme n\'est plus dans Florilège : sa fleur s\'en va.' });
+    synchroniserLemmes();
+    return;
+  }
+  const quand = new Date(e.t).toLocaleString('fr-CA', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const c = e.dehors.citation, cit = c.length > 300 ? c.slice(0, 300) + '…' : c;
+  ajouter({ de: 'choix', source: 'lemme-vu', etat: 'attente', idEcrit: id,
+    texte: `✿ Ton lemme du ${quand} :\n\n${lemmes.commentaire(e.texte) || '(sans commentaire)'}\n\n> « ${cit} »`,
+    choix: [['effacer', 'Effacer ce lemme']] });
+}
+ecouter('flora:choix', ({ id, source, cle } = {}) => {
+  if (source !== 'lemme-vu' || cle !== 'effacer') return;
+  const m = messages.find(x => x.id === id), e = m && lireEcrits().find(x => lemmes.idEcrit(x) === m.idEcrit);
+  if (!e) return;
+  corbeille.jeter([{ lien: m.idEcrit, titre: 'lemme, ' + (e.dehors?.titre || e.dehors?.hote || ''), t: e.t }]);
+  synchroniserLemmes();
+  ajouter({ de: 'flora', texte: 'Effacé : sa fleur s\'en va. « Ramène ce que j\'ai effacé » le ferait revenir.' });
+  if (!seule) dispatchEvent(new CustomEvent('florilege-ecrits', { detail: { voler: false } }));
+});
 
 // Des fleurs écrites ailleurs (une IA, une page : « 🌸 Fleur · AAAA-MM-JJ HH:MM »,
 // le texte, puis 🌸), prises au lasso de la pastille (fleurs.js) : Flora les nomme et
@@ -632,6 +685,16 @@ function montrerVideo(r) {
   emettre('flora:ecran', page);
   if (juge) emettre('flora:dire', { texte: youtube.consigne(v.titre) });
 }
+ecouter('flora:choix', ({ id, source, cle } = {}) => {
+  if (source !== 'lasso-video' || cle !== 'lemme') return;
+  const m = messages.find(x => x.id === id), a = m?.lasso && lemmes.ancre(m.lasso);
+  if (!a) { ajouter({ de: 'flora', texte: 'Je n\'ai plus le passage : entoure-le de nouveau.' }); return; }
+  lemmeAttendu = a;
+  correction = null;
+  changerMode('dire');
+  champ.placeholder = 'Ton lemme sur ce passage…';
+  champ.focus();
+});
 ecouter('flora:choix', ({ id, source, cle } = {}) => {
   if (source !== 'lasso-video' || cle !== 'video') return;
   const m = messages.find(x => x.id === id);
@@ -763,6 +826,7 @@ function recevoirEcran() {
   if (!o) return;
   if (o.saisie) { recevoirSaisie(o); return; }
   if (o.copie) { recevoirCopie(o); return; }
+  if (o.lemmeVu) { montrerLemme(o.lemmeVu); return; }
   if (o.lasso) { recevoirLasso(o); return; }
   const quoi = o.titre ? `« ${o.titre} »` + (o.app ? ` dans ${o.app}` : '') : (o.app || 'une page');
   if (o.url) ajouter({ de: 'adresse', intro: 'Tu regardais' + (o.app ? ' dans ' + o.app : ''), url: o.url, titre: o.titre, texte: o.url });
@@ -884,12 +948,16 @@ function recevoirLasso(o) {
     // court : le texte brut, déplié (sans passer par le Markdown, où un texte lu à
     // l'écran peut s'effacer) ; long : une page repliée, qu'on touche pour la lire
     // un titre de vidéo que je n'ai pas reconnu (Perig, 11 déc. : rien n'indiquait un essai) : on peut me le dire
-    if (o.texte.length <= 300) ajouter({ de: 'choix', source: 'lasso-video', etat: 'attente', lasso: { texte: o.texte, url: o.url || '', app: o.app || '' },
-      texte: `Voici ce que j'ai lu ${lu}${chez} :`, choix: [['video', '▶ Une vidéo YouTube ? Ce qu\'elle vaut']] });
+    // ✿ Lemme : un commentaire qui reste au bout du passage, dehors (lemmes-dehors.js)
+    const choix = [...(lemmeDehorsPossible(o) ? [['lemme', '✿ Lemme']] : []), ...(o.texte.length <= 300 ? [['video', '▶ Une vidéo YouTube ? Ce qu\'elle vaut']] : [])];
+    if (choix.length) ajouter({ de: 'choix', source: 'lasso-video', etat: 'attente', lasso: { ...o, texte: o.texte, url: o.url || '', app: o.app || '' },
+      texte: `Voici ce que j'ai lu ${lu}${chez} :`, choix });
     else ajouter({ de: 'flora', texte: `Voici ce que j'ai lu ${lu}${chez} :` });
     ajouter({ de: 'page', texte: o.texte, titre: o.titre || 'Lasso', app: o.app, ouverte: true });
   } else {
-    ajouter({ de: 'flora', texte: `J'ai lu ${o.texte.length} caractères ${lu}${chez}. Touche la page pour la lire.` });
+    if (lemmeDehorsPossible(o)) ajouter({ de: 'choix', source: 'lasso-video', etat: 'attente', lasso: { passage: o.passage, paquet: o.paquet, app: o.app, url: o.url, titre: o.titre, texte: o.texte.slice(-4000) },
+      texte: `J'ai lu ${o.texte.length} caractères ${lu}${chez}. Touche la page pour la lire.`, choix: [['lemme', '✿ Lemme']] });
+    else ajouter({ de: 'flora', texte: `J'ai lu ${o.texte.length} caractères ${lu}${chez}. Touche la page pour la lire.` });
     ajouter({ de: 'page', texte: o.texte, titre: o.titre || 'Lasso', app: o.app });
   }
   proposerSommaire(o);
@@ -1752,6 +1820,7 @@ export function initFlora({ appuiLong = () => {}, lasso = null, pied = '', seule
   messages = lire(CLE_FIL, []);
   if (!Array.isArray(messages)) messages = [];
   peindreTout();
+  synchroniserLemmes();
   changerMode(lire(CLE_MODE, 'dire') === 'poser' ? 'poser' : 'dire');
 
   // le guide de Flora (guide.js) : à la demande, pas à pas, et ce qui est neuf

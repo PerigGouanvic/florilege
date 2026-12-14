@@ -222,6 +222,9 @@ Pour revenir à l'application d'avant, pousse-moi dans le coin en bas à droite,
 ### Le lasso hors de Florilège
 Dans n'importe quelle application, appuie longtemps sur moi et emmène-moi autour d'un passage : je le lis, et les conversations qui en parlent paraissent à côté de moi. Touche-en une pour l'ouvrir. Il faut activer « Flora (lasso) » une fois, dans Réglages › Accessibilité. Si je ne lis rien, je te dis en petit ce que j'ai vu : recommence, ou, pour un message qui dépasse l'écran, lâche-moi sur son bouton Copier.
 
+### Les lemmes dehors
+Tu lis quelque chose ailleurs, sur un site ou dans une application, et un passage t'arrête : entoure-le avec moi, touche **✿ Lemme**, et écris ce que tu en penses. Je plante ton lemme dans Florilège, à cette heure-ci, avec le passage et l'adresse. Et sur la page, au bout du passage, je laisse une toute petite fleur rose au cœur d'or, comme un chiffre en exposant : quand tu reviens, elle est là. Touche-la, et je te redis ton lemme. Je ne regarde ta page que là où tu as déjà posé un lemme, et je ne garde rien de ce que j'y vois.
+
 ### « Qu'est-ce que tu vois ? »
 Hors de Florilège, touche-moi deux fois : je lis tout l'écran, je le résume et je cherche ce qui résonne dans ta carte.
 

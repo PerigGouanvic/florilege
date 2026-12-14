@@ -386,6 +386,8 @@ public class MainActivity extends Activity {
     class Pont {
         // ce qui a fait tomber l'application depuis la dernière fois (Journal), puis oublié
         @JavascriptInterface public String plantages() { return Journal.prendre(MainActivity.this); }
+        // les lemmes posés dehors, que la Liseuse retrouve et fleurit (Lemmes.java)
+        @JavascriptInterface public void lemmes(String json) { Lemmes.garder(MainActivity.this, json); }
         @JavascriptInterface public String capturees() { return capteur.capturees(); }
         @JavascriptInterface public void demander(String ids) { capteur.demander(ids, false); }
         @JavascriptInterface public void prioriser(String ids) { capteur.demander(ids, true); }
