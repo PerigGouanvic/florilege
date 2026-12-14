@@ -53,8 +53,8 @@ import * as youtube from './youtube.js?v=20261211-1708';
 import { chercher } from './chercher.js?v=20261211-0300';
 import { lireLegendes, texteLegende } from './legendes.js?v=1';
 import * as lemmes from './lemmes-dehors.js?v=2';
-import * as bouquet from './bouquet.js?v=20261214-1500';
-import { initBouquetVue } from './bouquet-vue.js?v=20261214-1500';
+import * as bouquet from './bouquet.js?v=20261214-1600';
+import { initBouquetVue } from './bouquet-vue.js?v=20261214-1600';
 reglerImages(images.adresseLisible);
 
 const CLE_POS = 'florilege-flora-pos';

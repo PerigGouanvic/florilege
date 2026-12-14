@@ -5,7 +5,7 @@
 // retirer une, Copier et Vider. Le signe sur la pastille par-dessus l'écran (Android) viendra après.
 
 import { emettre, ecouter } from './flora-contrat.js';
-import * as bouquet from './bouquet.js?v=20261214-1500';
+import * as bouquet from './bouquet.js?v=20261214-1600';
 
 // Un brin, trois fleurs, un bouquet, un gros bouquet : la taille et le dessin selon la quantité.
 export function aspect(n) {

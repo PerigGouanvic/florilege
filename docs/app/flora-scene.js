@@ -13,7 +13,7 @@
 // le recopie sans faute et que la mémoire de la conversation reste juste.
 
 import { emettre, ecouter, enregistrerScene } from './flora-contrat.js';
-import * as bouquet from './bouquet.js?v=20261214-1500';
+import * as bouquet from './bouquet.js?v=20261214-1600';
 
 export const DUREE_MONTRER = 12000;   // ms : les anneaux de « montrer »
 const VISIBLES_MAX = 50, RESULTATS_MAX = 12, RASSEMBLER_MAX = 12;
