@@ -905,23 +905,29 @@ public final class Pastille extends Service {
     boolean feutre, armeFeutre;
     float lassoX, lassoY, arretX, arretY, feutreX, feutreY, doigtLassoX, doigtLassoY;
     long debutLasso;
+    String raisonFeutre;   // pourquoi le feutre ne s'est pas posé (dit en petit sur la carte, sans console)
     // le doigt s'est arrêté : du texte dessous, le feutre se pose
     final Runnable arret = new Runnable() {
         @Override public void run() {
             if (!lasso || feutre || trait == null) return;
             Surligneur.Releve rv = Surligneur.releve;
-            if (rv == null) {   // le relevé n'est pas encore là (une longue page) : un peu plus tard
-                if (System.currentTimeMillis() - debutLasso < 4000) rond.postDelayed(this, 120);
+            if (rv == null) {   // le relevé n'est pas encore là (une longue page) : un peu plus tard, tant qu'on tient
+                raisonFeutre = "relevé de l'écran pas encore prêt (" + (System.currentTimeMillis() - debutLasso) + " ms)";
+                rond.postDelayed(this, 120);
                 return;
             }
-            int k = rv.sous(arretX, arretY);
-            if (k < 0) return;   // pas de texte : le lasso continue
+            int k = rv.sousOuPres(arretX, arretY, px(14));
+            if (k < 0) {   // pas de texte : le lasso continue
+                raisonFeutre = "rien sous le doigt à " + Math.round(arretX) + "," + Math.round(arretY) + " (" + rv.textes.size() + " textes relevés)";
+                return;
+            }
             feutre = true;
+            raisonFeutre = null;
             feutreX = arretX; feutreY = arretY;
-            rond.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
+            rond.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
             float h = px(20);
             try { h = Surligneur.hauteurLigne(rv.textes.get(k), arretX, arretY, h); } catch (Throwable e) { }
-            trait.feutre(arretX, arretY, h);
+            trait.feutre(arretX, arretY, Math.max(px(12), Math.min(px(30), h)));
         }
     };
 
@@ -930,6 +936,7 @@ public final class Pastille extends Service {
         feutre = false; armeFeutre = false;
         lassoX = x; lassoY = y; doigtLassoX = x; doigtLassoY = y;
         debutLasso = System.currentTimeMillis();
+        raisonFeutre = "pas d'arrêt une fois Flora emportée de son bord";
         rond.removeCallbacks(arret);
         Liseuse.viderCache();
         Surligneur.relever(this);   // les textes de l'écran, à part, pour le surligneur
@@ -986,8 +993,10 @@ public final class Pastille extends Service {
                 + Math.round(r.right) + "," + Math.round(r.bottom)).apply();
         trait.postDelayed(effacer, DUREE_LASSO);
 
-        // Flora lit ce qu'il y a dans la boucle, puis le dit dans son fil
-        transmettre(Liseuse.lire(this, trait.chemin, largeurEcran, hauteurEcran, false), bord());
+        // Flora lit ce qu'il y a dans la boucle, puis le dit dans son fil (et pourquoi pas de feutre)
+        String lu = Liseuse.lire(this, trait.chemin, largeurEcran, hauteurEcran, false);
+        if (lu != null && raisonFeutre != null) try { lu = new org.json.JSONObject(lu).put("sansFeutre", raisonFeutre).toString(); } catch (Exception e) { }
+        transmettre(lu, bord());
     }
 
     // « Qu'est-ce que tu vois ? » (toucher deux fois) : elle lit toute la page,
@@ -1239,12 +1248,11 @@ public final class Pastille extends Service {
             super(c);
             dp = c.getResources().getDisplayMetrics().density;
             ligne.setStyle(Paint.Style.STROKE);
-            ligne.setStrokeWidth(3 * dp);
+            ligne.setStrokeWidth(2 * dp);
             ligne.setStrokeCap(Paint.Cap.ROUND);
             ligne.setStrokeJoin(Paint.Join.ROUND);
             ligne.setPathEffect(new CornerPathEffect(12 * dp));
-            ligne.setColor(Color.rgb(232, 196, 104));
-            ligne.setShadowLayer(6 * dp, 0, 0, Color.argb(160, 255, 200, 100));
+            ligne.setColor(Color.argb(110, 232, 196, 104));   // pendant le geste : fin et pâle, pour ne pas cacher le texte
             fond.setStyle(Paint.Style.FILL);
             fond.setColor(Color.argb(36, 232, 196, 104));
             // le feutre : jaune translucide, épais comme une ligne de texte, bouts plats
@@ -1268,14 +1276,19 @@ public final class Pastille extends Service {
         // le feutre se pose ici : le trait doré d'avant s'efface
         void feutre(float x, float y, float epaisseur) {
             enFeutre = true;
-            feutre.setStrokeWidth(Math.max(10 * dp, epaisseur * 1.1f));
+            feutre.setStrokeWidth(epaisseur);
             trace.reset(); trace.moveTo(x, y); trace.lineTo(x + 1, y);
             dernierX = x; dernierY = y;
             invalidate();
         }
         // ce qui a été pris : les lignes, et la dernière lettre en rose
         void montrer(java.util.List<RectF> bandes, RectF fin) { this.bandes = bandes; this.fin = fin; invalidate(); }
-        void fermer() { chemin.close(); ferme = true; invalidate(); }
+        void fermer() {
+            chemin.close(); ferme = true;
+            ligne.setColor(Color.rgb(232, 196, 104));
+            ligne.setShadowLayer(6 * dp, 0, 0, Color.argb(160, 255, 200, 100));
+            invalidate();
+        }
         RectF bornes() { chemin.computeBounds(r, true); return r; }
         @Override protected void onDraw(Canvas c) {
             c.save();

@@ -337,6 +337,7 @@ html.pardessus #flora-ouvrir-appli { display: none; }   /* on retrouve l'espace 
 .flora-pli-ligne .choisi::before { content: '· '; }
 /* la carte d'un lasso : le passage replié en deux lignes, un toucher le déplie */
 .flora-passage-texte { font-style: italic; white-space: pre-wrap; cursor: pointer; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
+.flora-passage-note { font-size: 11px; opacity: 0.6; margin-top: 2px; }
 .flora-passage-texte.deplie { display: block; -webkit-line-clamp: unset; max-height: 45vh; overflow-y: auto; }
 
 /* le bouquet (bouquet-vue.js) : son signe à côté de la tête, sans nombre, et sa liste */

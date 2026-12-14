@@ -1055,7 +1055,7 @@ function recevoirLasso(o) {
   // des fleurs marquées, prises au lasso : les planter, plutôt que dire le passage (c'est déjà une seule carte)
   if (!o.vu && proposerFleurs(o.texte, ou)) { garderEcran(); return; }
   ajouter({ de: 'passage', etat: 'attente', texte: o.texte, titre: o.titre || '', app: o.app || '', url: o.url || '', vu: !!o.vu, copie: !!o.copie,
-    ...(o.surligneur ? { surligne: true } : {}),
+    ...(o.surligneur ? { surligne: true } : {}), ...(o.sansFeutre ? { sansFeutre: String(o.sansFeutre) } : {}),
     ...(lemmeDehorsPossible(o) ? { lasso: { passage: o.passage, paquet: o.paquet, app: o.app || '', url: o.url || '', titre: o.titre || '', texte: o.texte.slice(-4000) } } : {}) });
   garderEcran();
   // « qu'est-ce que tu vois ? » : ce qu'on demande, c'est un résumé (le cerveau, sans clé, se tait)
@@ -1103,6 +1103,8 @@ function peindrePassage(li, m) {
   montrer();
   corps.addEventListener('click', e => { e.stopPropagation(); m.deplie = !m.deplie; corps.classList.toggle('deplie', m.deplie); montrer(); ecrire(CLE_FIL, messages); });
   li.append(tete, corps);
+  // le lasso a pris la main alors qu'on voulait peut-être le surligneur : pourquoi, en petit (sans console)
+  if (m.sansFeutre) { const n = document.createElement('div'); n.className = 'flora-passage-note'; n.textContent = `(Sans surligneur : ${m.sansFeutre}.)`; li.append(n); }
   const g = gestesPassage(m);
   const rang = (liste, plus) => {
     const c = document.createElement('div'); c.className = 'flora-proposition-choix flora-lasso-choix' + (plus ? ' plus' : '');

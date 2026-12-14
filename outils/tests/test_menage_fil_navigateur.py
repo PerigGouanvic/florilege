@@ -122,6 +122,9 @@ async def essai(port):
         assert bref.startswith("Début inventé") and " … " in bref and bref.endswith("jusqu'à la toute dernière phrase choisie, qui finit ici."), bref
         await sur.locator(".flora-passage-texte").click()
         assert await sur.locator(".flora-passage-texte").text_content() == long, "déplié : le passage entier"
+        # le lasso a pris la main sur du texte : pourquoi pas de surligneur, en petit
+        await poser(pg, {**LASSO2, "sansFeutre": "rien sous le doigt à 120,640 (3 textes relevés)"})
+        assert await pg.locator(f"{FIL}.passage").last.locator(".flora-passage-note").text_content() == "(Sans surligneur : rien sous le doigt à 120,640 (3 textes relevés).)"
 
         # « Qu'est-ce que tu vois ? » : une carte aussi, la résonance derrière ⋯
         await poser(pg, VU)

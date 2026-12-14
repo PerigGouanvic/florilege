@@ -49,9 +49,27 @@ final class Surligneur {
                 if (r == null) break;
                 for (int k = 0; k < r.length && d + k < lg; k++) { tout[d + k] = r[k]; if (r[k] != null && !r[k].isEmpty()) une = true; }
             }
-            lettres = une ? tout : null;
+            lettres = une ? sansGeants(tout) : null;
             return lettres;
         }
+    }
+
+    // Des « lettres » démesurées (un objet incrusté, un saut de bloc : Chrome leur donne le
+    // cadre de tout un bloc) : on les oublie, sinon le feutre et les bandes enflent
+    // (Perig, 14 déc. : « un énorme cercle fluo »). Repère : la hauteur médiane des lettres.
+    static RectF[] sansGeants(RectF[] l) {
+        List<Float> h = new ArrayList<>();
+        for (RectF b : l) if (b != null && !b.isEmpty()) h.add(b.height());
+        if (h.isEmpty()) return null;
+        java.util.Collections.sort(h);
+        float m = h.get(h.size() / 2);
+        boolean une = false;
+        for (int k = 0; k < l.length; k++) {
+            RectF b = l[k];
+            if (b == null) continue;
+            if (b.isEmpty() || b.height() > m * 1.8f || b.width() > m * 3f) l[k] = null; else une = true;
+        }
+        return une ? l : null;
     }
 
     // ─── Le relevé : les textes de l'écran, dans l'ordre de la page ────────
@@ -69,6 +87,18 @@ final class Surligneur {
                 if (a < aire) { aire = a; meilleur = k; }
             }
             return meilleur;
+        }
+        // le texte sous le point, ou à moins de marge (entre deux lignes, entre deux liens)
+        int sousOuPres(float x, float y, float marge) {
+            int k = sous(x, y);
+            if (k >= 0) return k;
+            double d = (double) marge * marge;
+            for (int i = 0; i < textes.size(); i++) {
+                Rect r = textes.get(i).r;
+                double dx = Math.max(0, Math.max(r.left - x, x - r.right)), dy = Math.max(0, Math.max(r.top - y, y - r.bottom));
+                if (dx * dx + dy * dy <= d) { d = dx * dx + dy * dy; k = i; }
+            }
+            return k;
         }
         // le texte le plus proche du point (le doigt levé entre deux paragraphes)
         int proche(float x, float y) {
@@ -190,7 +220,7 @@ final class Surligneur {
     // le passage entre le point où le feutre s'est posé et celui où le doigt s'est levé
     static Prise prendre(Releve rv, float x0, float y0, float x1, float y1) throws Exception {
         if (rv == null || rv.textes.isEmpty()) return null;
-        int ka = rv.sous(x0, y0), kb = rv.proche(x1, y1);
+        int ka = rv.sousOuPres(x0, y0, 48), kb = rv.proche(x1, y1);
         if (ka < 0) ka = rv.proche(x0, y0);
         if (ka < 0 || kb < 0) return null;
         Texte ta = rv.textes.get(ka), tb = rv.textes.get(kb);
