@@ -43,6 +43,7 @@ export function ancre(lasso = {}) {
     avant: blancs(p.avant).slice(-40),
     apres: blancs(p.apres).slice(0, 40),
     precis: !!p.precis,
+    ...(Number.isInteger(p.indice) ? { indice: p.indice } : {}),   // le surligneur : la fin par son indice dans le texte
     paquet: lasso.paquet || '',
     app: lasso.app || '',
     url: lasso.url || '',
@@ -76,6 +77,7 @@ export function pourAndroid(ecrits = []) {
       id: idEcrit(e), quand: e.t,
       fin: a.fin || c.slice(-48), debut: c.slice(0, 48), longueur: c.length,
       avant: a.avant || '', apres: a.apres || '',
+      ...(Number.isInteger(a.indice) ? { indice: a.indice } : {}),
       paquet: a.paquet || '', hote: a.hote || '',
     };
   });

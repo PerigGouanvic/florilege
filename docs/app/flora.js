@@ -52,7 +52,7 @@ import * as fleursVues from './fleurs.js?v=20261211-0231';
 import * as youtube from './youtube.js?v=20261211-1708';
 import { chercher } from './chercher.js?v=20261211-0300';
 import { lireLegendes, texteLegende } from './legendes.js?v=1';
-import * as lemmes from './lemmes-dehors.js?v=1';
+import * as lemmes from './lemmes-dehors.js?v=2';
 reglerImages(images.adresseLisible);
 
 const CLE_POS = 'florilege-flora-pos';
@@ -1046,6 +1046,7 @@ function recevoirLasso(o) {
   // des fleurs marquées, prises au lasso : les planter, plutôt que dire le passage (c'est déjà une seule carte)
   if (!o.vu && proposerFleurs(o.texte, ou)) { garderEcran(); return; }
   ajouter({ de: 'passage', etat: 'attente', texte: o.texte, titre: o.titre || '', app: o.app || '', url: o.url || '', vu: !!o.vu, copie: !!o.copie,
+    ...(o.surligneur ? { surligne: true } : {}),
     ...(lemmeDehorsPossible(o) ? { lasso: { passage: o.passage, paquet: o.paquet, app: o.app || '', url: o.url || '', titre: o.titre || '', texte: o.texte.slice(-4000) } } : {}) });
   garderEcran();
   // « qu'est-ce que tu vois ? » : ce qu'on demande, c'est un résumé (le cerveau, sans clé, se tait)
@@ -1069,6 +1070,16 @@ function gestesPassage(m) {
   const plus = ['resonance', video === 'plus' && 'video', m.url && 'page', 'copier'];
   return { rangee: rangee.filter(c => c && !faits.includes(c)), plus: plus.filter(c => c && !faits.includes(c)) };
 }
+// Le passage en bref : son début et sa fin, la fin en entier (Perig, 14 déc. : « je ne sais pas
+// exactement ce qui est sélectionné, parce que le dialogue de Flora coupe l'extrait avec des points
+// de suspension »). La coupure tombe au milieu, jamais à la fin ; le toucher déplie le tout.
+export function boutsDuPassage(texte, debut = 60, fin = 110) {
+  const t = String(texte || '').replace(/\s+/g, ' ').trim();
+  if (t.length <= debut + fin + 20) return t;
+  let d = t.slice(0, debut); const k = d.lastIndexOf(' '); if (k > debut / 2) d = d.slice(0, k);
+  let f = t.slice(-fin); const j = f.indexOf(' '); if (j >= 0 && j < fin / 2) f = f.slice(j + 1);
+  return `${d} … ${f}`;
+}
 function peindrePassage(li, m) {
   li.replaceChildren();
   li.classList.add('flora');
@@ -1076,10 +1087,12 @@ function peindrePassage(li, m) {
   const n = m.texte.length.toLocaleString('fr-CA'), chez = m.app ? ` (${m.app})` : '', lu = m.copie ? 'dans le message copié' : 'dans ton lasso';
   const tete = document.createElement('div'); tete.className = 'flora-adresse-tete';
   tete.textContent = m.vu ? `Je vois${m.titre ? ` « ${m.titre} »` : ''}${m.app ? ` dans ${m.app}` : ''} : ${n} caractères`
+    : m.surligne ? (m.texte.length <= 800 ? `Voici ce que tu as surligné${chez} :` : `Tu as surligné ${n} caractères${chez} :`)
     : m.texte.length <= 800 ? `Voici ce que j'ai lu ${lu}${chez} :` : `J'ai lu ${n} caractères ${lu}${chez} :`;
   const corps = document.createElement('div'); corps.className = 'flora-passage-texte' + (m.deplie ? ' deplie' : '');
-  corps.textContent = m.texte;
-  corps.addEventListener('click', e => { e.stopPropagation(); m.deplie = !m.deplie; corps.classList.toggle('deplie', m.deplie); ecrire(CLE_FIL, messages); });
+  const montrer = () => { corps.textContent = m.deplie || m.vu ? m.texte : boutsDuPassage(m.texte); };
+  montrer();
+  corps.addEventListener('click', e => { e.stopPropagation(); m.deplie = !m.deplie; corps.classList.toggle('deplie', m.deplie); montrer(); ecrire(CLE_FIL, messages); });
   li.append(tete, corps);
   const g = gestesPassage(m);
   const rang = (liste, plus) => {
@@ -1100,7 +1113,7 @@ function peindrePassage(li, m) {
   li.append(premiere);
   if (m.plus && g.plus.length) li.append(rang(g.plus, true));
   const court = m.texte.replace(/\s+/g, ' ').trim();
-  plier(li, m, `${m.vu ? 'Je vois' : 'Passage'} : « ${court.length > 70 ? court.slice(0, 69) + '…' : court} »`, (m.faits || []).map(c => MOTS_PASSAGE[c]).join(', '));
+  plier(li, m, `${m.vu ? 'Je vois' : 'Passage'} : « ${m.vu ? (court.length > 70 ? court.slice(0, 69) + '…' : court) : boutsDuPassage(court, 30, 40)} »`, (m.faits || []).map(c => MOTS_PASSAGE[c]).join(', '));
 }
 // le passage avec sa source (le titre, l'application, l'adresse)
 function passageAvecSource(m) {

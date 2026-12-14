@@ -26,6 +26,11 @@ assert.ok(!b.precis);
 assert.equal(b.fin, b.citation.slice(-48));
 assert.equal(b.hote, '', 'pas d\'adresse : pas de site');
 assert.equal(ancre({ texte: '   ' }), null, 'rien d\'entouré : pas d\'ancre');
+// le surligneur : la fin par son indice dans le texte du nœud, jusqu'à l'application
+const s = ancre({ texte: 'Un passage surligné, inventé.', paquet: 'com.android.chrome', passage: { texte: 'Un passage surligné, inventé.', fin: 'surligné, inventé.', indice: 241, precis: true } });
+assert.equal(s.indice, 241, 'l\'indice de la fin est gardé');
+assert.equal(pourAndroid([{ t: 1, texte: '✿ Lemme', dehors: s }])[0].indice, 241, 'et passe à l\'application');
+assert.equal('indice' in b, false, 'sans surligneur, pas d\'indice');
 
 // le texte de l'écrit : la tête, le commentaire, la citation, l'adresse
 const t = texteLemme('  Mon commentaire.\nSur deux lignes. ', a);

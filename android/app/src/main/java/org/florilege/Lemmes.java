@@ -49,6 +49,7 @@ final class Lemmes {
     static final class Lemme {
         String id, fin, apres, paquet, hote;
         int longueur;
+        int indice = -1;   // l'indice après la dernière lettre, dans le texte du nœud (le surligneur)
         Pattern motif;   // la fin, les blancs souples
     }
 
@@ -78,6 +79,7 @@ final class Lemmes {
                 l.paquet = o.optString("paquet");
                 l.hote = o.optString("hote");
                 l.longueur = o.optInt("longueur", l.fin.length());
+                l.indice = o.optInt("indice", -1);
                 if (l.id.isEmpty() || l.fin.length() < 3 || l.paquet.isEmpty()) continue;
                 l.motif = motif(l.fin);
                 tous.add(l);
@@ -150,6 +152,7 @@ final class Lemmes {
         Lemme l;
         AccessibilityNodeInfo n;
         int fin;   // l'indice qui suit la dernière lettre du passage, dans le texte du nœud
+        int score;
         Fleur vue;
         WindowManager.LayoutParams lp;
         RectF lettre;
@@ -193,7 +196,7 @@ final class Lemmes {
 
     static final int MAX = 8000;
     static void parcourir(AccessibilityNodeInfo n, Rect ecran, List<Lemme> cand, List<Pose> sortie, int[] compte) {
-        if (n == null || ++compte[0] > MAX || sortie.size() == cand.size()) return;
+        if (n == null || ++compte[0] > MAX) return;
         Rect r = new Rect();
         n.getBoundsInScreen(r);
         if (r.isEmpty() || !Rect.intersects(r, ecran)) return;
@@ -201,20 +204,23 @@ final class Lemmes {
         CharSequence cs = n.getText();
         if (cs == null || cs.length() < 3 || n.isPassword()) return;
         String t = cs.toString();
+        // la même fin dans plusieurs textes : celui où elle est le mieux entourée
         for (Lemme x : cand) {
-            boolean deja = false;
-            for (Pose q : sortie) if (q.l == x) { deja = true; break; }
-            if (deja) continue;
-            int fin = trouver(t, x);
+            int fin = trouver(t, x), score = dernierScore;
             if (fin < 0) continue;
-            Pose q = new Pose();
-            q.l = x; q.n = n; q.fin = fin;
-            sortie.add(q);
+            Pose deja = null;
+            for (Pose q : sortie) if (q.l == x) { deja = q; break; }
+            if (deja != null && deja.score >= score) continue;
+            Pose q = deja != null ? deja : new Pose();
+            q.l = x; q.n = n; q.fin = fin; q.score = score;
+            if (deja == null) sortie.add(q);
         }
     }
 
     // la fin du passage dans ce texte (l'indice après sa dernière lettre), -1 sinon ;
-    // plusieurs fois : celle que suit le mieux ce qui la suivait
+    // plusieurs fois : celle que suit le mieux ce qui la suivait, et d'abord celle qui
+    // tombe à l'indice gardé par le surligneur (la même phrase revient plus haut dans la page)
+    static int dernierScore;
     static int trouver(String t, Lemme x) {
         Matcher m = x.motif.matcher(t);
         int meilleur = -1, score = -1;
@@ -222,8 +228,10 @@ final class Lemmes {
             String suite = blancs(t.substring(m.end(), Math.min(t.length(), m.end() + 60)));
             int s = 0;
             while (s < suite.length() && s < x.apres.length() && suite.charAt(s) == x.apres.charAt(s)) s++;
+            if (x.indice >= 0 && m.end() == x.indice) s += 1000;
             if (s > score) { score = s; meilleur = m.end(); }
         }
+        dernierScore = score;
         return meilleur;
     }
 

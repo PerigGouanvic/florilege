@@ -894,16 +894,45 @@ public final class Pastille extends Service {
         if (!c.pareille(avant)) rond.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
     }
 
-    // ─── Le lasso ─────────────────────────────────────────────────────────
-    // Appui long, puis on emmène Flora autour d'un passage : un trait doré la
-    // suit sur tout l'écran (fenêtre qui laisse passer le toucher) ; lâchée, la
-    // boucle se ferme et reste un moment, puis Flora regagne son bord.
-    static final long DUREE_LASSO = 5000;
+    // ─── Le lasso, et le surligneur ───────────────────────────────────────
+    // Appui long, puis on emmène Flora : un trait doré la suit sur tout l'écran (fenêtre
+    // qui laisse passer le toucher). Arrêtée un instant sur du texte, le trait devient un
+    // feutre (Surligneur.java) : il part de là, et le passage va jusqu'au mot où l'on
+    // lâche. Sans texte dessous (une image, une vidéo), le lasso : lâchée, la boucle se
+    // ferme et reste un moment, puis Flora regagne son bord.
+    static final long DUREE_LASSO = 5000, ARRET_FEUTRE = 380;
     final Runnable effacer = this::effacerLasso;
+    boolean feutre, armeFeutre;
+    float lassoX, lassoY, arretX, arretY, feutreX, feutreY, doigtLassoX, doigtLassoY;
+    long debutLasso;
+    // le doigt s'est arrêté : du texte dessous, le feutre se pose
+    final Runnable arret = new Runnable() {
+        @Override public void run() {
+            if (!lasso || feutre || trait == null) return;
+            Surligneur.Releve rv = Surligneur.releve;
+            if (rv == null) {   // le relevé n'est pas encore là (une longue page) : un peu plus tard
+                if (System.currentTimeMillis() - debutLasso < 4000) rond.postDelayed(this, 120);
+                return;
+            }
+            int k = rv.sous(arretX, arretY);
+            if (k < 0) return;   // pas de texte : le lasso continue
+            feutre = true;
+            feutreX = arretX; feutreY = arretY;
+            rond.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
+            float h = px(20);
+            try { h = Surligneur.hauteurLigne(rv.textes.get(k), arretX, arretY, h); } catch (Throwable e) { }
+            trait.feutre(arretX, arretY, h);
+        }
+    };
 
     void commencerLasso(float x, float y) {
         lasso = true;
+        feutre = false; armeFeutre = false;
+        lassoX = x; lassoY = y; doigtLassoX = x; doigtLassoY = y;
+        debutLasso = System.currentTimeMillis();
+        rond.removeCallbacks(arret);
         Liseuse.viderCache();
+        Surligneur.relever(this);   // les textes de l'écran, à part, pour le surligneur
         viderResultats();   // un nouveau lasso : de nouvelles résonances
         effacerLasso();
         trait = new Trait(this);
@@ -924,16 +953,37 @@ public final class Pastille extends Service {
         if (trait == null) return;
         trait.ajouter(x, y);
         centrerSur(x, y);
+        doigtLassoX = x; doigtLassoY = y;
+        if (feutre) return;
+        // le feutre ne se pose qu'une fois Flora emportée de son bord (pas sur le texte d'à côté)
+        if (!armeFeutre && Math.hypot(x - lassoX, y - lassoY) > taille * 0.6f) { armeFeutre = true; arretX = x; arretY = y; rond.postDelayed(arret, ARRET_FEUTRE); }
+        if (armeFeutre && Math.hypot(x - arretX, y - arretY) > px(9)) {
+            arretX = x; arretY = y;
+            rond.removeCallbacks(arret);
+            rond.postDelayed(arret, ARRET_FEUTRE);
+        }
     }
 
     void finirLasso() {
         if (trait == null) return;
+        rond.removeCallbacks(arret);
+        trait.removeCallbacks(effacer);
+        if (feutre) {
+            Surligneur.Prise p = null;
+            try { p = Surligneur.prendre(Surligneur.releve, feutreX, feutreY, doigtLassoX, doigtLassoY); } catch (Throwable e) { }
+            if (p != null) {
+                // ce qui est pris, montré quelques instants : les lignes, la fin en rose
+                trait.montrer(p.bandes, p.bout);
+                trait.postDelayed(effacer, DUREE_LASSO);
+                transmettre(p.json, bord());
+                return;
+            }
+        }
         trait.fermer();
         // ce qu'elle a entouré, gardé pour l'étape suivante (la lecture)
         RectF r = trait.bornes();
         prefs.edit().putString("lasso", Math.round(r.left) + "," + Math.round(r.top) + ","
                 + Math.round(r.right) + "," + Math.round(r.bottom)).apply();
-        trait.removeCallbacks(effacer);
         trait.postDelayed(effacer, DUREE_LASSO);
 
         // Flora lit ce qu'il y a dans la boucle, puis le dit dans son fil
@@ -1172,15 +1222,22 @@ public final class Pastille extends Service {
     static final class Trait extends View {
         final Paint ligne = new Paint(Paint.ANTI_ALIAS_FLAG);
         final Paint fond = new Paint(Paint.ANTI_ALIAS_FLAG);
+        final Paint feutre = new Paint(Paint.ANTI_ALIAS_FLAG);
+        final Paint bande = new Paint(Paint.ANTI_ALIAS_FLAG);
+        final Paint bout = new Paint(Paint.ANTI_ALIAS_FLAG);
         final Path chemin = new Path();
+        final Path trace = new Path();   // le feutre, depuis là où il s'est posé
         final RectF r = new RectF();
         int decalX, decalY;   // où commence la fenêtre (pour passer des coordonnées de l'écran aux siennes)
-        boolean ferme;
+        boolean ferme, enFeutre;
         float dernierX, dernierY;
+        java.util.List<RectF> bandes;   // ce que le surligneur a pris (coordonnées de l'écran)
+        RectF fin;            // sa dernière lettre
+        final float dp;
 
         Trait(Context c) {
             super(c);
-            float dp = c.getResources().getDisplayMetrics().density;
+            dp = c.getResources().getDisplayMetrics().density;
             ligne.setStyle(Paint.Style.STROKE);
             ligne.setStrokeWidth(3 * dp);
             ligne.setStrokeCap(Paint.Cap.ROUND);
@@ -1190,19 +1247,51 @@ public final class Pastille extends Service {
             ligne.setShadowLayer(6 * dp, 0, 0, Color.argb(160, 255, 200, 100));
             fond.setStyle(Paint.Style.FILL);
             fond.setColor(Color.argb(36, 232, 196, 104));
+            // le feutre : jaune translucide, épais comme une ligne de texte, bouts plats
+            feutre.setStyle(Paint.Style.STROKE);
+            feutre.setStrokeCap(Paint.Cap.BUTT);
+            feutre.setStrokeJoin(Paint.Join.ROUND);
+            feutre.setPathEffect(new CornerPathEffect(8 * dp));
+            feutre.setColor(Color.argb(110, 255, 226, 60));
+            bande.setStyle(Paint.Style.FILL);
+            bande.setColor(Color.argb(95, 255, 226, 60));
+            bout.setStyle(Paint.Style.FILL);
+            bout.setColor(Color.argb(150, 200, 24, 110));   // le rose des lemmes dehors
         }
         void debut(float x, float y) { chemin.reset(); chemin.moveTo(x, y); dernierX = x; dernierY = y; invalidate(); }
         void ajouter(float x, float y) {
             if (Math.hypot(x - dernierX, y - dernierY) < 4) return;
-            chemin.lineTo(x, y); dernierX = x; dernierY = y; invalidate();
+            chemin.lineTo(x, y);
+            if (enFeutre) trace.lineTo(x, y);
+            dernierX = x; dernierY = y; invalidate();
         }
+        // le feutre se pose ici : le trait doré d'avant s'efface
+        void feutre(float x, float y, float epaisseur) {
+            enFeutre = true;
+            feutre.setStrokeWidth(Math.max(10 * dp, epaisseur * 1.1f));
+            trace.reset(); trace.moveTo(x, y); trace.lineTo(x + 1, y);
+            dernierX = x; dernierY = y;
+            invalidate();
+        }
+        // ce qui a été pris : les lignes, et la dernière lettre en rose
+        void montrer(java.util.List<RectF> bandes, RectF fin) { this.bandes = bandes; this.fin = fin; invalidate(); }
         void fermer() { chemin.close(); ferme = true; invalidate(); }
         RectF bornes() { chemin.computeBounds(r, true); return r; }
         @Override protected void onDraw(Canvas c) {
             c.save();
             c.translate(-decalX, -decalY);
-            if (ferme) c.drawPath(chemin, fond);
-            c.drawPath(chemin, ligne);
+            if (bandes != null) {
+                for (RectF b : bandes) c.drawRoundRect(b.left - 2 * dp, b.top - 1, b.right + 2 * dp, b.bottom + 1, 3 * dp, 3 * dp, bande);
+                if (fin != null) {
+                    // la fin : un trait rose sous la dernière lettre, et une petite marque au bout
+                    c.drawRect(fin.left, fin.bottom - 2 * dp, fin.right + 1 * dp, fin.bottom + 1 * dp, bout);
+                    c.drawRoundRect(fin.right, fin.top - 1, fin.right + 3 * dp, fin.bottom + 1 * dp, 1.5f * dp, 1.5f * dp, bout);
+                }
+            } else if (enFeutre) c.drawPath(trace, feutre);
+            else {
+                if (ferme) c.drawPath(chemin, fond);
+                c.drawPath(chemin, ligne);
+            }
             c.restore();
         }
     }

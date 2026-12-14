@@ -71,7 +71,7 @@ async def essai(port):
         assert await pg.locator(".flora-bulle-fil li.page, .flora-bulle-fil li.adresse").count() == 0, "ni page repliée ni carte d'adresse"
         assert await pg.evaluate("window.__resultats.length") == 0, "pas de pastilles de résultats sans demande"
         assert "Voici ce que j'ai lu dans ton lasso (Chrome)" in await carte.text_content()
-        assert await pg.eval_on_selector(".flora-passage-texte", "e => getComputedStyle(e).webkitLineClamp") == "2", "le passage tient en deux lignes"
+        assert await pg.eval_on_selector(".flora-passage-texte", "e => getComputedStyle(e).webkitLineClamp") == "5", "le passage en bref : quelques lignes"
         assert await choix(pg, f"{FIL}.passage .flora-lasso-choix:not(.plus)") == ["demander", "planter", "plus"]
         # ⋯ : le reste, derrière
         await carte.locator("button[data-choix=plus]").click()
@@ -111,6 +111,17 @@ async def essai(port):
         n = await pg.locator(FIL).count()
         await cartes.nth(1).locator("button[data-choix=resonance]").click()
         await pg.wait_for_function(f"document.querySelectorAll('{FIL}').length > {n}", timeout=8000)
+
+        # le surligneur : un long passage, montré par son début et sa fin entière (« début … fin »)
+        long = "Début inventé du passage surligné, " + "et une phrase du milieu qui revient, " * 12 + "jusqu'à la toute dernière phrase choisie, qui finit ici."
+        await poser(pg, {"lasso": True, "surligneur": True, "app": "Chrome", "texte": long,
+                         "passage": {"texte": long, "fin": "qui finit ici.", "indice": 812, "precis": True, "surligneur": True}})
+        sur = pg.locator(f"{FIL}.passage").last
+        assert "Voici ce que tu as surligné (Chrome)" in await sur.text_content()
+        bref = await sur.locator(".flora-passage-texte").text_content()
+        assert bref.startswith("Début inventé") and " … " in bref and bref.endswith("jusqu'à la toute dernière phrase choisie, qui finit ici."), bref
+        await sur.locator(".flora-passage-texte").click()
+        assert await sur.locator(".flora-passage-texte").text_content() == long, "déplié : le passage entier"
 
         # « Qu'est-ce que tu vois ? » : une carte aussi, la résonance derrière ⋯
         await poser(pg, VU)

@@ -336,5 +336,5 @@ html.pardessus #flora-ouvrir-appli { display: none; }   /* on retrouve l'espace 
 .flora-pli-ligne .choisi { flex: none; color: rgba(255,214,120,0.85); }
 .flora-pli-ligne .choisi::before { content: '· '; }
 /* la carte d'un lasso : le passage replié en deux lignes, un toucher le déplie */
-.flora-passage-texte { font-style: italic; white-space: pre-wrap; cursor: pointer; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.flora-passage-texte { font-style: italic; white-space: pre-wrap; cursor: pointer; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
 .flora-passage-texte.deplie { display: block; -webkit-line-clamp: unset; max-height: 45vh; overflow-y: auto; }
