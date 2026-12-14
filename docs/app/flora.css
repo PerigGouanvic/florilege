@@ -300,6 +300,10 @@ html.pardessus .flora-bulle-fil li.note, html.pardessus .flora-bulle-fil li.vide
 html.pardessus .flora-bulle-saisie textarea { background: rgba(24,27,35,0.82); }
 html.pardessus #bulle.poser .flora-bulle-saisie textarea { background: rgba(243,236,220,0.95); }
 html.pardessus .flora-bulle-saisie button { opacity: 0.85; text-shadow: 0 1px 4px #000; }
+/* un lemme à écrire (Perig, 14 déc. : « on ne peut pas avoir toute la conversation antérieure qui bouche la vue ») :
+   par-dessus l'écran, seule la saisie reste, en bas ; le fil revient avec le lemme posé. Toucher le vide au-dessus referme. */
+html.pardessus #bulle.lemme > :not(.flora-bulle-saisie) { display: none; }
+html.pardessus #bulle.lemme .flora-bulle-saisie { margin-top: auto; }
 html.pardessus #flora-ouvrir-appli { display: none; }   /* on retrouve l'espace en emportant la pastille vers la fleur, en haut */
 /* le guide de Flora (guide.js) : un mot à écrire sous une fiche, en mode essais */
 .flora-choix-mot { display: block; box-sizing: border-box; width: 100%; margin: 8px 0 2px; padding: 7px 10px; border-radius: 10px;

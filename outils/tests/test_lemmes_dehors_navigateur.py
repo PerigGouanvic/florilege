@@ -96,10 +96,34 @@ async def essai(port):
         await poser(seule, {"lemmeVu": ident})
         assert "n'est plus dans Florilège" in await seule.locator(".flora-bulle-fil li").last.text_content()
 
+        # par-dessus l'écran (le fil transparent de la pastille) : un lemme à écrire ne laisse que la saisie,
+        # en bas ; la vue est libre (Perig, 14 déc. : « on ne peut pas avoir toute la conversation qui bouche la vue »)
+        dessus = await ctx.new_page()
+        await dessus.add_init_script(BULLE)
+        dessus.on("pageerror", lambda e: erreurs.append(str(e)))
+        await dessus.goto(f"http://127.0.0.1:{port}/app/bulle.html?pardessus=1")
+        await dessus.wait_for_timeout(800)
+        await poser(dessus, LASSO)
+        assert await dessus.locator(".flora-bulle-fil").is_visible(), "avant le geste, le fil est là"
+        await dessus.locator(".flora-bulle-fil li", has_text="Voici ce que j'ai lu").last.locator('button[data-choix="lemme"]').click()
+        await dessus.wait_for_timeout(200)
+        assert await dessus.evaluate("document.getElementById('bulle').classList.contains('lemme')")
+        assert not await dessus.locator(".flora-bulle-fil").is_visible(), "le fil ne bouche plus la vue"
+        assert await dessus.locator("#texte").is_visible() and await dessus.locator("#poser").is_visible()
+        saisie = await dessus.locator(".flora-bulle-saisie").bounding_box()
+        assert saisie["y"] + saisie["height"] > 640 - 24 and saisie["height"] < 120, saisie   # une bande basse, pas l'écran
+        await dessus.screenshot(path="/tmp/florilege-lemme-bande.png")
+        await dessus.fill("#texte", "Un autre commentaire inventé.")
+        await dessus.press("#texte", "Enter")
+        await dessus.wait_for_timeout(400)
+        assert not await dessus.evaluate("document.getElementById('bulle').classList.contains('lemme')")
+        assert await dessus.locator(".flora-bulle-fil").is_visible(), "le lemme posé, le fil revient"
+        await dessus.close()
+
         assert not erreurs, erreurs
         await b.close()
         print("lemmes dehors : ✿ Lemme après un lasso, commentaire, lemme planté avec son ancre, fin envoyée à l'application, "
-              "fleur touchée, carte sur la nuit, effacé : bon")
+              "fleur touchée, carte sur la nuit, effacé, saisie seule en bas par-dessus l'écran : bon")
 
 
 if __name__ == "__main__":

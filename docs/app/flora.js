@@ -644,6 +644,7 @@ const lemmeDehorsPossible = o => !o.vu && !o.copie && !!o.paquet && !!o.texte;
 function poserLemme(commentaire) {
   const a = lemmeAttendu;
   lemmeAttendu = null;
+  bulle?.classList.remove('lemme');
   changerMode('dire');
   const ecrit = lemmes.texteLemme(commentaire, a);
   if (!poserSeule(ecrit, Date.now(), { dehors: a })) return;
@@ -1087,6 +1088,7 @@ function traiterPassage(id, quoi) {
     correction = null;
     changerMode('dire');
     champ.placeholder = 'Ton lemme sur ce passage…';
+    bulle?.classList.add('lemme');   // par-dessus l'écran : seule la saisie reste, la vue est libre (flora.css)
     champ.focus();
   }
   else if (quoi === 'planter') planter(passageAvecSource(m));
