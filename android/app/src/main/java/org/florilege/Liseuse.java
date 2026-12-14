@@ -830,25 +830,39 @@ public class Liseuse extends AccessibilityService {
     // lettres dont le centre est dans la boucle, quand l'application en donne la place
     // (Chrome, les champs de texte) ; sinon les morceaux entiers. Avec ce qui le précède et
     // le suit, et sa fin dans le dernier nœud (là où la fleur du lemme se posera).
+    // Et sa place à l'écran (haut, bas, en pixels de l'écran) : le fil y pose la saisie du
+    // lemme, juste dessous (Perig, 14 déc. : « placé sous la zone qui va recevoir la fleur ») ;
+    // aux lettres près quand on les a, sinon les textes pris, coupés à la boucle.
     static JSONObject passage(List<Morceau> ms, Region zone) throws Exception {
         StringBuilder t = new StringBuilder();
         boolean precis = false;
         String avant = "", apres = "", fin = "";
+        float haut = Float.NaN, bas = Float.NaN;
+        boolean hautLettre = false, basLettre = false;
         int n = ms.size();
         for (int k = 0; k < n; k++) {
             Morceau m = ms.get(k);
             String src = m.brut != null ? m.brut : m.texte;
             int a = 0, b = src.length();
+            boolean ici = false;
             if (m.brut != null && m.n != null && zone != null && (k == 0 || k == n - 1)) {
                 int[] x = dansLaBoucle(m.n, src.length(), zone);
-                if (x != null) { precis = true; if (k == 0) a = x[0]; if (k == n - 1) b = Math.min(src.length(), x[1] + 1); }
+                if (x != null) { precis = ici = true; if (k == 0) a = x[0]; if (k == n - 1) b = Math.min(src.length(), x[1] + 1); }
             }
-            if (b <= a) { a = 0; b = src.length(); }
-            if (k == 0) avant = src.substring(Math.max(0, a - 60), a);
+            if (b <= a) { a = 0; b = src.length(); ici = false; }
+            if (k == 0) {
+                avant = src.substring(Math.max(0, a - 60), a);
+                android.graphics.RectF l = ici ? lettre(m.n, a) : null;
+                haut = l != null ? l.top : m.r.top;
+                hautLettre = l != null;
+            }
             if (k == n - 1) {
                 apres = src.substring(b, Math.min(src.length(), b + 60));
                 String dernier = src.substring(a, b).trim();
                 fin = dernier.length() > 48 ? dernier.substring(dernier.length() - 48) : dernier;
+                android.graphics.RectF l = ici ? lettre(m.n, b - 1) : null;
+                bas = l != null ? l.bottom : m.r.bottom;
+                basLettre = l != null;
             }
             if (t.length() > 0) t.append(' ');
             t.append(src, a, b);
@@ -856,7 +870,19 @@ public class Liseuse extends AccessibilityService {
         JSONObject o = new JSONObject();
         o.put("texte", t.length() > 20000 ? t.substring(0, 20000) : t.toString());
         o.put("avant", avant); o.put("apres", apres); o.put("fin", fin); o.put("precis", precis);
+        // sans les lettres, un texte plus grand que la boucle (un long paragraphe) : on s'en tient à la boucle
+        if (zone != null && !zone.isEmpty()) {
+            Rect z = zone.getBounds();
+            if (!hautLettre && (Float.isNaN(haut) || haut < z.top)) haut = z.top;
+            if (!basLettre && (Float.isNaN(bas) || bas > z.bottom)) bas = z.bottom;
+        }
+        if (!Float.isNaN(haut) && !Float.isNaN(bas) && bas > haut) { o.put("haut", Math.round(haut)); o.put("bas", Math.round(bas)); }
         return o;
+    }
+    // la place d'une lettre à l'écran, null si l'application ne la donne pas
+    static android.graphics.RectF lettre(AccessibilityNodeInfo n, int i) {
+        android.graphics.RectF[] r = i < 0 ? null : Lemmes.lettres(n, i, 1);
+        return r != null && r.length > 0 && r[0] != null && !r[0].isEmpty() ? r[0] : null;
     }
     // le premier et le dernier indice des lettres dont le centre est dans la boucle
     static int[] dansLaBoucle(AccessibilityNodeInfo n, int longueur, Region zone) {

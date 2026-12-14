@@ -301,9 +301,13 @@ html.pardessus .flora-bulle-saisie textarea { background: rgba(24,27,35,0.82); }
 html.pardessus #bulle.poser .flora-bulle-saisie textarea { background: rgba(243,236,220,0.95); }
 html.pardessus .flora-bulle-saisie button { opacity: 0.85; text-shadow: 0 1px 4px #000; }
 /* un lemme à écrire (Perig, 14 déc. : « on ne peut pas avoir toute la conversation antérieure qui bouche la vue ») :
-   par-dessus l'écran, seule la saisie reste, en bas ; le fil revient avec le lemme posé. Toucher le vide au-dessus referme. */
+   par-dessus l'écran, seule la saisie reste, posée sous le passage entouré (flora.js, placerSaisieLemme) ;
+   en bas si on ne sait pas où il est. Le lemme posé, le fil se referme. Toucher le vide referme (sans lemme). */
 html.pardessus #bulle.lemme > :not(.flora-bulle-saisie) { display: none; }
-html.pardessus #bulle.lemme .flora-bulle-saisie { margin-top: auto; }
+html.pardessus #bulle.lemme .flora-bulle-saisie { margin-top: auto; padding: 2px 4px; border-radius: 26px;
+  background: rgba(13,15,20,0.66); box-shadow: 0 2px 12px rgba(0,0,0,0.5); }
+html.pardessus #bulle.lemme.lemme-place .flora-bulle-saisie { position: absolute; left: 10px; right: 10px; margin: 0; }
+html.pardessus #bulle.lemme #flora-bulle-mode { color: #C8186E; opacity: 1; text-shadow: none; }   /* ✿ : un lemme, la fleur du dehors */
 html.pardessus #flora-ouvrir-appli { display: none; }   /* on retrouve l'espace en emportant la pastille vers la fleur, en haut */
 /* le guide de Flora (guide.js) : un mot à écrire sous une fiche, en mode essais */
 .flora-choix-mot { display: block; box-sizing: border-box; width: 100%; margin: 8px 0 2px; padding: 7px 10px; border-radius: 10px;
