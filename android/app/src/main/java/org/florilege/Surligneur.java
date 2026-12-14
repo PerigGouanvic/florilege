@@ -115,35 +115,76 @@ final class Surligneur {
         }
     }
 
-    static volatile Releve releve;
-    static final java.util.concurrent.Executor A_PART = java.util.concurrent.Executors.newSingleThreadExecutor();
-
-    // à l'appui long : relever à part (le doigt tient Flora, rien ne défile)
-    static void relever(Context c) {
-        releve = null;
-        final Context app = c.getApplicationContext();
-        A_PART.execute(() -> { try { releve = releverMaintenant(app); } catch (Throwable e) { releve = null; } });
+    // Le texte sous le doigt, tout de suite (Perig, 14 déc. : « si je pose Flora sur du texte
+    // et attends, il ne se passe rien ») : on ne descend que dans les nœuds qui contiennent
+    // le point (quelques dizaines), au lieu de relever tout l'écran à l'avance (des milliers
+    // dans Chrome : le relevé n'était presque jamais prêt). null s'il n'y a pas de texte.
+    static Texte texteA(Context c, float x, float y, int marge) {
+        Liseuse l = Liseuse.ici;
+        if (l == null) return null;
+        Texte meilleur = null;
+        for (AccessibilityWindowInfo w : l.getWindows()) {
+            if (w.getType() != AccessibilityWindowInfo.TYPE_APPLICATION) continue;
+            AccessibilityNodeInfo racine = w.getRoot();
+            if (racine == null || racine.getPackageName() == null) continue;
+            if (racine.getPackageName().toString().equals(c.getPackageName())) continue;
+            Rect bw = new Rect();
+            w.getBoundsInScreen(bw);
+            if (!bw.contains(Math.round(x), Math.round(y))) continue;
+            Texte[] t = {null};
+            int[] compte = {0};
+            sous(racine, x, y, marge, t, compte);
+            if (t[0] != null && (meilleur == null || aire(t[0].r) < aire(meilleur.r))) meilleur = t[0];
+        }
+        return meilleur;
+    }
+    static long aire(Rect r) { return (long) r.width() * r.height(); }
+    // en profondeur, seulement là où est le point (à la marge près) : le plus petit texte
+    static void sous(AccessibilityNodeInfo n, float x, float y, int marge, Texte[] t, int[] compte) {
+        if (n == null || ++compte[0] > 3000) return;
+        Rect r = new Rect();
+        n.getBoundsInScreen(r);
+        if (r.isEmpty() || x < r.left - marge || x > r.right + marge || y < r.top - marge || y > r.bottom + marge) return;
+        for (int k = 0; k < n.getChildCount(); k++) sous(n.getChild(k), x, y, marge, t, compte);
+        if (n.isPassword()) return;
+        CharSequence txt = n.getText(), cs = txt;
+        if (cs == null || cs.length() == 0) cs = n.getContentDescription();
+        if (cs == null || cs.toString().trim().isEmpty()) return;
+        // dedans vaut mieux qu'à la marge ; puis le plus petit
+        boolean dedans = r.contains(Math.round(x), Math.round(y));
+        if (t[0] != null) {
+            boolean avantDedans = t[0].r.contains(Math.round(x), Math.round(y));
+            if (avantDedans && !dedans) return;
+            if (avantDedans == dedans && aire(t[0].r) <= aire(r)) return;
+        }
+        boolean brut = cs == txt;
+        List<String> extras = brut ? n.getAvailableExtraData() : null;
+        boolean lettres = extras != null && extras.contains(AccessibilityNodeInfo.EXTRA_DATA_TEXT_CHARACTER_LOCATION_KEY);
+        t[0] = new Texte(r, cs.toString().trim(), brut ? txt.toString() : cs.toString().trim(), n, lettres, null);
     }
 
-    static Releve releverMaintenant(Context c) {
+    // Au lâcher : les textes de l'écran entre le début et la fin (une bande de toute la
+    // largeur), dans l'ordre de la page ; comme le lasso, sur le fil principal.
+    static Releve releverMaintenant(Context c, Rect bande) {
         Liseuse l = Liseuse.ici;
         if (l == null) return null;
         Releve r = new Releve();
-        int largeur = c.getResources().getDisplayMetrics().widthPixels, hauteur = c.getResources().getDisplayMetrics().heightPixels;
-        Rect ecran = new Rect(0, 0, largeur, hauteur);
         for (AccessibilityWindowInfo w : l.getWindows()) {
             if (w.getType() != AccessibilityWindowInfo.TYPE_APPLICATION) continue;
             AccessibilityNodeInfo racine = w.getRoot();
             if (racine == null || racine.getPackageName() == null) continue;
             String paquet = racine.getPackageName().toString();
             if (paquet.equals(c.getPackageName())) continue;   // pas Florilège lui-même
+            Rect bw = new Rect();
+            w.getBoundsInScreen(bw);
+            if (!Rect.intersects(bw, bande)) continue;
             Source s = new Source();
             s.paquet = paquet;
             s.app = Liseuse.nomApp(c, paquet);
             if (w.getTitle() != null) s.titre = w.getTitle().toString();
             s.url = Liseuse.chercherAdresse(racine);
             int[] compte = {0};
-            parcourir(racine, ecran, s, r.textes, compte);
+            parcourir(racine, bande, s, r.textes, compte);
         }
         return r;
     }

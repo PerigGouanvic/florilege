@@ -20,6 +20,7 @@ import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.PixelFormat;
+import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Shader;
 import android.hardware.input.InputManager;
@@ -910,15 +911,13 @@ public final class Pastille extends Service {
     final Runnable arret = new Runnable() {
         @Override public void run() {
             if (!lasso || feutre || trait == null) return;
-            Surligneur.Releve rv = Surligneur.releve;
-            if (rv == null) {   // le relevé n'est pas encore là (une longue page) : un peu plus tard, tant qu'on tient
-                raisonFeutre = "relevé de l'écran pas encore prêt (" + (System.currentTimeMillis() - debutLasso) + " ms)";
-                rond.postDelayed(this, 120);
-                return;
-            }
-            int k = rv.sousOuPres(arretX, arretY, px(14));
-            if (k < 0) {   // pas de texte : le lasso continue
-                raisonFeutre = "rien sous le doigt à " + Math.round(arretX) + "," + Math.round(arretY) + " (" + rv.textes.size() + " textes relevés)";
+            // le texte sous le doigt, demandé à l'instant (quelques nœuds, pas tout l'écran)
+            long t0 = System.currentTimeMillis();
+            Surligneur.Texte sous = null;
+            try { sous = Surligneur.texteA(Pastille.this, arretX, arretY, px(14)); } catch (Throwable e) { raisonFeutre = "erreur " + e.getClass().getSimpleName(); return; }
+            if (sous == null) {   // pas de texte : le lasso continue
+                raisonFeutre = (Liseuse.ici == null ? "« Flora (lasso) » pas activé" : "rien sous le doigt à " + Math.round(arretX) + "," + Math.round(arretY))
+                        + " (" + (System.currentTimeMillis() - t0) + " ms)";
                 return;
             }
             feutre = true;
@@ -926,7 +925,7 @@ public final class Pastille extends Service {
             feutreX = arretX; feutreY = arretY;
             rond.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
             float h = px(20);
-            try { h = Surligneur.hauteurLigne(rv.textes.get(k), arretX, arretY, h); } catch (Throwable e) { }
+            try { h = Surligneur.hauteurLigne(sous, arretX, arretY, h); } catch (Throwable e) { }
             trait.feutre(arretX, arretY, Math.max(px(12), Math.min(px(30), h)));
         }
     };
@@ -939,7 +938,6 @@ public final class Pastille extends Service {
         raisonFeutre = "pas d'arrêt une fois Flora emportée de son bord";
         rond.removeCallbacks(arret);
         Liseuse.viderCache();
-        Surligneur.relever(this);   // les textes de l'écran, à part, pour le surligneur
         viderResultats();   // un nouveau lasso : de nouvelles résonances
         effacerLasso();
         trait = new Trait(this);
@@ -977,7 +975,15 @@ public final class Pastille extends Service {
         trait.removeCallbacks(effacer);
         if (feutre) {
             Surligneur.Prise p = null;
-            try { p = Surligneur.prendre(Surligneur.releve, feutreX, feutreY, doigtLassoX, doigtLassoY); } catch (Throwable e) { }
+            String raison = null;
+            try {
+                // les textes entre le début et la fin, toute la largeur (une ligne de marge)
+                int marge = px(40);
+                Rect bande = new Rect(0, Math.round(Math.min(feutreY, doigtLassoY)) - marge, largeurEcran, Math.round(Math.max(feutreY, doigtLassoY)) + marge);
+                p = Surligneur.prendre(Surligneur.releverMaintenant(this, bande), feutreX, feutreY, doigtLassoX, doigtLassoY);
+                if (p == null) raison = "rien relevé entre le début et la fin";
+            } catch (Throwable e) { raison = "erreur " + e.getClass().getSimpleName(); }
+            if (p == null) raisonFeutre = "feutre posé, mais " + raison;
             if (p != null) {
                 // ce qui est pris, montré quelques instants : les lignes, la fin en rose
                 trait.montrer(p.bandes, p.bout);
