@@ -13,6 +13,7 @@
 // le recopie sans faute et que la mémoire de la conversation reste juste.
 
 import { emettre, ecouter, enregistrerScene } from './flora-contrat.js';
+import * as bouquet from './bouquet.js?v=20261214-1500';
 
 export const DUREE_MONTRER = 12000;   // ms : les anneaux de « montrer »
 const VISIBLES_MAX = 50, RESULTATS_MAX = 12, RASSEMBLER_MAX = 12;
@@ -216,6 +217,16 @@ export function brancherScene(m) {
     return d;
   }
 
+  // Une carte pour le bouquet (bouquet.js) : son heure, sa source, son texte court (le sommaire d'une
+  // session, la fleur, le lemme, le verso, la note) ; sans texte court, ce que la carte dit d'elle.
+  function pourBouquet(i) {
+    const s = m.S()[i], d = decrire(i, true), [type] = sorteDe(s);
+    const sommaire = s.session && s.sommaires?.length ? s.sommaires[s.sommaires.length - 1].texte : '';
+    let texte = bouquet.texteCourt({ sommaire, ecrit: s.ecrit && !s.session ? s.texte : '', verso: m.versoDe(s.lien) });
+    if (!texte && (s.conv || s.tiktok || s.agenda)) texte = String(d.texte || '').replace(/^(Question|Réponse \(début\)|Description|Résumé|Paroles) : /gm, '').slice(0, 1200).trim();
+    return { id: d.id, t: s.t, source: s.session ? (s.service || 'session ailleurs') : type, titre: d.titre, texte, adresse: s.session ? (s.adresse || '') : (d.adresse || '') };
+  }
+
   // ── ce que Flora montre : des anneaux qui suivent les cartes ──
   let montres = [], jusqua = 0;
   const anneaux = [];
@@ -302,6 +313,34 @@ export function brancherScene(m) {
         montrer(is, 6000);
         const r = m.plier(is[0], is[1]);
         return { ok: r.ok, message: r.message };
+      }
+      case 'bouquet': {
+        let b = bouquet.lire();
+        if (args.geste === 'vider') {
+          if (bouquet.estVide(b)) return { ok: false, message: 'le bouquet est déjà vide' };
+          bouquet.garder(bouquet.vide());
+          emettre('bouquet:change', {});
+          return { ok: true, message: 'Le bouquet est vidé.' };
+        }
+        if (args.geste === 'retirer') {
+          const avant = bouquet.taille(b);
+          b = bouquet.retirer(b, args.ids || []);
+          if (bouquet.taille(b) === avant) return { ok: false, message: 'ces fleurs ne sont pas dans le bouquet' };
+          bouquet.garder(b);
+          emettre('bouquet:change', {});
+          return { ok: true, message: bouquet.estVide(b) ? 'Le bouquet est vide.' : `Il reste ${bouquet.taille(b)} fleur${bouquet.taille(b) > 1 ? 's' : ''} dans le bouquet.` };
+        }
+        const is = [...new Set(indices(args.ids))];
+        if (!is.length) return { ok: false, message: 'aucune de ces cartes n\'est dans l\'espace' };
+        const r = bouquet.mettre(b, is.map(pourBouquet));
+        if (!r.mises && !r.refusees) return { ok: true, message: 'Elles étaient déjà dans le bouquet.' };
+        if (!r.mises) return { ok: false, message: `le bouquet est plein (${bouquet.FLEURS_MAX} fleurs au plus)` };
+        bouquet.garder(r.bouquet);
+        emettre('bouquet:change', {});
+        const sans = is.map(pourBouquet).filter(f => !f.texte).length;
+        return { ok: true, message: `${bouquet.taille(r.bouquet)} fleur${bouquet.taille(r.bouquet) > 1 ? 's' : ''} dans le bouquet.`
+          + (sans ? ` ${sans === 1 ? 'Une n\'a' : sans + ' n\'ont'} pas de texte court : ${sans === 1 ? 'elle y entre' : 'elles y entrent'} avec le titre et l'adresse.` : '')
+          + (r.refusees ? ` ${r.refusees} de trop pour le bouquet.` : '') };
       }
       case 'deplier':
         return m.deplier() ? { ok: true } : { ok: false, message: 'il n\'y a aucun pli' };

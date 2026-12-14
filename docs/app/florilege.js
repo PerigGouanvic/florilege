@@ -26,9 +26,9 @@ import { lireLegendes, garderLegende, aDemander, depuisOembed, depuisPage, enVer
 import { reprendreExport, reprendre, garder } from './garde-export.js?v=11';
 import { infos, dessiner, THEMES, hacher } from './vignettes.js?v=11';
 import * as photos from './photos.js?v=12';
-import * as flora from './flora.js?v=20261214-0900';
-import './flora-cerveau.js?v=20261212-2210';   // le cerveau de Flora (sans clé, il se tait)
-import { brancherScene, sorteDe } from './flora-scene.js?v=20261212-1800';   // l'espace prêté à Flora
+import * as flora from './flora.js?v=20261214-1500';
+import './flora-cerveau.js?v=20261214-1500';   // le cerveau de Flora (sans clé, il se tait)
+import { brancherScene, sorteDe } from './flora-scene.js?v=20261214-1500';   // l'espace prêté à Flora
 import * as sauvegarde from './sauvegarde.js?v=20261210-0052';
 import { initPastille } from './pastille.js?v=20261212-1330';
 import * as lentille from './loupe.js?v=20261213-0250';

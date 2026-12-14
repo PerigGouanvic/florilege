@@ -124,6 +124,20 @@ export function verifier(nomBrut, args, scene, defauts = {}) {
     }
     case 'deplier':
       return { action, args: {}, resume: 'Défaire les plis du temps' };
+    case 'bouquet': {
+      const geste = String(args.geste ?? args.faire ?? args.action ?? '').trim().toLowerCase();
+      if (/^(vider|vide)/.test(geste)) return { action, args: { geste: 'vider' }, resume: 'Vider le bouquet' };
+      const demandes = ids(args.ids ?? args.id);
+      if (/^(retirer|retire|enlever|enleve|ôter)/.test(geste)) {
+        if (!demandes.length) return { erreur: 'bouquet : retirer demande des "ids"' };
+        return { action, args: { geste: 'retirer', ids: demandes }, resume: demandes.length === 1 ? 'Retirer une fleur du bouquet' : `Retirer ${demandes.length} fleurs du bouquet` };
+      }
+      if (!/^(mettre|met|ajouter|ajoute|poser|pose)/.test(geste)) return { erreur: 'bouquet : "geste" doit être mettre, retirer ou vider' };
+      const bons = [...new Set(demandes.filter(fiche))].slice(0, 20);
+      if (!bons.length) return { erreur: `bouquet : aucun de ces identifiants n'existe (${demandes.join(', ') || 'liste vide'})` };
+      const quoi = bons.length === 1 ? `« ${titre(bons[0])} »` : `${bons.length} éléments`;
+      return { action, args: { geste: 'mettre', ids: bons }, resume: `Mettre ${quoi} dans le bouquet` };
+    }
     case 'poserFleur': {
       const texte = String(args.texte ?? args.text ?? '').trim();
       if (!texte) return { erreur: 'poserFleur : il faut un "texte" non vide' };

@@ -53,6 +53,8 @@ import * as youtube from './youtube.js?v=20261211-1708';
 import { chercher } from './chercher.js?v=20261211-0300';
 import { lireLegendes, texteLegende } from './legendes.js?v=1';
 import * as lemmes from './lemmes-dehors.js?v=2';
+import * as bouquet from './bouquet.js?v=20261214-1500';
+import { initBouquetVue } from './bouquet-vue.js?v=20261214-1500';
 reglerImages(images.adresseLisible);
 
 const CLE_POS = 'florilege-flora-pos';
@@ -147,7 +149,9 @@ function placer(x, y, libre = false) {
   pastille.style.left = x + 'px'; pastille.style.top = y + 'px';
   if (ouverte()) placerBulle();
   if (replie?.classList.contains('visible')) placerReplie();
+  signeBouquet?.suivre();
 }
+let signeBouquet = null;   // le signe du bouquet à côté de la tête (bouquet-vue.js), dans l'espace seulement
 
 const ouverte = () => bulle.classList.contains('visible');
 // seulement « tout » demande de la place ; la rangée des plus utilisées tient dans la bulle
@@ -979,12 +983,15 @@ function poserSommaireDe(o) {
 // La pastille posée sur une zone de saisie (Perig, 12 déc. : « si on déplace la pastille dans la
 // zone de saisie Flora propose différentes choses qu'elle pourrait écrire à ma place »).
 // Pour l'instant, une seule chose ; la liste est faite pour grandir.
+// texte : une phrase, ou une fonction qui la fait ; si : le choix n'est proposé que quand elle dit oui.
 export const A_ECRIRE = [
   { cle: 'sommaire', mot: 'Demander un sommaire', texte: 'Fais-moi un sommaire court de cette conversation (150 mots au plus) : où on en était, où on s\'en va. Sans préambule.', ia: true },
+  // le bouquet ouvert (bouquet.js) : rien n'est envoyé, il reste ouvert jusqu'à Vider
+  { cle: 'bouquet', mot: 'Coller le bouquet', texte: () => bouquet.texteCollable(bouquet.lire()), si: () => !bouquet.estVide(bouquet.lire()) },
 ];
 function recevoirSaisie(o) {
   const ia = !!(o.url && sessionsAilleurs.serviceDe(o.url));
-  const choix = A_ECRIRE.filter(x => ia || !x.ia).map(x => [x.cle, x.mot]);
+  const choix = A_ECRIRE.filter(x => (ia || !x.ia) && (!x.si || x.si())).map(x => [x.cle, x.mot]);
   if (!choix.length) { ajouter({ de: 'flora', texte: `Je vois où écrire${o.app ? ` dans ${o.app}` : ''}, mais je n'ai encore rien à y proposer ici.` }); return; }
   ajouter({ de: 'choix', source: 'saisie', etat: 'attente', saisie: { app: o.app || '', url: o.url || '' },
     texte: `Tu m'as posée sur la zone de saisie${o.app ? ` de ${o.app}` : ''}. J'y écris :`, choix: [...choix, ['rien', 'Rien']] });
@@ -1011,11 +1018,13 @@ ecouter('flora:choix', ({ source, cle } = {}) => {
   if (source !== 'saisie' || cle === 'rien') return;
   const x = A_ECRIRE.find(y => y.cle === cle);
   if (!x) return;
+  const texte = typeof x.texte === 'function' ? x.texte() : x.texte;
+  if (!texte) { ajouter({ de: 'flora', texte: 'Le bouquet est vide : je n\'ai rien à écrire.' }); return; }
   let ok = false;
-  try { ok = !!window.FloraBulle?.ecrireIci?.(x.texte); } catch (_) { /* rien */ }
+  try { ok = !!window.FloraBulle?.ecrireIci?.(texte); } catch (_) { /* rien */ }
   if (!ok) {
-    try { navigator.clipboard?.writeText(x.texte); } catch (_) { /* rien */ }
-    ajouter({ de: 'flora', texte: 'Je n\'ai pas pu écrire là : la phrase est copiée, colle-la.' });
+    try { navigator.clipboard?.writeText(texte); } catch (_) { /* rien */ }
+    ajouter({ de: 'flora', texte: x.cle === 'bouquet' ? 'Je n\'ai pas pu écrire là : le bouquet est copié, colle-le.' : 'Je n\'ai pas pu écrire là : la phrase est copiée, colle-la.' });
   }
 });
 
@@ -2069,6 +2078,7 @@ export function initFlora({ appuiLong = () => {}, lasso = null, pied = '', seule
   pastilleNonlus.className = 'flora-nonlus';
   pastille.append(pastilleNonlus);
   peindreNonlus();
+  signeBouquet = initBouquetVue(pastille);
   replie = document.createElement('div');
   replie.className = 'flora-replie';
   replie.setAttribute('role', 'button');

@@ -65,6 +65,7 @@ export const ACTIONS = {
   plier:      'plier le temps entre deux cartes éloignées, pour les voir ensemble { ids: [a, b] }',
   deplier:    'défaire tous les plis du temps                        {}',
   poserFleur: 'poser un texte (une fleur) dans sa carte              { texte, t?, pres? }  t : heure, défaut maintenant ; pres : id d\'une carte voisine',
+  bouquet:    'tenir son bouquet ouvert (des extraits de sa carte, à coller dans une autre IA) { geste: "mettre" | "retirer" | "vider", ids }  mettre : 20 cartes au plus ; ids inutiles pour vider',
 };
 // Les lectures (10 déc.) : Flora regarde elle-même dans la carte, sans rien
 // demander à la personne ; la scène répond aussitôt, puis l'IA reprend.

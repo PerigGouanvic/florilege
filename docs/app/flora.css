@@ -338,3 +338,20 @@ html.pardessus #flora-ouvrir-appli { display: none; }   /* on retrouve l'espace 
 /* la carte d'un lasso : le passage replié en deux lignes, un toucher le déplie */
 .flora-passage-texte { font-style: italic; white-space: pre-wrap; cursor: pointer; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
 .flora-passage-texte.deplie { display: block; -webkit-line-clamp: unset; max-height: 45vh; overflow-y: auto; }
+
+/* le bouquet (bouquet-vue.js) : son signe à côté de la tête, sans nombre, et sa liste */
+.flora-bouquet-signe { position: fixed; z-index: 21; padding: 2px 6px; border-radius: 16px; border: 1px solid rgba(255, 200, 220, 0.4); background: rgba(13, 15, 20, 0.88);
+  line-height: 1.2; cursor: pointer; box-shadow: 0 0 10px rgba(255, 150, 190, 0.3); }
+.flora-bouquet-signe[hidden], .flora-bouquet-vue[hidden] { display: none; }
+.flora-bouquet-vue { position: fixed; z-index: 22; box-sizing: border-box; overflow-y: auto; padding: 10px; border-radius: 14px; background: #161922; color: #e9e6f0;
+  border: 1px solid rgba(255, 200, 220, 0.3); font: 14px/1.35 system-ui, sans-serif; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5); }
+.flora-bouquet-tete { display: flex; justify-content: space-between; align-items: center; font-weight: 700; margin-bottom: 6px; }
+.flora-bouquet-fermer { background: none; border: 0; color: inherit; font-size: 22px; line-height: 1; padding: 2px 8px; }
+.flora-bouquet-liste { list-style: none; margin: 0; padding: 0; }
+.flora-bouquet-liste li { display: flex; gap: 8px; align-items: flex-start; padding: 6px 0; border-top: 1px solid rgba(255, 255, 255, 0.08); }
+.flora-bouquet-fleur { flex: 1; min-width: 0; }
+.flora-bouquet-ou { font-size: 12px; opacity: 0.7; }
+.flora-bouquet-texte { overflow-wrap: anywhere; }
+.flora-bouquet-retirer { flex: none; min-width: 36px; min-height: 36px; background: none; border: 0; color: #f0a0a8; font-size: 16px; }
+.flora-bouquet-pied { display: flex; gap: 8px; margin-top: 8px; }
+.flora-bouquet-pied button { flex: 1; min-height: 40px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.2); background: #232734; color: inherit; font-size: 14px; }
