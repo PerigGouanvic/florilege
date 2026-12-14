@@ -581,6 +581,7 @@ function ajusterChamp() {
   bulle.classList.toggle('ecrit', champ.value.trim() !== '');
   champ.style.height = 'auto';
   champ.style.height = Math.min(champ.scrollHeight + 2, innerHeight * 0.3) + 'px';
+  if (bulle.classList.contains('lemme')) placerSaisieLemme();   // la saisie d'un lemme grandit : on la replace
 }
 // Ce qu'on dit à Flora peut se régler ici même, sans l'IA (le guide, guide.js) :
 // chaque intercepteur reçoit le texte et dit s'il s'en est chargé.
@@ -639,15 +640,50 @@ function planter(texte, t) {
 // commentaire. Le lemme est planté à son heure (un écrit qui garde son ancre) ; dehors,
 // l'application pose une petite fleur au bout du passage et la retrouve au retour.
 let lemmeAttendu = null;   // l'ancre du passage dont on écrit le lemme
+let lemmePlace = null;     // sa place à l'écran ({ haut, bas }, pixels de l'écran, Liseuse.java)
+const NAISSANCE = Date.now();   // par-dessus l'écran, chaque ouverture du fil recharge la page
+// La saisie du lemme, posée sous le passage (Perig, 14 déc. : « ça doit se limiter à la case de
+// saisie […] et être placé sous la zone qui va recevoir la fleur »). Le clavier monté, s'il n'y a
+// plus de place dessous : au-dessus du passage ; ni l'un ni l'autre : en bas, au-dessus du clavier.
+function placerSaisieLemme() {
+  const saisie = bulle?.querySelector('.flora-bulle-saisie');
+  if (!saisie || !bulle.classList.contains('lemme')) return;
+  const origine = lemmePlace && window.FloraBulle?.origine ? window.FloraBulle.origine() : -1;
+  if (origine < 0) { bulle.classList.remove('lemme-place'); saisie.style.top = ''; return; }
+  const r = devicePixelRatio || 1, h = saisie.offsetHeight, H = innerHeight, marge = 10, bord = 4;
+  const sous = (lemmePlace.bas - origine) / r + marge, dessus = (lemmePlace.haut - origine) / r - marge - h;
+  const top = sous + h <= H - bord ? Math.max(bord, sous) : dessus >= bord ? dessus : H - h - bord;
+  saisie.style.top = Math.round(top) + 'px';
+  bulle.classList.add('lemme-place');
+}
+// le clavier monte ou descend, le champ grandit : on replace (deux fois, le clavier glisse)
+function replacerSaisieLemme() {
+  if (!bulle?.classList.contains('lemme')) return;
+  requestAnimationFrame(placerSaisieLemme);
+  setTimeout(placerSaisieLemme, 250);
+}
+addEventListener('resize', replacerSaisieLemme);
+window.visualViewport?.addEventListener('resize', replacerSaisieLemme);
+function quitterSaisieLemme() {
+  bulle?.classList.remove('lemme', 'lemme-place');
+  const saisie = bulle?.querySelector('.flora-bulle-saisie');
+  if (saisie) saisie.style.top = '';
+  if (boutonMode) boutonMode.disabled = false;
+  lemmePlace = null;
+  changerMode('dire');
+}
 // seulement depuis la pastille d'une application qui sait le faire (le paquet vient avec)
 const lemmeDehorsPossible = o => !o.vu && !o.copie && !!o.paquet && !!o.texte;
 function poserLemme(commentaire) {
   const a = lemmeAttendu;
   lemmeAttendu = null;
-  bulle?.classList.remove('lemme');
-  changerMode('dire');
   const ecrit = lemmes.texteLemme(commentaire, a);
-  if (!poserSeule(ecrit, Date.now(), { dehors: a })) return;
+  if (!poserSeule(ecrit, Date.now(), { dehors: a })) { quitterSaisieLemme(); return; }
+  // par-dessus l'écran : le fil se referme aussitôt, l'application revient devant et la
+  // fleur s'allume au bout du passage (c'est elle, la réponse) ; le mot de Flora attend dans le fil
+  const fermer = document.documentElement.classList.contains('pardessus') && window.FloraBulle?.fermer;
+  if (fermer) { champ.blur(); setTimeout(() => window.FloraBulle.fermer(), 120); setTimeout(quitterSaisieLemme, 1500); }
+  else quitterSaisieLemme();
   ajouter({ de: 'fleur', texte: ecrit });
   if (!seule) dispatchEvent(new CustomEvent('florilege-ecrits', { detail: { voler: false } }));
   synchroniserLemmes();
@@ -1088,7 +1124,14 @@ function traiterPassage(id, quoi) {
     correction = null;
     changerMode('dire');
     champ.placeholder = 'Ton lemme sur ce passage…';
-    bulle?.classList.add('lemme');   // par-dessus l'écran : seule la saisie reste, la vue est libre (flora.css)
+    boutonMode.textContent = '✿';
+    boutonMode.disabled = true;
+    // par-dessus l'écran : seule la saisie reste, sous le passage (flora.css) ; la place à l'écran
+    // ne vaut que pour un lasso de cette ouverture du fil (l'application n'a pas bougé derrière)
+    const p = m.lasso.passage;
+    lemmePlace = m.quand >= NAISSANCE && p && p.bas > p.haut ? { haut: p.haut, bas: p.bas } : null;
+    bulle?.classList.add('lemme');
+    placerSaisieLemme();
     champ.focus();
   }
   else if (quoi === 'planter') planter(passageAvecSource(m));

@@ -120,10 +120,48 @@ async def essai(port):
         assert await dessus.locator(".flora-bulle-fil").is_visible(), "le lemme posé, le fil revient"
         await dessus.close()
 
+        # l'application sait où est le passage (Liseuse : haut, bas) et où est le fil (origine) :
+        # la saisie se pose juste sous le passage ; le clavier monté, au-dessus ; le lemme posé, le fil se referme
+        sous = await ctx.new_page()
+        await sous.add_init_script(BULLE + "window.__fermer = 0; FloraBulle.origine = () => 100; FloraBulle.fermer = () => { window.__fermer++; };")
+        sous.on("pageerror", lambda e: erreurs.append(str(e)))
+        await sous.goto(f"http://127.0.0.1:{port}/app/bulle.html?pardessus=1")
+        await sous.wait_for_timeout(800)
+        await poser(sous, {**LASSO, "passage": {**LASSO["passage"], "haut": 300, "bas": 340}})
+        await sous.locator(".flora-bulle-fil li", has_text="Voici ce que j'ai lu").last.locator('button[data-choix="lemme"]').click()
+        await sous.wait_for_timeout(400)
+        assert await sous.evaluate("document.getElementById('bulle').classList.contains('lemme-place')")
+        assert await sous.text_content("#flora-bulle-mode") == "✿", "le bouton dit qu'on écrit un lemme"
+        b1 = await sous.locator(".flora-bulle-saisie").bounding_box()
+        assert abs(b1["y"] - (340 - 100 + 10)) <= 2 and b1["height"] < 120, b1   # sous le passage, pas en bas
+        await sous.screenshot(path="/tmp/florilege-lemme-sous.png")
+        await sous.set_viewport_size({"width": 360, "height": 280})   # le clavier monte : plus de place dessous
+        await sous.wait_for_timeout(500)
+        b2 = await sous.locator(".flora-bulle-saisie").bounding_box()
+        assert b2["y"] + b2["height"] <= 300 - 100 - 10 + 2 and b2["y"] >= 0, b2   # au-dessus du passage
+        await sous.fill("#texte", "Un troisième commentaire inventé.")
+        await sous.press("#texte", "Enter")
+        await sous.wait_for_timeout(400)
+        assert await sous.evaluate("window.__fermer") == 1, "le lemme posé, le fil se referme (la fleur s'allume dehors)"
+        ecrits = await sous.evaluate("JSON.parse(localStorage.getItem('florilege-ecrits-v1'))")
+        assert ecrits[-1]["texte"].endswith("https://www.exemple.org/essai.html") and "Un troisième commentaire" in ecrits[-1]["texte"]
+        assert "haut" not in json.dumps(ecrits[-1]["dehors"]), "la place à l'écran ne se garde pas"
+        # un passage d'une ouverture précédente du fil : sa place ne vaut plus, la saisie va en bas
+        await sous.reload()
+        await sous.wait_for_timeout(800)
+        await sous.set_viewport_size({"width": 360, "height": 640})
+        vieille = sous.locator(".flora-bulle-fil li", has_text="Voici ce que j'ai lu").last
+        if await vieille.locator('button[data-choix="lemme"]').count():
+            await vieille.locator('button[data-choix="lemme"]').click()
+            await sous.wait_for_timeout(300)
+            assert not await sous.evaluate("document.getElementById('bulle').classList.contains('lemme-place')")
+        await sous.close()
+
         assert not erreurs, erreurs
         await b.close()
         print("lemmes dehors : ✿ Lemme après un lasso, commentaire, lemme planté avec son ancre, fin envoyée à l'application, "
-              "fleur touchée, carte sur la nuit, effacé, saisie seule en bas par-dessus l'écran : bon")
+              "fleur touchée, carte sur la nuit, effacé, saisie seule par-dessus l'écran (en bas, ou sous le passage, "
+              "ou au-dessus si le clavier la chasse), fil refermé le lemme posé : bon")
 
 
 if __name__ == "__main__":

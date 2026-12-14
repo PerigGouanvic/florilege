@@ -64,6 +64,19 @@ public class FilActivity extends BulleActivity {
         // les conversations qui résonnent avec le lasso : autant de pastilles (l'espace qui parle)
         @JavascriptInterface
         public void resultats(String json) { Pastille.recevoirResultats(json); }
+        // le haut de la page à l'écran, en pixels de l'écran (-1 : on ne sait pas) : la saisie
+        // d'un lemme se pose sous le passage entouré, dont la Liseuse donne la place à l'écran
+        @JavascriptInterface
+        public int origine() {
+            final int[] xy = {-1, -1};
+            final java.util.concurrent.CountDownLatch fait = new java.util.concurrent.CountDownLatch(1);
+            runOnUiThread(() -> {
+                try { if (vue != null && vue.isAttachedToWindow()) vue.getLocationOnScreen(xy); } catch (Throwable e) { /* on ne sait pas */ }
+                fait.countDown();
+            });
+            try { fait.await(300, java.util.concurrent.TimeUnit.MILLISECONDS); } catch (InterruptedException e) { return -1; }
+            return xy[1];
+        }
     }
 
     @Override
@@ -88,6 +101,8 @@ public class FilActivity extends BulleActivity {
     protected void onDestroy() {
         if (actuelle == this) actuelle = null;
         Pastille.vueFermee(Pastille.FIL);
+        // le fil parti, l'application revient devant : ses fleurs (un lemme qu'on vient de poser) reviennent
+        Lemmes.programmerRecherche(Liseuse.ici, 600);
         super.onDestroy();
     }
 }
