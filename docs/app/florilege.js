@@ -2421,8 +2421,12 @@ function suivreLiens() {
   }
   let k = 0;
   if (carteLiens.size) for (let v = 0; v < visibles.n; v++) {
-    const r = visibles.rects[v], autres = carteLiens.get(S[visibles.i[v]].lien);
-    if (!autres || r.h > innerHeight * 1.3) continue;
+    const autres = carteLiens.get(S[visibles.i[v]].lien);
+    if (!autres) continue;
+    // mesurée à chaque image, comme on la dessine (Perig, 15 déc. : la bille changeait de taille
+    // par paliers) : le balayage, lui, garde ses rectangles tant que la vue semble immobile
+    const r = rectEcran(visibles.i[v]);
+    if (!r || r.h > innerHeight * 1.3) continue;
     const diam = r.h * BOUTON_DIAM;
     if (diam < BOUTON_VU) continue;
     const touche = diam >= BOUTON_TOUCHE, prise = touche ? Math.max(diam, BOUTON_PRISE) : diam;
@@ -6923,7 +6927,7 @@ initPastille();
 
 // pour les essais automatiques : aller à une spica, changer son importance
 window.__essai = {
-  liensVus: () => ({ cartes: Array.from(visibles.i.slice(0, visibles.n), (i, k) => { const r = visibles.rects[k]; return [S[i].lien, r.h, r.x + r.w / 2, r.y + r.h / 2]; }).sort((a, b) => b[1] - a[1]), points: points.filter(d => d._display === 'flex').length, oublier: () => { carteLiens = null; } }),
+  liensVus: () => ({ billes: points.filter(d => d._display === 'flex').map(d => parseFloat(d._bille.style.width)), cartes: Array.from(visibles.i.slice(0, visibles.n), (i, k) => { const r = visibles.rects[k]; return [S[i].lien, r.h, r.x + r.w / 2, r.y + r.h / 2]; }).sort((a, b) => b[1] - a[1]), points: points.filter(d => d._display === 'flex').length, oublier: () => { carteLiens = null; } }),
   version: () => verifierVersion({ toujours: true }),   // (la nouvelle version, sans attendre)
   appli: () => verifierAppli({ toujours: true }),
   occ: () => { const o = Array.from(occupation).sort((a, b) => a - b); return [0.5, 0.9, 0.95, 0.97, 0.99, 1].map(q => o[Math.min(o.length - 1, Math.floor(o.length * q))]); },
