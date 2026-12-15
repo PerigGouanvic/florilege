@@ -428,12 +428,13 @@ Relier deux cartes, même très éloignées, vite et sans rien écrire : un lien
 *État : fait le 15 déc. (Perig : « la capacité de faire un lien entre deux choses distantes dès maintenant est la priorité »). Pas encore essayé. Le mode pinceau attendra (Perig : « au fond c'est juste que l'on fait tap tap tap au lieu de glisser »).*
 
 ### 🟠 Voir les liens
-Une carte liée porte une étoile dorée par lien, en haut à droite (la fleur qui montre ses pétales, sans son cœur rose).
+Une carte liée porte un **bouton de fleur** par lien : la fleur du florilink, fermée, dont on ne voit que l'or des pétales (le cœur rose est dedans).
 
-- De loin, une seule petite étoile au-dessus de la carte : on repère les cartes liées.
-- De près, une étoile par lien. Touche-en une : la vue vole vers l'autre bout, qui s'éclaire. Il porte la même étoile, pour revenir.
+- **La boussole** : chaque bouton est posé sur le bord de la carte, du côté de l'autre bout. Il tourne autour de la carte quand on se déplace.
+- De loin, un seul petit bouton au-dessus de la carte : on repère les cartes liées.
+- **La ligne de constellation** : pose le doigt sur un bouton, une ligne dorée va vers l'autre bout (un lien à la fois). Lève le doigt : la vue y vole, la ligne s'efface, l'autre bout s'éclaire. Il porte un bouton tourné vers toi, pour revenir.
 
-*État : fait le 15 déc. (Perig : « La priorité maintenant c'est que nous soyons capables de voir les liens »). Pas encore essayé. Ensuite : un appui long sur l'étoile fait venir l'autre bout en visite, comme les sœurs.*
+*État : fait le 15 déc. (Perig : « La priorité maintenant c'est que nous soyons capables de voir les liens » ; puis les boutons de fleur, la boussole et la ligne de constellation éphémère). Pas encore essayé. Ensuite : un appui long sur le bouton fait venir l'autre bout en visite, comme les sœurs ; puis plusieurs lignes à la fois.*
 
 ## Flora
 

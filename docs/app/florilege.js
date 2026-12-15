@@ -2355,49 +2355,104 @@ function toucherLiaison(px, py) {
 // de voir les liens ») : sur chaque carte assez grande à l'écran, un point doré par lien
 // (la fleur qui montre ses pétales, pas son cœur rose : une étoile), en haut à droite.
 // Le toucher : on vole vers l'autre bout, qui s'éclaire.
-let carteLiens = null;   // lien d'une carte → les liens des autres bouts (refait quand un lien naît)
+let carteLiens = null;   // lien d'une carte → les autres bouts { lien, i } (refait quand un lien naît)
 const points = [];
 const POINTS_MAX = 6;
+// un bouton de fleur : la fleur du florilink, pétales seuls (le cœur rose reste dedans)
+const BOUTON = fleurSVG({ petale: FLEUR_DEDANS.petale, coeur: FLEUR_DEDANS.petale }, 20);
+const BOUTON_LOIN = fleurSVG({ petale: FLEUR_DEDANS.petale, coeur: FLEUR_DEDANS.petale }, 11);
+function indexDe(b) {
+  if (!(S[b.i] && S[b.i].lien === b.lien)) b.i = S.findIndex(x => x.lien === b.lien);
+  return b.i;
+}
+// le point du bord d'un rectangle (agrandi de m) dans la direction (dx, dy) depuis son centre
+function bord(r, dx, dy, m) {
+  const cx = r.x + r.w / 2, cy = r.y + r.h / 2, hw = r.w / 2 + m, hh = r.h / 2 + m;
+  const n = Math.hypot(dx, dy) || 1, ux = dx / n, uy = dy / n;
+  const t = Math.min(Math.abs(ux) > 1e-6 ? hw / Math.abs(ux) : Infinity, Math.abs(uy) > 1e-6 ? hh / Math.abs(uy) : Infinity);
+  return { x: cx + ux * t, y: cy + uy * t };
+}
+// La ligne de constellation (Perig, 15 déc.) : éphémère, un lien à la fois. Doigt posé sur
+// un bouton : elle va de ce bouton vers l'autre bout ; doigt levé : on y vole, elle s'efface.
+const elConst = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+elConst.style.cssText = 'position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:24;pointer-events:none;opacity:0;transition:opacity .9s ease-out';
+elConst.innerHTML = '<line stroke="#f5d27a" stroke-width="1.6" stroke-linecap="round" style="filter:drop-shadow(0 0 4px rgba(245,210,122,.9))"/>'
+  + '<circle r="3.5" fill="#f5d27a"/>';
+document.body.appendChild(elConst);
+let constellation = null;   // { d, i } : le bouton tenu et l'autre bout
+function peindreConstellation() {
+  if (!constellation) return;
+  const d = constellation.d, r = rectEcran(constellation.i);
+  const x1 = d._cx, y1 = d._cy;
+  let x2, y2;
+  if (r) { const p = bord(r, x1 - (r.x + r.w / 2), y1 - (r.y + r.h / 2), 12); x2 = p.x; y2 = p.y; }
+  else { x2 = x1 + d._dx * 2000; y2 = y1 + d._dy * 2000; }
+  const [l, c] = elConst.children;
+  l.setAttribute('x1', x1); l.setAttribute('y1', y1); l.setAttribute('x2', x2); l.setAttribute('y2', y2);
+  c.setAttribute('cx', x2); c.setAttribute('cy', y2);
+}
 function suivreLiens() {
   if (!carteLiens) {
     carteLiens = new Map();
     for (const l of liens.lire()) for (const [x, y] of [[l.a, l.b], [l.b, l.a]]) {
       if (!carteLiens.has(x)) carteLiens.set(x, []);
-      carteLiens.get(x).push(y);
+      carteLiens.get(x).push({ lien: y, i: -1 });
     }
   }
   let k = 0;
   if (carteLiens.size) for (let v = 0; v < visibles.n; v++) {
     const r = visibles.rects[v], autres = carteLiens.get(S[visibles.i[v]].lien);
     if (!autres || r.h > innerHeight * 1.3) continue;
-    const loin = r.h < 34;   // de loin, une seule petite étoile, pour repérer les cartes liées
+    const loin = r.h < 34;   // de loin, un seul petit bouton au-dessus, pour repérer les cartes liées
     for (let j = 0; j < (loin ? 1 : Math.min(autres.length, POINTS_MAX)); j++, k++) {
       if (!points[k]) {
         const d = document.createElement('div');
-        d.textContent = '✦';
-        d.style.cssText = 'position:fixed;left:0;top:0;width:26px;height:26px;line-height:26px;text-align:center;z-index:25;display:none;'
-          + 'color:#f5d27a;font-size:17px;text-shadow:0 0 6px rgba(245,210,122,.9),0 0 2px #000;touch-action:none;user-select:none';
+        d.style.cssText = 'position:fixed;left:0;top:0;width:30px;height:30px;display:none;align-items:center;justify-content:center;z-index:25;'
+          + 'filter:drop-shadow(0 0 4px rgba(245,210,122,.85)) drop-shadow(0 0 1px #000);touch-action:none;user-select:none';
         d._display = 'none';
         d.addEventListener('pointerdown', e => {
           e.preventDefault(); e.stopPropagation();
-          const i = S.findIndex(x => x.lien === d._vers);
+          const i = indexDe(d._vers);
           if (i < 0) { montrerMessage('L\'autre bout n\'est pas dans la carte.', 2000); return; }
           if (navigator.vibrate) navigator.vibrate(12);
+          constellation = { d, i };
+          elConst.style.transition = 'none'; elConst.style.opacity = '1';
+          peindreConstellation();
+        });
+        d.addEventListener('pointerup', e => {
+          e.preventDefault(); e.stopPropagation();
+          if (!constellation || constellation.d !== d) return;
+          const i = constellation.i;
+          constellation = null;
+          elConst.style.transition = 'opacity .9s ease-out'; elConst.style.opacity = '0';
           volerVers(cadrerSpica(i));
           setTimeout(() => eclat(i), 900);
         });
+        d.addEventListener('pointercancel', () => { constellation = null; elConst.style.opacity = '0'; });
         document.body.appendChild(d); points.push(d);
       }
-      const d = points[k];
-      d._vers = autres[j];
-      styler(d, 'display', 'block');
+      const d = points[k], b = autres[j];
+      d._vers = b;
+      if (d._loin !== loin) { d._loin = loin; d.innerHTML = loin ? BOUTON_LOIN : BOUTON; }
+      styler(d, 'display', 'flex');
       styler(d, 'pointerEvents', loin ? 'none' : 'auto');
-      styler(d, 'fontSize', loin ? '11px' : '17px');
-      styler(d, 'transform', loin ? `translate(${(r.x + r.w / 2 - 13).toFixed(1)}px,${(r.y - 20).toFixed(1)}px)`
-        : `translate(${(r.x + r.w - 24 - j * 22).toFixed(1)}px,${(r.y - 6).toFixed(1)}px)`);
+      let cx, cy;
+      if (loin) { cx = r.x + r.w / 2; cy = r.y - 10; }
+      else {
+        // la boussole : posé sur le bord de la carte, dans la direction de l'autre bout
+        const ro = indexDe(b) >= 0 ? rectEcran(b.i) : null;
+        let dx = 0, dy = -1;
+        if (ro) { dx = ro.x + ro.w / 2 - (r.x + r.w / 2); dy = ro.y + ro.h / 2 - (r.y + r.h / 2); }
+        const n = Math.hypot(dx, dy) || 1;
+        d._dx = dx / n; d._dy = dy / n;
+        ({ x: cx, y: cy } = bord(r, dx, dy, 4));
+      }
+      d._cx = cx; d._cy = cy;
+      styler(d, 'transform', `translate(${(cx - 15).toFixed(1)}px,${(cy - 15).toFixed(1)}px)`);
     }
   }
   for (; k < points.length; k++) styler(points[k], 'display', 'none');
+  peindreConstellation();
 }
 
 // ─── Déplacer une carte en X, à la main (Perig, 9 déc.) ──────────────────
@@ -6847,7 +6902,7 @@ initPastille();
 
 // pour les essais automatiques : aller à une spica, changer son importance
 window.__essai = {
-  liensVus: () => ({ cartes: Array.from(visibles.i.slice(0, visibles.n), (i, k) => { const r = visibles.rects[k]; return [S[i].lien, r.h, r.x + r.w / 2, r.y + r.h / 2]; }).sort((a, b) => b[1] - a[1]), points: points.filter(d => d._display === 'block').length, oublier: () => { carteLiens = null; } }),
+  liensVus: () => ({ cartes: Array.from(visibles.i.slice(0, visibles.n), (i, k) => { const r = visibles.rects[k]; return [S[i].lien, r.h, r.x + r.w / 2, r.y + r.h / 2]; }).sort((a, b) => b[1] - a[1]), points: points.filter(d => d._display === 'flex').length, oublier: () => { carteLiens = null; } }),
   version: () => verifierVersion({ toujours: true }),   // (la nouvelle version, sans attendre)
   appli: () => verifierAppli({ toujours: true }),
   occ: () => { const o = Array.from(occupation).sort((a, b) => a - b); return [0.5, 0.9, 0.95, 0.97, 0.99, 1].map(q => o[Math.min(o.length - 1, Math.floor(o.length * q))]); },
