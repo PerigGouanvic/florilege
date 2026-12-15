@@ -187,6 +187,9 @@ Chaque groupe que tu gardes a maintenant sa place dans l'espace : ses cartes s'y
 ### Lier deux cartes
 Une carte t'en rappelle une autre, loin d'ici ? Appuie longtemps sur la première et lâche sans glisser : touche **Lier…**. Va où tu veux, puis touche l'autre : un éclat doré, elles sont liées. Touches-en encore une, elle se lie à la précédente ; touche le vide quand tu as fini. Pas besoin d'écrire quoi que ce soit : c'est un bouton de fleur, il fleurira plus tard.
 
+### Voir les liens
+Une carte liée porte une étoile dorée. De loin, elle t'aide à repérer les cartes liées ; de près, il y en a une par lien. Touche une étoile : je t'emmène à l'autre bout, qui s'éclaire, et son étoile te ramène.
+
 ## Flora
 
 ### Parler à Flora

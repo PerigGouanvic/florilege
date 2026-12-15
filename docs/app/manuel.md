@@ -423,9 +423,17 @@ Relier deux cartes, même très éloignées, vite et sans rien écrire : un lien
 - Appui long sur la première carte, lâche sans glisser : **Lier…** apparaît à droite, sous la consigne. Touche-le.
 - Va où tu veux (glisser, pincer, Flora), puis touche la seconde carte : un éclat doré, elles sont liées.
 - Touche-en une autre : elle se lie à la précédente (en chaîne : A–B, B–C…). Touche le vide pour finir.
-- Les liens sont gardés dans le téléphone et dans la sauvegarde. On ne les voit pas encore sur les cartes.
+- Les liens sont gardés dans le téléphone et dans la sauvegarde. On les voit avec **Voir les liens**.
 
-*État : fait le 15 déc. (Perig : « la capacité de faire un lien entre deux choses distantes dès maintenant est la priorité »). Pas encore essayé. Ensuite : le mode pinceau, puis les points dorés sur la carte (appui bref : aller à l'autre bout ; appui long : le faire venir en visite).*
+*État : fait le 15 déc. (Perig : « la capacité de faire un lien entre deux choses distantes dès maintenant est la priorité »). Pas encore essayé. Le mode pinceau attendra (Perig : « au fond c'est juste que l'on fait tap tap tap au lieu de glisser »).*
+
+### 🟠 Voir les liens
+Une carte liée porte une étoile dorée par lien, en haut à droite (la fleur qui montre ses pétales, sans son cœur rose).
+
+- De loin, une seule petite étoile au-dessus de la carte : on repère les cartes liées.
+- De près, une étoile par lien. Touche-en une : la vue vole vers l'autre bout, qui s'éclaire. Il porte la même étoile, pour revenir.
+
+*État : fait le 15 déc. (Perig : « La priorité maintenant c'est que nous soyons capables de voir les liens »). Pas encore essayé. Ensuite : un appui long sur l'étoile fait venir l'autre bout en visite, comme les sœurs.*
 
 ## Flora
 

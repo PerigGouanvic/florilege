@@ -2346,9 +2346,58 @@ function toucherLiaison(px, py) {
     return true;
   }
   const l = liaison.chaine.toucher(S[i].lien, Date.now());
-  if (l) { liaison.n++; eclat(i); if (navigator.vibrate) navigator.vibrate(15); montrerMessage('Liées. Touche une autre carte, ou le vide pour finir.', 1800); }
+  if (l) { liaison.n++; carteLiens = null; eclat(i); if (navigator.vibrate) navigator.vibrate(15); montrerMessage('Liées. Touche une autre carte, ou le vide pour finir.', 1800); }
   else montrerMessage('Déjà liées (ou la même) : touche une autre carte.', 1800);
   return true;
+}
+
+// Voir les liens (Perig, 15 déc. : « la priorité maintenant c'est que nous soyons capables
+// de voir les liens ») : sur chaque carte assez grande à l'écran, un point doré par lien
+// (la fleur qui montre ses pétales, pas son cœur rose : une étoile), en haut à droite.
+// Le toucher : on vole vers l'autre bout, qui s'éclaire.
+let carteLiens = null;   // lien d'une carte → les liens des autres bouts (refait quand un lien naît)
+const points = [];
+const POINTS_MAX = 6;
+function suivreLiens() {
+  if (!carteLiens) {
+    carteLiens = new Map();
+    for (const l of liens.lire()) for (const [x, y] of [[l.a, l.b], [l.b, l.a]]) {
+      if (!carteLiens.has(x)) carteLiens.set(x, []);
+      carteLiens.get(x).push(y);
+    }
+  }
+  let k = 0;
+  if (carteLiens.size) for (let v = 0; v < visibles.n; v++) {
+    const r = visibles.rects[v], autres = carteLiens.get(S[visibles.i[v]].lien);
+    if (!autres || r.h > innerHeight * 1.3) continue;
+    const loin = r.h < 34;   // de loin, une seule petite étoile, pour repérer les cartes liées
+    for (let j = 0; j < (loin ? 1 : Math.min(autres.length, POINTS_MAX)); j++, k++) {
+      if (!points[k]) {
+        const d = document.createElement('div');
+        d.textContent = '✦';
+        d.style.cssText = 'position:fixed;left:0;top:0;width:26px;height:26px;line-height:26px;text-align:center;z-index:25;display:none;'
+          + 'color:#f5d27a;font-size:17px;text-shadow:0 0 6px rgba(245,210,122,.9),0 0 2px #000;touch-action:none;user-select:none';
+        d._display = 'none';
+        d.addEventListener('pointerdown', e => {
+          e.preventDefault(); e.stopPropagation();
+          const i = S.findIndex(x => x.lien === d._vers);
+          if (i < 0) { montrerMessage('L\'autre bout n\'est pas dans la carte.', 2000); return; }
+          if (navigator.vibrate) navigator.vibrate(12);
+          volerVers(cadrerSpica(i));
+          setTimeout(() => eclat(i), 900);
+        });
+        document.body.appendChild(d); points.push(d);
+      }
+      const d = points[k];
+      d._vers = autres[j];
+      styler(d, 'display', 'block');
+      styler(d, 'pointerEvents', loin ? 'none' : 'auto');
+      styler(d, 'fontSize', loin ? '11px' : '17px');
+      styler(d, 'transform', loin ? `translate(${(r.x + r.w / 2 - 13).toFixed(1)}px,${(r.y - 20).toFixed(1)}px)`
+        : `translate(${(r.x + r.w - 24 - j * 22).toFixed(1)}px,${(r.y - 6).toFixed(1)}px)`);
+    }
+  }
+  for (; k < points.length; k++) styler(points[k], 'display', 'none');
 }
 
 // ─── Déplacer une carte en X, à la main (Perig, 9 déc.) ──────────────────
@@ -3670,7 +3719,7 @@ function boucle(maintenant) {
     }
   }
   if (maille) maille.material.uniforms.uTemps.value = secondes;
-  compter('anneaux, échelle', () => { estomperEchelle(secondes); suivreSaisie(); suivreAnneaux(); suivreTextesLus(); sceneFlora.image(maintenant); });
+  compter('anneaux, échelle', () => { estomperEchelle(secondes); suivreSaisie(); suivreAnneaux(); suivreLiens(); suivreTextesLus(); sceneFlora.image(maintenant); });
   compter('rendu 3D', () => renderer.render(scene, camera));
   compter('loupe', () => dessinerLoupe(dt));
 
@@ -6798,6 +6847,7 @@ initPastille();
 
 // pour les essais automatiques : aller à une spica, changer son importance
 window.__essai = {
+  liensVus: () => ({ cartes: Array.from(visibles.i.slice(0, visibles.n), (i, k) => { const r = visibles.rects[k]; return [S[i].lien, r.h, r.x + r.w / 2, r.y + r.h / 2]; }).sort((a, b) => b[1] - a[1]), points: points.filter(d => d._display === 'block').length, oublier: () => { carteLiens = null; } }),
   version: () => verifierVersion({ toujours: true }),   // (la nouvelle version, sans attendre)
   appli: () => verifierAppli({ toujours: true }),
   occ: () => { const o = Array.from(occupation).sort((a, b) => a - b); return [0.5, 0.9, 0.95, 0.97, 0.99, 1].map(q => o[Math.min(o.length - 1, Math.floor(o.length * q))]); },
