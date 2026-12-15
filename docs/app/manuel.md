@@ -430,7 +430,7 @@ Relier deux cartes, même très éloignées, vite et sans rien écrire : un lien
 ### 🟠 Voir les liens
 Une carte liée porte un **bouton** par lien : une petite bille d'or luisante, posée sur le bord de la carte, du côté de l'autre bout (la boussole : il tourne autour de la carte quand on se déplace).
 
-- **Sa taille suit celle de la carte** : strictement la même règle de visibilité. Loin en profondeur, le bouton est minuscule comme la carte, et il disparaît avec elle.
+- **Elle fait partie de la carte** : sa taille est une fraction de celle de la carte, sans plafond, et sa distance au bord aussi. Elle subit les mêmes transformations quand la caméra bouge : minuscule avec la carte au loin, grande avec elle de près, disparue quand la carte se dissout.
 - **Le toucher** : un bouton touché emmène la caméra à l'autre bout, qui s'éclaire. Il porte son bouton tourné vers toi, pour revenir.
 - **La ligne de constellation** : à chaque bouton touché, une ligne dorée relie les deux cartes, et **elle reste**. En allant de lien en lien, les lignes s'ajoutent les unes aux autres.
 - **Les effacer** : un double toucher dans le vide.

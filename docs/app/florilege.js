@@ -2361,7 +2361,7 @@ const POINTS_MAX = 6;
 // Un bouton de fleur (Perig, 15 déc.) : pas une fleur, un bouton, un petit objet rond et
 // luisant, dont la taille suit celle de la carte à l'écran, strictement : très loin en z,
 // il n'est pas plus important que la carte. Plus petit que 3 px, il n'existe plus.
-const BOUTON_DIAM = 0.17, BOUTON_MAX = 44, BOUTON_VU = 3, BOUTON_TOUCHE = 9, BOUTON_PRISE = 26;
+const BOUTON_DIAM = 0.17, BOUTON_VU = 1.5, BOUTON_TOUCHE = 9, BOUTON_PRISE = 26;   // la bille est une part de la carte, sans plafond : elle grandit et rapetisse avec elle
 function indexDe(b) {
   if (!(S[b.i] && S[b.i].lien === b.lien)) b.i = S.findIndex(x => x.lien === b.lien);
   return b.i;
@@ -2423,7 +2423,7 @@ function suivreLiens() {
   if (carteLiens.size) for (let v = 0; v < visibles.n; v++) {
     const r = visibles.rects[v], autres = carteLiens.get(S[visibles.i[v]].lien);
     if (!autres || r.h > innerHeight * 1.3) continue;
-    const diam = Math.min(BOUTON_MAX, r.h * BOUTON_DIAM);
+    const diam = r.h * BOUTON_DIAM;
     if (diam < BOUTON_VU) continue;
     const touche = diam >= BOUTON_TOUCHE, prise = touche ? Math.max(diam, BOUTON_PRISE) : diam;
     for (let j = 0; j < Math.min(autres.length, POINTS_MAX); j++, k++) {
@@ -2455,7 +2455,7 @@ function suivreLiens() {
       const ro = indexDe(b) >= 0 ? rectEcran(b.i) : null;
       let dx = 0, dy = -1;
       if (ro) { dx = ro.x + ro.w / 2 - (r.x + r.w / 2); dy = ro.y + ro.h / 2 - (r.y + r.h / 2); }
-      const { x: cx, y: cy } = bord(r, dx, dy, diam / 2 + 2);
+      const { x: cx, y: cy } = bord(r, dx, dy, diam * 0.6);
       styler(d, 'transform', `translate(${(cx - prise / 2).toFixed(1)}px,${(cy - prise / 2).toFixed(1)}px)`);
     }
   }
