@@ -49,6 +49,7 @@ import { creerParente } from './parente.js?v=20261204-1';
 import { chercheur, vecteurDuTexte } from './resonance.js?v=20261212-1654';
 import { creerLasso, dedans } from './lasso-carte.js?v=20261211-0231';
 import * as corbeille from './corbeille.js?v=20261211-0231';
+import * as liens from './liens.js?v=20261215-1';   // les liens bruts (Lier…)
 import { estLemme, peindreFleur, fleurSVG, FLEUR_DEDANS } from './lemmes-dehors.js?v=2';   // les lemmes posés dehors
 import { creerBallet, placesOrganiques } from './ballet.js?v=20261207-0100';
 import { creerFenetre, fournisseur, SANS, LARGEUR as L_FEN, HAUTEUR as H_FEN, TAILLE, INTERLIGNE } from './roulette.js?v=20261208-1530';
@@ -2265,6 +2266,7 @@ function saisir(i) {
   elConsigne.textContent = CONSIGNE_SAISIE;
   elConsigne.style.display = 'block';
   peindreModeGroupe();
+  elLier.style.display = 'block';
 }
 // Une carte d'un groupe, saisie (Perig, 13 déc. : « 3a mais par défaut juste la carte ») : un
 // bouton sous la consigne, à toucher d'un autre doigt, choisit ce qui glisse de côté : cette
@@ -2297,6 +2299,56 @@ function basculerModeGroupe() {
     appliquerGlisseX(n);
   }
   peindreModeGroupe();
+}
+
+// ─── Lier… (Perig, 15 déc. : le lien brut, entre deux cartes même éloignées) ──
+// La carte saisie (appui long, lâchée sans bouger) montre Lier…. On va où l'on veut
+// (glisser déplace la vue comme d'habitude), puis on touche une carte : elles sont
+// liées. En chaîne (« 3a ») : la suivante se lie à celle-ci, et ainsi de suite. Toucher
+// le vide finit. Pas de confirmation ; un éclat doré dit que le lien est né.
+const elLier = document.createElement('button');
+elLier.id = 'lier';
+elLier.textContent = 'Lier…';
+elLier.style.cssText = 'position:fixed;right:14px;top:calc(150px + env(safe-area-inset-top));z-index:30;display:none;'
+  + 'padding:10px 18px;border-radius:22px;border:1px solid #f5d27a;background:rgba(20,20,28,.88);color:#f5d27a;font:15px system-ui,sans-serif';
+document.body.appendChild(elLier);
+let liaison = null;   // { chaine, n } pendant Lier…
+const CONSIGNE_LIER = 'Lier : va où tu veux, puis touche la carte à relier ; puis une autre, et ainsi de suite (chacune se lie à la précédente). Touche le vide pour finir.';
+elLier.addEventListener('pointerdown', e => {
+  e.preventDefault(); e.stopPropagation();
+  if (saisie < 0) return;
+  const i = saisie;
+  relacher();
+  liaison = { chaine: liens.chaine(S[i].lien), n: 0 };
+  eclat(i);
+  elConsigne.textContent = CONSIGNE_LIER;
+  elConsigne.style.display = 'block';
+});
+function eclat(i) {
+  const r = rectEcran(i);
+  if (!r) return;
+  const d = document.createElement('div');
+  d.style.cssText = `position:fixed;left:${r.x - 6}px;top:${r.y - 6}px;width:${r.w + 12}px;height:${r.h + 12}px;z-index:29;pointer-events:none;`
+    + 'border-radius:8px;border:2px solid #f5d27a;box-shadow:0 0 24px 6px rgba(245,210,122,.7);transition:opacity .9s ease-out, transform .9s ease-out';
+  document.body.appendChild(d);
+  requestAnimationFrame(() => requestAnimationFrame(() => { d.style.opacity = '0'; d.style.transform = 'scale(1.15)'; }));
+  setTimeout(() => d.remove(), 1000);
+}
+// un toucher pendant Lier… : rend vrai s'il est pris
+function toucherLiaison(px, py) {
+  if (!liaison) return false;
+  const f = fenetreSous(px, py);
+  const i = f ? f.i : sousLeDoigt(px, py);
+  if (i < 0) {
+    const n = liaison.n;
+    liaison = null; elConsigne.style.display = 'none';
+    montrerMessage(n ? `Fini : ${n} lien${n > 1 ? 's' : ''}.` : 'Rien de lié.', 2200);
+    return true;
+  }
+  const l = liaison.chaine.toucher(S[i].lien, Date.now());
+  if (l) { liaison.n++; eclat(i); if (navigator.vibrate) navigator.vibrate(15); montrerMessage('Liées. Touche une autre carte, ou le vide pour finir.', 1800); }
+  else montrerMessage('Déjà liées (ou la même) : touche une autre carte.', 1800);
+  return true;
 }
 
 // ─── Déplacer une carte en X, à la main (Perig, 9 déc.) ──────────────────
@@ -2391,7 +2443,7 @@ function finirGlisseGroupe(g) {
 }
 function relacher() {
   saisie = -1;
-  modeGroupe = false; elModeGroupe.style.display = 'none';
+  modeGroupe = false; elModeGroupe.style.display = 'none'; elLier.style.display = 'none';
   elSaisie.style.display = 'none';
   elConsigne.style.display = 'none';
   garderProfondeurs();
@@ -2742,7 +2794,7 @@ function finDoigt(e) {
   if (geste && geste.fenetre) geste.fenetre.finGlisse();
   if (geste && doigts.size === 0) {
     const duree = performance.now() - geste.debut;
-    if (geste.bouge < 10 && duree < 350) { if (saisie >= 0) relacher(); else if (!toucherFenetre(geste.x, geste.y)) toucher(geste.x, geste.y); }
+    if (geste.bouge < 10 && duree < 350) { if (saisie >= 0) relacher(); else if (!toucherLiaison(geste.x, geste.y) && !toucherFenetre(geste.x, geste.y)) toucher(geste.x, geste.y); }
     if (geste.fenetre) { vitesse.x = vitesse.y = 0; geste = null; return; }
     if (performance.now() - geste.dernier > 80) vitesse.x = vitesse.y = 0;
   }

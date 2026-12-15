@@ -417,6 +417,16 @@ Chaque groupe gardé (**La revue des amas**, **Les centres d'intérêt**) a sa p
 
 *État : fait le 13 déc. (Perig : « L'amas compact n'a pas à être large. On repousse en z » ; l'ordre proposé par Flora et corrigé, « 4c » ; une carte de deux groupes au plus proche, « 5a » ; les cartes glissent à chaque page gardée, « 6a »). Le même soir, déplacer un groupe à la main (Perig : « 3a mais par défaut juste la carte »). Pas encore essayé. Les terriers (reculer un groupe entier) viendront après.*
 
+### 🟠 Lier deux cartes
+Relier deux cartes, même très éloignées, vite et sans rien écrire : un lien brut, le bouton d'un florilink (deux cartes, son moment, des fragments encore vides).
+
+- Appui long sur la première carte, lâche sans glisser : **Lier…** apparaît à droite, sous la consigne. Touche-le.
+- Va où tu veux (glisser, pincer, Flora), puis touche la seconde carte : un éclat doré, elles sont liées.
+- Touche-en une autre : elle se lie à la précédente (en chaîne : A–B, B–C…). Touche le vide pour finir.
+- Les liens sont gardés dans le téléphone et dans la sauvegarde. On ne les voit pas encore sur les cartes.
+
+*État : fait le 15 déc. (Perig : « la capacité de faire un lien entre deux choses distantes dès maintenant est la priorité »). Pas encore essayé. Ensuite : le mode pinceau, puis les points dorés sur la carte (appui bref : aller à l'autre bout ; appui long : le faire venir en visite).*
+
 ## Flora
 
 ### 🟢 Parler à Flora
