@@ -428,13 +428,14 @@ Relier deux cartes, même très éloignées, vite et sans rien écrire : un lien
 *État : fait le 15 déc. (Perig : « la capacité de faire un lien entre deux choses distantes dès maintenant est la priorité »). Pas encore essayé. Le mode pinceau attendra (Perig : « au fond c'est juste que l'on fait tap tap tap au lieu de glisser »).*
 
 ### 🟠 Voir les liens
-Une carte liée porte un **bouton de fleur** par lien : la fleur du florilink, fermée, dont on ne voit que l'or des pétales (le cœur rose est dedans).
+Une carte liée porte un **bouton** par lien : une petite bille d'or luisante, posée sur le bord de la carte, du côté de l'autre bout (la boussole : il tourne autour de la carte quand on se déplace).
 
-- **La boussole** : chaque bouton est posé sur le bord de la carte, du côté de l'autre bout. Il tourne autour de la carte quand on se déplace.
-- De loin, un seul petit bouton au-dessus de la carte : on repère les cartes liées.
-- **La ligne de constellation** : pose le doigt sur un bouton, une ligne dorée va vers l'autre bout (un lien à la fois). Lève le doigt : la vue y vole, la ligne s'efface, l'autre bout s'éclaire. Il porte un bouton tourné vers toi, pour revenir.
+- **Sa taille suit celle de la carte** : strictement la même règle de visibilité. Loin en profondeur, le bouton est minuscule comme la carte, et il disparaît avec elle.
+- **Le toucher** : un bouton touché emmène la caméra à l'autre bout, qui s'éclaire. Il porte son bouton tourné vers toi, pour revenir.
+- **La ligne de constellation** : à chaque bouton touché, une ligne dorée relie les deux cartes, et **elle reste**. En allant de lien en lien, les lignes s'ajoutent les unes aux autres.
+- **Les effacer** : un double toucher dans le vide.
 
-*État : fait le 15 déc. (Perig : « La priorité maintenant c'est que nous soyons capables de voir les liens » ; puis les boutons de fleur, la boussole et la ligne de constellation éphémère). Pas encore essayé. Ensuite : un appui long sur le bouton fait venir l'autre bout en visite, comme les sœurs ; puis plusieurs lignes à la fois.*
+*État : fait le 15 déc., repris le même jour après l'essai de Perig (taille liée à la carte, forme de bille, lignes qui restent). Pas encore essayé dans cette forme. Ensuite : un appui long sur le bouton fait venir l'autre bout en visite ; puis les lignes à plusieurs liens.*
 
 ## Flora
 

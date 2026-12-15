@@ -188,7 +188,7 @@ Chaque groupe que tu gardes a maintenant sa place dans l'espace : ses cartes s'y
 Une carte t'en rappelle une autre, loin d'ici ? Appuie longtemps sur la première et lâche sans glisser : touche **Lier…**. Va où tu veux, puis touche l'autre : un éclat doré, elles sont liées. Touches-en encore une, elle se lie à la précédente ; touche le vide quand tu as fini. Pas besoin d'écrire quoi que ce soit : c'est un bouton de fleur, il fleurira plus tard.
 
 ### Voir les liens
-Une carte liée porte un bouton de fleur doré, fermé sur son cœur rose. Il est posé au bord de la carte, du côté où se trouve l'autre bout, comme une boussole. Pose le doigt dessus : une ligne de constellation file vers l'autre bout. Lève-le : je t'y emmène, et le bouton de là-bas te ramène.
+Une carte liée porte une petite bille dorée par lien, au bord de la carte, du côté où se trouve l'autre bout, comme une boussole. Elle est aussi petite que la carte qui la porte : de loin, on la devine à peine. Touche-la : je t'emmène à l'autre bout, et une ligne dorée relie les deux cartes. Elle reste, et les suivantes s'y ajoutent à mesure que tu vas de lien en lien. Pour les effacer, touche deux fois le vide.
 
 ## Flora
 
