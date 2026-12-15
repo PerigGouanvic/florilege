@@ -430,12 +430,12 @@ Relier deux cartes, même très éloignées, vite et sans rien écrire : un lien
 ### 🟠 Voir les liens
 Une carte liée porte un **bouton** par lien : une petite bille d'or luisante, posée sur le bord de la carte, du côté de l'autre bout (la boussole : il tourne autour de la carte quand on se déplace).
 
-- **Elle fait partie de la carte** : sa taille est une fraction de celle de la carte, sans plafond, et sa distance au bord aussi. Elle subit les mêmes transformations quand la caméra bouge : minuscule avec la carte au loin, grande avec elle de près, disparue quand la carte se dissout.
+- **Elle a la taille de la fleur qu'elle deviendra** : plus petite qu'un caractère (la moitié du texte, comme la fleur d'un lemme). Elle fait partie de la carte et grandit ou rapetisse avec elle. De loin, on ne la voit pas : ce sont les lignes qui montreront les liens de loin. Dès qu'on la voit, on peut la toucher (un rond invisible autour d'elle).
 - **Le toucher** : un bouton touché emmène la caméra à l'autre bout, qui s'éclaire. Il porte son bouton tourné vers toi, pour revenir.
 - **La ligne de constellation** : à chaque bouton touché, une ligne dorée relie les deux cartes, et **elle reste**. En allant de lien en lien, les lignes s'ajoutent les unes aux autres.
 - **Les effacer** : un double toucher dans le vide.
 
-*État : fait le 15 déc., repris le même jour après l'essai de Perig (taille liée à la carte, forme de bille, lignes qui restent). Pas encore essayé dans cette forme. Ensuite : un appui long sur le bouton fait venir l'autre bout en visite ; puis les lignes à plusieurs liens.*
+*État : fait le 15 déc., repris le même jour après l'essai de Perig (taille liée à la carte, forme de bille, lignes qui restent) ; le soir, la taille d'une fleur, plus petite qu'un caractère. Pas encore essayé dans cette forme. Ensuite : un appui long sur le bouton fait venir l'autre bout en visite ; puis les lignes à plusieurs liens.*
 
 ## Flora
 

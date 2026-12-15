@@ -2361,7 +2361,11 @@ const POINTS_MAX = 6;
 // Un bouton de fleur (Perig, 15 déc.) : pas une fleur, un bouton, un petit objet rond et
 // luisant, dont la taille suit celle de la carte à l'écran, strictement : très loin en z,
 // il n'est pas plus important que la carte. Plus petit que 3 px, il n'existe plus.
-const BOUTON_DIAM = 0.17, BOUTON_VU = 1.5, BOUTON_TOUCHE = 9, BOUTON_PRISE = 26;   // la bille est une part de la carte, sans plafond : elle grandit et rapetisse avec elle
+// Perig, 15 déc. au soir : le bouton a la taille de la fleur qu'il deviendra, plus petite qu'un
+// caractère (la fleur d'un lemme fait la moitié du texte : 7,5 px dans une fenêtre de 640) ; de
+// loin on ne le voit pas, et c'est normal : les lignes montreront les liens de loin. Dès qu'on le
+// voit, un rond invisible de 26 px autour permet de le toucher.
+const BOUTON_DIAM = 0.5 * TAILLE / H_FEN, BOUTON_VU = 1.5, BOUTON_TOUCHE = 3, BOUTON_PRISE = 26;   // la bille est une part de la carte, sans plafond : elle grandit et rapetisse avec elle
 function indexDe(b) {
   if (!(S[b.i] && S[b.i].lien === b.lien)) b.i = S.findIndex(x => x.lien === b.lien);
   return b.i;
