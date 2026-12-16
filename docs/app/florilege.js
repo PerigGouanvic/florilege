@@ -215,7 +215,7 @@ const profVue = sp => (sp.prof || 0) + zDefaut;   // la profondeur vue : la sien
 const distLargeur = () => (X_DROITE - X_GAUCHE + 8) / camera.aspect / (2 * TAN);
 
 // ─── Le temps ────────────────────────────────────────────────────────────
-const tMaintenant = Date.now();
+let tMaintenant = Date.now();   // avance avec l'horloge : avancerLePresent()
 // Le temps resserré (temps.js) : un vide ne garde qu'une hauteur qui croît comme
 // le logarithme de sa durée. Le curseur « Resserrer le temps » règle la hauteur
 // d'une nuit, de celle du temps droit (32 unités) jusqu'à un peu plus d'une carte.
@@ -4014,6 +4014,22 @@ function reposerLeTemps(tCentre, echelleAvant) {
   for (const nt of nettes) { nt.i = -1; nt.maille.visible = false; }
   derniereVue = '';
 }
+// La ligne du maintenant suit l'horloge (Perig, 16 déc. : « elle est toujours en retard ») :
+// le présent était l'heure du chargement de la page, et l'appli reste ouverte des jours.
+// Toutes les minutes, et au retour dans l'appli, le présent avance et le temps est reposé
+// (le temps écoulé depuis est resserré comme le reste). La vue garde le moment qu'elle
+// regardait ; si elle regardait le présent, elle le suit. Jamais pendant un geste, un vol
+// ou un ballet : on attend la minute suivante.
+function avancerLePresent() {
+  if (Date.now() - tMaintenant < 60e3 || doigts.size || vol || ballet.actif()) return;
+  const yAvant = vue.y, auPresent = Math.abs(vue.y) < vue.dist * TAN;
+  const tCentre = tDe(vue.y), echelleAvant = vueEnsemble().dist;
+  tMaintenant = Date.now();
+  reposerLeTemps(tCentre, echelleAvant);
+  if (auPresent) { vue.y = yAvant; remplirPositions(); derniereVue = ''; }
+}
+setInterval(avancerLePresent, 60e3);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) avancerLePresent(); });
 const INCLINAISONS = [0, 0.6, 1.25];
 boutons.incliner.addEventListener('click', () => {
   const k = (INCLINAISONS.findIndex(a => Math.abs(a - vue.incl) < 0.05) + 1) % INCLINAISONS.length;
@@ -7001,6 +7017,8 @@ window.__essai = {
   aViser: () => aViser && { ...aViser },
   plierEntre: (i, j) => plierEntre(i, j),
   ballet: () => ({ actif: ballet.actif(), mobiles: [...ballet.indices()] }),
+  present: () => ({ t: tMaintenant, yHorloge: yDe(Date.now()), vueY: vue.y, tVue: tDe(vue.y), demiHauteur: vue.dist * TAN }),
+  voirY: y => { vue.y = y; derniereVue = ''; },
   lenteur: v => { lenteur = v; },
   regard: () => ({ actif: regard.actif, fov: regard.fov, phases: regard.suivi ? regard.suivi.phases.length : 0 }),
   images: () => S.filter(s => s.imageRecue).map(s => ({ lien: s.lien, t: s.t, photo: !!s.photo, i: s.i })),

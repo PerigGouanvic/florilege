@@ -95,9 +95,9 @@ Quand on s'est perdu dans le temps : emporte Flora jusqu'au coin en bas à gauch
 *État : faite le 4 déc.*
 
 ### 🟠 Le temps resserré
-Par défaut, un vide de plus d'un quart d'heure est raccourci : une nuit prend la place de deux cartes, une semaine un peu plus. La durée des vides de plus d'un jour est écrite en marge gauche. **Flora › tout › Voir** : le bouton du temps passe de resserré à droit (le temps réel) puis au rythme ; le curseur **Resserrer le temps** règle la hauteur d'une nuit.
+Par défaut, un vide de plus d'un quart d'heure est raccourci : une nuit prend la place de deux cartes, une semaine un peu plus. La durée des vides de plus d'un jour est écrite en marge gauche. **Flora › tout › Voir** : le bouton du temps passe de resserré à droit (le temps réel) puis au rythme ; le curseur **Resserrer le temps** règle la hauteur d'une nuit. La ligne du maintenant suit l'horloge : toutes les minutes, et quand on revient dans l'appli, elle descend à l'heure qu'il est, sans que la vue saute.
 
-*État : fait le 8 déc.*
+*État : fait le 8 déc. La ligne du maintenant restait à l'heure où la page s'était ouverte (Perig, 16 déc. : « elle est toujours en retard ») : elle suit l'horloge depuis le 16 déc., pas encore essayé.*
 
 ### 🟡 De dos
 Chaque carte a un verso. **Flora › tout › Voir › De dos**, ou ↩ sur une carte vue de près : la vue tourne derrière l'espace, et chaque carte montre son dos (ce qu'on en a écrit, sinon quelques faits). **De face** revient.

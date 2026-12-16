@@ -41,7 +41,7 @@ Perdu dans le temps ? Emporte-moi jusqu'au coin en bas à gauche : les dates de 
 Perdu ? **⋯ › tout › Voir › Vue normale** te ramène d'un geste : de face, à plat, sans profondeur. Tes plis et ta largeur restent. **Tout voir** recule jusqu'à tout montrer.
 
 ### Le temps resserré
-Les heures vides sont raccourcies : une nuit prend la place de deux cartes. La durée d'un long vide est écrite à gauche. Dans **⋯ › tout › Voir**, un bouton passe au temps droit (le vrai) puis au rythme ; le curseur **Resserrer le temps** règle la hauteur d'une nuit.
+Les heures vides sont raccourcies : une nuit prend la place de deux cartes. La durée d'un long vide est écrite à gauche. Dans **⋯ › tout › Voir**, un bouton passe au temps droit (le vrai) puis au rythme ; le curseur **Resserrer le temps** règle la hauteur d'une nuit. La ligne du maintenant suit l'horloge : quand tu reviens, elle est à l'heure qu'il est.
 
 ### De dos
 Chaque carte a un dos. **⋯ › tout › Voir › De dos** fait passer la vue derrière l'espace : tu lis ce que tu as écrit au dos des cartes. **De face** te ramène.
