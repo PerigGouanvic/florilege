@@ -26,7 +26,7 @@ import { lireLegendes, garderLegende, aDemander, depuisOembed, depuisPage, enVer
 import { reprendreExport, reprendre, garder } from './garde-export.js?v=11';
 import { infos, dessiner, THEMES, hacher } from './vignettes.js?v=11';
 import * as photos from './photos.js?v=12';
-import * as flora from './flora.js?v=20261214-1600';
+import * as flora from './flora.js?v=20261216-1835';
 import './flora-cerveau.js?v=20261214-1600';   // le cerveau de Flora (sans clé, il se tait)
 import { brancherScene, sorteDe } from './flora-scene.js?v=20261214-1600';   // l'espace prêté à Flora
 import * as sauvegarde from './sauvegarde.js?v=20261210-0052';
@@ -3743,6 +3743,16 @@ function estomperEchelle(sec) {
   styler(elReperes, 'opacity', echelleVis.toFixed(3));
 }
 
+// Le labo du surplomb (labo-surplomb.js), dans l'espace inventé seulement
+const laboVoulu = params.get('labo') === 'surplomb' && !!window.florilegeVisite;
+let labo = null, laboEnChargement = false;
+function chargerLabo() {
+  if (laboEnChargement) return;
+  laboEnChargement = true;
+  import('./labo-surplomb.js?v=1').then(m => {
+    labo = m.ouvrir({ THREE, scene, camera, S: () => S, vue, ex: () => ex, N: () => N, TAN, H, L, AVANCE, K_PROF, volerVers, rafraichir: () => { derniereVue = ''; } });
+  }).catch(e => montrerMessage('Le labo du surplomb n\'a pas pu s\'ouvrir : ' + e.message, 6000));
+}
 function boucle(maintenant) {
   requestAnimationFrame(boucle);
   const dt = Math.min(0.1, (maintenant - precedent) / 1000);
@@ -3804,6 +3814,8 @@ function boucle(maintenant) {
   }
   if (maille) maille.material.uniforms.uTemps.value = secondes;
   compter('anneaux, échelle', () => { estomperEchelle(secondes); suivreSaisie(); suivreAnneaux(); suivreLiens(); suivreTextesLus(); sceneFlora.image(maintenant); });
+  if (laboVoulu && !labo && N && performance.now() - t0Jeu > 6000) chargerLabo();
+  if (labo) labo.image();
   compter('rendu 3D', () => renderer.render(scene, camera));
   compter('loupe', () => dessinerLoupe(dt));
 
@@ -7017,6 +7029,7 @@ window.__essai = {
   aViser: () => aViser && { ...aViser },
   plierEntre: (i, j) => plierEntre(i, j),
   ballet: () => ({ actif: ballet.actif(), mobiles: [...ballet.indices()] }),
+  labo: () => labo && labo.etat(), laboRegler: o => labo && labo.regler(o), laboFaire: a => labo && labo.actions[a]?.(),
   present: () => ({ t: tMaintenant, yHorloge: yDe(Date.now()), vueY: vue.y, tVue: tDe(vue.y), demiHauteur: vue.dist * TAN }),
   voirY: y => { vue.y = y; derniereVue = ''; },
   lenteur: v => { lenteur = v; },

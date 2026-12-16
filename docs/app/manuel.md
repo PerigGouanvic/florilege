@@ -609,6 +609,11 @@ Pour le développement, et à retirer un jour : **Flora › tout › Outils › 
 
 *État : fait le 10 déc.*
 
+### 🟠 Le labo du surplomb
+Pour le développement : dire « labo surplomb » à Flora. On part dans l'espace inventé ; un **panneau couvrant** d'essai (ce n'est pas une carte) se pose au-dessus de l'amas le plus serré de l'endroit regardé, ses quinze cartes cerclées d'or et reliées à lui par des fils. En bas, **Taille** (de 0,6 à 2 fois le groupe) et **Altitude** (de la règle de Florilège, où l'altitude suit la taille, jusqu'à six fois plus haut) ; **S'efface quand on approche de son altitude** ; **De loin**, **Juste au-dessus**, **Dessous** et **Incliner** font voler la vue ; **Autre groupe** prend l'amas de l'endroit regardé ; ▾ replie les réglages. Une ligne dit ce que l'écran montre : combien de cartes, combien du groupe, combien cachées par le panneau, et combien de fois la hauteur du panneau l'écran fait.
+
+*État : fait le 16 déc. (Perig : « évaluer comment une carte en surplomb peut couvrir un groupe de cartes sans que ça nous contraigne trop à descendre pour voir celles en dessous »). Pas encore essayé. Dans Chrome : à la règle, sous le panneau, l'écran montre 23 cartes (le groupe et 8 autour) ; quatre fois plus haut, 48.*
+
 ### 🟢 Quand l'appli tombe
 Si l'application se ferme sur un bogue, elle note avant de tomber ce qui s'est passé. Au retour, dans la carte ou dans la bulle, Flora le dit : quand, et la ligne qui a lâché. **Copier le rapport** copie tout, à coller dans la séance de développement. Quand le moteur des pages s'arrête (plantage, ou Android qui le coupe faute de mémoire), l'application ne tombe plus avec lui : elle le note, la carte repart si elle était devant, sinon elle se referme ; la bulle se referme.
 

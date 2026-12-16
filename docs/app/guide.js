@@ -280,6 +280,17 @@ function visiter(g, nom, k) {
   q.set('visite', '1'); q.set('neuve', '1'); q.set('jeu', 'riche'); q.set('fiche', `${nom}:${k}`);
   setTimeout(() => { location.href = location.pathname + '?' + q.toString(); }, ATTENTE_DEPART);
 }
+// le labo du surplomb (labo-surplomb.js) : dans l'espace inventé, sans fiche
+function allerAuLabo() {
+  if (typeof document === 'undefined' || !document.getElementById('scene')) { dire('Le labo du surplomb s\'ouvre dans l\'espace, pas dans la bulle seule.'); return; }
+  const q = new URLSearchParams(location.search);
+  if (enVisite() && q.get('labo') === 'surplomb') { dire('Le labo est ouvert : ses réglages sont en bas de l\'écran.'); return; }
+  if (!enVisite()) { try { localStorage.setItem(CLE_RETOUR, location.href); } catch (_) { /* rien */ } }
+  dire('Je t\'emmène au labo du surplomb, dans l\'espace inventé. **Espace inventé · Rentrer chez moi**, en haut, te ramène.');
+  for (const x of ['export', 'versos', 'conversations', 'guide', 'focus', 'fiche']) q.delete(x);
+  q.set('visite', '1'); if (!enVisite()) q.set('neuve', '1'); q.set('jeu', 'riche'); q.set('labo', 'surplomb');
+  setTimeout(() => { location.href = location.pathname + '?' + q.toString(); }, ATTENTE_DEPART);
+}
 // sortir de la visite : on rentre chez soi (visite-isolement.js efface tout)
 function rentrer() {
   dire('On rentre chez toi.');
@@ -400,12 +411,14 @@ const DU_DEBUT = /depuis le début|du début|au début|à zéro|de zéro/i;
 const ENCORE = /\b(?:reprend|continu|relanc|poursui)\w*|\bla suite\b/i;
 const DEMANDE_GUIDE = /(qu.?est.?ce que tu sais faire|que sais.?tu faire|tu sais faire quoi|tu peux faire quoi|qu.?est.?ce que tu peux faire|ton guide|le guide|fais.?moi (la |une )?visite|montre.?moi ce que tu sais)/i;
 const FAVORIS = /\b(mes|tes|les) favoris\b/i;
+const LABO = /^\s*(?:(?:ouvre|montre)(?:-moi)?\s+)?(?:le\s+)?labo(?:ratoire)?\s+(?:du\s+)?surplomb\s*[.!]?\s*$/i;
 const MODE_ESSAIS = /^\s*(mode )?essais?\s*:?\s*(oui|non|on|off)?\s*[.!]?\s*$/i;
-// Ce que demande la phrase : { quoi: essais | favoris | recommencer | refaire | reprendre | guide } ou null.
+// Ce que demande la phrase : { quoi: essais | labo | favoris | recommencer | refaire | reprendre | guide } ou null.
 export function commandeDuGuide(texte) {
   const t = String(texte || '').trim();
   const m = MODE_ESSAIS.exec(t);
   if (m) return { quoi: 'essais', oui: m[2] ? /^(oui|on)$/i.test(m[2]) : undefined };
+  if (LABO.test(t)) return { quoi: 'labo' };
   if (FAVORIS.test(t)) return { quoi: 'favoris' };
   const court = t.split(/\s+/).length <= 10;
   if (RECOMMENCER.test(t) || (court && VISITE.test(t) && DU_DEBUT.test(t))) return { quoi: 'recommencer' };
@@ -418,6 +431,7 @@ function intercepter(texte) {
   if (!guide) return false;
   const c = commandeDuGuide(texte);
   if (c?.quoi === 'essais') { basculerEssais(c.oui); return true; }
+  if (c?.quoi === 'labo') { allerAuLabo(); return true; }
   if (c?.quoi === 'favoris') {
     if (favorites(guide).length) visiter(guide, 'favoris', 0);
     else dire('Tu n\'as pas encore de favori : dans le guide, touche **☆ Mettre en favori** sous une fiche qui te plaît.', [['sommaire', 'Tout le guide']]);
