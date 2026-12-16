@@ -5,9 +5,10 @@
 //
 // Dans l'espace inventé seulement (?visite=1&labo=surplomb, ou « labo surplomb » dit à
 // Flora) : un panneau d'essai, qui n'est pas une carte, posé au-dessus de l'amas le plus
-// serré de l'endroit regardé. Des curseurs règlent sa taille et son altitude (la règle
-// de Florilège, où l'altitude suit la taille, jusqu'à six fois plus haut) ; il peut
-// s'effacer quand on approche de son altitude, en gardant ses fils vers les cartes qu'il
+// serré de l'endroit regardé. Il suit la règle de Florilège : sa taille et son Z vont
+// ensemble (taille × e^(0,45 p), à 1,2 p devant le plan ; Perig, 16 déc. : la taille
+// change, mais toujours selon cette règle, « et je ne veux pas changer ça »). On ne règle
+// que son altitude (son Z) ; sa taille suit. Il peut s'effacer quand on approche de son altitude, en gardant ses fils vers les cartes qu'il
 // couvre ; des boutons font voler la vue de loin, juste au-dessus, dessous, et l'inclinent.
 // Une ligne dit ce que l'écran montre : combien de cartes, combien du groupe, combien
 // cachées par le panneau.
@@ -19,7 +20,7 @@ const TAILLE_GROUPE = 15;
 
 export function ouvrir(ctx) {
   const { THREE, scene, camera, vue, TAN, H, L, AVANCE, K_PROF } = ctx;
-  const etat = { taille: 1.15, monte: 1, fondu: true, groupe: [], c: null, opacite: 1, n: 0 };
+  const etat = { taille: 1.15, fondu: true, groupe: [], c: null, opacite: 1, n: 0 };
   const objets = new THREE.Group();
   objets.renderOrder = 10;
   scene.add(objets);
@@ -100,8 +101,8 @@ export function ouvrir(ctx) {
     const w = Math.max(b.w, 0.5) * etat.taille, h = Math.max(b.h, 0.8) * etat.taille;
     // la règle de Florilège : la taille × e^(0,45 p), à 1,2 p devant le plan
     const p = Math.max(0.25, Math.log(h / H) / K_PROF);
-    const altLiee = AVANCE * p, alt = altLiee * etat.monte;
-    etat.c = { ...b, w, h, alt, altLiee, p, zp: b.z + alt };
+    const alt = AVANCE * p;
+    etat.c = { ...b, w, h, alt, p, zp: b.z + alt };
     panneau.position.set(b.cx, b.cy, b.z + alt);
     panneau.scale.set(w, h, 1);
     peindreToile(w, h);
@@ -163,8 +164,7 @@ export function ouvrir(ctx) {
       <span><button data-b="autre">Autre groupe</button> <button data-b="replier">▾</button></span>
     </div>
     <div data-corps>
-      <label style="display:flex;gap:8px;align-items:center;margin-top:6px">Taille <input data-r="taille" type="range" min="0" max="100" style="flex:1"><span data-v="taille"></span></label>
-      <label style="display:flex;gap:8px;align-items:center">Altitude <input data-r="monte" type="range" min="0" max="100" style="flex:1"><span data-v="monte"></span></label>
+      <label style="display:flex;gap:8px;align-items:center;margin-top:6px">Altitude <input data-r="taille" type="range" min="0" max="100" style="flex:1"><span data-v="taille"></span></label>
       <label style="display:flex;gap:8px;align-items:center"><input data-r="fondu" type="checkbox"> S'efface quand on approche de son altitude</label>
       <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:6px">
         <button data-b="loin">De loin</button><button data-b="dessus">Juste au-dessus</button><button data-b="dessous">Dessous</button><button data-b="incliner">Incliner</button>
@@ -174,17 +174,16 @@ export function ouvrir(ctx) {
   for (const b of el.querySelectorAll('button')) b.style.cssText = 'background:none;border:0;color:#ffd678;font:600 14px system-ui,sans-serif;padding:4px 0';
   document.body.append(el);
   const $ = s => el.querySelector(s);
-  const curseurTaille = $('[data-r="taille"]'), curseurMonte = $('[data-r="monte"]'), caseFondu = $('[data-r="fondu"]');
-  // taille : de 0,6 à 2 fois le groupe ; altitude : de 1 (la règle) à 6 fois, en échelle log
-  const tailleDe = v => 0.6 * Math.pow(2 / 0.6, v / 100), monteDe = v => Math.pow(6, v / 100);
-  curseurTaille.value = Math.round(100 * Math.log(etat.taille / 0.6) / Math.log(2 / 0.6));
-  curseurMonte.value = 0; caseFondu.checked = etat.fondu;
+  const curseurTaille = $('[data-r="taille"]'), caseFondu = $('[data-r="fondu"]');
+  // taille : de 0,3 à 2 fois le groupe, en échelle log (plus petit que le groupe : il le couvre par ses fils)
+  const T0 = 0.3, T1 = 2;
+  const tailleDe = v => T0 * Math.pow(T1 / T0, v / 100), valeurDe = t => Math.round(100 * Math.log(t / T0) / Math.log(T1 / T0));
+  curseurTaille.value = valeurDe(etat.taille); caseFondu.checked = etat.fondu;
   curseurTaille.addEventListener('input', () => { etat.taille = tailleDe(+curseurTaille.value); poser(); });
-  curseurMonte.addEventListener('input', () => { etat.monte = monteDe(+curseurMonte.value); poser(); });
   caseFondu.addEventListener('change', () => { etat.fondu = caseFondu.checked; ctx.rafraichir(); });
   function dire() {
-    $('[data-v="taille"]').textContent = `×${etat.taille.toFixed(2).replace('.', ',')}`;
-    $('[data-v="monte"]').textContent = etat.monte < 1.02 ? 'la règle' : `×${etat.monte.toFixed(1).replace('.', ',')}`;
+    // on ne règle que le Z : la taille suit (la règle) ; on dit les deux
+    $('[data-v="taille"]').textContent = etat.c ? `Z ${etat.c.p.toFixed(1).replace('.', ',')} · couvre ×${etat.taille.toFixed(2).replace('.', ',')}` : '';
   }
   const ex0 = () => ctx.ex();
   const voler = (dist, incl = vue.incl) => {
@@ -223,10 +222,9 @@ export function ouvrir(ctx) {
   if (etat.c) actions.loin();
   return {
     image,
-    etat: () => ({ groupe: [...etat.groupe], c: etat.c && { ...etat.c }, opacite: etat.opacite, fondu: etat.fondu, taille: etat.taille, monte: etat.monte, mesure: etat.derniere || null }),
-    regler: ({ taille, monte, fondu } = {}) => {
-      if (taille != null) { etat.taille = taille; curseurTaille.value = Math.round(100 * Math.log(taille / 0.6) / Math.log(2 / 0.6)); }
-      if (monte != null) { etat.monte = monte; curseurMonte.value = Math.round(100 * Math.log(monte) / Math.log(6)); }
+    etat: () => ({ groupe: [...etat.groupe], c: etat.c && { ...etat.c }, opacite: etat.opacite, fondu: etat.fondu, taille: etat.taille, mesure: etat.derniere || null }),
+    regler: ({ taille, fondu } = {}) => {
+      if (taille != null) { etat.taille = taille; curseurTaille.value = valeurDe(taille); }
       if (fondu != null) { etat.fondu = fondu; caseFondu.checked = fondu; }
       poser();
     },

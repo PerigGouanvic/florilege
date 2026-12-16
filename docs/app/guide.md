@@ -281,7 +281,7 @@ Pour effacer une carte, ou plusieurs, entoure-les avec mon lasso : un appui long
 Pour qui développe Florilège : **⋯ › tout › Outils › Essais**, ou dis-moi « mode essais ». Je te montre alors ce qui n'a pas encore été essayé, et tu me dis si ça marche (✓ ½ ✗), ou plus tard, avec un mot si tu veux. Le **Bilan** se copie, pour le donner à qui développe.
 
 ### Le labo du surplomb
-Pour qui développe Florilège : dis-moi « labo surplomb ». Je t'emmène dans l'espace inventé, et un panneau couvrant d'essai se pose au-dessus d'un amas de quinze cartes, cerclées d'or. En bas, règle sa **Taille** et son **Altitude**, choisis s'il **s'efface** quand tu approches, puis vole **De loin**, **Juste au-dessus**, **Dessous**, ou **Incline**. Une ligne te dit ce que tu vois : combien de cartes, et combien le panneau en cache.
+Pour qui développe Florilège : dis-moi « labo surplomb ». Je t'emmène dans l'espace inventé, et un panneau couvrant d'essai se pose au-dessus d'un amas de quinze cartes, cerclées d'or. Comme tout dans l'espace, il grandit en avançant vers toi : en bas, règle son **Altitude**, sa taille suit. Choisis s'il **s'efface** quand tu approches, puis vole **De loin**, **Juste au-dessus**, **Dessous**, ou **Incline**. Une ligne te dit ce que tu vois : combien de cartes, et combien le panneau en cache.
 
 ### Quand l'appli tombe
 Si l'application se ferme sur un bogue, elle note ce qui s'est passé avant de tomber. Au retour, je te le dis, et **Copier le rapport** te donne tout, à donner à qui développe. Si le moteur des pages s'arrête, l'application ne tombe plus avec lui : la carte repart.
