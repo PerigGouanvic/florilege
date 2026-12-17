@@ -55,6 +55,11 @@ Le temps descend : le passé en haut, le présent en bas. Un doigt fait glisser 
 
 *État : en usage.*
 
+### 🟠 Voir à travers
+Une carte se lit jusqu'au plein écran. Plus près, elle devient transparente, et l'on voit ce qu'il y a derrière sans passer dessous ; le doigt passe à travers. Sur un téléphone, c'est la largeur de l'écran qui compte d'abord : une carte commence à s'effacer quand elle touche les deux bords. Les conversations aussi : leur fenêtre se lit en plein écran, et s'efface au-delà.
+
+*État : fait le 17 déc., d'après le labo du surplomb (Perig : la transparence « quand on dépasse le seuil précis de la lecture en plein écran », pour toutes les cartes, conversations comprises : « je ne vois pas pourquoi ce serait un cas à part »). Avant, une carte s'effaçait de 1,3 à 3 fois la hauteur de l'écran, et une conversation restait lisible jusqu'à 1,6 fois. Le vol de Flora ne descend plus qu'au plein écran. Pas encore essayé.*
+
 ### 🟢 Incliner la vue
 Deux doigts côte à côte, glissés ensemble vers le haut : la vue s'incline jusqu'à raser le plan, le passé file vers l'horizon. Vers le bas, elle se redresse. **Flora › tout › Voir › Incliner** passe de à plat à incliné puis très incliné.
 

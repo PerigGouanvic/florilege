@@ -28,6 +28,9 @@ C'est ce que tu lis en ce moment : je te montre ce que je sais faire, une chose 
 ### Glisser et pincer
 Ici, le temps descend : le passé en haut, le présent en bas. Glisse un doigt pour te déplacer. Écarte deux doigts pour t'approcher, rapproche-les pour reculer. Les dates paraissent quand tu bouges.
 
+### Voir à travers
+Approche-toi d'une carte : tu la lis jusqu'à ce qu'elle remplisse l'écran. Plus près, elle devient transparente, et tu vois ce qu'il y a derrière. Ton doigt passe à travers, vers ce qui est dessous. Une conversation aussi : tu la lis en plein écran, puis elle s'efface.
+
 ### Incliner la vue
 Pose deux doigts côte à côte et glisse-les vers le haut : la vue s'incline, et le passé file vers l'horizon. Vers le bas, elle se redresse. **⋯ › tout › Voir › Incliner** le fait aussi, en trois crans.
 

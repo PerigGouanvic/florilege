@@ -16,7 +16,7 @@
 export const VOL = {
   part: 0.65,          // hauteur du vol au départ : la carte plongée occupe cette part de la hauteur de l'écran
   partMin: 0.03,       // de très haut…
-  partMax: 1.2,        // …au ras des pâquerettes (au-delà, la carte se dissout)
+  partMax: 0.85,       // …au ras des pâquerettes : sur un téléphone, la carte remplit alors la largeur ; au-delà, elle devient transparente (la porte, 17 déc.)
   arret: 0.4,          // secondes : Flora arrêtée sur une carte, la caméra y plonge
   bord: 52,            // pixels : la tête près d'un bord passe à la voisine de ce côté
   coin: 96,            // pixels : près d'un coin, ce n'est pas un bord (les coins de Flora)

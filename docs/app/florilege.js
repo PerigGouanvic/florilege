@@ -32,7 +32,7 @@ import { brancherScene, sorteDe } from './flora-scene.js?v=20261214-1600';   // 
 import * as sauvegarde from './sauvegarde.js?v=20261210-0052';
 import { initPastille } from './pastille.js?v=20261212-1330';
 import * as lentille from './loupe.js?v=20261213-0250';
-import * as vols from './envol.js?v=20261213-4';   // le vol de Flora (géométrie)
+import * as vols from './envol.js?v=20261216-2012';   // le vol de Flora (géométrie)
 import * as regle from './regle.js?v=20261213-3';   // les dates de l'échelle (Flora dans le coin)
 import { rendre, brut, reglerImages } from './texte-riche.js?v=20261203-0400';
 import * as images from './images.js?v=20261212-2350';
@@ -89,6 +89,17 @@ function lireProfondeurs() { try { return JSON.parse(localStorage.getItem(CLE_PR
 function ecrireProfondeurs(n) { try { localStorage.setItem(CLE_PROF, JSON.stringify(n)); } catch (_) { /* navigateur sans mémoire locale */ } }
 let importantes = [];   // indices des spicae avancées (Z > 0), qui débordent de leur moment
 const TAN = Math.tan(THREE.MathUtils.degToRad(FOV / 2));
+
+// La porte (Perig, 17 déc., d'après le labo du surplomb) : une carte se lit jusqu'au plein
+// écran ; plus près, elle devient transparente et l'on voit ce qu'elle couvre, sans passer
+// dessous. Le remplissage : la part de l'écran qu'elle prend, en hauteur ou en largeur
+// (sur un téléphone, la largeur d'abord). Transparente de 1 à 1,18 (la distance × 0,85) ;
+// le doigt passe à travers dès le milieu. Les cartes, leur halo, les images nettes, les
+// fenêtres des conversations : tout suit la même règle.
+const PORTE_DEBUT = 1, PORTE_FIN = 1.18, PORTE_TOUCHER = (PORTE_DEBUT + PORTE_FIN) / 2;
+const remplissage = r => Math.max(r.h / innerHeight, r.w / innerWidth);
+const ouvertureDe = k => { const t = Math.min(1, Math.max(0, (k - PORTE_DEBUT) / (PORTE_FIN - PORTE_DEBUT))); return 1 - t * t * (3 - 2 * t); };
+const traversee = r => remplissage(r) > PORTE_TOUCHER;
 
 // ─── Mesures ─────────────────────────────────────────────────────────────
 const mesures = {
@@ -1269,7 +1280,9 @@ function construireListe() {
         // dans un pli, le rectangle s'incline avec son pan (autour de X)
         vec3 p = a + vec3(coin.x * cos(aInclX), coin.y * cos(aIncl), coin.y * sin(aIncl) + coin.x * sin(aInclX));
         // une spica plus grande que l'écran se dissout : on la traverse
-        vPorte = 1.0 - smoothstep(1.3 * uHautEcran, 3.0 * uHautEcran, hpx);
+        // (la porte : dès le plein écran, en hauteur ou en largeur ; voir PORTE_DEBUT)
+        float rempli = max(hpx / uHautEcran, uTaille.x * aEchelle * pxu / (uHautEcran * projectionMatrix[1][1] / projectionMatrix[0][0]));
+        vPorte = 1.0 - smoothstep(${PORTE_DEBUT.toFixed(3)}, ${PORTE_FIN.toFixed(3)}, rempli);
         // panneaux debout : le rectangle fait face à l'œil au lieu de rester couché sur le plan
         vec4 couche = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
         vec4 droit = projectionMatrix * (centre + vec4(coin, 0.0, 0.0));
@@ -1344,7 +1357,8 @@ function construireHalo(u) {
         float pxu = projectionMatrix[1][1] * 0.5 * uHautEcran / max(-centre.z, 1e-6);
         float hpx = uTaille.y * aEchelle * pxu;
         // de loin, pas de halo (il noierait les points) ; de trop près, il se dissout avec l'élément
-        vForce = smoothstep(10.0, 30.0, hpx) * (1.0 - smoothstep(1.3 * uHautEcran, 3.0 * uHautEcran, hpx));
+        float rempli = max(hpx / uHautEcran, uTaille.x * aEchelle * pxu / (uHautEcran * projectionMatrix[1][1] / projectionMatrix[0][0]));
+        vForce = smoothstep(10.0, 30.0, hpx) * (1.0 - smoothstep(${PORTE_DEBUT.toFixed(3)}, ${PORTE_FIN.toFixed(3)}, rempli));
         vec2 demi = 0.5 * uTaille * aEchelle;
         float m = uMarge * uTaille.y * aEchelle;
         vec2 coin = position.xy * 2.0 * (demi + m);
@@ -2430,7 +2444,7 @@ function suivreLiens() {
     // mesurée à chaque image, comme on la dessine (Perig, 15 déc. : la bille changeait de taille
     // par paliers) : le balayage, lui, garde ses rectangles tant que la vue semble immobile
     const r = rectEcran(visibles.i[v]);
-    if (!r || r.h > innerHeight * 1.3) continue;
+    if (!r || traversee(r)) continue;
     const diam = r.h * BOUTON_DIAM;
     if (diam < BOUTON_VU) continue;
     const touche = diam >= BOUTON_TOUCHE, prise = touche ? Math.max(diam, BOUTON_PRISE) : diam;
@@ -2479,7 +2493,7 @@ function doubleToucherVide(px, py) {
   if (!double || !tracees.length) return;
   for (let k = 0; k < visibles.n; k++) {
     const r = visibles.rects[k];
-    if (r.h <= innerHeight * 1.3 && px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h) return;
+    if (!traversee(r) && px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h) return;
   }
   effacerConstellation();
 }
@@ -2628,7 +2642,7 @@ function sousLeDoigt(px, py, rayon = 44) {
   let meilleur = -1, taille = 0;
   for (let k = 0; k < visibles.n; k++) {
     const r = visibles.rects[k];
-    if (r.h > innerHeight * 1.3) continue;
+    if (traversee(r)) continue;
     if (px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h && r.h > taille) { taille = r.h; meilleur = visibles.i[k]; }
   }
   return meilleur >= 0 ? meilleur : plusProche(px, py, rayon);
@@ -2990,7 +3004,7 @@ function toucher(px, py) {
   let meilleur = -1, taille = 0;
   for (let k = 0; k < visibles.n; k++) {
     const r = visibles.rects[k];
-    if (r.h > innerHeight * 1.3) continue;   // en train de se dissoudre : on touche à travers
+    if (traversee(r)) continue;   // en train de se dissoudre : on touche à travers
     if (px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h && r.h > taille) { taille = r.h; meilleur = visibles.i[k]; }
   }
   if (meilleur >= 0 && taille > 6) { volerVers(cadrerSpica(meilleur)); return; }
@@ -3203,8 +3217,8 @@ function servirNettes(maintenant, dt) {
     }
     nt.alpha = Math.min(1, nt.alpha + dt / 0.22);
     const hd = (hauteurs.get(nt.i) || 0) * DPR, he = innerHeight * DPR;
-    const porte = 1 - Math.min(1, Math.max(0, (hd - 1.3 * he) / (1.7 * he)));
-    nt.maille.material.opacity = nt.alpha * porte * porte * (3 - 2 * porte);
+    const porte = ouvertureDe(Math.max(hd / he, hd * L / H / (innerWidth * DPR)));
+    nt.maille.material.opacity = nt.alpha * porte;
     if (S[nt.i].fleur && nt.i === pageI && elPage.classList.contains('visible')) nt.maille.material.opacity = 0;
     // de dos, l'image nette se pose derrière l'élément et regarde vers l'arrière
     nt.maille.position.set(S[nt.i].x * ex, S[nt.i].y, S[nt.i].z + (nt.dos ? -0.002 : 0.002) * S[nt.i].echelle);
@@ -3305,7 +3319,7 @@ function servirFenetres(maintenant, dt) {
       const i = visibles.i[k], r = visibles.rects[k];
       if (appel && i !== appel.i && !appel.reponses.has(S[i].uuid)) continue;   // pendant un appel : l'appelante et les sœurs
       if (!S[i].conv || Math.abs(S[i].incl || 0) + Math.abs(S[i].inclX || 0) > 0.2) continue;
-      if (r.h < innerHeight * FENETRE_MIN || r.h > innerHeight * 1.6) continue;
+      if (r.h < innerHeight * FENETRE_MIN || remplissage(r) >= PORTE_FIN) continue;
       voulues.push([i, r]);
     }
     voulues.sort((a, b) => b[1].h - a[1].h);
@@ -3317,6 +3331,8 @@ function servirFenetres(maintenant, dt) {
     let f = fenetres.get(i);
     if (!f) { f = ouvrirFenetre(i); fenetres.set(i, f); }
     f.placer(r, maintenant);
+    const o = ouvertureDe(remplissage(r)), os = o > 0.999 ? '' : o.toFixed(3);   // la porte, comme la carte
+    if (f.el.style.opacity !== os) { f.el.style.opacity = os; f.el.style.pointerEvents = traversee(r) ? 'none' : ''; }
     // une conversation qui répond : sa roulette tourne quand elle est presque arrivée
     // (hors d'un appel, rien : un null passait ici et effaçait toute visée, à chaque image)
     const tour = appel ? appel.reponses.get(S[i].uuid) : undefined;

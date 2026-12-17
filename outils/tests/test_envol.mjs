@@ -16,7 +16,7 @@ assert.equal(partBornee(0.001), VOL.partMin);
 assert.equal(partBornee(0.4), 0.4);
 
 // la carte occupe bien la part f de la hauteur de l'écran (vue de face)
-for (const f of [0.1, 0.65, 1]) {
+for (const f of [0.1, 0.65, 0.85]) {   // 0,85 : la plus grande (VOL.partMax, la porte)
   const d = distancePour(H, f, TAN);
   assert.ok(pres(H / (2 * d * TAN), f), `part ${f}`);
 }
@@ -30,8 +30,8 @@ v = placeVerticale(120, Hs, 0.65);
 assert.ok(v > 0.5 && v + 0.65 / 2 <= 1, `Flora en haut, la carte en bas : ${v}`);
 v = placeVerticale(700, Hs, 0.2);
 assert.ok(v < 0.5 && v > 0.2, 'petite : au milieu de la partie libre');
-v = placeVerticale(700, Hs, 1.2);
-assert.equal(v, 0.5, 'plus grande que l\'écran : au milieu');
+v = placeVerticale(700, Hs, 1.2);   // bornée à la plus grande (0,85, la porte) : elle reste dans l'écran
+assert.ok(v - 0.85 / 2 >= -0.03 && v + 0.85 / 2 <= 1.03, `la plus grande reste dans l'écran : ${v}`);
 
 // la vue : la carte au milieu en X, à la hauteur v
 const c = { x: 3, y: 100, z: 1.5, h: H };
@@ -145,7 +145,7 @@ const xs3 = Float64Array.from([0, 0.2]), ys3 = Float64Array.from([0, 3]);
 assert.equal(voisine(0, 'droite', { x: xs3, y: ys3, ordre: [0, 1] }), -1, 'au-dessus, pas à droite');
 
 // le manche à balai : écarter les doigts agrandit la carte (on vole plus bas)
-assert.ok(partApresPincement(0.5, 100, 200) === 1);
+assert.ok(partApresPincement(0.4, 100, 200) === 0.8);
 assert.ok(pres(partApresPincement(0.5, 200, 100), 0.25));
 assert.equal(partApresPincement(0.5, 0, 100), 0.5);
 assert.equal(partApresPincement(1, 100, 400), VOL.partMax, 'borné');
