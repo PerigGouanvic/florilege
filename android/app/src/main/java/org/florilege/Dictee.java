@@ -71,7 +71,11 @@ final class Dictee {
         } catch (Exception e) { return null; }
     }
 
-    void demarrer() {
+    void demarrer() { demarrer(1600); }
+
+    // silenceMs : ce qu'on demande à Android comme silence avant de finir (beaucoup de téléphones
+    // l'ignorent) ; c'est la page (dictee.js) qui décide vraiment de la fin et relance l'écoute
+    void demarrer(long silenceMs) {
         if (enCours) return;
         if (!microAccorde()) { etat("sans-micro"); return; }
         ComponentName c = service();
@@ -116,8 +120,8 @@ final class Dictee {
         i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
         i.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, ctx.getPackageName());
         // l'arrêt au silence : une phrase finie, un temps de souffle
-        i.putExtra("android.speech.extra.SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS", 1600L);
-        i.putExtra("android.speech.extra.SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS", 1400L);
+        i.putExtra("android.speech.extra.SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS", silenceMs);
+        i.putExtra("android.speech.extra.SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS", silenceMs);
         if (Build.VERSION.SDK_INT >= 33) {
             ArrayList<String> mots = new ArrayList<>();
             for (String m : MOTS) mots.add(m);

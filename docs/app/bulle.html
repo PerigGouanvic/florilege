@@ -5,7 +5,7 @@
 <meta name="color-scheme" content="dark">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
 <title>Flora</title>
-<link rel="stylesheet" href="flora.css?v=20261216-2015">
+<link rel="stylesheet" href="flora.css?v=20261216-2045">
 <!-- par-dessus l'écran (toucher la pastille) : le fil transparent, comme sur la carte -->
 <script>
   if (/[?&]pardessus=1/.test(location.search)) {
@@ -32,7 +32,7 @@
   <button type="button" id="flora-fermer" aria-label="Refermer Flora" hidden>✕</button>
   <ol class="flora-bulle-fil" aria-live="polite"></ol>
   <!-- la dictée de l'assistant (dictee.js) : ce que Flora entend, noté ou en attente -->
-  <div id="dictee-etat" role="status" aria-live="polite"></div>
+  <div id="dictee-barre"><span id="dictee-etat" role="status" aria-live="polite"></span><button type="button" id="dictee-pause" aria-label="Pause de silence avant de noter" hidden></button></div>
   <form class="flora-bulle-saisie" onsubmit="return false">
     <button type="button" id="flora-bulle-mode" aria-label="Parler à Flora ou poser au présent">💬</button>
     <textarea id="texte" rows="1" placeholder="Dire à Flora…" enterkeyhint="send"></textarea>
@@ -41,8 +41,8 @@
   </form>
 </div>
 <script type="module">
-  import { initFlora, noterDictee } from './flora.js?v=20261216-2015';
-  import { brancherDictee } from './dictee.js?v=20261216-2015';
+  import { initFlora, noterDictee } from './flora.js?v=20261216-2045';
+  import { brancherDictee } from './dictee.js?v=20261216-2045';
   import { initResonance } from './resonance-vue.js?v=20261212-1654';
   if (document.documentElement.classList.contains('pardessus')) initResonance();
   import './flora-cerveau.js?v=20261214-1600';

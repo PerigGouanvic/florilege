@@ -579,9 +579,10 @@ Un bouquet est du contexte déjà choisi : des extraits de ta carte, datés, dan
 *État : fait le 14 déc. (Perig : « le concept de bouquet s'impose dès maintenant ») ; pas essayé. Première cueillette : par Flora (le cerveau doit savoir l'action : « Flora cherche et lit dans ta carte »). Pas encore : le signe sur la pastille par-dessus l'écran, qui change d'aspect et se touche hors de Florilège (la vue du bouquet ne s'ouvre que dans l'espace) ; cueillir à la main ou par le temps ; plusieurs bouquets ; le bouquet gardé comme carte.*
 
 ### 🟠 L'assistant du téléphone
-Choisir Florilège comme application d'assistance (Réglages du téléphone › Applications par défaut). Le geste de l'assistant ouvre Flora en bas de l'écran, **la case de saisie ouverte et le clavier sorti**, et le téléphone **écoute aussitôt** (en français) : les mots viennent dans la case au fur et à mesure, et au silence la phrase est **plantée tout de suite**, une note datée de maintenant ; Flora dit « Noté. ». Pour noter à voix haute, rien d'autre à faire.
+Choisir Florilège comme application d'assistance (Réglages du téléphone › Applications par défaut). Le geste de l'assistant ouvre Flora en bas de l'écran, **la case de saisie ouverte et le clavier sorti**, et le téléphone **écoute aussitôt** (en français) : les mots viennent dans la case au fur et à mesure. On peut chercher ses mots : un arrêt ne finit pas la note, l'écoute reprend. Après une **pause de silence** (5 s au départ), la phrase entière est **plantée tout de suite**, une note datée de maintenant ; Flora dit « Noté. ».
 
-- **🎙** dans la case : touché, il relance l'écoute ; touché pendant l'écoute, il l'arrête (ce qui est dit est noté).
+- **⏱ 5 s** à côté de la case : la pause de silence avant de noter, qu'on règle d'un toucher (3, 5, 8 ou 15 s) ; elle est retenue.
+- **🎙** dans la case : touché, il relance l'écoute ; touché pendant l'écoute, il la finit tout de suite (ce qui est dit est noté).
 - **Rien n'est noté** d'une phrase vide, ni de ce qu'on annule en fermant la fenêtre ou en envoyant à Flora.
 - **La première fois**, le micro doit être autorisé. La fenêtre de l'assistant ne peut pas poser la question : toucher 🎙 ouvre la demande ; ensuite, rappeler l'assistant. Sans l'accord du micro, le clavier reste et la case le dit.
 - **Téléphone verrouillé** : l'assistant s'ouvre par-dessus l'écran de verrouillage, en **note seule** : la case, la dictée, « Noté. », rien d'autre (ni conversation, ni cartes, et l'écran n'est pas lu). Le reste, après déverrouillage.
@@ -589,7 +590,7 @@ Choisir Florilège comme application d'assistance (Réglages du téléphone › 
 
 La phrase telle que le téléphone l'a entendue est gardée à part dans la note, pour la correction à venir.
 
-*État : dictée, clavier, note plantée aussitôt et mode verrouillé faits le 16 déc. (vérifiés par les essais de la page avec un faux téléphone ; le Java n'a pu qu'être compilé contre le cadre Android, pas exécuté) ; pas encore essayé sur le téléphone. Avant : la lecture de l'écran, essayée en partie. Pas encore : la correction de ce que le téléphone entend (mots appris, relecture par Flora, doutes soulignés).*
+*État : essayé le 16 déc. au soir : « je pense que ça marche », mais la note se plantait au moindre arrêt ; pause réglable ajoutée le 16 déc. (pas encore essayée). Dictée, clavier, note plantée aussitôt et mode verrouillé faits le 16 déc. (vérifiés par les essais de la page avec un faux téléphone ; le Java n'a pu qu'être compilé contre le cadre Android, pas exécuté) ; pas encore essayé sur le téléphone. Avant : la lecture de l'écran, essayée en partie. Pas encore : la correction de ce que le téléphone entend (mots appris, relecture par Flora, doutes soulignés).*
 
 ## Garder
 

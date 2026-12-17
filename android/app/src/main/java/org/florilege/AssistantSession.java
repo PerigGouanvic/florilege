@@ -181,6 +181,7 @@ public class AssistantSession extends VoiceInteractionSessionService {
             @android.webkit.JavascriptInterface public void clavier() { principal.post(() -> montrerClavier()); }
             @android.webkit.JavascriptInterface public boolean micro() { return dictee.microAccorde(); }
             @android.webkit.JavascriptInterface public void dicter() { principal.post(() -> dictee.demarrer()); }
+            @android.webkit.JavascriptInterface public void dicterPause(int ms) { principal.post(() -> dictee.demarrer(Math.max(1000, Math.min(ms, 30000)))); }
             @android.webkit.JavascriptInterface public void dicterArreter() { principal.post(() -> dictee.arreter()); }
             @android.webkit.JavascriptInterface public void dicterAnnuler() { principal.post(() -> dictee.annuler()); }
             // la session ne peut pas poser la question du micro : une activité transparente le fait

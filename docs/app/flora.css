@@ -359,8 +359,11 @@ html.pardessus #flora-ouvrir-appli { display: none; }   /* on retrouve l'espace 
 
 /* La dictée de l'assistant (dictee.js) : le micro dans la case, ce que Flora entend en dessous du fil ;
    téléphone verrouillé (?verrou=1), note seule : la case, la dictée, « Noté », rien d'autre */
-#dictee-etat { flex: none; margin: 0 8px 2px; font: 12.5px/1.3 system-ui, sans-serif; color: rgba(232,230,223,0.6); }
-#dictee-etat:empty { display: none; }
+#dictee-barre { flex: none; display: flex; align-items: center; gap: 8px; margin: 0 8px 2px; }
+#dictee-etat { flex: 1 1 auto; font: 12.5px/1.3 system-ui, sans-serif; color: rgba(232,230,223,0.6); }
+#dictee-pause { flex: none; margin-left: auto; padding: 3px 9px; border: 1px solid rgba(255,214,120,0.45); border-radius: 12px;
+  background: none; color: #ffd678; font: 12px system-ui, sans-serif; }
+#dictee-pause[hidden] { display: none; }
 #dictee-etat.ecoute { color: #ffd678; }
 #dictee-etat.note { color: #9bd49b; font-weight: 600; }
 #dictee-etat.avis { color: rgba(255,200,160,0.9); }
@@ -370,4 +373,4 @@ html.ecoute #bulle .flora-bulle-saisie #dicter { opacity: 1; animation: dictee-p
 @keyframes dictee-pouls { 50% { transform: scale(1.25); } }
 html.verrou .flora-bulle-fil, html.verrou .flora-nouvelles, html.verrou #flora-ouvrir-appli,
 html.verrou #flora-bulle-mode, html.verrou .flora-bulle-commandes { display: none !important; }
-html.verrou #dictee-etat { margin-top: auto; }
+html.verrou #dictee-barre { margin-top: auto; }

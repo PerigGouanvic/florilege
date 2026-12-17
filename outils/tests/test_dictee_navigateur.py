@@ -24,11 +24,13 @@ from test_epreuve_navigateur import servir, CHROME  # noqa: E402
 # le faux pont : il note ce que la page lui demande
 PONT = r"""window.__appels = [];
 window.__micro = %MICRO%;
+try { localStorage.setItem('florilege-dictee-pause', '2000'); } catch (e) {}
 window.__ecranLu = 0;
 window.FloraBulle = {
   clavier: () => window.__appels.push('clavier'),
   micro: () => window.__micro,
   dicter: () => window.__appels.push('dicter'),
+  dicterPause: ms => window.__appels.push('dicter:' + ms),
   dicterArreter: () => window.__appels.push('arreter'),
   dicterAnnuler: () => window.__appels.push('annuler'),
   demanderMicro: () => window.__appels.push('demanderMicro'),
@@ -61,7 +63,7 @@ async def essai(port):
         pg, erreurs = await ouvrir(b, port)
         assert await pg.evaluate("document.activeElement.id") == "texte", "la case a le focus"
         appels = await pg.evaluate("window.__appels")
-        assert "clavier" in appels and "dicter" in appels, appels
+        assert "clavier" in appels and "dicter:2000" in appels, appels
         assert await pg.is_visible("#dicter"), "le bouton micro est là"
         assert await pg.evaluate("document.documentElement.classList.contains('verrou')") is False
 
@@ -71,37 +73,69 @@ async def essai(port):
         await pg.evaluate("window.florilegeDictee({t:'partiel', texte:'est-ce qui est intéress'})")
         assert await pg.input_value("#texte") == "est-ce qui est intéress"
 
-        # la phrase finie est plantée aussitôt, brute à part
-        await pg.evaluate("window.florilegeDictee({t:'final', texte:'est-ce qui est intéressant'})")
+        # Android finit une phrase au moindre arrêt : on cherche ses mots, rien n'est noté,
+        # l'écoute reprend, et les bouts s'ajoutent
+        await pg.evaluate("window.florilegeDictee({t:'final', texte:'je cherche'})")
+        await pg.wait_for_timeout(250)
+        assert await ecrits(pg) == [], "un arrêt ne note pas"
+        assert (await pg.evaluate("window.__appels")).count("dicter:2000") == 2, "l'écoute reprend"
+        await pg.evaluate("window.florilegeDictee({t:'etat', v:'ecoute'})")
+        await pg.evaluate("window.florilegeDictee({t:'final', texte:'mes mots'})")
+        assert await pg.input_value("#texte") == "je cherche mes mots"
+        await pg.wait_for_timeout(250)
+        await pg.evaluate("window.florilegeDictee({t:'etat', v:'ecoute'})")
+        assert await ecrits(pg) == []
+        # la pause de silence écoulée : Flora demande le dernier résultat, puis plante la note entière
+        await pg.wait_for_timeout(2600)
+        assert (await pg.evaluate("window.__appels"))[-1] == "arreter"
+        await pg.evaluate("window.florilegeDictee({t:'final', texte:''})")
         await pg.wait_for_timeout(200)
         l = await ecrits(pg)
-        assert len(l) == 1 and l[0]["texte"] == "est-ce qui est intéressant" and l[0]["dicte"] == "est-ce qui est intéressant", l
+        assert len(l) == 1 and l[0]["texte"] == "je cherche mes mots" and l[0]["dicte"] == "je cherche mes mots", l
         assert isinstance(l[0]["t"], int) and abs(l[0]["t"] - await pg.evaluate("Date.now()")) < 5000, "datée de maintenant"
         assert await pg.input_value("#texte") == "", "la case est vidée"
         assert await pg.inner_text("#dictee-etat") == "Noté."
         fil = await pg.inner_text(".flora-bulle-fil")
-        assert "Noté." in fil and "est-ce qui est intéressant" in fil, fil
+        assert "Noté." in fil and "je cherche mes mots" in fil, fil
         assert not await pg.evaluate("document.documentElement.classList.contains('ecoute')")
 
         # une phrase vide ou annulée ne plante rien
         await pg.evaluate("window.florilegeDictee({t:'final', texte:''})")
-        await pg.evaluate("window.florilegeDictee({t:'final', texte:'   '})")
+        assert len(await ecrits(pg)) == 1
+        await pg.click("#dicter", force=True)
+        await pg.evaluate("window.florilegeDictee({t:'etat', v:'ecoute'})")
+        await pg.wait_for_timeout(2600)
+        await pg.evaluate("window.florilegeDictee({t:'final', texte:''})")
+        await pg.wait_for_timeout(200)
         assert len(await ecrits(pg)) == 1
         assert "Rien entendu" in await pg.inner_text("#dictee-etat")
+
+        # la pause se règle d'un toucher (3, 5, 8, 15 s) et se retient
+        assert await pg.inner_text("#dictee-pause") == "⏱ 2 s"
+        await pg.click("#dictee-pause")
+        assert await pg.inner_text("#dictee-pause") == "⏱ 3 s"
+        assert await pg.evaluate("localStorage.getItem('florilege-dictee-pause')") == "3000"
+        await pg.evaluate("localStorage.setItem('florilege-dictee-pause', '2000')")
 
         # 🎙 relance l'écoute ; touché pendant l'écoute, il arrête (ce qui est dit est noté)
         await pg.evaluate("window.__appels.length = 0")
         await pg.click("#dicter", force=True)
-        assert await pg.evaluate("window.__appels") == ["dicter"]
+        assert await pg.evaluate("window.__appels") == ["dicter:2000"]
         await pg.evaluate("window.florilegeDictee({t:'etat', v:'ecoute'})")
         await pg.click("#dicter", force=True)
         assert (await pg.evaluate("window.__appels"))[-1] == "arreter"
+        await pg.evaluate("window.florilegeDictee({t:'final', texte:'bonjour'})")
+        await pg.wait_for_timeout(150)
+        assert [e["texte"] for e in await ecrits(pg)][-1] == "bonjour", "🎙 touché : ce qui est dit est noté"
+        await pg.evaluate("window.__appels.length = 0")
+        await pg.click("#dicter", force=True)
+        await pg.evaluate("window.florilegeDictee({t:'etat', v:'ecoute'})")
 
         # envoyer à Flora pendant l'écoute annule la dictée : rien n'est noté de ce qu'elle entendait
         await pg.evaluate("window.florilegeDictee({t:'partiel', texte:'à moitié dit'})")
         await pg.click("#poser")
         assert (await pg.evaluate("window.__appels"))[-1] == "annuler"
-        assert len(await ecrits(pg)) == 1
+        assert len(await ecrits(pg)) == 2
         await pg.screenshot(path="/tmp/dictee-ouverte.png")
         assert not erreurs, erreurs
         await pg.context.close()
@@ -109,7 +143,7 @@ async def essai(port):
         # ── sans accord du micro : le clavier reste, la case le dit, 🎙 demande l'accord ─
         pg, erreurs = await ouvrir(b, port, micro=False)
         assert await pg.evaluate("document.activeElement.id") == "texte"
-        assert "dicter" not in await pg.evaluate("window.__appels")
+        assert not [a for a in await pg.evaluate("window.__appels") if a.startswith("dicter")]
         assert "micro" in (await pg.inner_text("#dictee-etat")).lower()
         await pg.click("#dicter", force=True)
         assert (await pg.evaluate("window.__appels"))[-1] == "demanderMicro"
@@ -125,8 +159,13 @@ async def essai(port):
             assert not await pg.is_visible(sel), f"{sel} caché quand le téléphone est verrouillé"
         assert await pg.is_visible("#texte") and await pg.is_visible("#dicter")
         assert await pg.evaluate("window.__ecranLu") == 0, "ni l'écran ni le presse-papiers lus"
-        assert "dicter" in await pg.evaluate("window.__appels")
+        assert "dicter:2000" in await pg.evaluate("window.__appels")
+        await pg.evaluate("window.florilegeDictee({t:'etat', v:'ecoute'})")
         await pg.evaluate("window.florilegeDictee({t:'final', texte:'acheter du lait'})")
+        await pg.wait_for_timeout(250)
+        await pg.evaluate("window.florilegeDictee({t:'etat', v:'ecoute'})")
+        await pg.wait_for_timeout(2600)
+        await pg.evaluate("window.florilegeDictee({t:'final', texte:''})")
         await pg.wait_for_timeout(150)
         l = await ecrits(pg)
         assert len(l) == 1 and l[0]["dicte"] == "acheter du lait", l

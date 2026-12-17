@@ -2,8 +2,9 @@
 // haute, même quand le téléphone est fermé »). Florilège choisi comme assistant : le geste ouvre
 // Flora, la case de saisie a le focus, le clavier monte, et le téléphone écoute (SpeechRecognizer
 // d'Android côté Java : la WebView n'a pas de reconnaissance vocale). Les mots viennent en direct
-// dans la case ; au silence, la phrase finie est plantée aussitôt (choix 5a) : une note datée de
-// maintenant, Flora dit « Noté. », la phrase brute gardée à part (`dicte`) pour la correction.
+// dans la case ; après une pause de silence réglable (5 s au départ : on cherche ses mots), la
+// phrase finie est plantée aussitôt (choix 5a) : une note datée de maintenant, Flora dit « Noté. »,
+// la phrase brute gardée à part (`dicte`) pour la correction.
 //
 // Téléphone verrouillé (?verrou=1, choix 4a) : note seule. La case, la dictée, « Noté » : ni
 // conversation, ni cartes, ni réponses de Flora, et l'écran du téléphone n'est pas lu.
@@ -28,72 +29,139 @@ export function brancherDictee({ noter, verrou = false, fenetre = window } = {})
   const champ = doc.getElementById('texte');
   const bouton = doc.getElementById('dicter');
   const etat = doc.getElementById('dictee-etat');
+  const chip = doc.getElementById('dictee-pause');
   const racine = doc.documentElement;
   if (!champ || !bouton || !etat) return null;
   bouton.hidden = false;
+  if (chip) chip.hidden = false;
   if (verrou) racine.classList.add('verrou');
 
-  let ecoute = false;
-  let base = '';   // ce qui était déjà dans la case quand la dictée a commencé (écrit au clavier)
+  // La pause : combien de silence avant de noter. Android finit la phrase au moindre arrêt (et la
+  // plupart des téléphones ignorent le réglage qu'on lui passe) : Perig cherche ses mots, et un
+  // bout de phrase était noté. C'est donc Flora qui décide de la fin : chaque phrase qu'Android rend
+  // s'ajoute aux précédentes, l'écoute reprend, et la note n'est plantée qu'après la pause de silence
+  // choisie (3, 5, 8 ou 15 s ; 5 s au départ, gardée dans le téléphone), ou quand on touche 🎙.
+  let session = false;       // une note est en cours de dictée (de la première écoute à la note)
+  let ecoute = false;        // Android écoute en ce moment (entre deux relances : non)
+  let base = '';             // ce qui était déjà dans la case, écrit au clavier
+  let segments = [];         // les phrases rendues par Android depuis le début de la note
+  let partiel = '';          // la phrase en cours, pas encore finie
+  let minuteur = null, secours = null;
+  let fin = false;           // la pause est écoulée (ou 🎙 touché) : le prochain résultat est le dernier
+  const PAUSES = [3000, 5000, 8000, 15000];
+  const lirePause = () => {
+    let v = 5000;
+    try { v = parseInt(localStorage.getItem('florilege-dictee-pause'), 10) || 5000; } catch (_) { /* défaut */ }
+    return Math.max(300, v);
+  };
+  const secondes = ms => (ms < 1000 ? (ms / 1000).toFixed(1) : String(Math.round(ms / 1000))).replace('.', ',') + ' s';
   const dire = (texte, classe = '') => { etat.textContent = texte; etat.className = classe; };
-  const ecouter = oui => { ecoute = oui; racine.classList.toggle('ecoute', oui); };
+  const montrerEcoute = () => racine.classList.toggle('ecoute', session);
   const grandir = () => champ.dispatchEvent(new Event('input'));   // le champ grandit avec le texte (flora.js)
+  const brut = () => [base, ...segments].filter(Boolean).join(' ');
+  const montrerPause = () => { if (chip) chip.textContent = '⏱ ' + secondes(lirePause()); };
+  const mot = () => `J'écoute… je note après ${secondes(lirePause())} de silence.`;
 
   // la case a le focus et le clavier monte : le focus côté page, puis on le dit à Android
   // (une WebView ne fait pas monter le clavier toute seule sans geste)
   const clavier = () => { champ.focus(); try { pont.clavier?.(); } catch (_) { /* pas de clavier */ } };
 
+  const armer = () => {
+    clearTimeout(minuteur);
+    if (session) minuteur = setTimeout(terminer, lirePause());
+  };
+  const lancer = () => {
+    try { if (pont.dicterPause) pont.dicterPause(lirePause()); else pont.dicter(); } catch (_) { /* rien */ }
+  };
+  const microAccorde = () => { try { return !!pont.micro?.(); } catch (_) { return false; } };
+
   function demarrer() {
-    let micro = false;
-    try { micro = !!pont.micro?.(); } catch (_) { micro = false; }
-    if (!micro) { dire(verrou ? MOTS['sans-micro-verrou'] : MOTS['sans-micro'], 'avis'); return; }
-    base = champ.value.trim();
-    dire('J\'écoute…', 'ecoute');
-    pont.dicter();
+    if (!microAccorde()) { dire(verrou ? MOTS['sans-micro-verrou'] : MOTS['sans-micro'], 'avis'); return; }
+    base = champ.value.trim(); segments = []; partiel = ''; fin = false; session = true;
+    montrerEcoute(); dire(mot(), 'ecoute'); armer(); lancer();
   }
 
-  // la phrase finie : plantée aussitôt ; vide, elle ne plante rien
-  function fini(texte) {
-    ecouter(false);
-    const phrase = [base, String(texte || '').trim()].filter(Boolean).join(' ');
-    base = '';
-    if (!String(texte || '').trim()) { champ.value = phrase; grandir(); dire(MOTS.rien, 'avis'); return; }
-    if (noter(phrase, { dicte: true, discret: verrou })) {
-      champ.value = ''; grandir();
-      dire('Noté.', 'note');
-    } else dire('Je n\'ai pas pu le garder dans le téléphone.', 'avis');
+  // la pause est écoulée, ou 🎙 touché : on demande le dernier résultat à Android, qui le rend ;
+  // s'il n'écoute pas à ce moment (entre deux relances), on plante ce qu'on a
+  function terminer() {
+    if (!session) return;
+    clearTimeout(minuteur);
+    fin = true;
+    if (ecoute) { try { pont.dicterArreter?.(); } catch (_) { /* rien */ } clearTimeout(secours); secours = setTimeout(planter, 2500); }
+    else planter();
+  }
+
+  // la note : la phrase finie est plantée aussitôt ; vide, elle ne plante rien
+  function planter() {
+    clearTimeout(minuteur); clearTimeout(secours);
+    if (!session) return;
+    session = false; ecoute = false; fin = false; montrerEcoute();
+    if (partiel) segments.push(partiel);
+    const phrase = brut();
+    const rien = segments.length === 0;
+    base = ''; segments = []; partiel = '';
+    if (rien) { champ.value = phrase; grandir(); dire(MOTS.rien, 'avis'); return; }
+    if (noter(phrase, { dicte: true, discret: verrou })) { champ.value = ''; grandir(); dire('Noté.', 'note'); }
+    else dire('Je n\'ai pas pu le garder dans le téléphone.', 'avis');
   }
 
   // ce que dit Android (AssistantSession.java → Dictee.java), un objet à la fois
   fenetre.florilegeDictee = e => {
-    if (!e) return;
+    if (!e || (!session && e.t !== 'etat')) return;
     if (e.t === 'partiel') {
-      champ.value = [base, e.texte].filter(Boolean).join(' '); grandir();
-    } else if (e.t === 'final') fini(e.texte);
-    else if (e.t === 'etat') {
-      if (e.v === 'ecoute') { ecouter(true); dire('J\'écoute…', 'ecoute'); }
-      else if (e.v === 'repos') { ecouter(false); dire(''); }
+      partiel = e.texte || '';
+      champ.value = [brut(), partiel].filter(Boolean).join(' '); grandir();
+      armer();
+    } else if (e.t === 'final') {
+      ecoute = false; partiel = '';
+      const t = String(e.texte || '').trim();
+      if (t) { segments.push(t); champ.value = brut(); grandir(); armer(); }
+      if (fin) planter();
+      else setTimeout(() => { if (session && !fin && !ecoute) lancer(); }, 150);   // Android a fini une phrase : on continue d'écouter
+    } else if (e.t === 'etat') {
+      if (!session && (e.v === 'ecoute' || e.v === 'repos')) return;
+      if (e.v === 'ecoute') { ecoute = true; dire(mot(), 'ecoute'); }
+      else if (e.v === 'repos') { if (fin) planter(); else setTimeout(() => { if (session && !fin && !ecoute) lancer(); }, 150); }
       else {
-        ecouter(false);
-        dire(e.v === 'sans-micro' && verrou ? MOTS['sans-micro-verrou'] : (MOTS[e.v] || MOTS.erreur), 'avis');
+        // pas de micro, pas de service, un accroc : la note en cours est gardée telle quelle
+        const eu = segments.length > 0 || partiel;
+        ecoute = false;
+        if (eu) planter();
+        else { session = false; clearTimeout(minuteur); montrerEcoute(); }
+        dire((eu ? 'Noté. ' : '') + (e.v === 'sans-micro' && verrou ? MOTS['sans-micro-verrou'] : (MOTS[e.v] || MOTS.erreur)), 'avis');
       }
     }
   };
 
-  // 🎙 : écoute en cours → on arrête (ce qui est dit est noté) ; sinon on (re)lance ;
+  // 🎙 : une note en cours → on la finit (ce qui est dit est noté) ; sinon on (re)lance ;
   // sans accord du micro, une activité transparente pose la question (impossible depuis la session)
   bouton.addEventListener('click', () => {
-    if (ecoute) { pont.dicterArreter?.(); return; }
-    let micro = false;
-    try { micro = !!pont.micro?.(); } catch (_) { micro = false; }
-    if (!micro && !verrou) { pont.demanderMicro?.(); return; }
+    if (session) { terminer(); return; }
+    if (!microAccorde() && !verrou) { pont.demanderMicro?.(); return; }
     champ.value = ''; grandir();
     demarrer();
   });
 
+  // la pause se règle d'un toucher : 3, 5, 8, 15 secondes (retenue)
+  chip?.addEventListener('click', () => {
+    const k = PAUSES.indexOf(lirePause());
+    const v = PAUSES[(k + 1) % PAUSES.length];
+    try { localStorage.setItem('florilege-dictee-pause', String(v)); } catch (_) { /* pas retenue */ }
+    montrerPause();
+    if (session) { dire(mot(), 'ecoute'); armer(); }
+  });
+  montrerPause();
+
+  const abandonner = () => {
+    if (!session) return;
+    try { pont.dicterAnnuler?.(); } catch (_) { /* rien */ }
+    clearTimeout(minuteur); clearTimeout(secours);
+    session = false; ecoute = false; fin = false; base = ''; segments = []; partiel = ''; montrerEcoute(); dire('');
+  };
+
   // envoyer à Flora pendant l'écoute : la dictée est annulée (rien n'est noté de ce qu'elle entendait)
   doc.getElementById('poser')?.addEventListener('click', () => {
-    if (ecoute) { pont.dicterAnnuler?.(); ecouter(false); dire(''); base = ''; }
+    abandonner();
   }, true);
 
   // Téléphone verrouillé : note seule. Ce qu'on tape se plante comme une note (pas de conversation).
@@ -102,7 +170,7 @@ export function brancherDictee({ noter, verrou = false, fenetre = window } = {})
     const planter = () => {
       const texte = champ.value.trim();
       if (!texte) { champ.focus(); return; }
-      if (ecoute) { pont.dicterAnnuler?.(); ecouter(false); }
+      abandonner();
       if (noter(texte, { dicte: false, discret: true })) { champ.value = ''; grandir(); dire('Noté.', 'note'); }
       else dire('Je n\'ai pas pu le garder dans le téléphone.', 'avis');
     };
@@ -116,5 +184,5 @@ export function brancherDictee({ noter, verrou = false, fenetre = window } = {})
   clavier();
   setTimeout(clavier, 300);
   demarrer();
-  return { demarrer, fini, ecoute: () => ecoute };
+  return { demarrer, terminer, session: () => session };
 }
