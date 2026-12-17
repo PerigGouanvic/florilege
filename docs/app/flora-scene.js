@@ -342,6 +342,13 @@ export function brancherScene(m) {
           + (sans ? ` ${sans === 1 ? 'Une n\'a' : sans + ' n\'ont'} pas de texte court : ${sans === 1 ? 'elle y entre' : 'elles y entrent'} avec le titre et l'adresse.` : '')
           + (r.refusees ? ` ${r.refusees} de trop pour le bouquet.` : '') };
       }
+      case 'ranger':
+        return m.ranger ? m.ranger(args) : { ok: false, message: 'ranger n\'est pas prêt dans cet espace' };
+      case 'selectionner': {
+        const i = indiceDe(args.id);
+        if (i < 0) return { ok: false, message: 'cette carte n\'est plus dans l\'espace' };
+        return m.selectionner ? m.selectionner(i) : { ok: false, message: 'selectionner n\'est pas prêt dans cet espace' };
+      }
       case 'deplier':
         return m.deplier() ? { ok: true } : { ok: false, message: 'il n\'y a aucun pli' };
       default:

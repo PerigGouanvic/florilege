@@ -15,14 +15,27 @@ function ecrire(liste, stock) {
 }
 export const relies = (l, a, b) => (l.a === a && l.b === b) || (l.a === b && l.b === a);
 
-// relie a et b ; rend le lien neuf, ou null (la même carte, ou déjà reliées, ou pas gardé)
-export function relier(a, b, quand = Date.now(), stock = globalThis.localStorage) {
+// relie a et b ; rend le lien neuf, ou null (la même carte, ou déjà reliées, ou pas gardé).
+// sorte : 'contiguite' pour les floriliens de contiguïté (Ranger avec Flora, 17 déc.) ;
+// absente pour le lien brut fait à la main.
+export function relier(a, b, quand = Date.now(), stock = globalThis.localStorage, sorte = null) {
   if (!a || !b || a === b) return null;
   const liste = lire(stock);
   if (liste.some(l => relies(l, a, b))) return null;
-  const lien = { a, b, quand, de: '', vers: '' };
+  const lien = { a, b, quand, de: '', vers: '', ...(sorte ? { sorte } : {}) };
   liste.push(lien);
   return ecrire(liste, stock) ? lien : null;
+}
+// plusieurs paires d'un coup (une seule écriture) ; rend les liens neufs, ou null si pas gardé
+export function relierTous(paires, quand = Date.now(), stock = globalThis.localStorage, sorte = null) {
+  const liste = lire(stock), neufs = [];
+  for (const [a, b] of paires) {
+    if (!a || !b || a === b || liste.some(l => relies(l, a, b))) continue;
+    const lien = { a, b, quand, de: '', vers: '', ...(sorte ? { sorte } : {}) };
+    liste.push(lien); neufs.push(lien);
+  }
+  if (!neufs.length) return [];
+  return ecrire(liste, stock) ? neufs : null;
 }
 
 // les liens d'une carte, chacun avec l'autre bout

@@ -442,6 +442,27 @@ Une carte liée porte un **bouton** par lien : une petite bille d'or luisante, p
 
 *État : fait le 15 déc., repris le même jour après l'essai de Perig (taille liée à la carte, forme de bille, lignes qui restent) ; le soir, la taille d'une fleur, plus petite qu'un caractère. Pas encore essayé dans cette forme. Ensuite : un appui long sur le bouton fait venir l'autre bout en visite ; puis les lignes à plusieurs liens.*
 
+### 🟠 Ranger avec Flora
+Demander à Flora de ranger ce qu'on a posé : elle trouve ce qui va ensemble, on retire les intrus, et ce qu'on accepte se resserre et se relie. Aucun nom : un groupe, ce n'est que des cartes reliées entre elles.
+
+- Dis à Flora ce que tu veux ranger, par sorte, par période et/ou par sujet : « range ce que j'ai posé de TikTok cette semaine », « range mes notes sur le jardin depuis un mois ». Elle propose **Ranger…** : touche Accepter.
+- Florilège choisit les cartes (sauf celles qui sont déjà reliées) et les répartit en amas. Les cartes seules, qui ne ressemblent à aucune autre, sont laissées de côté.
+- Chaque amas vient à son tour dans la grille de la revue (**Amas 1 sur 3**). Lance vers le haut ou vers le bas les cartes qui n'en sont pas : elles rentrent chez elles. Puis **✓ Garder ces N**, page par page, ou **Fin** pour t'arrêter avec ce qui est déjà gardé.
+- Flora dit ensuite à quoi l'amas s'accroche, par le sens, parmi ce qui est déjà relié. Il **prolonge** un groupe : il se pose contre lui, et ses cartes se lient à leurs voisines, celles de ce groupe comprises. Il **part en branche** d'un groupe : il se pose à côté, avec un ou deux liens vers les cartes les plus proches. Il **unit** deux groupes : il se pose entre eux, avec des liens vers chacun. Ou bien **il ne ressemble à rien** de déjà relié.
+- **Accepter, avec l'accroche**, **Accepter sans l'accroche** ou **Écarter**. Accepté, l'amas se resserre en X (son heure et sa profondeur ne bougent pas) près de ce à quoi il s'accroche, sinon là où sont ses cartes. Chaque carte se lie à ses voisines directes, comme un quadrillage, pas toutes à toutes. Un éclat doré montre les liens qui naissent.
+- C'est ensuite à toi de le placer : voir **Déplacer ce qui est relié**.
+
+*État : fait le 17 déc. (Perig : « florilège capte la mouvance et le flux, il faut cesser de s'accrocher à des idées ; les liens font le travail » ; les intrus dès maintenant ; l'accroche proposée). Pas encore essayé. Les seuils de l'accroche sont estimés, à régler à l'essai. Le jello (déplacer une carte entraîne les autres selon les liens) et le pinceau viendront après.*
+
+### 🟠 Déplacer ce qui est relié
+Prendre tout ce qui est relié à une carte et le déplacer d'un bloc en X, sans rien déformer.
+
+- Dis à Flora « sélectionne tout ce qui est relié à cette carte » : elle propose **Entourer tout ce qui est relié…**. Accepte : toutes les cartes reliées, de proche en proche, sont entourées d'or.
+- Appuie longuement sur l'une d'elles, puis glisse de côté : toutes suivent, du même nombre de couloirs. Lâche : elles restent là, d'une ouverture à l'autre (comme une carte déplacée seule à la main).
+- Tu peux recommencer autant de fois que tu veux. Touche le vide pour finir (deux fois si une carte est encore saisie).
+
+*État : fait le 17 déc. (Perig : « demander verbalement à Flora de sélectionner tous les éléments pour les déplacer, sans aucune distorsion dans ce cas, ce sera une simple translation du groupe »). Pas encore essayé.*
+
 ## Flora
 
 ### 🟢 Parler à Flora

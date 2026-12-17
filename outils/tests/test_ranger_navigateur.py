@@ -1,0 +1,237 @@
+#!/usr/bin/env python3
+"""Ranger avec Flora (17 déc.), dans la page, sans réseau.
+
+Des notes inventées en trois sujets (le potager, la physique, le soccer), deux égarées,
+et une intruse dans la physique : « Acheter des crampons ». On dit à Flora « range mes
+notes du mois » ; elle propose ranger (la sorte : note ; depuis un mois) ; accepté, les amas
+viennent un à un dans la grille de la revue, sans nom. Dans l'amas de la physique, on lance
+l'intruse ; on garde le reste, Accepter : les cartes se resserrent en X et se lient à leurs
+voisines (floriliens de contiguïté), l'intruse non. Les autres amas : on en accepte un, on
+écarte le dernier. Puis « sélectionne tout ce qui est relié » : Flora propose selectionner ;
+accepté, les cartes de la physique sont entourées ; un appui long sur l'une, glisser de
+côté : toutes suivent du même nombre de couloirs (une translation) ; toucher le vide finit.
+Ranger de nouveau ne propose plus les cartes déjà reliées. Captures dans /tmp/ranger/.
+
+Usage : python3 outils/tests/test_ranger_navigateur.py [chemin de Chrome]
+"""
+
+import asyncio
+import json
+import sys
+import time
+from pathlib import Path
+
+from playwright.async_api import async_playwright
+
+sys.path.insert(0, str(Path(__file__).parent))
+from test_epreuve_navigateur import servir, CHROME  # noqa: E402
+from test_revue_navigateur import lancer, POSER  # noqa: E402
+
+SORTIE = Path("/tmp/ranger")
+MAINTENANT = int(time.time() * 1000)
+SUJETS = {
+    "potager": ["Arroser les courges du potager", "Le potager : semis de tomates", "Paillage du potager avant l'hiver",
+                "Courges et potirons du potager", "Le compost du potager", "Récolte du potager ce matin"],
+    "physique": ["Physique fondamentale : le champ quantique", "Physique : la gravité et le temps", "Physique fondamentale, les cordes",
+                 "Relire Feynman, physique quantique", "Physique : l'entropie de l'univers"],
+    "soccer": ["Soccer : le but de Messi", "Soccer, finale de la ligue", "Soccer : arrêt du gardien", "Soccer, le hors-jeu expliqué"],
+}
+INTRUSE = "Acheter des crampons"
+NOTES, k = [], 0
+for sujet, textes in SUJETS.items():
+    for t in textes:
+        NOTES.append({"t": MAINTENANT - (k + 1) * 3 * 3600000, "recu": MAINTENANT, "texte": t, "sujet": sujet})
+        k += 1
+for t in ["Acheter du pain", "Appeler le garagiste"]:
+    NOTES.append({"t": MAINTENANT - (k + 1) * 3 * 3600000, "recu": MAINTENANT, "texte": t, "sujet": t})
+    k += 1
+NOTES.append({"t": MAINTENANT - (k + 1) * 3 * 3600000, "recu": MAINTENANT, "texte": INTRUSE, "sujet": "physique"})
+
+FIL = ".flora-bulle-fil > li"
+
+
+async def essai(port):
+    SORTIE.mkdir(exist_ok=True)
+    async with async_playwright() as p:
+        b = await p.chromium.launch(executable_path=CHROME, args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
+        ctx = await b.new_context(viewport={"width": 412, "height": 860}, device_scale_factor=1, has_touch=True)
+        a_selectionner = []
+        debut = time.strftime("%Y-%m-%d", time.localtime(MAINTENANT / 1000 - 30 * 86400))
+
+        async def chat(route):
+            d = json.loads(route.request.post_data)
+            dernier = d["messages"][-1]["content"] if isinstance(d["messages"][-1]["content"], str) else ""
+            rep = "Bien."
+            if "range mes notes" in dernier:
+                rep = f'Je les range.\nACTION ranger {{"sorte": "notes", "debut": "{debut}"}}'
+            elif "sélectionne tout" in dernier and a_selectionner:
+                rep = f'Je les entoure.\nACTION selectionner {{"id": "{a_selectionner[0]}"}}'
+            await route.fulfill(json={"choices": [{"message": {"content": rep}}], "usage": {"prompt_tokens": 10, "completion_tokens": 5}})
+        await ctx.route("https://openrouter.ai/api/v1/chat/completions", chat)
+        pg = await ctx.new_page()
+        cdp = await ctx.new_cdp_session(pg)
+        erreurs = []
+        pg.on("pageerror", lambda e: erreurs.append(str(e)))
+        await pg.goto(f"http://127.0.0.1:{port}/app/?jeu=petit")
+        await pg.wait_for_timeout(2000)
+        await pg.evaluate("localStorage.setItem('florilege-flora-cle-openrouter', 'sk-or-v1-essai'); localStorage.removeItem('florilege-flora-bulle-fil'); localStorage.removeItem('florilege-flora-conversation'); localStorage.removeItem('florilege-liens-v1')")
+        await pg.evaluate("n => localStorage.setItem('florilege-ecrits-v1', JSON.stringify(n.map(({ sujet, ...x }) => x)))", NOTES)
+        await pg.evaluate(POSER, NOTES)
+        await pg.reload()
+        await pg.wait_for_timeout(3000)
+        await pg.evaluate("__essai.lenteur(0.15)")
+        await pg.evaluate("document.getElementById('proposition').classList.remove('visible')")
+        notes = await pg.evaluate("__essai.notes()")
+        sujet_de = {n["i"]: next((x["sujet"] for x in NOTES if x["texte"] == n["texte"]), None) for n in notes}
+        intruse = next(n["i"] for n in notes if n["texte"] == INTRUSE)
+
+        async def dire(texte):
+            if not await pg.evaluate("document.getElementById('bulle').classList.contains('visible')"):
+                await pg.click("#flora")
+                await pg.wait_for_timeout(250)
+            n = await pg.evaluate(f"document.querySelectorAll('{FIL}.proposition').length")
+            await pg.fill("#texte", texte)
+            await pg.click("#poser")
+            await pg.wait_for_function(f"n => document.querySelectorAll('{FIL}.proposition').length > n", arg=n, timeout=8000)
+            return await pg.evaluate(f"[...document.querySelectorAll('{FIL}.proposition')].at(-1).dataset.id")
+
+        async def accepter(pid):
+            await pg.click(f"li.proposition[data-id='{pid}'] button[data-choix=accepte]")
+
+        async def carte_ranger():
+            """la dernière carte de Flora qui propose d'accepter un amas"""
+            await pg.wait_for_function(f"[...document.querySelectorAll('{FIL}')].some(l => l.querySelector('button[data-choix=non]') && /cartes/.test(l.textContent) && !l.dataset.vu)", timeout=8000)
+            return await pg.evaluate(f"""(() => {{ const l = [...document.querySelectorAll('{FIL}')].filter(l => l.querySelector('button[data-choix=non]') && !l.dataset.vu).at(-1);
+              l.dataset.vu = '1'; return {{ texte: l.textContent, choix: [...l.querySelectorAll('button[data-choix]')].map(b => b.dataset.choix) }}; }})()""")
+
+        async def choisir(cle):
+            await pg.click(f"{FIL}[data-vu='1'] >> nth=-1 >> button[data-choix={cle}]")
+
+        # ── la demande : Flora propose ranger ──
+        pid = await dire("range mes notes du mois")
+        texte = await pg.text_content(f"li.proposition[data-id='{pid}']")
+        assert "Ranger les notes depuis le" in texte, texte
+        await accepter(pid)
+        await pg.wait_for_function("__essai.revue() && __essai.revue().sorte === 'ranger'", timeout=8000)
+        rg = await pg.evaluate("__essai.rangement()")
+        assert rg["dernier"]["cartes"] == len(NOTES), rg   # toutes les notes ont un vecteur
+        n_amas = len(rg["dernier"]["amas"])
+        assert n_amas >= 3, rg
+        await pg.screenshot(path=str(SORTIE / "1-grille.png"))
+
+        acceptes = []
+        for k in range(n_amas):
+            await pg.wait_for_function("__essai.revue() && __essai.revue().sorte === 'ranger'", timeout=8000)
+            rv = await pg.evaluate("__essai.revue()")
+            barre = await pg.evaluate("document.getElementById('revue').textContent")
+            assert f"Amas {k + 1} sur {n_amas}" in barre and "«" not in barre.split("·")[0], barre   # sans nom
+            cartes = [rv["i0"], *rv["page"]]
+            # l'intruse, si elle est là : lancée vers le haut
+            if intruse in rv["page"]:
+                await pg.wait_for_timeout(4500)   # elles arrivent
+                await lancer(pg, cdp, intruse)
+                await pg.wait_for_timeout(400)
+                assert len((await pg.evaluate("__essai.revue()"))["exclues"]) == 1, "l'intruse est renvoyée"
+                cartes.remove(intruse)
+            # garder page par page, jusqu'à la fin
+            while await pg.evaluate("!!__essai.revue()"):
+                await pg.click("#revue button[data-quoi=garder]")
+                await pg.wait_for_timeout(300)
+            c = await carte_ranger()
+            assert "Amas" in c["texte"] and "nouveau" not in c["texte"], c
+            if k == n_amas - 1:
+                assert c["choix"][-1] == "non"
+                await choisir("non")
+                await pg.wait_for_timeout(300)
+                continue
+            if k == 0:
+                assert c["choix"] == ["sans", "non"] and "ne ressemble à rien" in c["texte"], c   # rien n'est encore relié
+            await choisir("sans")
+            await pg.wait_for_timeout(1500)
+            acceptes.append(cartes)
+        await pg.wait_for_function(f"[...document.querySelectorAll('{FIL}')].some(l => l.textContent.includes('Le rangement est fini'))", timeout=8000)
+        await pg.screenshot(path=str(SORTIE / "2-relie.png"))
+
+        # les liens : de contiguïté, entre les cartes de chaque amas accepté, jamais vers l'intruse
+        ls = await pg.evaluate("__essai.liens()")
+        assert ls and all(x["sorte"] == "contiguite" for x in ls), ls
+        lien_de = {n["i"]: n["lien"] for n in notes}
+        i_de = {v: k for k, v in lien_de.items()}
+        assert lien_de[intruse] not in {x["a"] for x in ls} | {x["b"] for x in ls}, "l'intruse n'est pas reliée"
+        for cartes in acceptes:
+            dans = {lien_de[i] for i in cartes if i in lien_de}
+            touchent = [x for x in ls if x["a"] in dans or x["b"] in dans]
+            assert all(x["a"] in dans and x["b"] in dans for x in touchent), "nouveau : rien vers un autre amas"
+            # chaque carte reliée, et le tout d'un seul tenant
+            relies = {x["a"] for x in touchent} | {x["b"] for x in touchent}
+            assert relies == dans, (relies, dans)
+            # resserrées : sur peu de couloirs
+            cs = [(await pg.evaluate(f"__essai.xDe({i})"))["couloir"] for i in cartes if i in lien_de]
+            assert max(cs) - min(cs) <= 3, cs
+            # quadrillage, pas tout à tout
+            assert len(touchent) < len(dans) * (len(dans) - 1) / 2 or len(dans) <= 3, (len(touchent), len(dans))
+
+        # ── sélectionner tout ce qui est relié, glisser : une translation ──
+        premier = acceptes[0]
+        a_selectionner[:] = await pg.evaluate("async i => { const c = await import('./flora-contrat.js'); return [c.laScene().idDe(i)]; }", premier[0])
+        pid = await dire("sélectionne tout ce qui est relié")
+        assert "Entourer tout ce qui est relié" in await pg.text_content(f"li.proposition[data-id='{pid}']")
+        await accepter(pid)
+        await pg.wait_for_function("__essai.rangement().selection", timeout=8000)
+        sel = (await pg.evaluate("__essai.rangement()"))["selection"]
+        assert sorted(sel) == sorted(i for i in premier if i in lien_de), (sel, premier)
+        await pg.click("#flora")   # (la bulle se referme)
+        await pg.wait_for_timeout(1500)
+        avant = {i: (await pg.evaluate(f"__essai.xDe({i})"))["couloir"] for i in sel}
+        await pg.screenshot(path=str(SORTIE / "3-selection.png"))
+        r = await pg.evaluate(f"__essai.rect({sel[0]})")
+        x, y = r["x"] + r["w"] / 2, r["y"] + r["h"] / 2
+        await cdp.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": x, "y": y, "id": 7}]})
+        await pg.wait_for_timeout(700)   # appui long
+        for k in range(1, 21):
+            await pg.wait_for_timeout(16)
+            await cdp.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": [{"x": x - 9 * k, "y": y, "id": 7}]})
+        await cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+        await pg.wait_for_timeout(400)
+        g = await pg.evaluate("__essai.glisseX()")
+        assert g and g.get("selection") == len(sel) and g["couloirs"] < 0, g
+        apres = {i: (await pg.evaluate(f"__essai.xDe({i})"))["couloir"] for i in sel}
+        decal = {apres[i] - avant[i] for i in sel}
+        assert decal == {g["couloirs"]}, (avant, apres, g)   # toutes du même nombre de couloirs
+        await pg.screenshot(path=str(SORTIE / "4-deplace.png"))
+        # toucher le vide (relâcher la carte saisie, puis finir la sélection)
+        vide = await pg.evaluate("""sel => { const rs = sel.map(i => __essai.rect(i)).filter(Boolean);
+          for (const x of [400, 12, 200, 300, 100]) for (const y of [700, 250, 500, 820]) if (!rs.some(r => x > r.x - 20 && x < r.x + r.w + 20 && y > r.y - 20 && y < r.y + r.h + 20)) return [x, y];
+          return [400, 700]; }""", sel)
+        await pg.touchscreen.tap(*vide)
+        await pg.wait_for_timeout(250)
+        assert await pg.evaluate("__essai.saisie()") == -1
+        await pg.touchscreen.tap(*vide)
+        await pg.wait_for_timeout(300)
+        assert (await pg.evaluate("__essai.rangement()"))["selection"] is None, vide
+        # gardé d'une ouverture à l'autre
+        await pg.reload()
+        await pg.wait_for_timeout(3000)
+        recharge = {i: (await pg.evaluate(f"__essai.xDe({i})"))["couloir"] for i in sel}
+        assert recharge == apres, (recharge, apres)
+
+        # ── ranger de nouveau : les cartes reliées ne reviennent pas ──
+        await pg.evaluate("__essai.lenteur(0.15)")
+        pid = await dire("range mes notes du mois")
+        await accepter(pid)
+        await pg.wait_for_function("__essai.revue() && __essai.revue().sorte === 'ranger'", timeout=8000)
+        rg = await pg.evaluate("__essai.rangement()")
+        n_relies = len({x["a"] for x in ls} | {x["b"] for x in ls})
+        assert rg["dernier"]["cartes"] == len(NOTES) - n_relies, (rg, n_relies)
+        await pg.click("#revue button[data-quoi=fin]")
+        assert not erreurs, erreurs
+        print("ranger, dans la page : ok")
+        await b.close()
+
+
+if __name__ == "__main__":
+    serveur = servir()
+    try:
+        asyncio.run(essai(serveur.server_address[1]))
+    finally:
+        serveur.shutdown()

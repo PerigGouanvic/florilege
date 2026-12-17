@@ -9,7 +9,8 @@
 // harnais redit une fois à l'IA avant d'abandonner l'action.
 
 import * as contrat from './flora-contrat.js';
-const { ACTIONS } = contrat, LECTURES = contrat.LECTURES || {};   // un contrat en cache n'a pas encore les lectures
+import { sorteDuMot, SORTES, ACTIONS_RANGER } from './ranger.js?v=20261217-1';
+const ACTIONS = { ...contrat.ACTIONS, ...ACTIONS_RANGER }, LECTURES = contrat.LECTURES || {};   // un contrat en cache n'a pas encore les lectures
 
 const LIGNE = /^[\s>*_`-]*ACTION\b\s*:?\s*([A-Za-z_]+)\s*(.*)$/i;
 
@@ -68,6 +69,17 @@ export function enTemps(v) {
   if ((m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/))) return new Date(+m[1], +m[2] - 1, +m[3], 12).getTime();
   const t = Date.parse(s);
   return Number.isFinite(t) ? t : null;
+}
+
+// une date, un mois ou une année, en entier : [premier instant, dernier instant], heure locale
+export function bornes(v) {
+  const s = String(v ?? '').trim();
+  let m;
+  if ((m = s.match(/^(\d{4})$/))) return [new Date(+m[1], 0, 1).getTime(), new Date(+m[1] + 1, 0, 1).getTime() - 1];
+  if ((m = s.match(/^(\d{4})-(\d{1,2})$/))) return [new Date(+m[1], +m[2] - 1, 1).getTime(), new Date(+m[1], +m[2], 1).getTime() - 1];
+  if ((m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/))) return [new Date(+m[1], +m[2] - 1, +m[3]).getTime(), new Date(+m[1], +m[2] - 1, +m[3] + 1).getTime() - 1];
+  const t = enTemps(v);
+  return t == null ? null : [t, t];
 }
 
 const court = (s, n = 60) => { s = String(s ?? '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
@@ -137,6 +149,28 @@ export function verifier(nomBrut, args, scene, defauts = {}) {
       if (!bons.length) return { erreur: `bouquet : aucun de ces identifiants n'existe (${demandes.join(', ') || 'liste vide'})` };
       const quoi = bons.length === 1 ? `« ${titre(bons[0])} »` : `${bons.length} éléments`;
       return { action, args: { geste: 'mettre', ids: bons }, resume: `Mettre ${quoi} dans le bouquet` };
+    }
+    case 'ranger': {
+      const brut = Array.isArray(args.sorte ?? args.sortes) ? (args.sorte ?? args.sortes) : [args.sorte ?? args.sortes].filter(x => x != null && x !== '');
+      const sortes = [...new Set(brut.map(sorteDuMot).filter(Boolean))];
+      if (brut.length && !sortes.length) return { erreur: `ranger : sorte inconnue (${brut.join(', ')}) ; les sortes : ${Object.keys(SORTES).join(', ')}` };
+      const bd = args.debut != null ? bornes(args.debut) : null, bf = args.fin != null ? bornes(args.fin) : null;
+      if ((args.debut != null && !bd) || (args.fin != null && !bf)) return { erreur: 'ranger : debut et fin doivent être des dates (AAAA-MM-JJ) ou des années' };
+      let debut = bd ? bd[0] : null, fin = bf ? bf[1] : null;
+      if (debut != null && fin != null && debut > fin) [debut, fin] = [bf[0], bd[1]];
+      const sujet = String(args.sujet ?? args.mots ?? '').trim();
+      if (!sortes.length && debut == null && fin == null && !sujet) return { erreur: 'ranger : il faut au moins une sorte, une période (debut, fin) ou un sujet' };
+      const a = { ...(sortes.length ? { sortes } : {}), ...(debut != null ? { debut } : {}), ...(fin != null ? { fin } : {}), ...(sujet ? { sujet } : {}) };
+      const j = t => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+      const pluriel = x => x === 'agenda' ? 'l\'agenda' : 'les ' + x.split(' ').map((w, k) => k === 0 || /e$|ée$|ue$/.test(w) ? w + 's' : w).join(' ');
+      const quoi = sortes.length ? sortes.map(pluriel).join(', ') : 'les cartes';
+      const quand = debut != null && fin != null ? ` du ${j(debut)} au ${j(fin)}` : debut != null ? ` depuis le ${j(debut)}` : fin != null ? ` jusqu'au ${j(fin)}` : '';
+      return { action, args: a, resume: `Ranger ${quoi}${quand}${sujet ? ` sur « ${court(sujet, 40)} »` : ''}` };
+    }
+    case 'selectionner': {
+      const id = args.id ?? ids(args.ids)[0];
+      if (!fiche(id)) return { erreur: `selectionner : l'identifiant « ${id} » n'existe pas` };
+      return { action, args: { id: String(id) }, resume: `Entourer tout ce qui est relié à « ${titre(id)} »` };
     }
     case 'poserFleur': {
       const texte = String(args.texte ?? args.text ?? '').trim();

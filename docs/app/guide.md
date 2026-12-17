@@ -193,6 +193,12 @@ Une carte t'en rappelle une autre, loin d'ici ? Appuie longtemps sur la premièr
 ### Voir les liens
 Une carte liée porte une petite bille dorée par lien, au bord de la carte, du côté où se trouve l'autre bout, comme une boussole. Elle a la taille de la fleur qu'elle deviendra, plus petite qu'une lettre : de loin, tu ne la vois pas, ce sont les lignes qui te montreront les liens. Touche-la : je t'emmène à l'autre bout, et une ligne dorée relie les deux cartes. Elle reste, et les suivantes s'y ajoutent à mesure que tu vas de lien en lien. Pour les effacer, touche deux fois le vide.
 
+### Ranger avec Flora
+Dis-moi ce que tu veux ranger : « range ce que j'ai posé de TikTok cette semaine », ou « mes notes sur le jardin depuis un mois ». Je trouve ce qui va ensemble et je te montre chaque amas à son tour. Lance vers le haut ou le bas ce qui n'en est pas, garde le reste. Puis je te dis à quoi il s'accroche dans ce qui est déjà relié : il prolonge un groupe, en part comme une branche, en unit deux, ou il est nouveau. Accepte, et ses cartes se resserrent et se lient à leurs voisines. Je ne donne pas de nom : ce sont les liens qui font le groupe.
+
+### Déplacer ce qui est relié
+Demande-moi de sélectionner tout ce qui est relié à une carte : je l'entoure d'or, de proche en proche. Appuie longuement sur l'une de ces cartes et glisse de côté : tout suit d'un bloc, sans se déformer, et reste là où tu le lâches. Touche le vide quand tu as fini.
+
 ## Flora
 
 ### Parler à Flora
