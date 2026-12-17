@@ -356,3 +356,18 @@ html.pardessus #flora-ouvrir-appli { display: none; }   /* on retrouve l'espace 
 .flora-bouquet-retirer { flex: none; min-width: 36px; min-height: 36px; background: none; border: 0; color: #f0a0a8; font-size: 16px; }
 .flora-bouquet-pied { display: flex; gap: 8px; margin-top: 8px; }
 .flora-bouquet-pied button { flex: 1; min-height: 40px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.2); background: #232734; color: inherit; font-size: 14px; }
+
+/* La dictée de l'assistant (dictee.js) : le micro dans la case, ce que Flora entend en dessous du fil ;
+   téléphone verrouillé (?verrou=1), note seule : la case, la dictée, « Noté », rien d'autre */
+#dictee-etat { flex: none; margin: 0 8px 2px; font: 12.5px/1.3 system-ui, sans-serif; color: rgba(232,230,223,0.6); }
+#dictee-etat:empty { display: none; }
+#dictee-etat.ecoute { color: #ffd678; }
+#dictee-etat.note { color: #9bd49b; font-weight: 600; }
+#dictee-etat.avis { color: rgba(255,200,160,0.9); }
+#bulle .flora-bulle-saisie #dicter { color: #ffd678; opacity: 0.9; }
+#bulle .flora-bulle-saisie #dicter[hidden] { display: none; }
+html.ecoute #bulle .flora-bulle-saisie #dicter { opacity: 1; animation: dictee-pouls 1.1s ease-in-out infinite; }
+@keyframes dictee-pouls { 50% { transform: scale(1.25); } }
+html.verrou .flora-bulle-fil, html.verrou .flora-nouvelles, html.verrou #flora-ouvrir-appli,
+html.verrou #flora-bulle-mode, html.verrou .flora-bulle-commandes { display: none !important; }
+html.verrou #dictee-etat { margin-top: auto; }

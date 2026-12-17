@@ -262,7 +262,7 @@ Emporte-moi et lâche-moi sur la zone où tu tapes ton message à une IA : je te
 Tu veux parler à une IA de ce qui est dans ta carte ? Dis-moi « fais-moi un bouquet sur mon dos » : je cherche, tu touches **Oui**, et ce que j'ai trouvé entre dans le bouquet. « Ajoute celle-ci », « enlève ça », « vide le bouquet » : je le tiens. Un petit signe paraît à côté de moi, sans nombre, et grossit avec le bouquet. Touche-le : les fleurs, dans l'ordre du temps ; **✕** en retire une, **Copier** prend le texte, **Vider** recommence. Pour le coller, lâche-moi sur la zone de saisie de l'IA et touche **Coller le bouquet** : rien n'est envoyé. À la fin, je demande à l'IA de te rendre ce qui est neuf en fleurs 🌸, à replanter. Le signe ne se voit encore que dans Florilège.
 
 ### L'assistant du téléphone
-Choisis Florilège comme application d'assistance, dans les réglages du téléphone. Le geste de l'assistant m'ouvre avec ce qui est à l'écran : demande-moi un résumé, puis plante-le.
+Choisis Florilège comme application d'assistance, dans les réglages du téléphone. Ensuite, le geste de l'assistant m'ouvre en bas de l'écran, la case ouverte et le clavier sorti, et **j'écoute tout de suite** : parle, les mots viennent dans la case, et quand tu te tais ta phrase est plantée comme une note, datée de maintenant. Je dis « Noté. ». Le micro 🎙 relance ou arrête l'écoute. La première fois, il faut autoriser le micro : touche 🎙, puis rappelle-moi. Téléphone verrouillé, je m'ouvre quand même par-dessus l'écran, mais pour une note seulement : la case, ta voix, « Noté. », rien d'autre. Déverrouillé, j'ai aussi ce qui est à l'écran : demande-moi un résumé, puis plante-le.
 
 ## Garder
 

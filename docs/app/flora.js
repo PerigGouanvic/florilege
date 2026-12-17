@@ -629,6 +629,17 @@ function poserSeule(texte, t = Date.now(), plus = null) {
   try { localStorage.setItem(CLE_ECRITS, JSON.stringify(liste)); return true; }
   catch (_) { ajouter({ de: 'note', texte: 'Impossible de le garder dans le téléphone.' }); return false; }
 }
+// Une note dictée à l'assistant (dictee.js) : la phrase finie est plantée aussitôt, datée de
+// maintenant, et Flora dit « noté ». La phrase brute reste à part, dans `dicte`, telle que le
+// téléphone l'a entendue : la correction (séance suivante) corrigera `texte` sans la perdre.
+// Une phrase vide ne plante rien. `discret` : téléphone verrouillé, rien n'est ajouté au fil.
+export function noterDictee(texte, { dicte = true, discret = false } = {}) {
+  texte = String(texte || '').trim();
+  if (!texte) return false;
+  if (!poserSeule(texte, Date.now(), dicte ? { dicte: texte } : null)) return false;
+  if (!discret) { ajouter({ de: 'fleur', texte }); ajouter({ de: 'flora', texte: 'Noté.' }); }
+  return true;
+}
 // Planter un texte de Flora (son geste ✿, ou sa proposition acceptée) : une fleur
 // dans la même liste ; la carte la reprend (tout de suite si elle est là, sinon au retour).
 function planter(texte, t) {
@@ -2063,14 +2074,16 @@ export function initFlora({ appuiLong = () => {}, lasso = null, pied = '', seule
     initSaisie(); bulle.classList.add('seule', 'visible');
     // ouverte, la bulle seule a tout lu
     compterNonlus(0);
-    recevoirEcran();
-    lirePressePapiers();
+    // téléphone verrouillé (?verrou=1, l'assistant) : note seule, ni écran ni presse-papiers lus
+    const verrou = /[?&]verrou=1/.test(location.search);
+    if (!verrou) { recevoirEcran(); lirePressePapiers(); }
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) return;
-      compterNonlus(0); recevoirEcran(); lirePressePapiers();
+      compterNonlus(0);
+      if (!verrou) { recevoirEcran(); lirePressePapiers(); }
     });
     // l'APK le signale quand la bulle prend le focus (le presse-papiers devient lisible)
-    addEventListener('flora-focus', lirePressePapiers);
+    if (!verrou) addEventListener('flora-focus', lirePressePapiers);
     descendre(); return;
   }
 

@@ -4,4 +4,4 @@
     android:sessionService="org.florilege.AssistantSession"
     android:recognitionService="org.florilege.AssistantEcoute"
     android:supportsAssist="true"
-    android:supportsLaunchVoiceAssistFromKeyguard="false" />
+    android:supportsLaunchVoiceAssistFromKeyguard="true" />

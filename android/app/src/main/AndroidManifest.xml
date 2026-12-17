@@ -10,9 +10,16 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <!-- lire l'agenda du téléphone (Agenda.java), au choix de la personne : Flora › Ouvrir › Agenda -->
     <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <!-- la dictée de l'assistant (Dictee.java) : Flora écoute une phrase et la note ; l'accord se
+         demande par MicroActivity, la session de l'assistant ne peut pas le faire elle-même -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
     <!-- voir le nom des applications qu'on lance (pour dire « Tu regardais Brave ») -->
     <queries>
+        <!-- les services de reconnaissance vocale (Dictee.java choisit celui de Google) -->
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
@@ -67,6 +74,14 @@
             android:documentLaunchMode="always"
             android:windowSoftInputMode="adjustResize"
             android:theme="@android:style/Theme.Material.NoActionBar" />
+
+        <!-- Demander l'accord du micro (dictée de l'assistant), transparente, se referme aussitôt -->
+        <activity
+            android:name=".MicroActivity"
+            android:label="Florilège"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
         <!-- Le fil de Flora par-dessus l'écran, transparent (toucher la pastille) -->
         <activity

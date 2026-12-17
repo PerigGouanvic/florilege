@@ -578,10 +578,18 @@ Un bouquet est du contexte déjà choisi : des extraits de ta carte, datés, dan
 
 *État : fait le 14 déc. (Perig : « le concept de bouquet s'impose dès maintenant ») ; pas essayé. Première cueillette : par Flora (le cerveau doit savoir l'action : « Flora cherche et lit dans ta carte »). Pas encore : le signe sur la pastille par-dessus l'écran, qui change d'aspect et se touche hors de Florilège (la vue du bouquet ne s'ouvre que dans l'espace) ; cueillir à la main ou par le temps ; plusieurs bouquets ; le bouquet gardé comme carte.*
 
-### 🟡 L'assistant du téléphone
-Choisir Florilège comme application d'assistance (Réglages du téléphone). Le geste de l'assistant ouvre Flora avec l'adresse, le titre et le texte de l'écran ; on peut lui demander un résumé, puis le planter.
+### 🟠 L'assistant du téléphone
+Choisir Florilège comme application d'assistance (Réglages du téléphone › Applications par défaut). Le geste de l'assistant ouvre Flora en bas de l'écran, **la case de saisie ouverte et le clavier sorti**, et le téléphone **écoute aussitôt** (en français) : les mots viennent dans la case au fur et à mesure, et au silence la phrase est **plantée tout de suite**, une note datée de maintenant ; Flora dit « Noté. ». Pour noter à voix haute, rien d'autre à faire.
 
-*État : essayé en partie.*
+- **🎙** dans la case : touché, il relance l'écoute ; touché pendant l'écoute, il l'arrête (ce qui est dit est noté).
+- **Rien n'est noté** d'une phrase vide, ni de ce qu'on annule en fermant la fenêtre ou en envoyant à Flora.
+- **La première fois**, le micro doit être autorisé. La fenêtre de l'assistant ne peut pas poser la question : toucher 🎙 ouvre la demande ; ensuite, rappeler l'assistant. Sans l'accord du micro, le clavier reste et la case le dit.
+- **Téléphone verrouillé** : l'assistant s'ouvre par-dessus l'écran de verrouillage, en **note seule** : la case, la dictée, « Noté. », rien d'autre (ni conversation, ni cartes, et l'écran n'est pas lu). Le reste, après déverrouillage.
+- **Déverrouillé**, Flora a aussi l'adresse, le titre et le texte de l'écran : on peut lui demander un résumé, puis le planter.
+
+La phrase telle que le téléphone l'a entendue est gardée à part dans la note, pour la correction à venir.
+
+*État : dictée, clavier, note plantée aussitôt et mode verrouillé faits le 16 déc. (vérifiés par les essais de la page avec un faux téléphone ; le Java n'a pu qu'être compilé contre le cadre Android, pas exécuté) ; pas encore essayé sur le téléphone. Avant : la lecture de l'écran, essayée en partie. Pas encore : la correction de ce que le téléphone entend (mots appris, relecture par Flora, doutes soulignés).*
 
 ## Garder
 
