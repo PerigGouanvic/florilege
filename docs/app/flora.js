@@ -35,7 +35,7 @@
 
 import { emettre, ecouter, laScene, CLES, MODELE_PAR_DEFAUT } from './flora-contrat.js';
 import { initMenu } from './flora-menu.js?v=20261209-1828';
-import * as iaLocale from './flora-ia-locale.js?v=20261208-1400';
+import * as iaLocale from './flora-ia-locale.js?v=20261217-1305';
 import { rendre, reglerImages } from './texte-riche.js?v=20261203-0400';
 import * as images from './images.js?v=20261212-2350';
 import * as conversations from './conversations.js?v=20261203-0500';
@@ -55,6 +55,7 @@ import { lireLegendes, texteLegende } from './legendes.js?v=1';
 import * as lemmes from './lemmes-dehors.js?v=2';
 import * as bouquet from './bouquet.js?v=20261214-1600';
 import { initBouquetVue } from './bouquet-vue.js?v=20261214-1600';
+import * as dictees from './correction.js?v=20261217-1305';   // la correction de ce qui est dicté
 reglerImages(images.adresseLisible);
 
 const CLE_POS = 'florilege-flora-pos';
@@ -633,10 +634,15 @@ function poserSeule(texte, t = Date.now(), plus = null) {
 // maintenant, et Flora dit « noté ». La phrase brute reste à part, dans `dicte`, telle que le
 // téléphone l'a entendue : la correction (séance suivante) corrigera `texte` sans la perdre.
 // Une phrase vide ne plante rien. `discret` : téléphone verrouillé, rien n'est ajouté au fil.
+// Le dictionnaire de Perig s'applique tout de suite, sans IA (correction.js) : `texte` est la phrase
+// corrigée, `dicte` la phrase entendue ; Flora la relira ensuite avec le modèle du téléphone.
 export function noterDictee(texte, { dicte = true, discret = false } = {}) {
   texte = String(texte || '').trim();
   if (!texte) return false;
-  if (!poserSeule(texte, Date.now(), dicte ? { dicte: texte } : null)) return false;
+  let plus = null;
+  if (dicte) ({ texte, plus } = dictees.corrigerDictee(texte));
+  if (!poserSeule(texte, Date.now(), plus)) return false;
+  try { dispatchEvent(new CustomEvent('florilege-dictee', {})); } catch (_) { /* rien */ }
   if (!discret) { ajouter({ de: 'fleur', texte }); ajouter({ de: 'flora', texte: 'Noté.' }); }
   return true;
 }
@@ -2070,6 +2076,11 @@ export function initFlora({ appuiLong = () => {}, lasso = null, pied = '', seule
     import('./flora-bulle-essai.js').then(m => m.lancer());
 
   setTimeout(direPlantages, 1200);   // ce qui a fait tomber l'application (Journal.java)
+  // la correction de ce qui est dicté : la relecture en silence, les doutes à revoir, ce qu'elle retient
+  // (pas de relecture dans la fenêtre de l'assistant : on y note vite, le modèle y pèserait ;
+  // la note dictée est relue à la prochaine ouverture de Florilège ou de la bulle)
+  dictees.brancher({ direChoix, ecouter, intercepter, retirerNouvelles, iaLocale, seule,
+    verrou: seule && /[?&]verrou=1/.test(location.search), relire: !/[?&]assistant=1/.test(location.search) });
   if (seule) {
     initSaisie(); bulle.classList.add('seule', 'visible');
     // ouverte, la bulle seule a tout lu

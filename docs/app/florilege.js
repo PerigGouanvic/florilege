@@ -26,8 +26,8 @@ import { lireLegendes, garderLegende, aDemander, depuisOembed, depuisPage, enVer
 import { reprendreExport, reprendre, garder } from './garde-export.js?v=11';
 import { infos, dessiner, THEMES, hacher } from './vignettes.js?v=11';
 import * as photos from './photos.js?v=12';
-import * as flora from './flora.js?v=20261216-2045';
-import './flora-cerveau.js?v=20261217-1';   // le cerveau de Flora (sans clé, il se tait)
+import * as flora from './flora.js?v=20261217-1305';
+import './flora-cerveau.js?v=20261217-1305';   // le cerveau de Flora (sans clé, il se tait)
 import { brancherScene, sorteDe } from './flora-scene.js?v=20261217-1';   // l'espace prêté à Flora
 import * as sauvegarde from './sauvegarde.js?v=20261210-0052';
 import { initPastille } from './pastille.js?v=20261212-1330';
@@ -51,6 +51,7 @@ import { creerLasso, dedans } from './lasso-carte.js?v=20261211-0231';
 import * as corbeille from './corbeille.js?v=20261211-0231';
 import * as liens from './liens.js?v=20261217-1';   // les liens bruts (Lier…) et les floriliens de contiguïté
 import * as ranger from './ranger.js?v=20261217-1';   // Ranger avec Flora (17 déc.)
+import * as correction from './correction.js?v=20261217-1305';   // la correction de ce qui est dicté
 import { estLemme, peindreFleur, fleurSVG, FLEUR_DEDANS } from './lemmes-dehors.js?v=2';   // les lemmes posés dehors
 import { creerBallet, placesOrganiques } from './ballet.js?v=20261207-0100';
 import { creerFenetre, fournisseur, SANS, LARGEUR as L_FEN, HAUTEUR as H_FEN, TAILLE, INTERLIGNE } from './roulette.js?v=20261208-1530';
@@ -1553,6 +1554,7 @@ function remplirPage(i) {
   }
   else if (s.ecrit) {   // un texte : vivant, lisible de près, sélectionnable, qu'on fait défiler
     rendre(elPage.querySelector('.legende'), s.texte);   // Markdown : gras, listes, liens, images
+    if (s.dicte) correctionPage(s);   // dicté : les doutes de Flora en pointillés, ✎ pour corriger
   }
   else if (!s.conv) { const a = elPage.querySelector('.lien'); if (a) a.href = s.lien; }   // une photo n'a pas de lien
   // le verso : un bouton dans le coin fait passer la vue de l'autre côté
@@ -1630,7 +1632,8 @@ function faitsDe(s) {
     // les sommaires d'avant (le dernier est sur la face)
     for (const x of (s.sommaires || []).slice(0, -1).reverse()) f.push([`Sommaire du ${dateCourte.format(x.t)}`, x.texte.length > 400 ? x.texte.slice(0, 400) + ' …' : x.texte]);
   } else if (s.ecrit) {
-    f.push([s.partage ? 'Partagé vers Florilège' : 'Écrit dans Florilège', quand]);
+    f.push([s.partage ? 'Partagé vers Florilège' : s.dicte ? 'Dicté à Flora' : 'Écrit dans Florilège', quand]);
+    if (s.dicte && s.dicte !== s.note) f.push(['Entendu', s.dicte]);   // l'original, toujours gardé
     if (s.recu && Math.abs(s.recu - s.t) > 60e3) f.push(['Reçu', dateFr.format(s.recu)]);
     if (s.adresse) f.push(['Lien', s.adresse]);
   } else if (s.photo) {
@@ -5544,6 +5547,67 @@ addEventListener('florilege-ecrits', e => {
   const i = d ? S.findIndex(x => x.ecrit && x.t === d.t && (x.note ?? x.texte) === d.texte) : -1;
   if (i >= 0) volerVers(cadrerSpica(i), 900);
 });
+// ─── La correction de ce qui est dicté (correction.js) ───────────────────
+// Une note dictée change (relue par Flora, un doute gardé ou remis, corrigée à la main) : sa carte
+// et sa page se repeignent sur place, sans reposer l'espace (la page ouverte resterait sinon).
+addEventListener('florilege-ecrit-change', e => noteChangee(e.detail?.lien));
+function noteChangee(lien) {
+  let liste = [];
+  try { liste = JSON.parse(localStorage.getItem(CLE_ECRITS)) || []; } catch (_) { return; }
+  ecritsVus = localStorage.getItem(CLE_ECRITS);
+  const e = liste.find(x => 'ecrit:' + x.t + (x.n ? '-' + x.n : '') === lien);
+  const s = e && S && S.find(x => x.lien === lien);
+  if (!s) return;
+  Object.assign(s, { retouches: e.retouches, relu: e.relu, note: e.texte, texte: avecApercu(e, images.urlImage), adresse: premierLien(e.texte) });
+  if (!e.retouches) delete s.retouches;
+  repeindreSpica(s);
+  if (pageI === s.i) remplirPage(s.i);
+  emettreFlora('flora:ecrits', {});   // son texte nouveau se place par le sens
+}
+// La page d'une note dictée : les doutes soulignés (toucher : ce qui avait été entendu, Garder,
+// Remettre) ; ✎ pour la corriger à la main (Flora propose alors de retenir le mot).
+function correctionPage(s) {
+  const lg = elPage.querySelector('.legende');
+  const fermerChoix = () => elPage.querySelector('.doute-choix')?.remove();
+  correction.souligner(lg, { texte: s.note, retouches: s.retouches }, { quandToucher: r => {
+    fermerChoix();
+    const d = document.createElement('div'); d.className = 'doute-choix';
+    const p = document.createElement('div');
+    p.textContent = r.avant ? `On avait entendu « ${r.avant} ».` : 'Flora a ajouté ce mot.';
+    d.append(p);
+    for (const [quoi, mot] of [['garder', 'Garder'], ['remettre', 'Remettre'], ['fermer', '✕']]) {
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = mot;
+      b.addEventListener('click', ev => {
+        ev.stopPropagation(); fermerChoix();
+        if (quoi === 'garder') correction.garder(s.lien, r.k);
+        if (quoi === 'remettre') correction.remettre(s.lien, r.k);
+      });
+      d.append(b);
+    }
+    elPage.append(d);
+  } });
+  const b = document.createElement('button');
+  b.className = 'corriger'; b.textContent = '✎'; b.setAttribute('aria-label', 'Corriger la note');
+  b.addEventListener('click', ev => {
+    ev.stopPropagation(); fermerChoix();
+    if (elPage.querySelector('.corriger-zone')) return;
+    const z = document.createElement('div'); z.className = 'corriger-zone';
+    const t = document.createElement('textarea'); t.value = s.note;
+    const rang = document.createElement('div');
+    const bouton = (mot, f) => { const x = document.createElement('button'); x.type = 'button'; x.textContent = mot; x.addEventListener('click', e2 => { e2.stopPropagation(); f(); }); rang.append(x); };
+    bouton('Garder', () => {
+      const apprendre = correction.corrigerALaMain(s.lien, t.value);
+      z.remove();
+      if (apprendre?.length) { correction.proposerDeRetenir(apprendre); flora.ouvrir(true); }
+    });
+    bouton('Ce qui avait été entendu', () => { t.value = s.dicte; t.focus(); });
+    bouton('Annuler', () => z.remove());
+    z.append(t, rang);
+    elPage.append(z);
+    t.focus();
+  });
+  elPage.append(b);
+}
 function montrerMessage(texte, ms = 4000) {
   elImport.textContent = texte; elImport.style.display = 'block';
   setTimeout(() => { elImport.style.display = 'none'; }, ms);

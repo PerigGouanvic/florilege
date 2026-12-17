@@ -22,7 +22,8 @@ const MOTS = {
 };
 
 // noter(texte, { dicte, discret }) rend vrai si la note est gardée (flora.js, noterDictee)
-export function brancherDictee({ noter, verrou = false, fenetre = window } = {}) {
+// mots : ceux que la reconnaissance doit favoriser (le dictionnaire de Perig, correction.js)
+export function brancherDictee({ noter, verrou = false, fenetre = window, mots = [] } = {}) {
   const pont = fenetre.FloraBulle;
   if (!pont?.dicter) return null;
   const doc = fenetre.document;
@@ -70,6 +71,8 @@ export function brancherDictee({ noter, verrou = false, fenetre = window } = {})
     clearTimeout(minuteur);
     if (session) minuteur = setTimeout(terminer, lirePause());
   };
+  // les mots favorisés, donnés une fois à Android (Dictee.java, Android 13 et plus)
+  try { if (mots.length) pont.dicterMots?.(JSON.stringify(mots)); } catch (_) { /* une APK d'avant */ }
   const lancer = () => {
     try { if (pont.dicterPause) pont.dicterPause(lirePause()); else pont.dicter(); } catch (_) { /* rien */ }
   };

@@ -70,7 +70,7 @@ if (typeof window !== 'undefined') {
 }
 
 let n = 0;
-export function priseLocale({ delai = 10 * 60000, surMorceau } = {}) {
+export function priseLocale({ delai = 10 * 60000, surMorceau, temperature = 0.4 } = {}) {
   return {
     nom: 'local:gemma-4-e2b',
     envoyer(messages) {
@@ -84,7 +84,7 @@ export function priseLocale({ delai = 10 * 60000, surMorceau } = {}) {
       return new Promise((resoudre, rejeter) => {
         const minuteur = setTimeout(() => { attentes.delete(id); p.iaAnnuler?.(id); rejeter(new ErreurPrise('Le modèle du téléphone met trop de temps.')); }, delai);
         attentes.set(id, { texte: '', resoudre, rejeter, minuteur, surMorceau });
-        try { p.iaDemander(id, JSON.stringify({ messages: reduire(messages), temperature: 0.4 })); }
+        try { p.iaDemander(id, JSON.stringify({ messages: reduire(messages), temperature })); }
         catch (err) { attentes.delete(id); clearTimeout(minuteur); rejeter(new ErreurPrise('L\'application refuse : ' + err.message)); }
       });
     },
