@@ -609,9 +609,21 @@ Choisir Florilège comme application d'assistance (Réglages du téléphone › 
 - **Téléphone verrouillé** : l'assistant s'ouvre par-dessus l'écran de verrouillage, en **note seule** : la case, la dictée, « Noté. », rien d'autre (ni conversation, ni cartes, et l'écran n'est pas lu). Le reste, après déverrouillage.
 - **Déverrouillé**, Flora a aussi l'adresse, le titre et le texte de l'écran : on peut lui demander un résumé, puis le planter.
 
-La phrase telle que le téléphone l'a entendue est gardée à part dans la note, pour la correction à venir.
+La phrase telle que le téléphone l'a entendue est gardée à part dans la note ; Flora corrige ce qui est noté (voir l'entrée suivante).
 
-*État : essayé le 16 déc. au soir : « je pense que ça marche », mais la note se plantait au moindre arrêt ; pause réglable ajoutée le 16 déc. (pas encore essayée). Dictée, clavier, note plantée aussitôt et mode verrouillé faits le 16 déc. (vérifiés par les essais de la page avec un faux téléphone ; le Java n'a pu qu'être compilé contre le cadre Android, pas exécuté) ; pas encore essayé sur le téléphone. Avant : la lecture de l'écran, essayée en partie. Pas encore : la correction de ce que le téléphone entend (mots appris, relecture par Flora, doutes soulignés).*
+*État : essayé le 16 déc. au soir : « je pense que ça marche », mais la note se plantait au moindre arrêt ; pause réglable ajoutée le 16 déc. (pas encore essayée). Dictée, clavier, note plantée aussitôt et mode verrouillé faits le 16 déc. (vérifiés par les essais de la page avec un faux téléphone ; le Java n'a pu qu'être compilé contre le cadre Android, pas exécuté) ; pas encore essayé sur le téléphone. Avant : la lecture de l'écran, essayée en partie. La correction de ce que le téléphone entend : entrée suivante.*
+
+### 🟠 La correction de ce que tu dictes
+Tout ce qui est dicté à Flora est corrigé, sans rien dire, et **ce qui avait été entendu reste toujours** dans la note (au dos de sa carte : **Entendu**).
+
+- **Tout de suite, sans IA** : le dictionnaire. « florilage » devient « Florilège » ; en tête de phrase, « est-ce qui est » devient « ce qui est ». Ses mots sont aussi donnés à la reconnaissance du téléphone (Android 13 et plus), pour qu'elle les entende mieux.
+- **Ensuite, en silence** : Flora relit la note avec le modèle du téléphone (accords, temps des verbes, ponctuation, un mot mal entendu quand le bon est évident), une note à la fois, quand Florilège ou la bulle de la pastille est ouverte et que le modèle est sur le téléphone (Outils › Flora sur le téléphone) ; pas dans la fenêtre de l'assistant (on y note vite, le modèle y pèserait), jamais pendant qu'on dicte. Si le modèle réécrit ou répond au lieu de corriger, sa relecture est laissée.
+- **Ce dont elle doute** (un mot pour un autre, un mot ajouté) est **souligné en pointillés** dans la page de la carte. Le toucher : « On avait entendu « … » », **Garder** ou **Remettre**. La ponctuation, les majuscules, les accords ne sont pas soulignés.
+- **Les doutes reviennent plus tard** : « 2 doutes à revoir » dans les nouvelles de Flora (ou dire « mes doutes »). Un à la fois, dans sa phrase : **Garder**, **Remettre**, **Corriger** (avec le bon mot écrit dans la case), **Plus tard**.
+- **✎** dans la page d'une note dictée : la corriger à la main (**Ce qui avait été entendu** remet l'original dans la case). Un mot changé pour un autre : Flora demande « Je retiens : « … » → « … » ? » ; **Oui** l'ajoute au dictionnaire.
+- **Le dictionnaire** : dire « dictionnaire » à Flora le montre (✕ pour oublier un mot) ; « retiens spicat → spica » en ajoute un.
+
+*État : fait le 16 déc. au soir (vérifié par les essais de la page, avec un faux téléphone et un faux modèle ; le Java des mots favorisés compilé contre le cadre Android, pas exécuté) ; pas encore essayé sur le téléphone. La relecture n'a jamais tourné sur le vrai modèle : sa qualité et son temps sont à voir.*
 
 ## Garder
 

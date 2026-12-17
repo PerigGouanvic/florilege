@@ -96,6 +96,22 @@
     border: 1px solid #3a4050; border-radius: 10px; padding: 12px; }
   #choix-agendas button.garder { border-color: rgba(255,214,120,0.6); color: #ffd678; }
   #page.photo .legende { top: 85%; font-weight: 400; opacity: 0.8; }
+  /* la correction de ce qui est dicté (correction.js) : un doute de Flora en pointillés, ✎ pour corriger */
+  #page .doute { text-decoration: underline dotted rgba(255,214,120,0.9); text-decoration-thickness: 2px; text-underline-offset: 3px; cursor: pointer; }
+  #page .corriger { position: absolute; right: 4%; bottom: 3%; width: 2.4em; height: 2.4em; border-radius: 50%;
+    border: 1px solid rgba(255,214,120,0.6); background: rgba(13,15,20,0.55); color: #ffd678; font: 600 15px system-ui, sans-serif;
+    pointer-events: auto; z-index: 3; }
+  #page.retourne .corriger, #page.retourne .doute-choix, #page.retourne .corriger-zone { display: none; }
+  #page .doute-choix, #page .corriger-zone { position: absolute; left: 4%; right: 4%; bottom: 3%; z-index: 4; pointer-events: auto;
+    display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px; border-radius: 12px;
+    background: rgba(26,26,46,0.95); border: 1px solid rgba(255,214,120,0.5); color: #e8e6df; font: 15px/1.35 system-ui, sans-serif; }
+  #page .doute-choix > div { flex: 1 1 100%; }
+  #page .doute-choix button, #page .corriger-zone button { font: 600 14px system-ui, sans-serif; color: #ffd678; background: #232733;
+    border: 1px solid #3a4050; border-radius: 10px; padding: 8px 12px; }
+  #page .corriger-zone { top: 8%; flex-direction: column; align-items: stretch; }
+  #page .corriger-zone textarea { flex: 1; min-height: 6em; font: 16px/1.4 system-ui, sans-serif; color: #fff; background: #111521;
+    border: 1px solid #3a4050; border-radius: 8px; padding: 8px; resize: none; -webkit-user-select: text; user-select: text; }
+  #page .corriger-zone > div { display: flex; flex-wrap: wrap; gap: 8px; }
   /* le verso : un bouton dans le coin, et le dos de la carte */
   #page .retourner { position: absolute; left: 4%; top: 3%; width: 2.4em; height: 2.4em; border-radius: 50%;
     border: 1px solid rgba(255,214,120,0.6); background: rgba(13,15,20,0.55); color: #ffd678; font: 600 15px system-ui, sans-serif;
@@ -311,6 +327,6 @@
     d.textContent = 'Erreur : ' + (e.reason && e.reason.message || e.reason);
   });
 </script>
-<script type="module" src="florilege.js?v=20261217-1300"></script>
+<script type="module" src="florilege.js?v=20261217-1305"></script>
 </body>
 </html>

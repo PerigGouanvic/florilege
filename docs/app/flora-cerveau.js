@@ -18,7 +18,7 @@
 
 import * as contrat from './flora-contrat.js';
 import { priseOpenRouter } from './flora-cerveau-prise.js?v=20261203-0400';
-import * as iaLocale from './flora-ia-locale.js?v=20261208-1400';
+import * as iaLocale from './flora-ia-locale.js?v=20261217-1305';
 import { lireReponse, ligneAction, extraire, lireJson, reponses } from './flora-cerveau-actions.js?v=20261217-1';
 import { lireGroupes as lireGroupesTel, ecrireGroupes as ecrireGroupesTel } from './vecteurs.js?v=20261205-2000';
 import { verifierOrdre } from './groupes.js?v=20261205-1800';

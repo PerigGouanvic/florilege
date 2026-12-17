@@ -184,6 +184,8 @@ public class AssistantSession extends VoiceInteractionSessionService {
             @android.webkit.JavascriptInterface public void dicterPause(int ms) { principal.post(() -> dictee.demarrer(Math.max(1000, Math.min(ms, 30000)))); }
             @android.webkit.JavascriptInterface public void dicterArreter() { principal.post(() -> dictee.arreter()); }
             @android.webkit.JavascriptInterface public void dicterAnnuler() { principal.post(() -> dictee.annuler()); }
+            // les mots à favoriser, du dictionnaire de Perig (correction.js) : un tableau JSON
+            @android.webkit.JavascriptInterface public void dicterMots(String json) { principal.post(() -> dictee.mots(json)); }
             // la session ne peut pas poser la question du micro : une activité transparente le fait
             @android.webkit.JavascriptInterface
             public void demanderMicro() {

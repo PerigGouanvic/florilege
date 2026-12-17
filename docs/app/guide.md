@@ -270,6 +270,9 @@ Tu veux parler à une IA de ce qui est dans ta carte ? Dis-moi « fais-moi un bo
 ### L'assistant du téléphone
 Choisis Florilège comme application d'assistance, dans les réglages du téléphone. Ensuite, le geste de l'assistant m'ouvre en bas de l'écran, la case ouverte et le clavier sorti, et **j'écoute tout de suite** : parle, les mots viennent dans la case. Tu peux chercher tes mots, je continue ; après quelques secondes de silence (5 au départ, change-les avec le petit ⏱), ta phrase est plantée en note, datée de maintenant : « Noté. ». Le micro 🎙 relance l'écoute ou la finit. La première fois, autorise le micro : touche 🎙, puis rappelle-moi. Verrouillé, je m'ouvre pour une note seulement. Déverrouillé, j'ai aussi l'écran : demande-moi un résumé.
 
+### La correction de ce que tu dictes
+Ce que tu me dictes, je le corrige sans rien dire, et je garde toujours ce que le téléphone avait entendu (au dos de la carte). Tout de suite, mon dictionnaire : « florilage » devient « Florilège ». Puis, si mon modèle est sur le téléphone, je relis en silence, la prochaine fois que tu ouvres Florilège ou ma bulle. Ce dont je doute, je le souligne en pointillés : touche-le, puis **Garder** ou **Remettre**. Je t'en reparle plus tard, dans mes nouvelles (« 2 doutes à revoir »), ou quand tu me dis « mes doutes ». Corrige une note toi-même avec **✎** : si tu changes un mot, je te demande si je le retiens. Dis-moi « dictionnaire » pour voir ce que je sais, ou « retiens spicat → spica ».
+
 ## Garder
 
 ### La sauvegarde

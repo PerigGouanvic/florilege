@@ -26,9 +26,22 @@ import java.util.List;
 final class Dictee {
     interface Sortie { void envoyer(String json); }
 
-    // les mots qu'Android peut favoriser (API 33 et plus) : la séance suivante les alimentera
-    // avec le dictionnaire de Perig
+    // les mots qu'Android peut favoriser (API 33 et plus) ; la page y ajoute ceux du dictionnaire
+    // de Perig (correction.js, motsFavorises), par mots()
     static final String[] MOTS = { "Florilège", "Flora", "florilink", "spica", "fundus" };
+    private final ArrayList<String> motsEnPlus = new ArrayList<>();
+
+    // les mots du dictionnaire, donnés par la page (un tableau JSON de chaînes) ; au plus 60
+    void mots(String json) {
+        motsEnPlus.clear();
+        try {
+            org.json.JSONArray l = new org.json.JSONArray(json);
+            for (int k = 0; k < l.length() && motsEnPlus.size() < 60; k++) {
+                String m = l.optString(k, "").trim();
+                if (!m.isEmpty() && m.length() <= 60 && !motsEnPlus.contains(m)) motsEnPlus.add(m);
+            }
+        } catch (Exception e) { /* rien de lisible : les mots de base seulement */ }
+    }
 
     private final Context ctx;
     private final Sortie sortie;
@@ -125,6 +138,7 @@ final class Dictee {
         if (Build.VERSION.SDK_INT >= 33) {
             ArrayList<String> mots = new ArrayList<>();
             for (String m : MOTS) mots.add(m);
+            for (String m : motsEnPlus) if (!mots.contains(m)) mots.add(m);
             i.putStringArrayListExtra("android.speech.extra.BIASING_STRINGS", mots);
         }
         try {
