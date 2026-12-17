@@ -254,10 +254,10 @@ Une carte vue de près a son coin en haut à droite plié : un petit triangle à
 
 *État : le verso est essayé ; son rôle pour le sens date du 9 déc. Le 16 déc. au soir (Perig : le bouton ↩ couvrait le début du texte ; « un truc triangulaire tout à fait au coin, comme quand on plie un coin de page ») : le rond ↩ devient le coin plié ; page seule, à essayer.*
 
-### 🟢 Les fenêtres à roulette
-De près, une conversation devient sa fenêtre : on fait défiler son texte, qui rebondit aux bouts. Un appui long sur le texte passe en lecture (le texte se sélectionne) ; toucher hors de la fenêtre en sort.
+### 🟠 Les fenêtres à roulette
+De près, une conversation devient sa fenêtre : on fait défiler son texte, qui rebondit aux bouts. Un appui long sur le texte passe en lecture (le texte se sélectionne) ; toucher hors de la fenêtre en sort. Rien autour d'elle : toucher le signe de l'IA, à gauche de l'en-tête, ouvre la conversation chez elle ; le coin plié en haut à droite la retourne, comme une carte.
 
-*État : en usage depuis le 4 déc.*
+*État : en usage depuis le 4 déc. Le 16 déc. au soir (Perig : « éliminer » la flèche ↗ et ouvrir par « le point à gauche qui figure comme l'icône de l'IA », puis « le petit coin comme pour le reste ») : les boutons ↩ ↗ au-dessus de la fenêtre sont retirés ; page seule, à essayer.*
 
 ### 🟠 Les fleurs sur la nuit
 Une fleur, c'est un texte dont la première ligne dit « Fleur » (par exemple « 🌸 Fleur · 2026-12-10 16:04 », comme celles que Flora attrape à l'écran ou qu'on partage). Elle s'écrit en blanc sur la nuit, sans papier ni cadre, sa tête en petit, dorée. De loin, c'est une étoile pâle, puis quelques traits, autant que le texte a de lignes ; de près, on la lit et on la fait défiler. Les notes écrites au présent gardent leur papier.

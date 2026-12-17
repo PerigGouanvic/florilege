@@ -13,7 +13,7 @@
 // à droite, réponse en prose), au format et à la densité d'un écran de
 // téléphone ; la signature du fournisseur est dans les couleurs de fond (page,
 // bulles) et sa police ; son thème est celui où la personne l'utilise. Ce que
-// Florilège ajoute (↩, ↗, surlignages) reste hors de la reproduction, au-dessus.
+// Florilège ajoute (le coin plié, les surlignages) reste discret, par-dessus.
 //
 // Les renvois [n] du texte et les liens sont des portes vers l'extérieur
 // (références, spicae dormantes) : la fenêtre les rend touchables ; ce qui se
@@ -67,11 +67,12 @@ const STYLE = `
 .fenetre.lecture { pointer-events: auto; touch-action: none; }
 .fenetre.lecture .ecran { box-shadow: 0 0 0 2px rgba(255,214,120,0.85), 0 0 26px 6px rgba(255,214,120,0.35); }
 .fenetre.lecture .vue { -webkit-user-select: text; user-select: text; }
-.fenetre .boutons { position: absolute; right: 4px; top: -6px; transform: translateY(-100%); display: flex; gap: 8px; }
-.fenetre .boutons span { width: 34px; height: 34px; border-radius: 50%; background: rgba(13,15,20,0.62); border: 1px solid rgba(255,214,120,0.55);
-  display: flex; align-items: center; justify-content: center; font: 17px system-ui, sans-serif; color: #ffd678; }
+.fenetre .coin { position: absolute; right: 0; top: 0; width: 46px; height: 46px; z-index: 2;
+  background: linear-gradient(to bottom left, color-mix(in srgb, var(--t) 6%, transparent) calc(50% - 1px),
+    color-mix(in srgb, var(--t) 24%, transparent) calc(50% - 1px), color-mix(in srgb, var(--t) 24%, transparent) 50%, transparent 50%);
+  clip-path: polygon(0 0, 100% 0, 100% 100%); }
 .fenetre .tete { position: absolute; left: 0; right: 0; top: 0; height: ${TETE}px; padding: 0 14px; box-sizing: border-box;
-  display: flex; align-items: center; gap: 9px; border-bottom: 1px solid var(--l); font: 600 14px/1.25 ${SANS}; }
+  display: flex; align-items: center; gap: 9px; border-bottom: 1px solid var(--l); font: 600 14px/1.25 ${SANS}; padding-right: 40px; }
 .fenetre .tete .signe { width: 22px; height: 22px; border-radius: 50%; background: var(--a); color: var(--b); flex: none;
   display: flex; align-items: center; justify-content: center; font-size: 12px; }
 .fenetre .tete .titre { flex: 1; min-width: 0; font-weight: 500; color: var(--m); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -207,15 +208,16 @@ export function creerFenetre({ titre = '', sousTitre = '', adresse = '', source 
   const four = fournisseur(source), pal = four[four.theme] || four.clair;
   const el = document.createElement('div');
   el.className = 'fenetre';
-  el.innerHTML = '<div class="boutons"><span data-b="retourner" title="Retourner">↩</span><span data-b="ouvrir" title="Ouvrir l\'original">↗</span></div>'
-    + '<div class="ecran"><div class="tete"><span class="signe"></span><span class="titre"><b></b> · <span></span></span></div><div class="vue"><div class="rou"></div></div></div>';
+  // Rien autour de la fenêtre (Perig, 16 déc. au soir) : le signe de l'IA, à gauche de
+  // l'en-tête, ouvre l'original ; le coin plié, en haut à droite, la retourne (comme les cartes)
+  el.innerHTML = '<div class="ecran"><span class="coin" data-b="retourner" title="Retourner"></span><div class="tete"><span class="signe" data-b="ouvrir" title="Ouvrir l\'original"></span><span class="titre"><b></b> · <span></span></span></div><div class="vue"><div class="rou"></div></div></div>';
   for (const [k, v] of Object.entries(pal)) el.style.setProperty('--' + k, v);
   el.style.setProperty('--police', four.police);
   el.querySelector('.signe').textContent = four.signe;
   el.querySelector('.titre b').textContent = four.nom;
   el.querySelector('.titre span').textContent = titre;
   el.title = sousTitre;
-  if (!adresse) el.querySelector('[data-b="ouvrir"]').remove();
+  if (!adresse) delete el.querySelector('.signe').dataset.b;
   const rou = el.querySelector('.rou'), vueEl = el.querySelector('.vue');
   document.body.append(el);
 
@@ -420,11 +422,15 @@ export function creerFenetre({ titre = '', sousTitre = '', adresse = '', source 
     const q = teteEl.getBoundingClientRect(), marge = 6;
     return px >= q.left && px <= q.right && py >= q.top - marge && py <= q.bottom + marge;
   }
-  // le bouton au-dessus de la fenêtre sous le doigt (« retourner », « ouvrir »), ou ''
+  // ce qui est sous le doigt : le coin plié (« retourner », le triangle seul), le signe de
+  // l'IA (« ouvrir », un peu de marge : il est petit), ou ''
   function boutonSous(px, py) {
-    for (const b of el.querySelectorAll('.boutons span')) {
-      const q = b.getBoundingClientRect(), marge = 8;
-      if (px >= q.left - marge && px <= q.right + marge && py >= q.top - marge && py <= q.bottom + marge) return b.dataset.b;
+    const c = el.querySelector('.coin').getBoundingClientRect();
+    if (px >= c.left && px <= c.right && py >= c.top && py <= c.bottom && px - c.left >= py - c.top) return 'retourner';
+    const sg = el.querySelector('.signe[data-b]');
+    if (sg) {
+      const q = sg.getBoundingClientRect(), marge = 10;
+      if (px >= q.left - marge && px <= q.right + marge && py >= q.top - marge && py <= q.bottom + marge) return 'ouvrir';
     }
     return '';
   }
@@ -448,10 +454,10 @@ export function creerFenetre({ titre = '', sousTitre = '', adresse = '', source 
       if (!depuis) depuis = maintenant;
       if (!visible && maintenant - depuis > 0.12) { el.classList.add('visible'); visible = true; }
     },
-    // la fenêtre et ses boutons au-dessus
+    // la fenêtre (plus rien au-dessus)
     contient(px, py) {
-      const r = el.getBoundingClientRect(), dessus = 46 * echelle;
-      return px >= r.left && px <= r.right && py >= r.top - dessus && py <= r.bottom;
+      const r = el.getBoundingClientRect();
+      return px >= r.left && px <= r.right && py >= r.top && py <= r.bottom;
     },
     detruire() { el.remove(); enAttente.delete(formerUnPeu); },
     // tout mettre en forme maintenant (essais)

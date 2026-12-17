@@ -120,7 +120,7 @@ Approche-toi d'une carte : elle devient une page vivante. Tu peux sélectionner 
 De près, touche le coin plié en haut à droite d'une carte, elle se retourne : ce qu'on sait d'elle, et « Ce que tu en retiens… », où tu écris. Je m'en sers pour chercher et pour placer la carte par le sens.
 
 ### Les fenêtres à roulette
-De près, une conversation devient sa fenêtre : fais défiler son texte du doigt. Un appui long sur le texte permet de le sélectionner ; touche hors de la fenêtre pour en sortir.
+De près, une conversation devient sa fenêtre : fais défiler son texte du doigt. Un appui long sur le texte permet de le sélectionner ; touche hors de la fenêtre pour en sortir. Pour la rouvrir chez l'IA, touche son signe, le petit rond à gauche de l'en-tête ; pour la retourner, son coin plié en haut à droite.
 
 ### Les fleurs sur la nuit
 Une fleur, c'est un texte dont la première ligne dit « Fleur » avec sa date. Elle s'écrit en blanc sur la nuit, sans cadre, sa tête dorée. De loin, tu vois une étoile pâle, puis quelques traits ; approche-toi et tu la lis. Tes notes, elles, gardent leur papier.

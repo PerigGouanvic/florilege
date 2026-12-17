@@ -82,13 +82,13 @@ async def essai(port):
         await pg.wait_for_timeout(2500)
         await pg.screenshot(path="/tmp/florilege-conv-pres.png")
         # de près, une conversation est une fenêtre à roulette (test_fenetres_navigateur.py) :
-        # titre en tête, lien vers l'original, et ↩ pour passer au verso
+        # titre en tête, le signe de l'IA ouvre l'original, le coin plié fait passer au verso
         f = await pg.evaluate("i => __essai.fenetres().find(f => f.i === i)", i)
         assert f, await pg.evaluate("__essai.fenetres()")
         assert "ronronnent" in (await pg.text_content(".fenetre .tete .titre") or "")
         assert await pg.locator('.fenetre [data-b="ouvrir"]').count() == 1
-        bt = await pg.locator('.fenetre [data-b="retourner"]').bounding_box()
-        await pg.touchscreen.tap(bt["x"] + bt["width"] / 2, bt["y"] + bt["height"] / 2)
+        bt = await pg.locator('.fenetre .coin').bounding_box()   # le coin plié : toucher dans le triangle
+        await pg.touchscreen.tap(bt["x"] + bt["width"] * 0.8, bt["y"] + bt["height"] * 0.2)
         await pg.wait_for_timeout(2500)
         assert abs(abs((await pg.evaluate("__essai.vue()"))["tour"]) - 3.14159) < 0.01, "de dos"
         assert await pg.evaluate("__essai.fenetres().length") == 0, "de dos, plus de fenêtre"
