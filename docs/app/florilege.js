@@ -3749,7 +3749,7 @@ let labo = null, laboEnChargement = false;
 function chargerLabo() {
   if (laboEnChargement) return;
   laboEnChargement = true;
-  import('./labo-surplomb.js?v=2').then(m => {
+  import('./labo-surplomb.js?v=3').then(m => {
     labo = m.ouvrir({ THREE, scene, camera, S: () => S, vue, ex: () => ex, N: () => N, TAN, H, L, AVANCE, K_PROF, volerVers, rafraichir: () => { derniereVue = ''; } });
   }).catch(e => montrerMessage('Le labo du surplomb n\'a pas pu s\'ouvrir : ' + e.message, 6000));
 }

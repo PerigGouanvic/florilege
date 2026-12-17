@@ -7,7 +7,8 @@ Ouvre l'espace inventé avec ?labo=surplomb, dans un Chrome sans écran au forma
 - le panneau suit la règle de Florilège : son Z suit sa taille (1,2 p, taille × e^(0,45 p)) ;
 - dessous, on voit le groupe et peu autour, rien n'est caché ;
 - plus petit que le groupe, il est plus bas ;
-- qui s'efface : juste au-dessus, il est à demi transparent ; dessous, presque invisible.
+- en plein écran, il est opaque et se lit ; plus près, il devient transparent : on voit tout
+  le groupe à travers, depuis au-dessus ; dessous, presque invisible.
 Vérifie l'absence d'erreur ; garde des captures dans /tmp/labo-surplomb/.
 
 Usage : python3 outils/tests/test_labo_surplomb_navigateur.py [chemin de Chrome]
@@ -40,7 +41,7 @@ async def essai(port):
         mesures = {}
         for taille in (1.15, 0.4):
             await pg.evaluate(f"__essai.laboRegler({{taille: {taille}}})")
-            for a in ("loin", "dessus", "dessous"):
+            for a in ("loin", "lecture", "dessus", "dessous"):
                 await pg.evaluate(f"__essai.laboFaire('{a}')")
                 await pg.wait_for_timeout(2500)
                 e = await pg.evaluate("__essai.labo()")
@@ -54,8 +55,10 @@ async def essai(port):
         assert m["groupe"] == 15 and m["groupeCache"] == 15, m
         r1, o1, c1 = mesures[(1.15, "dessous")]
         assert r1["au"] < 0 and r1["caches"] == 0 and r1["groupe"] == 15, r1
-        _, od, _ = mesures[(1.15, "dessus")]
-        assert 0.2 < od < 0.9 and o1 < 0.1, (od, o1)
+        _, ol, _ = mesures[(1.15, "lecture")]
+        rp, od, _ = mesures[(1.15, "dessus")]
+        assert ol > 0.9 and od < 0.1 and o1 < 0.1, (ol, od, o1)
+        assert rp["caches"] == 0 and rp["groupe"] == 15 and rp["au"] > 0, rp   # au-dessus, on voit tout à travers
         _, _, c4 = mesures[(0.4, "dessous")]
         assert c4["alt"] < c1["alt"], (c1, c4)
         print(f"sous le panneau : {r1['ecran']} cartes à l'écran ; plus petit, il est à {c4['alt']:.1f} au lieu de {c1['alt']:.1f}")

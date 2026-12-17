@@ -9,7 +9,7 @@
 // ensemble (taille × e^(0,45 p), à 1,2 p devant le plan ; Perig, 16 déc. : la taille
 // change, mais toujours selon cette règle, « et je ne veux pas changer ça »). On ne règle
 // que son altitude (son Z) ; sa taille suit. Il peut s'effacer quand on approche de son altitude, en gardant ses fils vers les cartes qu'il
-// couvre ; des boutons font voler la vue de loin, juste au-dessus, dessous, et l'inclinent.
+// couvre ; des boutons font voler la vue de loin, en plein écran, plus près, dessous, et l'inclinent.
 // Une ligne dit ce que l'écran montre : combien de cartes, combien du groupe, combien
 // cachées par le panneau.
 //
@@ -165,9 +165,9 @@ export function ouvrir(ctx) {
     </div>
     <div data-corps>
       <label style="display:flex;gap:8px;align-items:center;margin-top:6px">Altitude <input data-r="taille" type="range" min="0" max="100" style="flex:1"><span data-v="taille"></span></label>
-      <label style="display:flex;gap:8px;align-items:center"><input data-r="fondu" type="checkbox"> S'efface quand on approche de son altitude</label>
+      <label style="display:flex;gap:8px;align-items:center"><input data-r="fondu" type="checkbox"> Transparent passé la lecture en plein écran</label>
       <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:6px">
-        <button data-b="loin">De loin</button><button data-b="dessus">Juste au-dessus</button><button data-b="dessous">Dessous</button><button data-b="incliner">Incliner</button>
+        <button data-b="loin">De loin</button><button data-b="lecture">En plein écran</button><button data-b="dessus">Plus près</button><button data-b="dessous">Dessous</button><button data-b="incliner">Incliner</button>
       </div>
     </div>
     <div data-mesure style="margin-top:6px;color:#cfc8b6"></div>`;
@@ -186,6 +186,8 @@ export function ouvrir(ctx) {
     $('[data-v="taille"]').textContent = etat.c ? `Z ${etat.c.p.toFixed(1).replace('.', ',')} · couvre ×${etat.taille.toFixed(2).replace('.', ',')}` : '';
   }
   const ex0 = () => ctx.ex();
+  // la distance au panneau d'où il remplit l'écran, en hauteur ou en largeur
+  const lecture = () => Math.max(etat.c.h, etat.c.w / camera.aspect) / (2 * TAN);
   const voler = (dist, incl = vue.incl) => {
     const c = etat.c; if (!c) return Promise.resolve();
     return ctx.volerVers({ x: c.cx / ex0(), y: c.cy, z: c.z, dist, incl }, 1400);
@@ -194,7 +196,8 @@ export function ouvrir(ctx) {
     autre: () => { etat.groupe = choisirGroupe(); poser(); },
     replier: () => { const corps = $('[data-corps]'); corps.hidden = !corps.hidden; $('[data-b="replier"]').textContent = corps.hidden ? '▴' : '▾'; },
     loin: () => voler(etat.c.alt + 4 * Math.max(etat.c.h, etat.c.w / camera.aspect) / (2 * TAN)),
-    dessus: () => voler(etat.c.alt + 0.6 * etat.c.h / (2 * TAN)),
+    lecture: () => voler(etat.c.alt + 1.02 * lecture()),
+    dessus: () => voler(etat.c.alt + 0.6 * lecture()),
     dessous: () => voler(etat.c.alt * 0.85),
     incliner: () => voler(vue.dist, vue.incl > 0.3 ? 0 : 0.9),
   };
@@ -203,9 +206,11 @@ export function ouvrir(ctx) {
   // ── à chaque image : l'effacement ; toutes les dix : la mesure ──
   function image() {
     if (!etat.c) return;
-    const dz = camera.position.z - etat.c.zp, a = etat.c.h;   // l'effacement se mesure à la taille du panneau
+    // la transparence commence au seuil de la lecture en plein écran (Perig, 17 déc.) :
+    // plus près que la distance où le panneau remplit l'écran, on voit à travers
+    const dz = camera.position.z - etat.c.zp, d = lecture();
     const lisse = (e0, e1, x) => { const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
-    etat.opacite = etat.fondu ? (dz <= 0 ? 0.06 : 0.06 + 0.88 * lisse(0.15 * a, 1.0 * a, dz)) : 0.94;
+    etat.opacite = etat.fondu ? (dz <= 0 ? 0.06 : 0.06 + 0.88 * lisse(0.85 * d, 1.0 * d, dz)) : 0.94;
     matPanneau.opacity = etat.opacite;
     matBord.opacity = Math.max(0.5, etat.opacite);
     matFils.opacity = etat.fondu ? 0.25 + 0.6 * (1 - etat.opacite) : 0.3;
