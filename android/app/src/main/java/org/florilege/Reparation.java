@@ -442,6 +442,17 @@ final class Reparation {
         }
         bandeA.setLayoutParams(a);
         bandeB.setLayoutParams(b);
+        // Une vidéo : le lecteur a juste la taille du milieu (Perig, 17 déc. : le nom en haut
+        // à gauche et le bouton du son étaient coupés). Sur toute la scène, le lecteur posait
+        // la vidéo au milieu mais ses inscriptions aux bords de la scène, hors de la photo.
+        if (lien.isEmpty() && wv != null) {
+            FrameLayout.LayoutParams v = (FrameLayout.LayoutParams) wv.getLayoutParams();
+            int vx = (w - cw) / 2, vy = (hh - ch) / 2;
+            if (v.width != cw || v.height != ch || v.leftMargin != vx || v.topMargin != vy) {
+                v.width = cw; v.height = ch; v.leftMargin = vx; v.topMargin = vy;
+                wv.setLayoutParams(v);
+            }
+        }
     }
 
     // « Garder le texte et l'image » d'un lien revu (une vidéo se garde en touchant la planche)
