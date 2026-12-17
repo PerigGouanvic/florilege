@@ -622,9 +622,8 @@ function dessinerConv(ctx, w, h, s, { date = '', papier = false, tours = null, c
   ctx.textBaseline = 'top';
   ctx.fillStyle = 'rgba(47,95,86,0.85)';
   ctx.font = `600 ${Math.round(w * 0.045)}px system-ui, sans-serif`;
-  ctx.textAlign = 'right';   // à droite : le coin gauche de la page porte le bouton ↩
-  ctx.fillText((s.n > 2 ? `${Math.round(s.n / 2)} échanges · ` : '') + conversations.nomSource(s.source) + ' ◈', w - marge, marge * 0.7);
-  ctx.textAlign = 'start';
+  // à gauche : le coin droit de la page est plié (on la retourne par là)
+  ctx.fillText((s.n > 2 ? `${Math.round(s.n / 2)} échanges · ` : '') + conversations.nomSource(s.source) + ' ◈', marge, marge * 0.7);
   if (date) { ctx.fillStyle = 'rgba(30,52,48,0.55)'; ctx.font = `400 ${Math.round(w * (papier ? 0.035 : 0.045))}px system-ui, sans-serif`; ctx.fillText(date, marge, h * (papier ? 0.945 : 0.93)); }
   if (papier) { ctx.textBaseline = 'alphabetic'; return; }   // la page vivante écrit le texte elle-même
   const bas = h * (date ? 0.9 : 0.95);
@@ -1559,7 +1558,9 @@ function remplirPage(i) {
   // le verso : un bouton dans le coin fait passer la vue de l'autre côté
   elPage.classList.toggle('retourne', deDos());
   const b = document.createElement('button');
-  b.className = 'retourner'; b.textContent = '↩'; b.setAttribute('aria-label', 'Retourner');
+  // un coin plié, en haut à droite (Perig, 16 déc. : « comme quand on plie un coin de page […]
+  // juste une ligne diagonale […] d'une couleur légèrement différente : très discret »)
+  b.className = 'retourner'; b.setAttribute('aria-label', 'Retourner');
   b.addEventListener('click', e => { e.stopPropagation(); retourner(); });
   elPage.appendChild(b);
   elPage.appendChild(construireVerso(s));

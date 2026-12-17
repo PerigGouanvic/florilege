@@ -31,7 +31,7 @@
   #page .legende { position: absolute; left: 7%; right: 7%; top: 66%; font-weight: 600; color: #fff; line-height: 1.3;
     -webkit-user-select: text; user-select: text; pointer-events: auto; }
   #page .date { position: absolute; left: 7%; top: 93%; color: rgba(255,255,255,0.75); }
-  #page .lien { position: absolute; right: 5%; top: 4%; color: #fff; background: rgba(0,0,0,0.45);
+  #page .lien { position: absolute; right: 16%; top: 4%; color: #fff; background: rgba(0,0,0,0.45);
     border-radius: 999px; padding: 0.3em 0.8em; text-decoration: none; pointer-events: auto; }
   /* Flora emportée au-dessus d'une carte où elle peut faire quelque chose (12 déc.) */
   .flora-posee { position: fixed; left: 0; top: 0; z-index: 18; pointer-events: none; box-sizing: border-box;
@@ -97,9 +97,13 @@
   #choix-agendas button.garder { border-color: rgba(255,214,120,0.6); color: #ffd678; }
   #page.photo .legende { top: 85%; font-weight: 400; opacity: 0.8; }
   /* le verso : un bouton dans le coin, et le dos de la carte */
-  #page .retourner { position: absolute; left: 4%; top: 3%; width: 2.4em; height: 2.4em; border-radius: 50%;
-    border: 1px solid rgba(255,214,120,0.6); background: rgba(13,15,20,0.55); color: #ffd678; font: 600 15px system-ui, sans-serif;
-    pointer-events: auto; z-index: 3; }
+  /* le coin plié, en haut à droite : un triangle à peine teinté, bordé d'une diagonale ; on la retourne par là */
+  #page .retourner { position: absolute; right: 0; top: 0; width: max(46px, 13%); aspect-ratio: 1; padding: 0; border: 0;
+    --pli: rgba(43,42,38,0.06); --pli-ligne: rgba(43,42,38,0.22);
+    background: linear-gradient(to bottom left, var(--pli) calc(50% - 1px), var(--pli-ligne) calc(50% - 1px), var(--pli-ligne) 50%, transparent 50%);
+    clip-path: polygon(0 0, 100% 0, 100% 100%); cursor: pointer; pointer-events: auto; z-index: 3; }
+  #page.photo .retourner, #page.avec-photo .retourner, #page:not(.ecrit) .retourner, #page.nuit .retourner, #page.retourne .retourner {
+    --pli: rgba(255,255,255,0.08); --pli-ligne: rgba(255,255,255,0.3); }
   #page .verso { position: absolute; inset: 0; display: none; flex-direction: column; gap: 0.6em; padding: 21% 7% 7%;
     box-sizing: border-box; background: #1c1f28; color: #e8e6df; pointer-events: auto; overflow-y: auto; z-index: 2;
     font: 14px/1.4 system-ui, sans-serif; }
@@ -136,7 +140,6 @@
   #page.nuit .legende a { color: #ffd678; }
   #page.nuit .lien { background: rgba(255,214,120,0.18); color: #ffe6ad; }
   #page.nuit { transition: none; }   /* elle remplace son image nette d'un coup : pas de fondu où l'on verrait les deux */
-  #page.nuit .retourner { left: auto; right: 4%; }   /* la tête de la fleur est en haut à gauche */
   #page.conv { background: #dfe9e6; }
   #page.conv .legende { top: 11%; color: #1e3430; }
   #page.ecrit.conv .lien { background: rgba(47,95,86,0.85); }
@@ -311,6 +314,6 @@
     d.textContent = 'Erreur : ' + (e.reason && e.reason.message || e.reason);
   });
 </script>
-<script type="module" src="florilege.js?v=20261217-1300"></script>
+<script type="module" src="florilege.js?v=20261216-2143"></script>
 </body>
 </html>

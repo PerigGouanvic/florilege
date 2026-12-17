@@ -105,7 +105,7 @@ Par défaut, un vide de plus d'un quart d'heure est raccourci : une nuit prend l
 *État : fait le 8 déc. La ligne du maintenant restait à l'heure où la page s'était ouverte (Perig, 16 déc. : « elle est toujours en retard ») : elle suit l'horloge depuis le 16 déc., pas encore essayé.*
 
 ### 🟡 De dos
-Chaque carte a un verso. **Flora › tout › Voir › De dos**, ou ↩ sur une carte vue de près : la vue tourne derrière l'espace, et chaque carte montre son dos (ce qu'on en a écrit, sinon quelques faits). **De face** revient.
+Chaque carte a un verso. **Flora › tout › Voir › De dos**, ou le coin plié d'une carte vue de près (en haut à droite) : la vue tourne derrière l'espace, et chaque carte montre son dos (ce qu'on en a écrit, sinon quelques faits). **De face** revient.
 
 *État : essayé ; la vue de dos désoriente encore.*
 
@@ -153,7 +153,7 @@ TikTok ne donne plus d'image d'aperçu : l'application photographiait elle-même
 Certaines vidéos refusent le lecteur caché, et leur image montre l'écran de refus de TikTok (noir, le logo, « Regarde cette vidéo sur TikTok », le large bouton rose « Regarder maintenant »). Dans l'application seulement (dans une page ouverte au navigateur, rien ne s'ouvre).
 
 - **Le plus rapide** : emporter Flora au-dessus de la vidéo. Si son image est l'écran de refus (Flora le reconnaît au large bouton rose sur fond noir), la carte s'entoure d'or, **⟳ Réparer l'image** paraît au-dessus de Flora, et Flora s'allume ; la lâcher : elle propose **Réparer l'image** ou **Laisser**. Une vidéo sans image encore : **⟳ Choisir son image**. Une bonne image : rien ne s'allume, rien n'est proposé. La première fois, l'image se lit pendant le geste : si rien ne s'allume, repasser.
-- Ou bien : s'approcher de la vidéo, la retourner avec ↩ : **Réparer l'image** est tout en bas du dos.
+- Ou bien : s'approcher de la vidéo, la retourner par son coin plié (en haut à droite) : **Réparer l'image** est tout en bas du dos.
 - La vraie vidéo s'ouvre par-dessus l'espace, et dessous, **la planche** : pendant qu'elle joue, ses images y arrivent d'elles-mêmes (une nouvelle quand l'écran change assez : un plan, un texte), les dix dernières. En toucher une : elle paraît en grand à la place de la vidéo (la vidéo s'arrête, la planche aussi), assez pour lire son texte ; la toucher encore : elle remplace la capture. Une autre en bas : elle prend sa place en grand. **↩ La vidéo** (ou le retour du téléphone) reprend la vidéo et la planche. Ne pas toucher la vidéo (TikTok ouvre un menu publicitaire), sauf pour la lancer si elle ne joue pas.
 - **À la demande** : dire à Flora « répare son image » (ou « change l'image », « une autre image ») juste après l'avoir lâchée sur une carte, ou la carte ouverte devant soi : la réparation s'ouvre, même sur une bonne image (Flora ne le propose pas d'elle-même). Une note avec un lien : « Revoir le lien ».
 - **Autre façon** essaie une autre adresse de la même vidéo (il y en a trois ; la première, le lecteur à intégrer, est celle qui marche).
@@ -250,9 +250,9 @@ De près, une carte devient une page vivante : le texte se sélectionne, le lien
 *État : en usage. Le 16 déc. au soir (Perig : de près, le texte était plus gros qu'à mi-distance et débordait vers le bas ; la carte gardait les doigts, on ne pouvait pas pincer pour passer derrière) : le texte suit la règle de la face, et les gestes à deux doigts ou de côté passent à l'espace. Page seule, à essayer.*
 
 ### 🟡 Écrire au dos d'une carte
-↩ sur une carte vue de près la retourne : ce qu'on sait d'elle, et un champ « Ce que tu en retiens… », gardé dans le téléphone. Ce texte compte pour la recherche, et pour le sens d'une vidéo ou d'une note.
+Une carte vue de près a son coin en haut à droite plié : un petit triangle à peine teinté, bordé d'une diagonale. Le toucher la retourne : ce qu'on sait d'elle, et un champ « Ce que tu en retiens… », gardé dans le téléphone. Ce texte compte pour la recherche, et pour le sens d'une vidéo ou d'une note.
 
-*État : le verso est essayé ; son rôle pour le sens date du 9 déc.*
+*État : le verso est essayé ; son rôle pour le sens date du 9 déc. Le 16 déc. au soir (Perig : le bouton ↩ couvrait le début du texte ; « un truc triangulaire tout à fait au coin, comme quand on plie un coin de page ») : le rond ↩ devient le coin plié ; page seule, à essayer.*
 
 ### 🟢 Les fenêtres à roulette
 De près, une conversation devient sa fenêtre : on fait défiler son texte, qui rebondit aux bouts. Un appui long sur le texte passe en lecture (le texte se sélectionne) ; toucher hors de la fenêtre en sort.
