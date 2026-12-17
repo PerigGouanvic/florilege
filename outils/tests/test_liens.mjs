@@ -21,3 +21,12 @@ assert.deepEqual(lire(s2).map(x => x.a + x.b), ['AB', 'BC', 'CD'], 'chaque carte
 assert.equal(c.dernier, 'D');
 assert.deepEqual(lire({ getItem: () => 'pas du json' }), []);
 console.log('liens : ok');
+
+// les floriliens de contiguïté (Ranger avec Flora, 17 déc.) : marqués, écrits d'un coup
+import { relierTous } from '../../docs/app/liens.js';
+const s3 = stock();
+const neufs = relierTous([['A', 'B'], ['B', 'A'], ['B', 'C'], ['C', 'C']], 5, s3, 'contiguite');
+assert.deepEqual(neufs.map(x => x.a + x.b), ['AB', 'BC'], 'ni doublon ni boucle');
+assert.ok(lire(s3).every(x => x.sorte === 'contiguite'));
+assert.deepEqual(relierTous([['A', 'B']], 6, s3), [], 'rien de neuf');
+console.log('liens de contiguïté : ok');

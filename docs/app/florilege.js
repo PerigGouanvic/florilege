@@ -27,8 +27,8 @@ import { reprendreExport, reprendre, garder } from './garde-export.js?v=11';
 import { infos, dessiner, THEMES, hacher } from './vignettes.js?v=11';
 import * as photos from './photos.js?v=12';
 import * as flora from './flora.js?v=20261214-1600';
-import './flora-cerveau.js?v=20261214-1600';   // le cerveau de Flora (sans clé, il se tait)
-import { brancherScene, sorteDe } from './flora-scene.js?v=20261214-1600';   // l'espace prêté à Flora
+import './flora-cerveau.js?v=20261217-1';   // le cerveau de Flora (sans clé, il se tait)
+import { brancherScene, sorteDe } from './flora-scene.js?v=20261217-1';   // l'espace prêté à Flora
 import * as sauvegarde from './sauvegarde.js?v=20261210-0052';
 import { initPastille } from './pastille.js?v=20261212-1330';
 import * as lentille from './loupe.js?v=20261213-0250';
@@ -49,7 +49,8 @@ import { creerParente } from './parente.js?v=20261204-1';
 import { chercheur, vecteurDuTexte } from './resonance.js?v=20261212-1654';
 import { creerLasso, dedans } from './lasso-carte.js?v=20261211-0231';
 import * as corbeille from './corbeille.js?v=20261211-0231';
-import * as liens from './liens.js?v=20261215-1';   // les liens bruts (Lier…)
+import * as liens from './liens.js?v=20261217-1';   // les liens bruts (Lier…) et les floriliens de contiguïté
+import * as ranger from './ranger.js?v=20261217-1';   // Ranger avec Flora (17 déc.)
 import { estLemme, peindreFleur, fleurSVG, FLEUR_DEDANS } from './lemmes-dehors.js?v=2';   // les lemmes posés dehors
 import { creerBallet, placesOrganiques } from './ballet.js?v=20261207-0100';
 import { creerFenetre, fournisseur, SANS, LARGEUR as L_FEN, HAUTEUR as H_FEN, TAILLE, INTERLIGNE } from './roulette.js?v=20261208-1530';
@@ -2495,6 +2496,11 @@ let dernierGlisseX = null;   // pour les essais
 function debutGlisseX(i) {
   const s = S[i], libre = !(s.lien in mainsX);
   const g = { i, maison: libre ? s.xDroit : s.xMaison, x0: s.xDroit, brut: s.xDroit, aff: s.x, attachee: libre };
+  if (selection && selection.has(i)) {   // tout ce qui est relié et entouré : une simple translation (Perig, 17 déc.)
+    g.selection = true; g.attachee = false;
+    g.orig = new Map([...selection].map(m => [m, S[m].xDroit]));
+    return g;
+  }
   if (modeGroupe && s.groupeX !== undefined) {   // tout le groupe : chacune garde son écart à celle qu'on tient
     g.groupe = s.groupeX; g.attachee = false;
     g.orig = new Map(S.filter(x => x.groupeX === s.groupeX).map(x => [x.i, x.xDroit]));
@@ -2502,11 +2508,11 @@ function debutGlisseX(i) {
   return g;
 }
 function appliquerGlisseX(g) {
-  if (g.groupe !== undefined) { const dx = g.brut - g.x0; for (const [m, x] of g.orig) placerX(m, x + dx); }
+  if (g.groupe !== undefined || g.selection) { const dx = g.brut - g.x0; for (const [m, x] of g.orig) placerX(m, x + dx); }
   else placerX(g.i, g.brut);
 }
 function remettreGlisseX(g) {   // ce qui a glissé revient d'où il est parti
-  if (g.groupe !== undefined) for (const [m, x] of g.orig) placerX(m, x);
+  if (g.groupe !== undefined || g.selection) for (const [m, x] of g.orig) placerX(m, x);
   else placerX(g.i, g.x0);
 }
 function placerX(i, xd) {   // la carte à cet x (avant les plis), sur son heure
@@ -2544,6 +2550,7 @@ function defilerBord(dt) {
 function finirGlisseX(g) {
   const s = S[g.i], PAS = L * 1.12, avant = mainsX[s.lien];
   if (g.brut === g.x0) return;   // elle n'a pas bougé
+  if (g.selection) { finirGlisseSelection(g); return; }
   if (g.groupe !== undefined) { finirGlisseGroupe(g); return; }
   g.attachee = chezElle(g);
   dernierGlisseX = { i: g.i, attachee: g.attachee, couloirs: (g.brut - g.maison) / PAS };
@@ -2579,6 +2586,7 @@ function relacher() {
   modeGroupe = false; elModeGroupe.style.display = 'none'; elLier.style.display = 'none';
   elSaisie.style.display = 'none';
   elConsigne.style.display = 'none';
+  if (selection) { elConsigne.textContent = CONSIGNE_SELECTION; elConsigne.style.display = 'block'; }   // la sélection continue
   garderProfondeurs();
 }
 function rectEcran(i) {   // rectangle d'une spica à l'écran, en pixels CSS
@@ -2927,7 +2935,7 @@ function finDoigt(e) {
   if (geste && geste.fenetre) geste.fenetre.finGlisse();
   if (geste && doigts.size === 0) {
     const duree = performance.now() - geste.debut;
-    if (geste.bouge < 10 && duree < 350) { if (saisie >= 0) relacher(); else if (!toucherLiaison(geste.x, geste.y) && !toucherFenetre(geste.x, geste.y)) { doubleToucherVide(geste.x, geste.y); toucher(geste.x, geste.y); } }
+    if (geste.bouge < 10 && duree < 350) { if (saisie >= 0) relacher(); else if (!toucherLiaison(geste.x, geste.y) && !toucherSelection(geste.x, geste.y) && !toucherFenetre(geste.x, geste.y)) { doubleToucherVide(geste.x, geste.y); toucher(geste.x, geste.y); } }
     if (geste.fenetre) { vitesse.x = vitesse.y = 0; geste = null; return; }
     if (performance.now() - geste.dernier > 80) vitesse.x = vitesse.y = 0;
   }
@@ -3663,7 +3671,8 @@ function oublierFenetres() {
   appel = null;
   // l'espace se refait (une note arrive, des vecteurs…) : la revue en cours s'arrête
   if (revue) {
-    const amas = revue.sorte === 'amas';
+    const amas = revue.sorte === 'amas' || revue.sorte === 'ranger';
+    if (revue.sorte === 'ranger') rangement = null;
     revue = null; peindreRevue();
     montrerMessage(`L'espace s'est refait : la revue s'arrête${amas ? ', rien n\'est gardé' : ' ; les pages gardées le sont'}. Revoir la reprend.`, 4000);
   }
@@ -4585,7 +4594,7 @@ function peindreRevue() {
   b.style.display = 'block';
   const nettoyer = revue.sorte === 'nettoyer';
   const total = 1 + revue.suite.length, reste = revue.suite.length - revue.vu, ex = revue.exclues.size, g = revue.gardees.length;
-  b.querySelector('.texte').textContent = `${nettoyer ? 'Nettoyer ' : revue.sorte === 'groupe' ? 'Pour ' : ''}« ${revue.nom} » · ${f0(Math.min(total, 1 + revue.vu))} vues sur ${f0(total)}`
+  b.querySelector('.texte').textContent = `${nettoyer ? 'Nettoyer ' : revue.sorte === 'groupe' ? 'Pour ' : ''}${revue.sorte === 'ranger' ? revue.nom : `« ${revue.nom} »`} · ${f0(Math.min(total, 1 + revue.vu))} vues sur ${f0(total)}`
     + (ex ? ` · ${f0(ex)} ${nettoyer ? 'sortie' : 'renvoyée'}${ex > 1 ? 's' : ''}` : '');
   b.querySelector('.geste').textContent = nettoyer ? 'Lance vers le haut ou le bas celles qui n\'en sont pas : elles en sortent.'
     : 'Lance vers le haut ou le bas celles qui n\'en sont pas, puis garde les autres.';
@@ -4822,7 +4831,7 @@ function choixRevue(q) {
     const r = revue;
     r.gardees.push(...aGarderRevue(r));
     // un groupe gardé l'est à chaque page (l'espace peut se refaire pendant la revue)
-    if (r.sorte !== 'amas' && !sauverRevue(r)) return;
+    if (r.sorte !== 'amas' && r.sorte !== 'ranger' && !sauverRevue(r)) return;
     affinerRevue(r);
     if (r.vu >= r.suite.length) terminerRevue(); else pageRevue();
   } else if (q === 'fin') terminerRevue();
@@ -4842,6 +4851,7 @@ function terminerRevue() {
   if (!r) return;
   finirAppel();   // (et la revue avec lui)
   const ex = r.exclues.size;
+  if (r.sorte === 'ranger') { proposerAmas(r); return; }
   if (r.sorte === 'amas') {
     if (!r.gardees.length) { direFlora(`« ${r.nom} » : rien n'est gardé.`); return; }
     const id = flora.direChoix({ source: 'revue', champ: r.nom, choix: [['garder', 'Garder'], ['annuler', 'Ne pas le garder']],
@@ -5023,6 +5033,161 @@ async function chercherCentre(texte) {
   if (lecture) { await lireLecture(lecture); repeindreLecture(); apresLecture(lecture); }
   else await direLecture();
   if (!revoirCandidats(groupe.id)) direFlora(rienDeNouveau(groupe.id));
+}
+
+// ─── Ranger avec Flora (Perig, 17 déc. ; ranger.js) ─────────────────────
+// « range ce que j'ai posé de TikTok cette semaine » : Flora propose l'action ranger ;
+// acceptée, Florilège choisit les cartes (sorte, période, sujet), les répartit en amas et
+// les montre un à un dans la grille de la revue : on lance les intrus vers le haut ou le bas,
+// on garde les autres. Puis Flora dit l'accroche par le sens (prolongement, branche, union,
+// ou rien) ; accepté, l'amas se resserre en X près de ce à quoi il s'accroche (sinon là où
+// sont ses cartes, en attendant qu'on le place), et chaque carte se lie à ses voisines
+// directes (floriliens de contiguïté). Aucun nom : seuls les liens sont gardés.
+let rangement = null;   // { amas: [[éléments]], k, vecParLien, isolees }
+const PAS_X = L * 1.12;
+const couloirDe = i => Math.round(S[i].xDroit / PAS_X) + MILIEU;
+async function rangerAvecFlora(args = {}) {
+  if (revue) return { ok: false, message: 'une revue est en cours : finis-la d\'abord' };
+  const { elements } = await elementsRecents();
+  if (!elements.length) return { ok: false, message: 'aucune carte n\'a encore de vecteur (⋯ › Outils › Vectoriser)' };
+  const base = baseSansSorte(elements), els = sansLaSorte(elements);
+  let q = null;
+  if (args.sujet) q = projeter(await vecteurDuNom(args.sujet), base);
+  const tousLiens = liens.lire();
+  const mailles = new Set(tousLiens.flatMap(l => [l.a, l.b]));
+  const choisis = ranger.choisir(els, { sortes: args.sortes || [], debut: args.debut ?? null, fin: args.fin ?? null, q, exclure: mailles });
+  const nCartes = choisis.reduce((k, e) => k + e.cartes.length, 0);
+  if (nCartes < 2) return { ok: false, message: nCartes ? 'une seule carte répond à la demande (hors de celles déjà reliées) : rien à ranger' : 'aucune carte ne répond à la demande (hors de celles déjà reliées)' };
+  const { amas, isolees } = ranger.amasDe(choisis);
+  if (!amas.length) return { ok: false, message: 'ces cartes ne se ressemblent pas assez pour faire un amas' };
+  rangement = { amas, k: 0, vecParLien: new Map(els.flatMap(e => e.cartes.map(c => [c.lien, e.v]))), isolees, demande: args };
+  dernierRangement = { cartes: nCartes, amas: amas.map(a => a.reduce((k, e) => k + e.cartes.length, 0)), isolees, accroches: [] };
+  setTimeout(montrerAmasSuivant, 400);
+  return { ok: true, message: `${f0(nCartes)} cartes, en ${amas.length} amas${isolees ? ` (et ${f0(isolees)} seules, que je laisse)` : ''}. Je te les montre un à un : lance vers le haut ou le bas celles qui n'en sont pas, puis garde les autres.` };
+}
+let dernierRangement = null;   // pour les essais et l'analyse
+function montrerAmasSuivant() {
+  const r = rangement;
+  if (!r) return;
+  if (r.k >= r.amas.length) { rangement = null; direFlora('Le rangement est fini. Pour déplacer ce qui est relié, demande-moi de sélectionner tout ce qui est relié à une carte.'); return; }
+  const a = r.amas[r.k], c = new Float32Array(a[0].v.length);
+  for (const e of a) for (let j = 0; j < c.length; j++) c[j] += e.v[j];
+  const nc = Math.hypot(...c) || 1, ress = e => { let d = 0; for (let j = 0; j < c.length; j++) d += e.v[j] * c[j]; return d / nc; };
+  const { centrale, suite } = ordreDeRevue(a.map(e => itemRevue(e, ress(e))));
+  commencerRevue({ sorte: 'ranger', nom: r.amas.length > 1 ? `Amas ${r.k + 1} sur ${r.amas.length}` : 'Amas', centrale, suite, centraleAGarder: true, q: centreBrut(a) });
+}
+// après la revue d'un amas : l'accroche, à accepter ou non
+const aRanger = new Map();   // carte de Flora → { liens de l'amas, accroche, membres des maillages }
+function proposerAmas(r) {
+  const rg = rangement;
+  if (!rg) return;
+  const gardes = r.gardees.map(x => x.e);
+  const lesLiens = [...new Set(gardes.flatMap(e => e.cartes.map(c => c.lien)))];
+  rg.k++;
+  if (lesLiens.length < 2) { direFlora(`${r.nom} : il reste moins de deux cartes, rien à relier.`); montrerAmasSuivant(); return; }
+  const { membres } = ranger.maillages(liens.lire());
+  const mailles = membres.map(m => m.map(l => ({ lien: l, v: rg.vecParLien.get(l) })).filter(x => x.v));
+  const a = ranger.accroche(lesLiens.map(l => ({ lien: l, v: rg.vecParLien.get(l) })).filter(x => x.v), mailles);
+  dernierRangement?.accroches.push({ sorte: a.sorte, q: a.q.slice(0, 3) });
+  const ici = new Map(S.map(s => [s.lien, s.i]));
+  const titreDe = l => { const i = ici.get(l); return i === undefined ? '?' : courtTitre(sceneFlora.decrire(i, true).titre || '', 50); };
+  const exemples = k => membres[k].slice(0, 2).map(l => `« ${titreDe(l)} »`).join(', ');
+  const ex = r.exclues.size;
+  let texte = `**${r.nom}** : ${f0(lesLiens.length)} cartes${ex ? ` (${f0(ex)} renvoyées)` : ''} ; `;
+  if (a.sorte === 'nouveau') texte += `${ranger.DIRE_ACCROCHE.nouveau}. Je le resserre là où sont ses cartes, et je relie chacune à ses voisines ; tu le placeras ensuite.`;
+  else texte += `${ranger.DIRE_ACCROCHE[a.sorte]} ${a.avec.map(k => `ce qui est relié autour de ${exemples(k)}`).join(' et ')}. ` + (a.sorte === 'prolongement'
+    ? 'Avec l\'accroche, je le pose contre, et ses cartes se lient à leurs voisines, celles de là-bas comprises.'
+    : `Avec l'accroche, je le pose ${a.sorte === 'union' ? 'entre les deux' : 'à côté'}, avec ${a.liens.length} lien${a.liens.length > 1 ? 's' : ''} vers les cartes les plus proches par le sens.`);
+  const choix = a.sorte === 'nouveau' ? [['sans', 'Accepter'], ['non', 'Écarter']] : [['avec', 'Accepter, avec l\'accroche'], ['sans', 'Accepter sans l\'accroche'], ['non', 'Écarter']];
+  const id = flora.direChoix({ source: 'ranger', texte, choix });
+  aRanger.set(id, { lesLiens, a, membres });
+  flora.ouvrir(true);
+}
+ecouterFlora('flora:choix', ({ id, source, cle } = {}) => {
+  if (source !== 'ranger' || !aRanger.has(id)) return;
+  const d = aRanger.get(id);
+  aRanger.delete(id);
+  if (cle === 'avec' || cle === 'sans') accepterAmas(d, cle === 'avec');
+  else direFlora('Écarté : rien n\'est relié.');
+  montrerAmasSuivant();
+});
+function accepterAmas({ lesLiens, a: proposee, membres }, avecAccroche) {
+  const a = avecAccroche ? proposee : { sorte: 'nouveau', avec: [], liens: [] };
+  const ici = new Map(S.map(s => [s.lien, s.i]));
+  const is = lesLiens.map(l => ici.get(l)).filter(i => i !== undefined);
+  if (is.length < 2) { direFlora('Ces cartes ne sont plus dans l\'espace.'); return; }
+  const couloirsMailles = membres.map(m => m.map(l => ici.get(l)).filter(i => i !== undefined).map(couloirDe));
+  const cible = ranger.couloirCible(a, is.map(couloirDe), couloirsMailles);
+  // resserrer : toutes visent le même couloir ; la pose (poser) les range au plus près, dans l'ordre du temps
+  for (const i of is) {
+    const s = S[i], m = { c: cible - s.centreX };
+    if (s.conv && bilanX && bilanX.parUnite) m.s = +(m.c / bilanX.parUnite).toFixed(4);
+    mainsX[s.lien] = m;
+  }
+  garderMainsX();
+  ballet.vider();   // (celles de la grille rentraient peut-être encore chez elles)
+  reposerX();
+  // les voisines directes, une fois posées (celles du maillage prolongé comprises)
+  const dans = new Set(lesLiens);
+  const autour = a.sorte === 'prolongement' ? membres[a.avec[0]].map(l => ici.get(l)).filter(i => i !== undefined) : [];
+  const pts = [...is, ...autour].map(i => ({ k: S[i].lien, x: S[i].xDroit * ex, y: S[i].yDroit }));
+  const paires = [...ranger.voisinesDirectes(pts, { seulement: k => dans.has(k) }), ...a.liens];
+  const neufs = liens.relierTous(paires, Date.now(), undefined, 'contiguite');
+  if (neufs === null) { direFlora('Je n\'ai pas pu garder les liens dans le téléphone.'); return; }
+  carteLiens = null;
+  volerVers(cadrerCartes(is), 900);
+  setTimeout(() => { for (const i of is.slice(0, 60)) eclat(i); }, 950);
+  if (navigator.vibrate) navigator.vibrate(20);
+  direFlora(`Relié : ${f0(neufs.length)} lien${neufs.length > 1 ? 's' : ''} entre ${f0(is.length)} cartes${a.sorte !== 'nouveau' ? `, ${a.sorte === 'prolongement' ? 'en prolongement' : a.sorte === 'union' ? 'en union' : 'en branche'}` : ''}.`);
+}
+
+// ─── Sélectionner tout ce qui est relié, pour le déplacer d'un bloc (Perig, 17 déc.) ─
+// Demandé à Flora (selectionner) : tout ce qui est relié à la carte, de proche en proche,
+// s'entoure d'or ; un appui long sur l'une de ces cartes, puis glisser de côté : tout suit,
+// une simple translation, sans rien déformer ; lâché, chacune garde sa nouvelle place (à la
+// main, comme une carte déplacée seule). Toucher le vide finit la sélection.
+let selection = null;   // Set d'indices
+const CONSIGNE_SELECTION = 'Tout ce qui est relié est entouré : appuie longuement sur l\'une de ces cartes, puis glisse de côté, tout suit. Touche le vide pour finir.';
+function selectionnerRelie(i) {
+  const tout = ranger.relieesA(S[i].lien, liens.lire());
+  if (tout.length < 2) return { ok: false, message: 'cette carte n\'est reliée à rien' };
+  const ici = new Map(S.map(s => [s.lien, s.i]));
+  selection = new Set(tout.map(l => ici.get(l)).filter(x => x !== undefined));
+  peindreSelection();
+  volerVers(cadrerCartes([...selection]), 900);
+  elConsigne.textContent = CONSIGNE_SELECTION;
+  elConsigne.style.display = 'block';
+  return { ok: true, message: `${f0(selection.size)} cartes entourées. Appuie longuement sur l'une d'elles, puis glisse : tout suit.` };
+}
+const peindreSelection = () => sceneFlora.montrerIndices(selection ? [...selection] : [], selection ? 36e5 : 0, 600);
+function finirSelection() {
+  selection = null;
+  peindreSelection();
+  elConsigne.style.display = 'none';
+}
+function toucherSelection(px, py) {
+  if (!selection) return false;
+  const f = fenetreSous(px, py), i = f ? f.i : sousLeDoigt(px, py);
+  if (i >= 0) return false;
+  finirSelection();
+  montrerMessage('Sélection finie.', 1500);
+  return true;
+}
+function finirGlisseSelection(g) {
+  const dl = Math.round((g.brut - g.x0) / PAS_X);
+  dernierGlisseX = { i: g.i, selection: g.orig.size, couloirs: dl };
+  if (!dl) { remettreGlisseX(g); return; }
+  for (const [m, x] of g.orig) {
+    const s = S[m], decal = Math.round(x / PAS_X) + dl + MILIEU - s.centreX, r = { c: decal };
+    if (s.conv && bilanX && bilanX.parUnite) r.s = +(decal / bilanX.parUnite).toFixed(4);
+    mainsX[s.lien] = r;
+  }
+  garderMainsX();
+  reposerX();
+  peindreSelection();
+  elConsigne.textContent = CONSIGNE_SELECTION;
+  elConsigne.style.display = 'block';
+  montrerMessage(`Déplacé : ${f0(g.orig.size)} cartes, ${Math.abs(dl)} couloir${Math.abs(dl) > 1 ? 's' : ''} ${dl < 0 ? 'à gauche' : 'à droite'}.`, 2200);
 }
 
 // ─── Mes photos : lues sur place, rien n'est envoyé ──────────────────────
@@ -5746,6 +5911,8 @@ const sceneFlora = brancherScene({
     accourir(i0, venues.map(i => ({ i, score: 1 })));
   },
   disperser: () => finirAppel(),
+  ranger: args => rangerAvecFlora(args),
+  selectionner: i => selectionnerRelie(i),
 });
 // Hors des conversations, par le sens d'un texte : les vecteurs des vidéos, de l'agenda et
 // des notes (vecteurs-elements.js), comparés au vecteur du texte (même modèle) ; une
@@ -6931,6 +7098,10 @@ initPastille();
 
 // pour les essais automatiques : aller à une spica, changer son importance
 window.__essai = {
+  // Ranger avec Flora : ce qui a été trouvé et accroché, la sélection, les liens, les places
+  rangement: () => ({ dernier: dernierRangement, enCours: !!rangement, k: rangement ? rangement.k : null, selection: selection ? [...selection].sort((a, b) => a - b) : null }),
+  liens: () => liens.lire(),
+  xDe: i => ({ x: S[i].x, xDroit: S[i].xDroit, couloir: couloirDe(i), y: S[i].yDroit, t: S[i].t }),
   liensVus: () => ({ billes: points.filter(d => d._display === 'flex').map(d => parseFloat(d._bille.style.width)), cartes: Array.from(visibles.i.slice(0, visibles.n), (i, k) => { const r = visibles.rects[k]; return [S[i].lien, r.h, r.x + r.w / 2, r.y + r.h / 2]; }).sort((a, b) => b[1] - a[1]), points: points.filter(d => d._display === 'flex').length, oublier: () => { carteLiens = null; } }),
   version: () => verifierVersion({ toujours: true }),   // (la nouvelle version, sans attendre)
   appli: () => verifierAppli({ toujours: true }),

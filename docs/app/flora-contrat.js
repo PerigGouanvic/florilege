@@ -67,6 +67,8 @@ export const ACTIONS = {
   poserFleur: 'poser un texte (une fleur) dans sa carte              { texte, t?, pres? }  t : heure, défaut maintenant ; pres : id d\'une carte voisine',
   bouquet:    'tenir son bouquet ouvert (des extraits de sa carte, à coller dans une autre IA) { geste: "mettre" | "retirer" | "vider", ids }  mettre : 20 cartes au plus ; ids inutiles pour vider',
 };
+// (ranger et selectionner, du 17 déc., sont dans ranger.js, ACTIONS_RANGER : ce fichier,
+// importé sans numéro de version, reste parfois en cache dans le téléphone ; le cerveau les ajoute.)
 // Les lectures (10 déc.) : Flora regarde elle-même dans la carte, sans rien
 // demander à la personne ; la scène répond aussitôt, puis l'IA reprend.
 export const LECTURES = {
