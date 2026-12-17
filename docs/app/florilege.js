@@ -1562,7 +1562,9 @@ function remplirPage(i) {
   b.addEventListener('click', e => { e.stopPropagation(); retourner(); });
   elPage.appendChild(b);
   elPage.appendChild(construireVerso(s));
-  pageI = i; pageTaille = '';
+  pageI = i; pageTaille = ''; pageTexte = null;
+  // une image du texte arrive : la taille du texte se refait
+  elPage.querySelector('.legende')?.addEventListener('load', () => { pageTexte = null; }, true);
 }
 
 // ─── Le verso ────────────────────────────────────────────────────────────
@@ -1793,11 +1795,35 @@ function retourner(i = pageI) {
                        : { x: vue.x, y: vue.y, z: vue.z, dist: vue.dist };
   return volerVers({ ...cible, incl: 0, tour: vers }, 1600);
 }
+// Le texte de près, comme de loin (Perig, 16 déc. au soir : « les cartes sont super belles à
+// distance moyenne », de près le texte était plus gros et débordait) : la même règle que
+// dessinerEcrit et dessinerFleur, la plus grande taille où le texte tient dans la carte,
+// en part de sa largeur ; plus petit que le plancher, il défile. Mesurée une fois par page
+// (le texte suit la carte : même part de largeur, même coupe des lignes).
+let pageTexte = null;   // { w, k }
+function tailleTexte(lg, w, s) {
+  if (pageTexte && Math.abs(pageTexte.w - w) < pageTexte.w * 0.25) return pageTexte.k;
+  const [max, min] = s.fleur ? [0.066, 0.03] : s.conv ? [0.0465, 0.03] : elPage.classList.contains('avec-photo') ? [0.07, 0.035] : [0.085, 0.035];
+  const tient = k => { lg.style.fontSize = w * k + 'px'; return lg.scrollHeight <= lg.clientHeight + 1; };
+  let k = max;
+  if (!tient(max)) {
+    let bas = min, haut = max;
+    for (let n = 0; n < 9; n++) { const m = (bas + haut) / 2; if (tient(m)) bas = m; else haut = m; }
+    k = Math.max(min, bas * 0.95);   // un peu de marge : la carte grandit encore un peu en arrivant
+  }
+  tient(k);
+  // il tient : le doigt n'a rien à faire défiler, tout geste va à l'espace (pincer à travers)
+  lg.style.touchAction = lg.scrollHeight > lg.clientHeight + 1 ? 'pan-y' : 'none';
+  pageTexte = { w, k };
+  return k;
+}
 function placerPage(r) {   // r : rectangle à l'écran, en pixels CSS
   elPage.style.width = r.w + 'px'; elPage.style.height = r.h + 'px';
   elPage.style.transform = `translate(${r.x}px, ${r.y}px)`;
   const fs = r.w * 0.075;
-  elPage.querySelector('.legende').style.fontSize = (S[pageI].fleur ? fs * 0.88 : S[pageI].photo ? fs * 0.6 : S[pageI].ecrit || S[pageI].conv ? fs * 0.62 : fs) + 'px';
+  const lg = elPage.querySelector('.legende'), sp = S[pageI];
+  if (sp.ecrit || sp.conv) lg.style.fontSize = r.w * tailleTexte(lg, r.w, sp) + 'px';
+  else lg.style.fontSize = (sp.photo ? fs * 0.6 : fs) + 'px';
   elPage.querySelector('.date').style.fontSize = fs * 0.8 + 'px';
   const lien = elPage.querySelector('.lien');
   if (lien) lien.style.fontSize = fs * (S[pageI].ecrit || S[pageI].conv ? 0.42 : 0.7) + 'px';
@@ -2648,8 +2674,36 @@ function sousLeDoigt(px, py, rayon = 44) {
   return meilleur >= 0 ? meilleur : plusProche(px, py, rayon);
 }
 
-el.addEventListener('pointerdown', e => {
-  el.setPointerCapture(e.pointerId);
+// Les doigts posés sur le texte d'une page vivante (Perig, 16 déc. au soir : « il faudrait que le
+// zoom in fonctionne quand on a les doigts sur une carte si on veut passer derrière elle ») :
+// le texte les garde le temps de voir ce qu'ils font. Un toucher, un appui long (choisir
+// le texte), un lien : au texte. Un second doigt, ou un glissé que le texte ne fait pas
+// défiler : tout le geste passe à l'espace, comme si la carte n'était pas là.
+const surTexte = new Map();   // pointerId → { e, x, y }
+function confierDoigts() { const l = [...surTexte.values()]; surTexte.clear(); for (const t of l) poserDoigt(t.e); }
+elPage.addEventListener('pointerdown', e => {
+  if (e.pointerType === 'mouse' || !e.target.closest?.('.legende')) return;
+  if (doigts.size) { poserDoigt(e); return; }   // un doigt est déjà sur l'espace : celui-ci le rejoint
+  surTexte.set(e.pointerId, { e, x: e.clientX, y: e.clientY });
+  if (surTexte.size > 1) confierDoigts();
+});
+elPage.addEventListener('pointermove', e => {
+  const t = surTexte.get(e.pointerId);
+  if (!t) return;
+  const dx = e.clientX - t.x, dy = e.clientY - t.y;
+  if (Math.hypot(dx, dy) < 10) return;
+  // un texte trop long pour la carte garde le glissé vertical : il défile
+  const lg = e.target.closest?.('.legende');
+  if (lg && lg.style.touchAction === 'pan-y' && Math.abs(dy) > Math.abs(dx)) { surTexte.delete(e.pointerId); return; }
+  confierDoigts();
+});
+const lacher = e => surTexte.delete(e.pointerId);
+elPage.addEventListener('pointerup', lacher); elPage.addEventListener('pointercancel', lacher);
+
+el.addEventListener('pointerdown', e => poserDoigt(e));
+function poserDoigt(e) {
+  if (surTexte.size) confierDoigts();   // un doigt attendait sur le texte : les deux vont à l'espace
+  try { el.setPointerCapture(e.pointerId); } catch (_) { /* le navigateur a déjà pris ce doigt */ }
   doigts.set(e.pointerId, { x: e.clientX, y: e.clientY });
   // pendant le vol de Flora, les doigts de l'autre main règlent la hauteur du vol (le manche
   // à balai) : rien d'autre (ni arrêter l'arc, ni saisir, ni plier, ni toucher)
@@ -2714,7 +2768,7 @@ el.addEventListener('pointerdown', e => {
     }, 450);
   }
   cacherAide();
-});
+}
 
 let appuiDeux = null, pliPose = null, pliEnCours = null;
 

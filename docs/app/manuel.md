@@ -244,10 +244,10 @@ Quand un site ne laisse pas lire l'aperçu (Instagram demande souvent de se conn
 
 ## Lire
 
-### 🟢 S'approcher d'une carte
-De près, une carte devient une page vivante : le texte se sélectionne, le lien s'ouvre (**ouvrir le lien**), une note se lit en entier.
+### 🟠 S'approcher d'une carte
+De près, une carte devient une page vivante : le texte se sélectionne, le lien s'ouvre (**ouvrir le lien**), une note se lit en entier. Le texte y a la même mise en page que vu de loin : la plus grande taille où il tient dans la carte ; trop long même au plus petit, il défile. Deux doigts posés sur le texte pincent l'espace comme ailleurs (s'approcher, passer derrière la carte), et un doigt qui glisse de côté déplace la vue ; un toucher, un appui long (sélectionner) ou un lien restent au texte.
 
-*État : en usage.*
+*État : en usage. Le 16 déc. au soir (Perig : de près, le texte était plus gros qu'à mi-distance et débordait vers le bas ; la carte gardait les doigts, on ne pouvait pas pincer pour passer derrière) : le texte suit la règle de la face, et les gestes à deux doigts ou de côté passent à l'espace. Page seule, à essayer.*
 
 ### 🟡 Écrire au dos d'une carte
 ↩ sur une carte vue de près la retourne : ce qu'on sait d'elle, et un champ « Ce que tu en retiens… », gardé dans le téléphone. Ce texte compte pour la recherche, et pour le sens d'une vidéo ou d'une note.

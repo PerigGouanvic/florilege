@@ -114,7 +114,7 @@ Pour essayer sans tes données : **⋯ › tout › Ouvrir › Démonstrations**
 ## Lire
 
 ### S'approcher d'une carte
-Approche-toi d'une carte : elle devient une page vivante. Tu peux sélectionner son texte, ouvrir son lien, lire une note en entier.
+Approche-toi d'une carte : elle devient une page vivante. Tu peux sélectionner son texte, ouvrir son lien, lire une note en entier. Le texte prend la plus grande taille où il tient dans la carte, comme de loin. Pour passer derrière, pince avec deux doigts, même posés sur le texte.
 
 ### Écrire au dos d'une carte
 De près, ↩ retourne une carte : ce qu'on sait d'elle, et « Ce que tu en retiens… », où tu écris. Je m'en sers pour chercher et pour placer la carte par le sens.
