@@ -175,6 +175,16 @@ Pour beaucoup de vidéos d'un coup (celles d'une période), dans l'application s
 
 *État : refait le 20 déc. dans l'application TikTok (idée de Perig ; choix : rappeler « Effacer l'affichage », toucher pour photographier, deux touchers pour passer, le × pour arrêter) ; nouvelle application, rien d'essayé. Avant : dans le lecteur à intégrer, sans compte, l'image choisie seule ; TikTok a fini par refuser même la réparation une à une. Inconnus : si TikTok ouvre bien la vidéo depuis son lien ; si la part du milieu tombe sur la vidéo (barres de TikTok en haut et en bas) ; si l'auteur se lit à l'écran.*
 
+### 🟠 Garder une vidéo vue dans TikTok
+Dans l'application seulement, avec la pastille par-dessus l'écran et « Flora (lasso) » activée dans **Réglages › Accessibilité**. Pas besoin du bouton Partager de TikTok.
+
+- Dans TikTok, sur la vidéo qu'on veut garder, **toucher la pastille**. Flora photographie la fenêtre de TikTok seule (la part 9:16 du milieu), puis touche elle-même **Partager › Copier le lien** (le menu passe une seconde) et lit le lien. On reste sur TikTok.
+- Flora dit « Gardée : @auteur ». La vidéo entre dans Florilège à l'heure présente, avec son image ; si elle y est déjà (une ❤️ de l'export), seule son image est réparée.
+- Pour une image sans les inscriptions : appui long sur la vidéo › **Effacer l'affichage**, avant de toucher la pastille.
+- Si Flora ne trouve pas les boutons, elle dit ce qu'elle voit à l'écran : le recopier dans la séance.
+
+*État : fait le 20 déc. (Perig, 6a : un toucher suffit, et retour sur TikTok, le rangement viendra après) ; nouvelle application, rien d'essayé. Inconnus : si TikTok nomme ses boutons « Partager » et « Copier le lien » pour l'accessibilité ; si le lien copié se lit (Android ne laisse lire le presse-papiers qu'à l'application devant : une fenêtre transparente s'ouvre et se referme aussitôt).*
+
 ### 🟡 Les versos TikTok
 Un fichier de versos (résumé, description, paroles de chaque vidéo), préparé à part, se charge par **Flora › tout › Ouvrir › Versos TikTok**. Ils s'affichent au dos des cartes et servent à la recherche et au sens.
 

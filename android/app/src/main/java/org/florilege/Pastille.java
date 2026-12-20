@@ -356,6 +356,8 @@ public final class Pastille extends Service {
                 raviver();
                 // la série guidée dans TikTok : toucher = photographier (SerieTikTok)
                 if (SerieTikTok.enCours() && !filOuvert) { SerieTikTok.toucher(Pastille.this); return true; }
+                // TikTok devant : la vidéo entre dans Florilège avec son image, et on reste sur TikTok (GardeTikTok)
+                if (!filOuvert && GardeTikTok.devant()) { GardeTikTok.garder(Pastille.this); return true; }
                 effacerLasso();
                 basculerFil();
                 return true;

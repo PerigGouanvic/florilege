@@ -75,6 +75,9 @@ Si une vidéo montre l'écran de refus de TikTok, emporte-moi au-dessus d'elle :
 ### Réparer les images en série
 Quand beaucoup de vidéos n'ont pas d'image, dis-moi « répare les images de la semaine » (ou d'un mois, du passé récent). Je compte celles qui n'ont pas d'image ou qui montrent l'écran de refus de TikTok, jamais les bonnes, et je te dis combien. Puis je les ouvre une à une dans l'application TikTok, et je reste par-dessus, en pastille. Quand l'image te plaît, touche-moi : je la photographie, je la range pour cette vidéo, et j'ouvre la suivante. Deux touchers : on passe. Emporte-moi sur le × pour arrêter. Si tu ne veux pas les inscriptions de TikTok sur l'image, fais un appui long sur la vidéo, puis Effacer l'affichage. À la fin, je te ramène dans Florilège et je te montre la planche : touche celle qui ne va pas pour la refaire.
 
+### Garder une vidéo vue dans TikTok
+Quand une vidéo te plaît dans TikTok, touche-moi, c'est tout. Je photographie l'image, je copie moi-même le lien de la vidéo (tu verras passer le menu de partage une seconde) et je la range dans Florilège, avec son image. Tu restes sur TikTok. Si la vidéo y était déjà, je ne fais que réparer son image. Pour une image propre, fais d'abord un appui long sur la vidéo, puis Effacer l'affichage.
+
 ### Les versos TikTok
 Un fichier de versos (le résumé, la description et les paroles de chaque vidéo) se charge par **⋯ › tout › Ouvrir › Versos TikTok**. Je les lis au dos des cartes, et ils m'aident à chercher et à placer par le sens.
 

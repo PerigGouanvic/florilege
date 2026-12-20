@@ -1043,4 +1043,74 @@ public class Liseuse extends AccessibilityService {
         } catch (Throwable e) { return null; }
         return null;
     }
+
+    // Toucher, dans la fenêtre d'une de ces applis, le premier élément visible dont le texte ou la
+    // description répond au motif (le plus à droite d'abord : la colonne de TikTok). Rend ce qui a
+    // été touché, ou null.
+    static String toucherMotif(String[] paquets, java.util.regex.Pattern motif) {
+        Liseuse l = ici;
+        if (l == null) return null;
+        try {
+            for (AccessibilityWindowInfo w : l.getWindows()) {
+                AccessibilityNodeInfo racine = w.getRoot();
+                if (racine == null || racine.getPackageName() == null) continue;
+                boolean bonne = false;
+                for (String q : paquets) if (q.contentEquals(racine.getPackageName())) bonne = true;
+                if (!bonne) continue;
+                AccessibilityNodeInfo mieux = null;
+                String nom = null;
+                int droite = Integer.MIN_VALUE;
+                java.util.ArrayDeque<AccessibilityNodeInfo> file = new java.util.ArrayDeque<>();
+                file.add(racine);
+                int n = 0;
+                while (!file.isEmpty() && n++ < 4000) {
+                    AccessibilityNodeInfo x = file.poll();
+                    if (x == null) continue;
+                    for (int k = 0; k < x.getChildCount(); k++) file.add(x.getChild(k));
+                    if (!x.isVisibleToUser()) continue;
+                    CharSequence t = x.getText(), d = x.getContentDescription();
+                    String lu = d != null && motif.matcher(d).find() ? d.toString() : t != null && motif.matcher(t).find() ? t.toString() : null;
+                    if (lu == null) continue;
+                    Rect r = new Rect();
+                    x.getBoundsInScreen(r);
+                    if (r.isEmpty()) continue;
+                    if (r.right > droite) { droite = r.right; mieux = x; nom = lu; }
+                }
+                AccessibilityNodeInfo b = mieux;
+                while (b != null && !b.isClickable()) b = b.getParent();
+                if (b != null && b.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return nom;
+            }
+        } catch (Throwable e) { return null; }
+        return null;
+    }
+    // Les textes et descriptions visibles de ces applis (pour dire ce qu'on a vu quand on ne trouve pas)
+    static String vus(String[] paquets, int max) {
+        Liseuse l = ici;
+        if (l == null) return "";
+        StringBuilder sb = new StringBuilder();
+        java.util.LinkedHashSet<String> deja = new java.util.LinkedHashSet<>();
+        try {
+            for (AccessibilityWindowInfo w : l.getWindows()) {
+                AccessibilityNodeInfo racine = w.getRoot();
+                if (racine == null || racine.getPackageName() == null) continue;
+                boolean bonne = false;
+                for (String q : paquets) if (q.contentEquals(racine.getPackageName())) bonne = true;
+                if (!bonne) continue;
+                java.util.ArrayDeque<AccessibilityNodeInfo> file = new java.util.ArrayDeque<>();
+                file.add(racine);
+                int n = 0;
+                while (!file.isEmpty() && n++ < 4000 && deja.size() < max) {
+                    AccessibilityNodeInfo x = file.poll();
+                    if (x == null) continue;
+                    for (int k = 0; k < x.getChildCount(); k++) file.add(x.getChild(k));
+                    if (!x.isVisibleToUser() || !x.isClickable()) continue;
+                    CharSequence d = x.getContentDescription(), t = x.getText();
+                    CharSequence v = d != null && d.length() > 0 ? d : t;
+                    if (v != null && v.length() > 0 && v.length() < 40) deja.add(v.toString());
+                }
+            }
+        } catch (Throwable e) { /* ce qu'on a */ }
+        for (String v : deja) { if (sb.length() > 0) sb.append(" · "); sb.append(v); }
+        return sb.toString();
+    }
 }

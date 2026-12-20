@@ -163,6 +163,20 @@ Florilege.serieTikTok = j => { __tiktok.push(JSON.parse(j)); return __reponse; }
         assert await pg.is_visible(".planche-serie"), "la planche paraît"
         await pg.screenshot(path=str(SORTIE / "4-guidee.png"))
         await pg.click(".planche-serie button:has-text('Fini')")
+        # une vidéo gardée depuis la pastille dans TikTok : déjà là → image réparée ; neuve → une carte
+        videos = await pg.evaluate("__essai.videos()")
+        connue = videos[0]["id"]
+        avant = await pg.evaluate("__essai.videos().length")
+        await pg.evaluate(f"""Florilege.partages = () => JSON.stringify([
+          {{texte:'https://vm.tiktok.com/ZMabc/', t: Date.now(), pastille: true, idv: '{connue}', auteur: 'quelquun'}},
+          {{texte:'https://vm.tiktok.com/ZMdef/', t: Date.now(), pastille: true, idv: '7400000000000000123', auteur: 'autre'}}]);
+          window.florilegeRecu && window.florilegeRecu(); Florilege.partages = () => '[]';""")
+        await pg.wait_for_timeout(1200)
+        apres = await pg.evaluate("__essai.videos()")
+        assert len(apres) == avant + 1, (avant, len(apres))
+        assert any(v["id"] == "7400000000000000123" for v in apres), "la neuve est une carte vidéo"
+        assert sum(1 for v in apres if v["id"] == connue) == sum(1 for v in videos if v["id"] == connue), "la connue n'est pas doublée"
+
         # sans la Liseuse : Flora dit quoi activer
         await pg.evaluate("__reponse = 'liseuse'")
         await dire(pg, "Répare les images du passé récent")

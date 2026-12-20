@@ -86,6 +86,16 @@
             android:excludeFromRecents="true"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
+        <!-- Lire le presse-papiers depuis la pastille (le lien copié dans TikTok), transparente, se referme aussitôt -->
+        <activity
+            android:name=".PressePapiersActivity"
+            android:label="Florilège"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:noHistory="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
         <!-- Le fil de Flora par-dessus l'écran, transparent (toucher la pastille) -->
         <activity
             android:name=".FilActivity"

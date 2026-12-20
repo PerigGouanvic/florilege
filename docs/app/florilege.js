@@ -5768,11 +5768,21 @@ function recevoirPartages() {
   const imgs = tous.filter(p => p.image);
   if (imgs.length) Promise.all(imgs.map(p => images.entree({ image: p.image, nomFichier: p.nomFichier, texte: p.texte, recu: p.t })))
     .then(es => { ajouterEcrits(es); montrerMessage(es.length > 1 ? `${es.length} images reçues` : 'Image reçue', 2500); });
-  const recus = tous.filter(p => !p.image && p.texte);
+  // une vidéo gardée depuis la pastille dans TikTok (GardeTikTok.java) : déjà dans l'espace,
+  // seule son image change (la capture est rangée) ; sinon, un partage avec son numéro
+  let repeintes = 0;
+  const recus = tous.filter(p => {
+    if (!p.image && p.texte && p.pastille && p.idv && S.some(s => s.tiktok && (s.idv || captures.idDe(s.lien)) === String(p.idv))) { repeintes++; return false; }
+    return !p.image && p.texte;
+  });
+  if (repeintes) { montrerMessage(repeintes > 1 ? `${repeintes} images réparées` : 'Image réparée', 2500); }
   if (!recus.length) { resoudrePartages(); return; }
   ajouterEcrits(recus.map(p => {
     const texte = (p.sujet && !p.texte.includes(p.sujet) ? p.sujet + '\n' : '') + p.texte;
-    return { t: heureEnTete(texte) || p.t, recu: p.t, texte, partage: true };
+    const e = { t: heureEnTete(texte) || p.t, recu: p.t, texte, partage: true };
+    if (p.idv) { e.idv = String(p.idv); if (p.auteur) e.auteur = p.auteur; }
+    if (p.pastille) e.pastille = true;
+    return e;
   }));
   montrerMessage(recus.length > 1 ? `${recus.length} partages reçus` : 'Partage reçu', 2500);
   resoudrePartages();
