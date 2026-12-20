@@ -4385,8 +4385,9 @@ const aLancer = new Map();   // carte de Flora → { liste, nom }
 let serieEnCours = null;      // { liste, nom, faites }
 async function preparerSerie(texte = '') {
   if (!captures.peutSerie()) {
-    direFlora(captures.dansLAppli ? 'Cette version de l\'application ne sait pas encore réparer en série : il faut la nouvelle (Outils › l\'appli).'
-      : 'Réparer les images, je ne le sais que dans l\'application (le téléphone).');
+    if (captures.dansLAppli) flora.direChoix({ source: 'appli', choix: [['telecharger', 'Télécharger'], ['plus-tard', 'Plus tard']],
+      texte: 'Cette version de l\'application ne sait pas encore réparer en série : il faut la nouvelle. Ouvre-la une fois téléchargée : elle s\'installe par-dessus l\'ancienne, rien n\'est perdu. Puis redemande-le-moi.' });
+    else direFlora('Réparer les images, je ne le sais que dans l\'application (le téléphone).');
     return;
   }
   if (serieEnCours) { direFlora('Une série est déjà en cours.'); return; }
