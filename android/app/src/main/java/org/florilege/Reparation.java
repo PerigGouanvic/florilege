@@ -219,6 +219,13 @@ final class Reparation {
                 String s = q.getUrl().getScheme();
                 return !("https".equals(s) || "http".equals(s));   // « ouvrir l'application TikTok » : ignoré
             }
+            // connecté, TikTok mène à son accueil (Perig, 20 déc. : « une page qui n'est pas celle
+            // que j'ai demandée ») : on revient de soi-même à la vidéo
+            @Override
+            public void onPageFinished(WebView v, String url) {
+                if (v != wv || !enConnexion || url == null || !url.contains("tiktok.com") || url.contains("/login")) return;
+                h.postDelayed(() -> { if (enConnexion && wv != null) charger(facon); }, 600);
+            }
         });
         scene.addView(wv, new FrameLayout.LayoutParams(MATCH, MATCH));
         // ce qui sera gardé : le milieu (9:16 ou 4:5) ; les bords, assombris, ne le seront pas
