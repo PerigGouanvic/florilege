@@ -19,8 +19,8 @@ import { contenuPret, photosDeLaVisite } from './visite-contenu.js?v=1';
 import * as THREE from './lib/three.module.min.js';
 import { importerExportTikTok, lireFichierExport, GESTES } from './importeur-tiktok.js?v=11';
 import { enVideo, aResoudre } from './partages.js?v=1';
-import * as captures from './captures.js?v=19';
-import * as serie from './serie.js?v=3';   // réparer les images en série (20 déc.)
+import * as captures from './captures.js?v=20';
+import * as serie from './serie.js?v=4';   // réparer les images en série (20 déc.)
 import { imageARefaire, dejaLue } from './a-reparer.js?v=20261212-1030';
 import { aApercevoir, pageALire, lireApercu, depuisMain, avecApercu } from './apercus.js?v=1';
 import { lireLegendes, garderLegende, aDemander, depuisOembed, depuisPage, enVerso, adresseVideo, adresseOembed } from './legendes.js?v=1';

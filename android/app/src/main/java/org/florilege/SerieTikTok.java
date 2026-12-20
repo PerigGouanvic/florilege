@@ -84,7 +84,9 @@ final class SerieTikTok {
         try { c.startActivity(i); }
         catch (Exception e) { echouer("TikTok ne l'ouvre pas"); suivante(c, false); return; }
         prevenir("video", "\"k\":" + (k + 1) + ",\"total\":" + ids.length + ",\"id\":\"" + ids[k] + "\"");
-        final String dire = (k + 1) + "/" + ids.length + (premiere
+        final String dire = ids.length == 1
+                ? "Touche-moi quand l'image est bonne : je la garde et je te ramène dans Florilège. Sur le × : annuler. Sans les inscriptions : appui long sur la vidéo › Effacer l'affichage."
+                : (k + 1) + "/" + ids.length + (premiere
                 ? " · Quand l'image est bonne, touche-moi. Deux touchers : passer. Sur le × : arrêter. Sans les inscriptions : appui long sur la vidéo › Effacer l'affichage."
                 : " · Touche-moi quand l'image est bonne.");
         Liseuse.PRINCIPAL.postDelayed(() -> { Pastille p2 = Pastille.ici; if (p2 != null) p2.direBref(dire); }, 1200);
@@ -122,7 +124,7 @@ final class SerieTikTok {
                     if (!bien) { p.direBref("La photo n'a pas pris. Touche-moi encore."); return; }
                     faites.put(ids[ici]);
                     prevenir("faite", "\"id\":\"" + ids[ici] + "\"");
-                    p.direBref("✓ " + (ici + 1) + "/" + ids.length);
+                    p.direBref(ids.length == 1 ? "✓ Gardée." : "✓ " + (ici + 1) + "/" + ids.length);
                     Liseuse.PRINCIPAL.postDelayed(() -> { if (enCours() && k == ici) suivante(p, false); }, 700);
                 });
             }

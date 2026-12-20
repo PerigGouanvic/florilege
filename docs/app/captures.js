@@ -43,7 +43,15 @@ export function quandCapturee(f) { if (typeof window !== 'undefined') window.flo
 // l'espace (Reparation.java) ; la personne garde l'image qu'elle veut, qui revient par
 // window.florilegeCapture comme une capture ordinaire.
 export const peutReparer = () => !!(pont && typeof pont.reparer === 'function');
-export const reparer = (id, auteur = '') => appeler('reparer', String(id), String(auteur || ''));
+// Réparer l'image d'une vidéo : dans l'application TikTok quand l'application le sait (Perig,
+// 20 déc. : « il faudrait que ce soit pareil » que la série guidée, « un à la fois ») : une série
+// d'une seule vidéo, la pastille photographie, puis retour dans Florilège. Sinon (pastille ou
+// Liseuse absentes, ancienne application) : la réparation dans le lecteur à intégrer.
+export function reparer(id, auteur = '') {
+  if (pont && typeof pont.serieTikTok === 'function'
+      && appeler('serieTikTok', JSON.stringify([{ id: String(id), auteur: String(auteur || '') }])) === 'ok') return 'tiktok';
+  return appeler('reparer', String(id), String(auteur || ''));
+}
 // Réparer en série (Serie.java) : une liste courte de { id, auteur }, une vidéo à la fois,
 // l'image choisie seule ; l'application dit chaque pas par window.florilegeSerie({ quoi, … }).
 export const peutSerie = () => !!(pont && typeof pont.reparerSerie === 'function');
