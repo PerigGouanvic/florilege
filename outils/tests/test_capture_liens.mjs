@@ -11,6 +11,12 @@ assert.deepEqual(c.nettoyerEcran(ecran).split('\n'), ['@inventee', 'Une recette 
 assert.ok(!c.texteBase({ legende: 'Pain au levain', ecran }).includes('son original'), 'le son est partout : pas pour le sens');
 assert.ok(!c.texteBase({ mot: 'à refaire dimanche', legende: 'Pain' }).includes('dimanche'), 'le mot a sa propre recherche');
 
+// après l'essai : les onglets d'en bas, le lieu, les étiquettes des boutons ne sont pas cités
+const ecran2 = ['Créer', 'Messages', 'Communauté', 'Montréal', 'Vidéo', 'Attribuer un « J\'aime » à la vidéo. 22 034', 'Ouvrir les commentaires 312',
+  'Trois exercices pour les genoux #mobilité', 'If this was helpful share this post'].join('\n');
+assert.deepEqual(c.nettoyerEcran(ecran2).split('\n'), ['Trois exercices pour les genoux #mobilité', 'If this was helpful share this post']);
+assert.equal(c.extrait({ ecran: ecran2 }), 'Trois exercices pour les genoux #mobilité', 'la plus longue ligne : la description');
+
 // la série : on remonte tant que rien d'autre n'a été déposé entre deux captures
 const h = 36e5;
 const caps = [{ idv: '1', t: 0 }, { idv: '2', t: 30 * h }, { idv: '3', t: 31 * h }, { idv: '4', t: 32 * h }];
@@ -81,7 +87,7 @@ const s3 = stock();
 const T = 1e12;
 for (let i = 0; i < 10; i++) c.noterCapture({ idv: 'x' + i, t: T + i * 1000, ecran: 'Autre chose ' + i }, s3);
 c.noterCapture({ idv: 'pain1', t: T + 20000, ecran: 'levain du matin' }, s3);
-c.noterCapture({ idv: 'pain2', t: T + 30000, ecran: 'mon levain' }, s3);
+c.noterCapture({ idv: 'pain2', t: T + 30000, ecran: 'mon levain du dimanche' }, s3);
 const empreinte = t => 'h' + t.length + t;
 const vectoriser = async textes => textes.map(t => /levain/.test(t) ? vec(1, 0, 0.3, 0, 0, 0) : vec(0, 1, Math.cos(t.length), Math.sin(t.length), 0, 0));
 const neuves = await c.comparer({ idv: 'pain2', vectoriser, legende: async () => '', empreinte, stock: s3, maintenant: T + 31000 });

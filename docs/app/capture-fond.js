@@ -5,7 +5,7 @@
 // pastille la dit dans une petite bulle à côté d'elle, sans rien bloquer. La toucher ouvre le fil
 // avec les choix (flora.js, montrerCapture). Ces fonctions servent aussi au fil, après un mot au verso.
 
-import * as capture from './capture-liens.js?v=2';
+import * as capture from './capture-liens.js?v=3';
 import { vectoriserPaquet, normaliserA, DIM, magasinTelephone, ErreurVecteurs } from './vecteurs.js?v=20261205-2000';
 import { adresseOembed, depuisOembed, garderLegende, lireLegendes } from './legendes.js?v=1';
 import { empreinte } from './vecteurs-elements.js?v=20261209-7';

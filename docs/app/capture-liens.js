@@ -38,7 +38,12 @@ const ecrireJSON = (stock, cle, v) => { try { stock.setItem(cle, JSON.stringify(
 // ─── Le texte lu à l'écran ───────────────────────────────────────────────
 // Ce que TikTok affiche autour de la vidéo : les onglets, les compteurs, les boutons ne disent
 // rien de la vidéo ; restent la description, les mots-clics, le son.
-const BRUIT = /^(pour toi|for you|suivis|abonnements|following|amis|friends|explorer|explore|accueil|home|boîte de réception|boite de reception|inbox|profil|profile|rechercher|search|live|shop|boutique|partager|share|j'aime|like|commentaires?|comments?|favoris|favorites|enregistrer|save|ajouter un commentaire.*|add comment.*|plus|more|voir plus|see more|suivre|follow|traduire|translate|son original|original sound|lecture|play|pause|stem|nouveau|new|sous-titres|captions)$/i;
+// Après l'essai (Perig, 20 déc. : l'extrait cité « Créer Messages Communauté Montréal Vidéo
+// Attribuer un « J'aime » à la vidéo. 22 034 », « du texte pas informatif ») : aussi les onglets
+// d'en bas, le lieu affiché en haut, et les étiquettes des boutons pour l'accessibilité (une
+// action et son compte) ; un mot seul, sans # ni @, ne dit rien de la vidéo.
+const ETIQUETTE = /(attribuer|retirer|ajouter|ouvrir|voir|lire|écouter|partager|enregistrer|j.aime|like|comment|favori|profil|bouton|button|son de|sound|musique|music)\b.*\d|^(attribuer|retirer|ajouter|ouvrir|voir|lire|écouter|aimer|partager|enregistrer|suivre|s.abonner)\b/i;
+const BRUIT = /^(créer|create|messages?|communauté|community|vidéo|video|photo|images?|lieu|pour toi|for you|suivis|abonnements|following|amis|friends|explorer|explore|accueil|home|boîte de réception|boite de reception|inbox|profil|profile|rechercher|search|live|shop|boutique|partager|share|j'aime|like|commentaires?|comments?|favoris|favorites|enregistrer|save|ajouter un commentaire.*|add comment.*|plus|more|voir plus|see more|suivre|follow|traduire|translate|son original|original sound|lecture|play|pause|stem|nouveau|new|sous-titres|captions)$/i;
 export function nettoyerEcran(texte) {
   const vus = new Set(), garde = [];
   for (let l of String(texte || '').split('\n')) {
@@ -48,6 +53,8 @@ export function nettoyerEcran(texte) {
     if ((l.match(/\p{L}/gu) || []).length < 3) continue;                 // compteurs, icônes
     if (/^[\d\s.,]+\s*[kKmM]?$/.test(l) || BRUIT.test(l)) continue;
     if (/^\d+\s*(s|min|h|j|d|sem|w)\b/i.test(l) && l.length < 12) continue;   // « 3 j », « 2h »
+    if (ETIQUETTE.test(l)) continue;                                      // « Attribuer un « J'aime » à la vidéo. 22 034 »
+    if (!/[#@]/.test(l) && l.split(' ').length <= 2 && l.length < 20) continue;   // un mot seul : un onglet, un lieu
     garde.push(l);
   }
   return garde.join('\n');
@@ -237,7 +244,9 @@ export function ilYa(t, maintenant = Date.now()) {
 }
 // un extrait pour dire de quelle vidéo il s'agit
 export function extrait(c, n = 90) {
-  const t = String(c?.mot || c?.legende || texteBase(c) || '').replace(/\s+/g, ' ').trim();
+  // le mot de Perig, sinon la légende, sinon la plus longue ligne lue (la description, d'habitude)
+  const lignes = texteBase(c).split('\n').sort((a, b) => b.length - a.length);
+  const t = String(c?.mot || c?.legende || lignes[0] || '').replace(/\s+/g, ' ').trim();
   return t.length > n ? t.slice(0, n - 1).replace(/\s+\S*$/, '') + '…' : t;
 }
 
