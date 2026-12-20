@@ -90,14 +90,19 @@ async def essai(port):
         for k, i in enumerate(faites):
             await pg.evaluate(f"window.florilegeSerie({{quoi:'video',k:{k},total:{len(ids)},id:'{i}'}})")
             await pg.evaluate(f"window.florilegeSerie({{quoi:'faite',id:'{i}'}}); window.florilegeCapture?.('{i}')")
-        fin = {"quoi": "fin", "faites": faites, "echecs": [], "restantes": len(ids) - 2, "arret": "toi", "refus": False}
+        rate = ids[2] if len(ids) > 2 else None
+        if rate:   # un échec : l'écran de refus vu, renvoyé en petit
+            await pg.evaluate(f"window.florilegeSerie({{quoi:'echec',id:'{rate}',raison:'l\\'écran de refus de TikTok',refus:true,vue:'data:image/gif;base64,R0lGODlhAQABAAAAACw='}})")
+        fin = {"quoi": "fin", "faites": faites, "echecs": [rate] if rate else [], "restantes": len(ids) - 3, "arret": "toi", "refus": False}
         await pg.evaluate(f"window.florilegeSerie({json.dumps(fin)})")
         await pg.wait_for_timeout(600)
         texte = await pg.inner_text("#bulle")
         assert "2 images réparées" in texte and "à ta demande" in texte, texte[-500:]
         assert await pg.is_visible(".planche-serie"), "la planche paraît"
         imgs = await pg.eval_on_selector_all(".planche-serie img", "l => l.map(i => i.dataset.id)")
-        assert imgs == faites, imgs
+        assert imgs == faites + ([rate] if rate else []), imgs
+        if rate:
+            assert "écran de refus" in await pg.inner_text(".planche-serie")
         await pg.screenshot(path=str(SORTIE / "2-planche.png"))
         await pg.click(f".planche-serie img[data-id='{faites[1]}']")
         await pg.wait_for_timeout(200)

@@ -20,7 +20,7 @@ import * as THREE from './lib/three.module.min.js';
 import { importerExportTikTok, lireFichierExport, GESTES } from './importeur-tiktok.js?v=11';
 import { enVideo, aResoudre } from './partages.js?v=1';
 import * as captures from './captures.js?v=19';
-import * as serie from './serie.js?v=2';   // réparer les images en série (20 déc.)
+import * as serie from './serie.js?v=3';   // réparer les images en série (20 déc.)
 import { imageARefaire, dejaLue } from './a-reparer.js?v=20261212-1030';
 import { aApercevoir, pageALire, lireApercu, depuisMain, avecApercu } from './apercus.js?v=1';
 import { lireLegendes, garderLegende, aDemander, depuisOembed, depuisPage, enVerso, adresseVideo, adresseOembed } from './legendes.js?v=1';
@@ -4422,13 +4422,14 @@ ecouterFlora('flora:choix', ({ id, source, cle } = {}) => {
   aLancer.delete(id);
   if (cle !== 'lancer') { direFlora('D\'accord. « Répare les images de la semaine » quand tu voudras.'); return; }
   const lot = d.liste.slice(0, serie.LOT);
-  serieEnCours = { liste: lot, nom: d.nom, faites: [], reste: d.liste.length - lot.length };
+  serieEnCours = { liste: lot, nom: d.nom, faites: [], rates: new Map(), reste: d.liste.length - lot.length };
   flora.ouvrir(false);
   captures.reparerSerie(lot);
 });
 captures.quandSerie(e => {
   if (!e || !serieEnCours) return;
   if (e.quoi === 'faite') serieEnCours.faites.push(String(e.id));
+  if (e.quoi === 'echec') serieEnCours.rates.set(String(e.id), { vue: e.vue || '', raison: e.raison || '', refus: !!e.refus });
   if (e.quoi !== 'fin') return;
   const sc = serieEnCours;
   serieEnCours = null;
@@ -4438,7 +4439,8 @@ captures.quandSerie(e => {
   const restantes = (e.restantes || 0) + sc.reste;
   direFlora(serie.bilan(e, restantes));
   flora.ouvrir(true);
-  if (faites.length) ouvrirPlanche(sc.liste.filter(v => faites.includes(String(v.id))), restantes > 0 && !e.refus);
+  const rates = sc.liste.filter(v => sc.rates.has(String(v.id))).map(v => ({ ...v, ...sc.rates.get(String(v.id)) }));
+  if (faites.length || rates.length) ouvrirPlanche(sc.liste.filter(v => faites.includes(String(v.id))), restantes > 0 && !e.refus, rates);
 });
 // Ce qu'on dit à Flora : avant « passé récent » (la lecture) et « répare son image » (une carte)
 flora.intercepter(texte => {
@@ -4450,14 +4452,16 @@ document.getElementById('reparer-serie')?.addEventListener('click', () => prepar
 // La planche de révision : les images choisies, en grille ; toucher une image la refait à la
 // main (la réparation d'une carte : la vidéo joue, on touche la bonne image).
 let elPlanche = null;
-function ouvrirPlanche(videos, suite) {
+function ouvrirPlanche(videos, suite, rates = []) {
   fermerPlanche();
   elPlanche = document.createElement('div');
   elPlanche.className = 'planche-serie';
   elPlanche.style.cssText = 'position:fixed;inset:0;z-index:60;background:#0b0b10;color:#e8e6df;display:flex;flex-direction:column;font:14px system-ui,sans-serif';
   const tete = document.createElement('div');
   tete.style.cssText = 'padding:12px 16px 6px';
-  tete.textContent = `Les ${videos.length} image${videos.length > 1 ? 's' : ''} choisie${videos.length > 1 ? 's' : ''}. Touche celle qui ne va pas : la vidéo s'ouvre, tu choisis toi-même.`;
+  tete.textContent = (videos.length ? `Les ${videos.length} image${videos.length > 1 ? 's' : ''} choisie${videos.length > 1 ? 's' : ''}. ` : '')
+    + (rates.length ? `Bordées de rouge : ce que j'ai vu là où j'ai échoué. ` : '')
+    + 'Touche une image : la vidéo s\'ouvre, tu choisis toi-même.';
   const grille = document.createElement('div');
   grille.style.cssText = 'flex:1;overflow-y:auto;display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:6px 16px';
   for (const v of videos) {
@@ -4467,6 +4471,20 @@ function ouvrirPlanche(videos, suite) {
     img.style.cssText = 'width:100%;aspect-ratio:9/16;object-fit:cover;border-radius:6px;background:#1c1c26';
     img.addEventListener('click', () => captures.reparer(v.id, v.auteur));
     grille.append(img);
+  }
+  for (const v of rates) {   // un échec : la dernière photo vue (l'écran de refus, souvent)
+    const fig = document.createElement('div');
+    fig.style.cssText = 'display:flex;flex-direction:column;gap:2px';
+    const img = document.createElement('img');
+    img.dataset.id = v.id;
+    if (v.vue) img.src = v.vue;
+    img.style.cssText = 'width:100%;aspect-ratio:9/16;object-fit:cover;border-radius:6px;background:#1c1c26;outline:2px solid #e0445a;outline-offset:-2px';
+    img.addEventListener('click', () => captures.reparer(v.id, v.auteur));
+    const mot = document.createElement('small');
+    mot.textContent = v.refus ? 'écran de refus' : (v.raison || 'échec');
+    mot.style.cssText = 'font-size:11px;color:#e0a0a8';
+    fig.append(img, mot);
+    grille.append(fig);
   }
   const pied = document.createElement('div');
   pied.style.cssText = 'display:flex;gap:8px;padding:8px 16px 16px';

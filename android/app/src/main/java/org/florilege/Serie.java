@@ -34,9 +34,10 @@ import org.json.JSONObject;
 // la plus contrastée de celles prises après un moment. Puis une pause, et la suivante.
 //
 // Le risque principal : TikTok qui refuse (les captures automatiques sont en pause depuis
-// le 11 déc., « je suis en train de me faire bannir »). Au premier signe (l'écran de refus,
-// une erreur 403 ou 429, une page qui demande de prouver qu'on n'est pas un robot, deux
-// vidéos de suite sans image), arrêt net : la page le dit par Flora, et on ne reprend que
+// le 11 déc., « je suis en train de me faire bannir »). Au premier signe (une erreur 403 ou
+// 429, une page qui demande de prouver qu'on n'est pas un robot, deux vidéos de suite sans
+// image, trois de suite à l'écran de refus), arrêt net. L'écran de refus d'une seule vidéo
+// tient à elle : un échec, montré à la fin (sa dernière photo, en petit) : la page le dit par Flora, et on ne reprend que
 // si Perig le demande. Sans compte : le profil ordinaire, comme le capteur, jamais celui
 // où l'on a pu se connecter pendant une réparation à la main.
 //
@@ -56,6 +57,11 @@ final class Serie {
     static final int REPOS_MS = 6000;       // la pause entre deux vidéos, plus un peu de hasard
     static final int HASARD_MS = 3000;
     static final int ECHECS_DE_SUITE = 2;   // deux vidéos de suite sans image : prudence, arrêt
+    // L'écran de refus (« Regarder maintenant ») tient à la vidéo, pas forcément à un bannissement
+    // (premier essai de Perig, 20 déc. : arrêt dès la première vidéo). Tenu 3 s, la vidéo est un
+    // échec ; trois de suite seulement arrêtent la série.
+    static final int REFUS_MS = 3000;
+    static final int REFUS_DE_SUITE = 3;
     static final String SONDE = "(function(){var t=(document.body&&document.body.innerText||'').slice(0,4000);"
             + "document.querySelectorAll('video').forEach(function(v){try{v.muted=true;if(v.paused)v.play()}catch(e){}});"
             + "return /captcha|verify to continue|v[ée]rifi(?:e|ez|er) que|too many requests|trop de (?:requ[êe]tes|tentatives)|unusual traffic|trafic inhabituel/i.test(t)?'robot':'';})()";
@@ -73,7 +79,9 @@ final class Serie {
     String[] ids = {}, auteurs = {};
     int k = -1;                    // la vidéo en cours
     final JSONArray faites = new JSONArray(), echecs = new JSONArray();
-    int echecsDeSuite = 0;
+    int echecsDeSuite = 0, refusDeSuite = 0;
+    long refusT = 0;               // depuis quand l'écran de refus est à l'écran (0 : pas)
+    Bitmap derniere;               // la dernière photo vue, pour montrer un échec
     String arret = null;
     boolean refus = false;
     // la vidéo en cours
@@ -115,7 +123,7 @@ final class Serie {
         if (ids.length == 0) { annoncer("{quoi:'fin',faites:[],echecs:[],arret:'liste vide',refus:false}"); return; }
         while (faites.length() > 0) faites.remove(0);
         while (echecs.length() > 0) echecs.remove(0);
-        echecsDeSuite = 0; arret = null; refus = false; k = -1;
+        echecsDeSuite = 0; refusDeSuite = 0; arret = null; refus = false; k = -1;
         construire();
         suivante();
     }
@@ -234,7 +242,8 @@ final class Serie {
         vives.clear();
         quand.clear();
         signature = null;
-        gardeeT = premiereT = 0;
+        gardeeT = premiereT = refusT = 0;
+        if (derniere != null) { derniere.recycle(); derniere = null; }
         enVol = false;
     }
 
@@ -262,7 +271,16 @@ final class Serie {
                 if (cadre == null) return;
                 long t = SystemClock.uptimeMillis();
                 if (res == PixelCopy.SUCCESS && !Capteur.presqueUnie(b)) {
-                    if (ressembleAuRefus(b)) { arreter("l'écran de refus de TikTok (« Regarder maintenant »)", true); return; }
+                    if (derniere != null) derniere.recycle();
+                    derniere = Bitmap.createScaledBitmap(b, 90, 160, true);
+                    if (ressembleAuRefus(b)) {
+                        b.recycle();
+                        if (refusT == 0) refusT = t;
+                        if (t - refusT >= REFUS_MS) { echouer("l'écran de refus de TikTok", true); return; }
+                        h.postDelayed(rafale, PAS_MS);
+                        return;
+                    }
+                    refusT = 0;
                     int[] sig = Reparation.signer(b);
                     if (signature == null || (t - gardeeT >= ECART_MS && Reparation.ecart(sig, signature) > DIFFERENCE)) {
                         if (premiereT == 0) premiereT = t;
@@ -276,7 +294,7 @@ final class Serie {
                 if (premiereT > 0 && (t - premiereT >= REGARD_MS || vives.size() >= ASSEZ)) { choisir(); return; }
                 if (t - debutT >= PATIENCE_MS) {
                     if (!vives.isEmpty()) choisir();
-                    else echouer("aucune image en " + PATIENCE_MS / 1000 + " s");
+                    else echouer("aucune image en " + PATIENCE_MS / 1000 + " s", false);
                     return;
                 }
                 h.postDelayed(rafale, PAS_MS);
@@ -300,11 +318,11 @@ final class Serie {
             if (c > haut) { haut = c; mieux = vives.get(n); }
         }
         if (mieux == null && !vives.isEmpty()) mieux = vives.get(vives.size() - 1);
-        if (mieux == null) { echouer("aucune image"); return; }
+        if (mieux == null) { echouer("aucune image", false); return; }
         String id = ids[k];
-        if (!capteur.garder(id, mieux)) { echouer("impossible de ranger l'image"); return; }
+        if (!capteur.garder(id, mieux)) { echouer("impossible de ranger l'image", false); return; }
         faites.put(id);
-        echecsDeSuite = 0;
+        echecsDeSuite = 0; refusDeSuite = 0;
         montrerGardee(mieux);
         annoncer("{quoi:'faite',id:" + JSONObject.quote(id) + "}");
         reposer();
@@ -317,13 +335,29 @@ final class Serie {
         return Math.sqrt(Math.max(0, m2 / s.length - m * m));
     }
 
-    void echouer(String raison) {
+    // un échec : la page reçoit aussi la dernière photo vue (en petit), pour la montrer
+    void echouer(String raison, boolean ecranDeRefus) {
         String id = ids[k];
         echecs.put(id);
-        echecsDeSuite++;
-        annoncer("{quoi:'echec',id:" + JSONObject.quote(id) + ",raison:" + JSONObject.quote(raison) + "}");
-        if (echecsDeSuite >= ECHECS_DE_SUITE) { arreter(ECHECS_DE_SUITE + " vidéos de suite sans image : je m'arrête par prudence", true); return; }
+        String vue = derniere == null ? "" : enDonnees(derniere);
+        annoncer("{quoi:'echec',id:" + JSONObject.quote(id) + ",raison:" + JSONObject.quote(raison)
+                + ",refus:" + ecranDeRefus + ",vue:" + JSONObject.quote(vue) + "}");
+        if (ecranDeRefus) {
+            refusDeSuite++;
+            if (refusDeSuite >= REFUS_DE_SUITE) { arreter(REFUS_DE_SUITE + " vidéos de suite montrent l'écran de refus de TikTok", true); return; }
+        } else {
+            echecsDeSuite++;
+            if (echecsDeSuite >= ECHECS_DE_SUITE) { arreter(ECHECS_DE_SUITE + " vidéos de suite sans image : je m'arrête par prudence", true); return; }
+        }
         reposer();
+    }
+
+    static String enDonnees(Bitmap b) {
+        try {
+            java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();
+            b.compress(Bitmap.CompressFormat.JPEG, 70, o);
+            return "data:image/jpeg;base64," + android.util.Base64.encodeToString(o.toByteArray(), android.util.Base64.NO_WRAP);
+        } catch (Exception e) { return ""; }
     }
 
     // la pause entre deux vidéos : le lecteur vidé, un compte à rebours

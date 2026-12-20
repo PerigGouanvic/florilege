@@ -96,13 +96,13 @@ export function annonce(liste, nom) {
 export function bilan({ faites = [], echecs = [], arret = null, refus = false } = {}, restantes = 0) {
   const f = faites.length, e = echecs.length;
   let t = f ? `${f} image${f > 1 ? 's' : ''} réparée${f > 1 ? 's' : ''}` : 'Aucune image réparée';
-  if (e) t += `, ${e} sans succès`;
+  if (e) t += `, ${e} sans succès (bordées de rouge dans la planche : ce que j'ai vu)`;
   t += '.';
   if (refus) t += ` J'ai arrêté net : ${arret}. Je ne reprends que si tu me le demandes (« reprends la réparation »).`;
   else if (arret === 'toi') t += ' Arrêtée à ta demande.';
   else if (arret) t += ` Arrêtée : ${arret}.`;
   if (!refus && restantes > 0) t += ` Il en reste ${restantes} ; « reprends la réparation » pour le lot suivant.`;
-  if (f) t += ' Voici la planche : touche une image qui ne va pas pour la refaire à la main.';
+  if (f || e) t += ' Voici la planche : touche une image pour la refaire à la main.';
   return t;
 }
 
