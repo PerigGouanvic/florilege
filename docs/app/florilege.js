@@ -2437,6 +2437,14 @@ function tracer(a, b) {
   tracees.push({ a, b });
 }
 function effacerConstellation() { tracees.length = 0; }
+// lien d'une carte → son indice, refait quand l'espace change (toutes les lignes à chaque image :
+// « montre-moi tous les liens » peut en tracer des centaines)
+let indiceLiens = null, indicesLiensPour = null, indicesLiensN = -1;
+function indiceDuLien(lien) {
+  if (indicesLiensPour !== S || indicesLiensN !== S.length) { indiceLiens = new Map(S.map((s, i) => [s.lien, i])); indicesLiensPour = S; indicesLiensN = S.length; }
+  const i = indiceLiens.get(lien);
+  return i === undefined ? -1 : i;
+}
 function peindreConstellation() {
   while (lignesConst.length < tracees.length) {
     const l = document.createElementNS('http://www.w3.org/2000/svg', 'line');
@@ -2448,7 +2456,7 @@ function peindreConstellation() {
     const t = tracees[k];
     let ok = false;
     if (t) {
-      const ia = S.findIndex(x => x.lien === t.a), ib = S.findIndex(x => x.lien === t.b);
+      const ia = indiceDuLien(t.a), ib = indiceDuLien(t.b);
       const ra = ia >= 0 ? rectEcran(ia) : null, rb = ib >= 0 ? rectEcran(ib) : null;
       if (ra && rb) {
         const dx = rb.x + rb.w / 2 - (ra.x + ra.w / 2), dy = rb.y + rb.h / 2 - (ra.y + ra.h / 2);
@@ -5809,7 +5817,35 @@ function poserCapturesEnAttente() {
     relier: (paires, quand) => liens.relierTous(paires, quand, localStorage, 'contiguite'),
     verso: (lien, t) => { const avant = versoDe(lien); if (!avant.includes(t)) garderVerso(lien, [avant, t].filter(Boolean).join('\n')); },
   });
-  if (r.liens) montrerMessage(r.liens > 1 ? `${r.liens} liens posés depuis TikTok` : 'Un lien posé depuis TikTok', 2500);
+  if (r.liens) { carteLiens = null; montrerMessage(r.liens > 1 ? `${r.liens} liens posés depuis TikTok` : 'Un lien posé depuis TikTok', 2500); }
+}
+
+// « Flora, montre-moi tous les liens » (Perig, 20 déc. : « une fonction pour voir tous les liens
+// sous forme de ligne que l'on peut voir sur une vue ») : chaque lien devient une ligne de
+// constellation, et la vue recule jusqu'à les voir toutes. Sans l'IA. Un double toucher dans le
+// vide les efface, comme les lignes tracées une à une.
+const DEMANDE_TOUS_LIENS = /\b(montre|montrez|affiche|trace|voir|vois|dessine)\b.*\bliens\b|^\s*(tous\s+)?(les\s+)?liens\s*[?!.]*\s*$/i;
+flora.intercepter(texte => {
+  if (!DEMANDE_TOUS_LIENS.test(texte) || /reli[ée]/i.test(texte)) return false;
+  montrerTousLesLiens();
+  return true;
+});
+function montrerTousLesLiens() {
+  const tous = liens.lire();
+  const l = tous.filter(x => indiceDuLien(x.a) >= 0 && indiceDuLien(x.b) >= 0);
+  if (!l.length) {
+    const attente = captureLiens.lireLiensAttente().length;
+    direFlora(tous.length ? `Tes ${tous.length} liens relient des cartes qui ne sont pas dans l'espace.`
+      : 'Il n\'y a encore aucun lien dans l\'espace.' + (attente ? ` ${attente} lien${attente > 1 ? 's attendent' : ' attend'} que ses vidéos y entrent (celles gardées dans TikTok).` : ''));
+    return;
+  }
+  effacerConstellation();
+  for (const x of l) tracer(x.a, x.b);
+  carteLiens = null;
+  const is = [...new Set(l.flatMap(x => [indiceDuLien(x.a), indiceDuLien(x.b)]))];
+  flora.ouvrir(false);
+  volerVers(cadrerCartes(is), 900);
+  montrerMessage(`${l.length} lien${l.length > 1 ? 's' : ''} entre ${is.length} cartes. Double toucher dans le vide pour les effacer.`, 5000);
 }
 
 // Une vidéo TikTok partagée n'arrive qu'avec un lien court : l'application le
@@ -7435,6 +7471,7 @@ window.__essai = {
   rangement: () => ({ dernier: dernierRangement, enCours: !!rangement, k: rangement ? rangement.k : null, selection: selection ? [...selection].sort((a, b) => a - b) : null }),
   liens: () => liens.lire(),
   xDe: i => ({ x: S[i].x, xDroit: S[i].xDroit, couloir: couloirDe(i), y: S[i].yDroit, t: S[i].t }),
+  constellation: () => ({ tracees: tracees.length, vues: lignesConst.filter(l => l.style.display !== 'none').length }),
   liensVus: () => ({ billes: points.filter(d => d._display === 'flex').map(d => parseFloat(d._bille.style.width)), cartes: Array.from(visibles.i.slice(0, visibles.n), (i, k) => { const r = visibles.rects[k]; return [S[i].lien, r.h, r.x + r.w / 2, r.y + r.h / 2]; }).sort((a, b) => b[1] - a[1]), points: points.filter(d => d._display === 'flex').length, oublier: () => { carteLiens = null; } }),
   version: () => verifierVersion({ toujours: true }),   // (la nouvelle version, sans attendre)
   appli: () => verifierAppli({ toujours: true }),

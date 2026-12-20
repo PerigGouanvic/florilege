@@ -215,6 +215,18 @@ async def essai(port):
         recharge = {i: (await pg.evaluate(f"__essai.xDe({i})"))["couloir"] for i in sel}
         assert recharge == apres, (recharge, apres)
 
+        # ── « montre-moi tous les liens » : chaque lien en ligne, la vue les montre tous (sans l'IA) ──
+        if not await pg.evaluate("document.getElementById('bulle').classList.contains('visible')"):
+            await pg.click("#flora")
+            await pg.wait_for_timeout(250)
+        await pg.fill("#texte", "Flora, montre-moi tous les liens")
+        await pg.click("#poser")
+        await pg.wait_for_timeout(2500)
+        c = await pg.evaluate("__essai.constellation()")
+        assert c["tracees"] == len(ls) and c["vues"] >= 1, (c, len(ls))
+        await pg.screenshot(path=str(SORTIE / "5-tous-les-liens.png"))
+        await pg.evaluate("__essai.effacerLignes ? __essai.effacerLignes() : null")
+
         # ── ranger de nouveau : les cartes reliées ne reviennent pas ──
         await pg.evaluate("__essai.lenteur(0.15)")
         pid = await dire("range mes notes du mois")

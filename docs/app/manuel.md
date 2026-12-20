@@ -482,6 +482,14 @@ Une carte liée porte un **bouton** par lien : une petite bille d'or luisante, p
 
 *État : fait le 15 déc., repris le même jour après l'essai de Perig (taille liée à la carte, forme de bille, lignes qui restent) ; le soir, la taille d'une fleur, plus petite qu'un caractère. Pas encore essayé dans cette forme. Ensuite : un appui long sur le bouton fait venir l'autre bout en visite ; puis les lignes à plusieurs liens.*
 
+### 🟠 Voir tous les liens
+Dis à Flora « montre-moi tous les liens » (ou « affiche les liens »). Chaque lien devient une ligne dorée entre ses deux cartes, et la vue recule jusqu'à les voir toutes. Un double toucher dans le vide les efface.
+
+- Pas besoin de l'IA : Flora comprend la phrase elle-même.
+- Les liens proposés dans TikTok n'y sont qu'une fois revenu dans Florilège ; s'il n'y en a encore aucun, Flora dit combien attendent.
+
+*État : fait le 20 déc. (Perig : « une fonction pour voir tous les liens sous forme de ligne que l'on peut voir sur une vue », après n'avoir vu aucune bille) ; pas encore essayé. Au passage : les liens posés depuis TikTok ne se voyaient qu'après avoir rechargé la page (corrigé).*
+
 ### 🟠 Ranger avec Flora
 Demander à Flora de ranger ce qu'on a posé : elle trouve ce qui va ensemble, on retire les intrus, et ce qu'on accepte se resserre et se relie. Aucun nom : un groupe, ce n'est que des cartes reliées entre elles.
 
