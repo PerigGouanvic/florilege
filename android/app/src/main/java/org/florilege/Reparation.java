@@ -110,6 +110,12 @@ final class Reparation {
     ImageView apercu;
     Bitmap montree;              // celle qui est en grand (null : la vidéo)
     Button videoBouton;
+    // Se connecter à TikTok (Perig, 20 déc. : TikTok refuse maintenant la vidéo sans compte, et
+    // le lecteur à intégrer n'offre aucun moyen de se connecter) : la page de connexion, en
+    // grand, dans le profil à part ; « ↩ La vidéo » revient au lecteur, la connexion gardée.
+    static final String CONNEXION = "https://www.tiktok.com/login";
+    Button connexionBouton;
+    boolean enConnexion = false;
 
     Reparation(Activity act, FrameLayout racine, Capteur capteur, java.util.function.Consumer<String> page) {
         this.act = act;
@@ -243,6 +249,10 @@ final class Reparation {
         col.addView(boutons, new LinearLayout.LayoutParams(MATCH, WRAP));
         if (facons.length > 1)
             boutons.addView(bouton("Autre façon", v -> charger((facon + 1) % facons.length)), new LinearLayout.LayoutParams(0, WRAP, 1f));
+        if (lien.isEmpty()) {   // une vidéo : se connecter à TikTok, ou revenir à la vidéo
+            connexionBouton = bouton("Se connecter", v -> { if (enConnexion) charger(facon); else seConnecter(); });
+            boutons.addView(connexionBouton, new LinearLayout.LayoutParams(0, WRAP, 1.1f));
+        }
         if (!lien.isEmpty()) {   // une vidéo n'a plus de bouton : on touche l'image dans la planche
             garderBouton = bouton(garderTexte, v -> garder());
             boutons.addView(garderBouton, new LinearLayout.LayoutParams(0, WRAP, 1.4f));
@@ -266,8 +276,27 @@ final class Reparation {
         return b;
     }
 
+    void seConnecter() {
+        if (wv == null) return;
+        cacherApercu();
+        oublierRafale();
+        h.removeCallbacks(rafale);   // rien n'est photographié pendant la connexion
+        enConnexion = true;
+        if (connexionBouton != null) connexionBouton.setText("↩ La vidéo");
+        placerBandes();
+        etat.setText("Connecte-toi à TikTok avec ton adresse (ou ton numéro) et ton mot de passe : la connexion par Google ou Facebook ne marche pas ici. "
+                + (separe ? "Elle reste à part : le capteur et la réparation en série ne s'en servent pas. " : "Elle sera oubliée en fermant. ")
+                + "Puis « ↩ La vidéo ».");
+        wv.loadUrl(CONNEXION);
+    }
+
     void charger(int k) {
         if (wv == null) return;
+        if (enConnexion) {
+            enConnexion = false;
+            if (connexionBouton != null) connexionBouton.setText("Se connecter");
+            placerBandes();
+        }
         facon = k;
         cacherApercu();
         oublierRafale();
@@ -311,7 +340,7 @@ final class Reparation {
     // Une photo du milieu (les photos presque unies, page pas encore dessinée, sont
     // laissées) ; gardée dans la planche si elle diffère assez de la dernière gardée.
     void photographier() {
-        if (cadre == null || !lien.isEmpty() || enVol || montree != null) return;   // en grand : elle serait photographiée
+        if (cadre == null || !lien.isEmpty() || enVol || montree != null || enConnexion) return;   // en grand : elle serait photographiée
         if (scene.getWidth() == 0) { lancerRafale(); return; }
         if (libre == null) libre = Bitmap.createBitmap(Capteur.LARGEUR_CAPTURE, Capteur.HAUTEUR_CAPTURE, Bitmap.Config.ARGB_8888);
         final Bitmap b = libre;
@@ -440,6 +469,7 @@ final class Reparation {
             a.height = b.height = (hh - ch + 1) / 2; a.width = b.width = MATCH;
             a.leftMargin = 0; a.topMargin = 0; b.leftMargin = 0; b.topMargin = hh - b.height;
         }
+        if (enConnexion) { a.width = a.height = b.width = b.height = 0; }   // la page de connexion, en grand
         bandeA.setLayoutParams(a);
         bandeB.setLayoutParams(b);
         // Une vidéo : le lecteur a juste la taille du milieu (Perig, 17 déc. : le nom en haut
@@ -448,6 +478,7 @@ final class Reparation {
         if (lien.isEmpty() && wv != null) {
             FrameLayout.LayoutParams v = (FrameLayout.LayoutParams) wv.getLayoutParams();
             int vx = (w - cw) / 2, vy = (hh - ch) / 2;
+            if (enConnexion) { cw = w; ch = hh; vx = 0; vy = 0; }
             if (v.width != cw || v.height != ch || v.leftMargin != vx || v.topMargin != vy) {
                 v.width = cw; v.height = ch; v.leftMargin = vx; v.topMargin = vy;
                 wv.setLayoutParams(v);
@@ -510,7 +541,8 @@ final class Reparation {
 
     // le retour du téléphone : de l'image en grand à la vidéo, puis la page d'avant, sinon fermer
     void retour() {
-        if (montree != null) revenirVideo();
+        if (enConnexion && (wv == null || !wv.canGoBack())) charger(facon);
+        else if (montree != null) revenirVideo();
         else if (wv != null && wv.canGoBack()) wv.goBack();
         else fermer();
     }
@@ -530,6 +562,7 @@ final class Reparation {
         }
         cadre = null; scene = null; wv = null; etat = null; bandeA = bandeB = null;
         garderBouton = null;
+        connexionBouton = null; enConnexion = false;
         apercu = null; montree = null; videoBouton = null;
         cases = new ImageView[0];
         oublierRafale();
