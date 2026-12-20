@@ -231,7 +231,9 @@ public final class Pastille extends Service {
         }).start();
     }
 
-    void direBref(String texte) {
+    void direBref(String texte) { direBref(texte, null); }
+    // toucher : ce que fait le toucher sur la bulle (sans : ouvrir Florilège)
+    void direBref(String texte, Runnable toucher) {
         if (MainActivity.devant || rond == null || rond.getVisibility() != View.VISIBLE) return;   // la carte s'en charge
         if (phylactere == null) {
             phylactere = new android.widget.TextView(this);
@@ -244,8 +246,8 @@ public final class Pastille extends Service {
             fond.setCornerRadius(px(14));
             phylactere.setBackground(fond);
             phylactere.setElevation(px(4));
-            phylactere.setOnClickListener(v -> { retirerVue(phylactere); ouvrirFlorilege(); });
         }
+        phylactere.setOnClickListener(v -> { retirerVue(phylactere); if (toucher != null) toucher.run(); else ouvrirFlorilege(); });
         phylactere.setText(texte);
         raviver();
         retirerVue(phylactere);
@@ -356,8 +358,8 @@ public final class Pastille extends Service {
                 raviver();
                 // la série guidée dans TikTok : toucher = photographier (SerieTikTok)
                 if (SerieTikTok.enCours() && !filOuvert) { SerieTikTok.toucher(Pastille.this); return true; }
-                // TikTok devant : la vidéo entre dans Florilège avec son image, et on reste sur TikTok (GardeTikTok)
-                if (!filOuvert && GardeTikTok.devant()) { GardeTikTok.garder(Pastille.this); return true; }
+                // (dans TikTok, le toucher ouvre le fil comme partout : garder une vidéo, c'est glisser
+                // Flora sur Partager ; Perig, 20 déc. : « je perds l'usage du bouton Flora »)
                 effacerLasso();
                 basculerFil();
                 return true;
@@ -448,6 +450,7 @@ public final class Pastille extends Service {
                         }
                         boolean retirer = z != null && z == croix, espace = z != null && z == fleur,
                                 versApplis = z != null && z == applis, versPrecedente = z != null && z == precedente;
+                        Liseuse.Cible c0 = cible;   // la cible allumée (montrerZones l'efface)
                         montrerZones(false);
                         // pendant la série guidée, le × l'arrête (Florilège revient, la planche) ; Flora reste
                         if (retirer && SerieTikTok.enCours()) { raviver(); rangerAuBord(); SerieTikTok.arreter(this, true); glisse = false; break; }
@@ -456,6 +459,15 @@ public final class Pastille extends Service {
                         if (versApplis) { allerA(retourX, retourY); ouvrirApplis(); glisse = false; break; }
                         if (versPrecedente) { allerA(retourX, retourY); allerPrecedente(); glisse = false; break; }
                         if (espace) ouvrirFlorilege();
+                        // dans TikTok, lâchée sur Partager (ou sur la vidéo, affichage effacé) : la vidéo
+                        // entre dans Florilège avec son image (GardeTikTok ; Perig, 20 déc.)
+                        if (!espace && c0 != null && c0.quoi.startsWith("garder") && GardeTikTok.devant() && !SerieTikTok.enCours()) {
+                            raviver();
+                            rangerAuBord();
+                            GardeTikTok.garder(this);
+                            glisse = false;
+                            break;
+                        }
                         // lâchée sur une zone de saisie : Flora propose quoi y écrire (12 déc.)
                         int cx = lpRond.x + taille / 2, cy = lpRond.y + taille / 2;
                         String champ = espace ? null : Liseuse.saisieA(this, cx, cy, px(16));
@@ -625,6 +637,17 @@ public final class Pastille extends Service {
     }
 
     void ouvrirFil() { ouvrirFil(lpRond.x, lpRond.y); }
+
+    // Lier dès la capture : le fil ouvert sur une vidéo gardée (flora.js, montrerCapture)
+    void voirCapture(String idv) {
+        try {
+            String o = new org.json.JSONObject().put("captureVoir", idv).toString();
+            getSharedPreferences("florilege", MODE_PRIVATE).edit().putString("ecran", o).commit();
+        } catch (Exception e) { return; }
+        raviver();
+        if (filOuvert) fermerTout(false);
+        ouvrirFil();
+    }
 
     // retourX, retourY : où elle reviendra quand tout se refermera
     void ouvrirFil(int retourX, int retourY) {
@@ -900,7 +923,7 @@ public final class Pastille extends Service {
                 k.invalidate();
             });
         }
-        cadre.poser(c.r, "saisie".equals(c.quoi) ? "✎ Écrire ici" : "⧉ Prendre ce message");
+        cadre.poser(c.r, "saisie".equals(c.quoi) ? "✎ Écrire ici" : c.quoi.startsWith("garder") ? "✿ Garder dans Florilège" : "⧉ Prendre ce message");
         cadre.suivre(lpRond.x + taille / 2, lpRond.y, taille);
         rond.allumer(true);
         if (!c.pareille(avant)) rond.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);

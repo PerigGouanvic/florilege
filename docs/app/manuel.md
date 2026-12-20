@@ -178,27 +178,28 @@ Pour beaucoup de vidéos d'un coup (celles d'une période), dans l'application s
 *État : refait le 20 déc. dans l'application TikTok (idée de Perig ; choix : rappeler « Effacer l'affichage », toucher pour photographier, deux touchers pour passer, le × pour arrêter) ; nouvelle application, rien d'essayé. Avant : dans le lecteur à intégrer, sans compte, l'image choisie seule ; TikTok a fini par refuser même la réparation une à une. Essayé le 20 déc. (Perig) : « Ça marche super bien. »*
 
 ### 🟠 Garder une vidéo vue dans TikTok
-Dans l'application seulement, avec la pastille par-dessus l'écran et « Flora (lasso) » activée dans **Réglages › Accessibilité**. Pas besoin du bouton Partager de TikTok.
+Dans l'application seulement, avec la pastille par-dessus l'écran et « Flora (lasso) » activée dans **Réglages › Accessibilité**.
 
-- Dans TikTok, sur la vidéo qu'on veut garder, **toucher la pastille**. Flora photographie la fenêtre de TikTok seule (la part 9:16 du milieu), puis touche elle-même **Partager › Copier le lien** (le menu passe une seconde) et lit le lien. On reste sur TikTok.
-- La bulle de Flora s'ouvre en bas, par-dessus TikTok : « Gardée : @auteur » (voir **Lier dès la capture**). La vidéo entre dans Florilège à l'heure présente, avec son image ; si elle y est déjà (une ❤️ de l'export), seule son image est réparée.
-- Pour une image sans les inscriptions : appui long sur la vidéo › **Effacer l'affichage**, avant de toucher la pastille.
-- Si Flora ne trouve pas les boutons, elle dit ce qu'elle voit à l'écran : le recopier dans la séance.
+- Dans TikTok, sur la vidéo qu'on veut garder, **glisser Flora sur le bouton Partager** : il s'entoure d'or, « ✿ Garder dans Florilège ». La lâcher là.
+- Flora lit le texte autour de la vidéo, fait elle-même l'appui long › **Effacer l'affichage**, photographie l'image propre (la part 9:16 du milieu), fait revenir les boutons d'un toucher, puis touche **Partager › Copier le lien** (les menus passent une seconde). On reste sur TikTok.
+- Affichage déjà effacé (pas de bouton) : lâcher Flora **n'importe où sur la vidéo**, qui s'entoure d'or.
+- Flora dit « Gardée : @auteur » dans une petite bulle à côté d'elle. La vidéo entre dans Florilège à l'heure présente, avec son image ; si elle y est déjà (une ❤️ de l'export), seule son image est réparée.
+- Toucher Flora, dans TikTok comme ailleurs, ouvre son fil : ce n'est pas garder.
+- Si Flora ne trouve pas un bouton, ou ne fait pas revenir les boutons, elle dit ce qu'elle voit à l'écran : le recopier dans la séance. Si elle dit qu'Android ne la laisse pas faire l'appui long : éteindre puis rallumer « Flora (lasso) » dans Réglages › Accessibilité (elle a besoin d'une permission de plus).
 
-*État : fait le 20 déc. (Perig, 6a : un toucher suffit, et retour sur TikTok, le rangement viendra après) ; nouvelle application, rien d'essayé. Inconnus : si TikTok nomme ses boutons « Partager » et « Copier le lien » pour l'accessibilité ; si le lien copié se lit (Android ne laisse lire le presse-papiers qu'à l'application devant : une fenêtre transparente s'ouvre et se referme aussitôt).*
+*État : fait le 20 déc. ; refait le même jour après l'essai de Perig (« je perds l'usage du bouton Flora », « si je glisse Flora sur le bouton partager, c'est là qu'il comprend » ; l'image propre faite par Flora, 2a et 2b) ; nouvelle application, rien d'essayé de la nouvelle façon. Inconnus : si Flora trouve « Effacer l'affichage » dans le menu de l'appui long ; si un toucher fait revenir les boutons (ou met la vidéo en pause).*
 
 ### 🟠 Lier dès la capture
 Quand on garde une vidéo dans TikTok avec la pastille (voir l'entrée précédente). Il faut la clé OpenRouter et les conversations déjà vectorisées (**⋯ › Outils**).
 
-- La bulle de Flora s'ouvre en bas, par-dessus TikTok, avec une seule carte : « Gardée : @auteur ». Le reste du fil est caché.
-- **Un mot pour son verso** : l'écrire dans la case (ou le dicter au clavier), puis **Au verso**. C'est le moment, tant qu'on a l'émotion en tête. Le mot ira au dos de la carte.
-- Flora compare la vidéo aux captures **de la même série** : celles gardées par la pastille avant, en remontant tant que rien d'autre n'a été déposé entre-temps (une note, une image, un partage), sans limite d'heures. Elle compare par le sens : le mot au verso, la légende de TikTok, et le texte lu à l'écran (description, mots-clics, son).
-- Si une capture ressemble assez : « Semblable à @…, gardée il y a 12 min : « … ». Je les lie ? », avec **Lier** (ou **Prolonger le maillage** si l'autre est déjà reliée), **Non**, **Plus tard** (la question attend dans les nouvelles). La ressemblance est écrite en petit, pour régler le seuil.
-- Un mot au verso compte : Flora compare de nouveau avec lui. **Non** : elle ne repropose pas la même.
-- Toucher le haut de l'écran referme la bulle ; on reste sur TikTok.
+- Rien ne s'ouvre : Flora compare la vidéo **en arrière-plan** aux captures **de la même série** (celles gardées avant, en remontant tant que rien d'autre n'a été déposé entre-temps : une note, une image, un partage ; sans limite d'heures). TikTok reste libre.
+- Si l'une ressort nettement, la petite bulle à côté de Flora le dit : « Semblable à @…, gardée il y a 12 min. Touche pour voir. »
+- **Toucher la bulle** (celle de « Gardée » aussi) ouvre le fil sur cette vidéo seule : « Gardée », une case pour **un mot au verso** (puis **Au verso**), et les liens proposés avec **Lier** (ou **Prolonger le maillage**), **Non**, **Plus tard**. Toucher le haut de l'écran referme.
+- Deux recherches séparées. **Par le contenu** : la légende de TikTok et le texte lu à l'écran, sans ce que toutes les vidéos TikTok ont en commun ; une vidéo n'est proposée que si elle ressort nettement des autres captures. **Par ton mot** : un mot au verso cherche, par analogie, la légende ou le mot des autres ; il ne change rien à la recherche par le contenu. La carte dit laquelle a trouvé, et de combien d'écarts elle ressort.
+- Une proposition qu'on n'a pas vue attend dans les nouvelles de Flora. **Non** : elle n'est plus reproposée.
 - Les liens et les mots se posent sur les cartes au retour dans Florilège (liens de contiguïté, comme Ranger avec Flora).
 
-*État : fait le 20 déc. (Perig : « dès la capture établir des liens » ; entrevue : dès la capture, boutons dans la bulle, le mot au verso, le texte lu et la légende, la série et les maillages) ; nouvelle application, rien d'essayé. Seuil de ressemblance à 0,45, à régler à l'essai. Inconnus : si la bulle par-dessus TikTok met la vidéo en pause ; ce que la Liseuse lit autour de la vidéo ; si oEmbed donne encore la légende.*
+*État : fait le 20 déc. (entrevue : dès la capture, boutons dans la bulle, le mot au verso, le texte lu et la légende, la série et les maillages) ; refait le même jour après le premier essai (TikTok paralysé par le fil ouvert ; liens « n'importe quoi avec n'importe quoi » à 0,4 ; le mot qui parasitait la recherche) ; rien d'essayé de la nouvelle façon. Réglages à l'essai : 3 écarts, ressemblance d'au moins 0,25 sans le commun ; moins de 8 captures, 0,55.*
 
 ### 🟡 Les versos TikTok
 Un fichier de versos (résumé, description, paroles de chaque vidéo), préparé à part, se charge par **Flora › tout › Ouvrir › Versos TikTok**. Ils s'affichent au dos des cartes et servent à la recherche et au sens.

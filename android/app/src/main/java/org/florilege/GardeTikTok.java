@@ -7,20 +7,25 @@ import android.graphics.Bitmap;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-// Une vidéo vue dans TikTok entre dans Florilège avec son image, par la pastille (Perig,
-// 20 déc. : « pas par le bouton Partager », trop loin ; 6a : un toucher suffit, « et retour »
-// sur TikTok, le rangement viendra après). Toucher la pastille quand TikTok est devant :
-//   1. la Liseuse photographie la fenêtre de TikTok seule (la brique générale), la part 9:16 ;
-//   2. elle touche elle-même Partager puis Copier le lien (le menu passe une seconde) ;
-//   3. une activité transparente lit le lien copié et se referme : on reste sur TikTok ;
-//   4. le lien court est suivi jusqu'au numéro de la vidéo ;
-//   5. l'image est rangée pour ce numéro (Capteur), et la vidéo est notée comme un partage
-//      (pastille : vrai) ; déjà dans l'espace, la page ne fait que repeindre son image.
-// Flora dit « Gardée : @auteur ». Si TikTok ne nomme pas ses boutons comme on l'attend, Flora
-// dit ce qu'elle a vu (pour la séance suivante).
+// Une vidéo vue dans TikTok entre dans Florilège avec son image, par la pastille (Perig, 20 déc. :
+// « pas par le bouton Partager », trop loin). D'abord un toucher sur la pastille ; après l'essai
+// (« je perds l'usage du bouton Flora »), on **glisse Flora sur Partager** (« ✿ Garder dans
+// Florilège » s'allume, Liseuse.cibleTikTok), ou, l'affichage déjà effacé, sur la vidéo :
+//   1. le texte autour de la vidéo est lu (description, mots-clics) ;
+//   2. l'image propre : si les boutons sont là, Flora fait elle-même l'appui long › Effacer
+//      l'affichage (2a) ; puis la Liseuse photographie la fenêtre de TikTok seule, la part 9:16 ;
+//   3. les boutons reviennent (un toucher sur la vidéo, deux au plus) ;
+//   4. elle touche elle-même Partager puis Copier le lien ; une activité transparente lit le lien
+//      copié et se referme : on reste sur TikTok ;
+//   5. le lien court est suivi jusqu'au numéro, l'image rangée, la vidéo notée comme un partage
+//      (pastille : vrai) ; déjà dans l'espace, la page ne fait que repeindre son image ;
+//   6. Flora dit « Gardée : @auteur » dans une petite bulle, et la compare en arrière-plan aux
+//      captures de la même série (Comparaison) ; la bulle touchée ouvre le fil sur cette vidéo.
+// Si TikTok ne nomme pas ses boutons comme on l'attend, Flora dit ce qu'elle a vu.
 final class GardeTikTok {
     static final java.util.regex.Pattern PARTAGER = java.util.regex.Pattern.compile("(?i)\\b(partag|share)");
     static final java.util.regex.Pattern COPIER = java.util.regex.Pattern.compile("(?i)(copier (le )?lien|copy link|copier)");
+    static final java.util.regex.Pattern EFFACER = java.util.regex.Pattern.compile("(?i)(effacer l.affichage|clear display|masquer l.affichage)");
     static final java.util.regex.Pattern LIEN = java.util.regex.Pattern.compile("https?://[^\\s]*tiktok\\.com/[^\\s]*");
     static volatile boolean enCours;
     // la dernière vidéo gardée (pour la bulle : Lier dès la capture), ou null si rien n'a été gardé
@@ -46,26 +51,41 @@ final class GardeTikTok {
             final String d = dire;
             final JSONObject g = garde;
             enCours = false;
-            // gardée : la bulle s'ouvre par-dessus TikTok (Lier dès la capture : un mot au verso, et
-            // Flora propose de la lier à une capture semblable de la même série) ; sinon, un mot bref
+            // gardée : un mot bref (le toucher ouvre le fil sur cette vidéo), et la comparaison en arrière-plan
             Liseuse.PRINCIPAL.post(() -> {
                 Pastille q = Pastille.ici;
                 if (q == null) return;
-                if (g != null && !q.filOuvert) {
-                    try {
-                        JSONObject o = new JSONObject().put("garde", g);
-                        c.getSharedPreferences("florilege", Context.MODE_PRIVATE).edit().putString("ecran", o.toString()).commit();
-                        q.ouvrirFil();
-                        return;
-                    } catch (Throwable e) { /* le mot bref, alors */ }
-                }
-                q.direBref(d);
+                if (g != null) {
+                    final String idv = g.optString("idv");
+                    q.direBref(d, () -> q.voirCapture(idv));
+                    Comparaison.lancer(c, g);
+                } else q.direBref(d);
             });
         }).start();
     }
 
     static String travailler(Context c) throws Exception {
-        // 1. la photo, avant que le menu de partage ne la couvre
+        if (Liseuse.ici == null) return "Pour garder une vidéo, active « Flora (lasso) » dans Réglages › Accessibilité.";
+        boolean boutons = Liseuse.voitMotif(Liseuse.TIKTOK, PARTAGER);
+        // 1. le texte autour de la vidéo (description, mots-clics), tant qu'il est affiché
+        String ecran = boutons ? Liseuse.textesAppli(Liseuse.TIKTOK, 2000) : "";
+        // 2a. l'image propre : Flora efface elle-même l'affichage (appui long › Effacer l'affichage)
+        String note = "";
+        boolean efface = !boutons;   // 2b : déjà effacé
+        android.graphics.Rect f = Liseuse.fenetreAppli(Liseuse.TIKTOK);
+        if (boutons && f != null) {
+            if (Liseuse.geste(f.centerX(), f.centerY(), 900)) {
+                String e = null;
+                for (int k = 0; k < 6 && e == null; k++) { Thread.sleep(300); e = Liseuse.toucherMotif(Liseuse.TIKTOK, EFFACER); }
+                if (e != null) { efface = true; Thread.sleep(800); }
+                else {
+                    note = " (avec les boutons : je ne trouve pas « Effacer l'affichage » ; je vois : " + Liseuse.vus(Liseuse.TIKTOK, 10) + ")";
+                    Liseuse.ici.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK);   // refermer le menu
+                    Thread.sleep(500);
+                }
+            } else note = " (avec les boutons : Android ne me laisse pas faire l'appui long ; éteins puis rallume « Flora (lasso) » dans Réglages › Accessibilité)";
+        }
+        // la photo
         final Bitmap[] photo = { null };
         final String[] rate = { null };
         java.util.concurrent.CountDownLatch fait = new java.util.concurrent.CountDownLatch(1);
@@ -79,8 +99,17 @@ final class GardeTikTok {
         });
         fait.await(6, java.util.concurrent.TimeUnit.SECONDS);
         if ("liseuse".equals(rate[0])) return "Pour garder une vidéo, active « Flora (lasso) » dans Réglages › Accessibilité.";
-        // le texte autour de la vidéo (description, mots-clics, son), avant que le menu ne le couvre
-        String ecran = Liseuse.textesAppli(Liseuse.TIKTOK, 2000);
+        // 3. les boutons reviennent : un toucher sur la vidéo, deux au plus
+        if (efface) {
+            f = Liseuse.fenetreAppli(Liseuse.TIKTOK);
+            for (int k = 0; k < 2 && f != null && !Liseuse.voitMotif(Liseuse.TIKTOK, PARTAGER); k++) {
+                Liseuse.geste(f.centerX(), f.centerY(), 60);
+                Thread.sleep(800);
+            }
+            if (!Liseuse.voitMotif(Liseuse.TIKTOK, PARTAGER))
+                return liberer(photo[0], "J'ai la photo, mais je ne fais pas revenir les boutons de TikTok. Je vois : " + Liseuse.vus(Liseuse.TIKTOK, 14));
+            if (ecran.isEmpty()) ecran = Liseuse.textesAppli(Liseuse.TIKTOK, 2000);
+        }
         // 2. Partager, puis Copier le lien
         String partage = Liseuse.toucherMotif(Liseuse.TIKTOK, PARTAGER);
         if (partage == null) return liberer(photo[0], "Je ne trouve pas le bouton Partager. Je vois : " + Liseuse.vus(Liseuse.TIKTOK, 14));
@@ -121,7 +150,7 @@ final class GardeTikTok {
         java.util.function.Consumer<String> page = SerieTikTok.versPage;
         if (page != null) Liseuse.PRINCIPAL.post(() -> { try { page.accept("window.florilegeRecu && window.florilegeRecu()"); } catch (Throwable e) { /* page partie */ } });
         if (id.isEmpty()) return "Gardé le lien, mais je n'ai pas trouvé le numéro de la vidéo : je réessaierai à l'ouverture de Florilège.";
-        return "Gardée" + (auteur.isEmpty() ? "" : " : @" + auteur) + (image ? "" : " (sans image : la photo n'a pas pris)") + ".";
+        return "Gardée" + (auteur.isEmpty() ? "" : " : @" + auteur) + (image ? "" : " (sans image : la photo n'a pas pris)") + "." + note;
     }
 
     static String liberer(Bitmap b, String dire) { if (b != null) b.recycle(); return dire; }

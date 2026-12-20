@@ -8,7 +8,8 @@ const stock = () => { const m = new Map(); return { getItem: k => m.get(k) ?? nu
 // le texte de l'écran : ni onglets, ni compteurs, ni doublons
 const ecran = ['Pour toi', 'Suivis', '12,3K', '458', 'Partager', '@inventee', 'Une recette de pain au levain #pain #levain', 'son original - inventee', '3 j', 'Une recette de pain au levain #pain #levain', 'Ajouter un commentaire...'].join('\n');
 assert.deepEqual(c.nettoyerEcran(ecran).split('\n'), ['@inventee', 'Une recette de pain au levain #pain #levain', 'son original - inventee']);
-assert.equal(c.texteCapture({ mot: 'à refaire dimanche', legende: 'Pain au levain', ecran }).split('\n')[0], 'à refaire dimanche', 'le mot de la personne d\'abord');
+assert.ok(!c.texteBase({ legende: 'Pain au levain', ecran }).includes('son original'), 'le son est partout : pas pour le sens');
+assert.ok(!c.texteBase({ mot: 'à refaire dimanche', legende: 'Pain' }).includes('dimanche'), 'le mot a sa propre recherche');
 
 // la série : on remonte tant que rien d'autre n'a été déposé entre deux captures
 const h = 36e5;
@@ -18,12 +19,29 @@ assert.deepEqual(c.serie(caps, caps[3], [10 * h]).map(x => x.idv), ['3', '2'], '
 assert.deepEqual(c.serie(caps, caps[3], [31.5 * h]).map(x => x.idv), [], 'une note juste avant : la série commence ici');
 assert.deepEqual(c.heuresAutres([{ t: 5, pastille: true }, { t: 7 }, { t: 9, recu: 11 }]), [7, 11]);
 
-// la plus proche, au-dessus du seuil, sauf les refusées
-const cour = { idv: '9', v: [1, 0, 0] };
-const cand = [{ idv: 'a', v: [0.9, 0.1, 0] }, { idv: 'b', v: [0.6, 0.8, 0] }, { idv: 'c', v: [0, 0, 1] }, { idv: 'd' }];
-assert.equal(c.plusProche(cour, cand).capture.idv, 'a');
-assert.equal(c.plusProche(cour, cand, { sauf: new Set(['a']) }).capture.idv, 'b');
-assert.equal(c.plusProche(cour, cand, { sauf: new Set(['a', 'b']) }), null, 'c est trop loin, d n\'a pas de vecteur');
+// ressortir : contre les autres captures, pas au-dessus d'un chiffre fixe
+const vec = (...x) => [...x, ...new Array(6 - x.length).fill(0)];
+const refs = Array.from({ length: 12 }, (_, i) => ({ idv: 'r' + i, vb: vec(0.5, 0.5, Math.cos(i), Math.sin(i)) }));
+const sim = { idv: 's', vb: vec(0.5, 0.5, 0, 0, 1) }, cour = { idv: 'q', vb: vec(0.5, 0.5, 0, 0, 1, 0.1) };
+const tout = [...refs, sim, cour];
+const ps = c.propositions(cour, tout, [sim, refs[0]]);
+assert.equal(ps.length, 1); assert.equal(ps[0].capture.idv, 's'); assert.equal(ps[0].par, 'contenu');
+assert.ok(ps[0].ecarts >= c.ECARTS);
+// ce que toutes ont en commun ne compte pas : sans la part qui les distingue, rien ne ressort
+const bruit = i => [1, 0.05 * Math.sin(i), 0.05 * Math.cos(2 * i), 0.05 * Math.sin(3 * i + 1), 0.05 * Math.cos(5 * i), 0.05 * Math.sin(7 * i + 2)];
+const pareilles = Array.from({ length: 12 }, (_, i) => ({ idv: 'p' + i, vb: bruit(i) }));
+const q2 = { idv: 'q2', vb: bruit(20) };
+assert.ok(pareilles.every(x => c.cosinus(x.vb, q2.vb) > 0.98));
+assert.equal(c.propositions(q2, [...pareilles, q2], pareilles.slice(0, 3)).length, 0, 'cosinus brut proche de 1 partout, mais rien ne ressort');
+// le mot : par analogie, une autre vidéo
+const motCour = { ...cour, vm: vec(0, 0, 0, 0, 0, 1) };
+const r3 = { ...refs[3], vm: vec(0, 0, 0, 0, 0, 1) };   // son mot à elle ressemble au mien
+const autresRefs = refs.map(r => (r.idv === 'r3' ? r3 : r));
+const ps2 = c.propositions(motCour, [...autresRefs, sim, motCour], [sim, ...autresRefs]);
+assert.deepEqual(ps2.map(p => [p.par, p.capture.idv]), [['contenu', 's'], ['mot', 'r3']]);
+// peu de captures : un seuil fixe, haut
+assert.equal(c.ressortante([{ idv: 'a' }], [{ idv: 'a' }], () => 0.5), null);
+assert.equal(c.ressortante([{ idv: 'a' }], [{ idv: 'a' }], () => 0.6).capture.idv, 'a');
 
 // les captures gardées : mise à jour par numéro, l'heure de la première garde reste
 const s = stock();
@@ -56,4 +74,18 @@ assert.deepEqual(c.lireVersosAttente(s2), {});
 assert.equal(c.ilYa(0, 12 * 6e4), 'il y a 12 min');
 assert.equal(c.ilYa(0, 3 * 36e5), 'il y a 3 h');
 assert.ok(c.extrait({ legende: 'x'.repeat(200) }).endsWith('…'));
+assert.ok(c.phrase({ par: 'mot', score: 0.6, ecarts: 3.14 }, { auteur: 'a', t: 0 }, 3, 12 * 6e4).includes('par ton mot, ressort de 3,1 écarts'));
+
+// toute la comparaison, vecteurs simulés
+const s3 = stock();
+const T = 1e12;
+for (let i = 0; i < 10; i++) c.noterCapture({ idv: 'x' + i, t: T + i * 1000, ecran: 'Autre chose ' + i }, s3);
+c.noterCapture({ idv: 'pain1', t: T + 20000, ecran: 'levain du matin' }, s3);
+c.noterCapture({ idv: 'pain2', t: T + 30000, ecran: 'mon levain' }, s3);
+const empreinte = t => 'h' + t.length + t;
+const vectoriser = async textes => textes.map(t => /levain/.test(t) ? vec(1, 0, 0.3, 0, 0, 0) : vec(0, 1, Math.cos(t.length), Math.sin(t.length), 0, 0));
+const neuves = await c.comparer({ idv: 'pain2', vectoriser, legende: async () => '', empreinte, stock: s3, maintenant: T + 31000 });
+assert.deepEqual(neuves.map(p => [p.vers, p.par]), [['pain1', 'contenu']]);
+assert.equal((await c.comparer({ idv: 'pain2', vectoriser, legende: async () => '', empreinte, stock: s3 })).length, 0, 'pas reproposée');
+assert.equal(c.lirePropositions(s3).length, 1);
 console.log('capture-liens : ok');

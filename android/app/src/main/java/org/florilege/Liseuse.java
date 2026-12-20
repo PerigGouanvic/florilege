@@ -338,6 +338,13 @@ public class Liseuse extends AccessibilityService {
                 AccessibilityNodeInfo racine = w.getRoot();
                 if (racine == null || racine.getPackageName() == null) continue;
                 if (c.getPackageName().contentEquals(racine.getPackageName())) continue;
+                // dans TikTok : garder la vidéo (Partager, ou la vidéo en affichage effacé)
+                if (dans(TIKTOK, racine.getPackageName()) && !SerieTikTok.enCours()) {
+                    Rect f = new Rect();
+                    w.getBoundsInScreen(f);
+                    Cible t = cibleTikTok(racine, f, x, y, margeCopier);
+                    if (t != null) return t;
+                }
                 AccessibilityNodeInfo[] m = {null};
                 long[] aire = {Long.MAX_VALUE};
                 int[] compte = {0};
@@ -1083,6 +1090,92 @@ public class Liseuse extends AccessibilityService {
         } catch (Throwable e) { return null; }
         return null;
     }
+    // Garder une vidéo dans TikTok (20 déc., 2a et 2b) : un motif se voit-il dans la fenêtre de ces
+    // applis (le bouton Partager, donc l'affichage n'est pas effacé) ? Et la place de cette fenêtre.
+    static boolean voitMotif(String[] paquets, java.util.regex.Pattern motif) {
+        return rectMotif(paquets, motif) != null;
+    }
+    static Rect rectMotif(String[] paquets, java.util.regex.Pattern motif) {
+        Liseuse l = ici;
+        if (l == null) return null;
+        Rect mieux = null;
+        try {
+            for (AccessibilityWindowInfo w : l.getWindows()) {
+                AccessibilityNodeInfo racine = w.getRoot();
+                if (racine == null || racine.getPackageName() == null || !dans(paquets, racine.getPackageName())) continue;
+                java.util.ArrayDeque<AccessibilityNodeInfo> file = new java.util.ArrayDeque<>();
+                file.add(racine);
+                int n = 0;
+                while (!file.isEmpty() && n++ < 4000) {
+                    AccessibilityNodeInfo x = file.poll();
+                    if (x == null) continue;
+                    for (int k = 0; k < x.getChildCount(); k++) file.add(x.getChild(k));
+                    if (!x.isVisibleToUser()) continue;
+                    CharSequence t = x.getText(), d = x.getContentDescription();
+                    if (!(d != null && motif.matcher(d).find()) && !(t != null && motif.matcher(t).find())) continue;
+                    Rect r = new Rect();
+                    x.getBoundsInScreen(r);
+                    if (!r.isEmpty() && (mieux == null || r.right > mieux.right)) mieux = r;   // le plus à droite, comme toucherMotif
+                }
+            }
+        } catch (Throwable e) { /* ce qu'on a */ }
+        return mieux;
+    }
+    static Rect fenetreAppli(String[] paquets) {
+        Liseuse l = ici;
+        if (l == null) return null;
+        try {
+            for (AccessibilityWindowInfo w : l.getWindows()) {
+                if (w.getType() != AccessibilityWindowInfo.TYPE_APPLICATION) continue;
+                AccessibilityNodeInfo racine = w.getRoot();
+                if (racine == null || racine.getPackageName() == null || !dans(paquets, racine.getPackageName())) continue;
+                Rect r = new Rect();
+                w.getBoundsInScreen(r);
+                return r;
+            }
+        } catch (Throwable e) { /* rien */ }
+        return null;
+    }
+    static boolean dans(String[] paquets, CharSequence p) {
+        for (String q : paquets) if (q.contentEquals(p)) return true;
+        return false;
+    }
+    // Un toucher (duree courte) ou un appui long à cet endroit de l'écran, fait par la Liseuse
+    // (canPerformGestures) ; attend qu'il soit fini. Faux si Android le refuse.
+    static boolean geste(int x, int y, long duree) {
+        Liseuse l = ici;
+        if (l == null || android.os.Build.VERSION.SDK_INT < 24) return false;
+        try {
+            android.graphics.Path chemin = new android.graphics.Path();
+            chemin.moveTo(x, y);
+            android.accessibilityservice.GestureDescription g = new android.accessibilityservice.GestureDescription.Builder()
+                    .addStroke(new android.accessibilityservice.GestureDescription.StrokeDescription(chemin, 0, Math.max(1, duree))).build();
+            final boolean[] ok = { false };
+            final java.util.concurrent.CountDownLatch fini = new java.util.concurrent.CountDownLatch(1);
+            boolean parti = l.dispatchGesture(g, new AccessibilityService.GestureResultCallback() {
+                @Override public void onCompleted(android.accessibilityservice.GestureDescription d) { ok[0] = true; fini.countDown(); }
+                @Override public void onCancelled(android.accessibilityservice.GestureDescription d) { fini.countDown(); }
+            }, PRINCIPAL);
+            if (!parti) return false;
+            fini.await(duree + 2000, java.util.concurrent.TimeUnit.MILLISECONDS);
+            return ok[0];
+        } catch (Throwable e) { return false; }
+    }
+
+    // La cible TikTok sous la pastille qu'on glisse (cibleA) : le bouton Partager (« garder ») ;
+    // affichage effacé (aucun Partager visible), la vidéo elle-même (« garder-video »).
+    static Cible cibleTikTok(AccessibilityNodeInfo racine, Rect fenetre, int x, int y, int marge) {
+        Rect p = rectMotif(TIKTOK, GardeTikTok.PARTAGER);
+        if (p != null) {
+            Rect autour = new Rect(p);
+            autour.inset(-marge, -marge);
+            return autour.contains(x, y) ? new Cible("garder", p) : null;
+        }
+        Rect v = new Rect(fenetre);
+        v.inset(0, fenetre.height() / 8);
+        return v.contains(x, y) ? new Cible("garder-video", v) : null;
+    }
+
     // Tout le texte visible d'une appli devant (Lier dès la capture, 20 déc.) : la description,
     // les mots-clics, le son d'une vidéo TikTok, avec les onglets et les compteurs, que la page
     // trie (capture-liens.js, nettoyerEcran). Une ligne par texte, sans doublon, au plus max caractères.
