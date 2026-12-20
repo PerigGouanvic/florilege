@@ -20,7 +20,7 @@ import * as THREE from './lib/three.module.min.js';
 import { importerExportTikTok, lireFichierExport, GESTES } from './importeur-tiktok.js?v=11';
 import { enVideo, aResoudre } from './partages.js?v=1';
 import * as captures from './captures.js?v=19';
-import * as serie from './serie.js?v=1';   // réparer les images en série (20 déc.)
+import * as serie from './serie.js?v=2';   // réparer les images en série (20 déc.)
 import { imageARefaire, dejaLue } from './a-reparer.js?v=20261212-1030';
 import { aApercevoir, pageALire, lireApercu, depuisMain, avecApercu } from './apercus.js?v=1';
 import { lireLegendes, garderLegende, aDemander, depuisOembed, depuisPage, enVerso, adresseVideo, adresseOembed } from './legendes.js?v=1';
@@ -28,7 +28,7 @@ import { reprendreExport, reprendre, garder } from './garde-export.js?v=11';
 import { infos, dessiner, THEMES, hacher } from './vignettes.js?v=11';
 import * as photos from './photos.js?v=12';
 import * as flora from './flora.js?v=20261217-1305';
-import './flora-cerveau.js?v=20261217-1305';   // le cerveau de Flora (sans clé, il se tait)
+import './flora-cerveau.js?v=20261220-1900';   // le cerveau de Flora (sans clé, il se tait)
 import { brancherScene, sorteDe } from './flora-scene.js?v=20261217-1';   // l'espace prêté à Flora
 import * as sauvegarde from './sauvegarde.js?v=20261210-0052';
 import { initPastille } from './pastille.js?v=20261212-1330';

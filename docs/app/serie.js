@@ -22,14 +22,17 @@ export function estDemande(texte) {
   if (/\b(?:reprend\w*|continu\w*|relanc\w*)\b.{0,25}\b(?:reparation|serie)\b/.test(t)) return true;
   if (/\breparations? en serie\b|\ben serie\b.{0,40}\bimages?\b/.test(t)) return true;
   if (!/\b(?:repar\w*|refai\w*)\b/.test(t)) return false;
-  return /\b(?:les|des|toutes|tous|mes)\b.{0,25}\b(?:images|videos|tiktoks?|captures)\b/.test(t);
+  // « les images », « ces tik tok », « des TikTok des deux derniers jours »… (Perig, 20 déc. : « tik Tok »)
+  if (/\b(?:les|des|ces|toutes|tous|mes|nos|plein de|beaucoup de)\b.{0,25}\b(?:images|videos|tik ?toks?|captures)\b/.test(t)) return true;
+  return /\b(?:images?|videos?|tik ?toks?|captures?)\b/.test(t) && /\b(?:semaines?|mois|jours?|hier|aujourd'?hui|passes? recents?|serie|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)\b/.test(t);
 }
 export const estReprise = texte => /\b(?:reprend\w*|continu\w*|relanc\w*)\b/.test(sansAccent(String(texte || '')));
 
 // La période d'une demande : { debut, fin, nom } en millisecondes ; { recent: true } pour
 // le passé récent (bornes données par la page) ; la dernière semaine sans rien de dit.
+const NOMBRES = { un: 1, une: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, six: 6, sept: 7, huit: 8, neuf: 9, dix: 10, quinze: 15, vingt: 20, trente: 30 };
 export function periodeDe(texte, maintenant = Date.now()) {
-  const t = sansAccent(String(texte || ''));
+  const t = sansAccent(String(texte || '')).replace(/\b(un|une|deux|trois|quatre|cinq|six|sept|huit|neuf|dix|quinze|vingt|trente)\b(?= (?:derni\w+ )?(?:jours|semaines)\b)/g, (_, m) => NOMBRES[m]);
   const fin = maintenant;
   if (/\bpasses? recents?\b/.test(t)) return { recent: true, nom: 'le passé récent' };
   if (/\baujourd'?hui\b/.test(t)) { const d = new Date(maintenant); d.setHours(0, 0, 0, 0); return { debut: +d, fin, nom: 'aujourd\'hui' }; }

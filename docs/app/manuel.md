@@ -164,14 +164,14 @@ Certaines vidéos refusent le lecteur caché, et leur image montre l'écran de r
 ### 🟠 Réparer les images en série
 Pour beaucoup de vidéos d'un coup (celles d'une période), dans l'application seulement. Flora ne touche qu'aux vidéos **sans image** ou à **l'écran de refus** de TikTok ; une bonne image n'est jamais remplacée.
 
-- Dire à Flora « répare les images de la semaine » (ou « répare les vidéos de novembre », « des 3 derniers jours », « du mois », « du passé récent ») ; ou **⋯ › tout › Voir › Réparer en série** (la dernière semaine). Flora compte les vidéos à réparer et dit ce qu'elle va faire ; **Lancer** ou **Plus tard**.
+- Dire à Flora « répare les images de la semaine » (ou « répare les tik tok des deux derniers jours », « les vidéos de novembre », « du mois », « du passé récent ») ; ou **⋯ › tout › Voir › Réparer en série** (la dernière semaine). Flora compte les vidéos à réparer et dit ce qu'elle va faire ; **Lancer** ou **Plus tard**.
 - Une quinzaine à la fois, quelques minutes, l'écran occupé : chaque vidéo joue dans le lecteur à intégrer, sans compte TikTok, une à une, avec une pause de 6 à 9 s entre deux. L'image est choisie seule (ni unie, ni écran de refus, la plus contrastée après les premières secondes) ; les dernières gardées défilent en petit sous la vidéo. Ne pas toucher la vidéo.
 - **Arrêter la série**, le retour du téléphone, ou quitter Florilège l'arrête.
 - **Au premier signe de refus de TikTok** (son écran de refus, une erreur 403 ou 429, une page qui demande de prouver qu'on n'est pas un robot, deux vidéos de suite sans image), arrêt net : Flora le dit, et ne reprend que si on le lui demande (« reprends la réparation »).
 - À la fin, Flora fait le bilan et montre **la planche** : les images choisies ; toucher celle qui ne va pas ouvre la réparation à la main de cette vidéo. **Lot suivant** s'il en reste, **Fini** pour fermer.
 - « Reprends la réparation » reprend la même période ; les vidéos réparées n'y sont plus, celles qui ont échoué passent à la fin.
 
-*État : fait le 20 déc. (entrevue de Perig : l'image choisie seule puis une planche, la dernière semaine d'abord, l'écran occupé quelques minutes, arrêt net au premier refus) ; nouvelle application, rien d'essayé. Inconnus : ce que TikTok tolère à ce rythme ; si la vidéo se lance seule dans le lecteur ; si l'image choisie seule est bonne.*
+*État : fait le 20 déc. (entrevue de Perig : l'image choisie seule puis une planche, la dernière semaine d'abord, l'écran occupé quelques minutes, arrêt net au premier refus) ; nouvelle application, rien d'essayé. Premier essai (Perig, 20 déc., « deux derniers jours ») : la demande partait à Ranger avec Flora (« tik Tok » en deux mots, « deux » en lettres, pas reconnus) ; corrigé, page seule. Inconnus : ce que TikTok tolère à ce rythme ; si la vidéo se lance seule dans le lecteur ; si l'image choisie seule est bonne.*
 
 ### 🟡 Les versos TikTok
 Un fichier de versos (résumé, description, paroles de chaque vidéo), préparé à part, se charge par **Flora › tout › Ouvrir › Versos TikTok**. Ils s'affichent au dos des cartes et servent à la recherche et au sens.

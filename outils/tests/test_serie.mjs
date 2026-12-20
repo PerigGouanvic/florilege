@@ -5,7 +5,8 @@ import * as serie from '../../docs/app/serie.js';
 
 // les demandes
 for (const t of ['Répare les images de la semaine', 'répare les vidéos de novembre', 'refais toutes les images TikTok du mois',
-  'reprends la réparation', 'continue la série', 'répare mes tiktoks du passé récent', 'réparation en série'])
+  'reprends la réparation', 'continue la série', 'répare mes tiktoks du passé récent', 'réparation en série',
+  'Répare les tik Tok des deux derniers jours', 'réparer ces tiktok', 'répare l\'image des tik tok d\'hier', 'Peux-tu réparer les TikTok de la semaine ?'])
   assert.ok(serie.estDemande(t), t);
 for (const t of ['répare son image', 'change l\'image', 'reprends la visite', 'passé récent', 'range ce que j\'ai posé de TikTok cette semaine'])
   assert.ok(!serie.estDemande(t), t);
@@ -26,6 +27,9 @@ p = serie.periodeDe('répare les vidéos de décembre', +new Date(2027, 0, 5));
 assert.equal(p.nom, 'décembre 2026');   // en janvier, « décembre » est celui d'avant
 p = serie.periodeDe('les images des 3 derniers jours', maintenant);
 assert.equal(p.fin - p.debut, 3 * J);
+p = serie.periodeDe('répare les tik tok des deux derniers jours', maintenant);
+assert.equal(p.fin - p.debut, 2 * J);
+assert.equal(p.nom, 'les 2 derniers jours');
 p = serie.periodeDe('répare les images du mois', maintenant);
 assert.equal(p.nom, 'le dernier mois');
 assert.ok(serie.periodeDe('les images du passé récent', maintenant).recent);
