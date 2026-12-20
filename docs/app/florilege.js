@@ -19,7 +19,8 @@ import { contenuPret, photosDeLaVisite } from './visite-contenu.js?v=1';
 import * as THREE from './lib/three.module.min.js';
 import { importerExportTikTok, lireFichierExport, GESTES } from './importeur-tiktok.js?v=11';
 import { enVideo, aResoudre } from './partages.js?v=1';
-import * as captures from './captures.js?v=18';
+import * as captures from './captures.js?v=19';
+import * as serie from './serie.js?v=1';   // réparer les images en série (20 déc.)
 import { imageARefaire, dejaLue } from './a-reparer.js?v=20261212-1030';
 import { aApercevoir, pageALire, lireApercu, depuisMain, avecApercu } from './apercus.js?v=1';
 import { lireLegendes, garderLegende, aDemander, depuisOembed, depuisPage, enVerso, adresseVideo, adresseOembed } from './legendes.js?v=1';
@@ -4375,6 +4376,111 @@ document.addEventListener('visibilitychange', () => {
   setTimeout(choixEnAttente, 300);
 });
 setTimeout(choixEnAttente, 2500);
+// ─── Réparer les images en série (Perig, 20 déc. : « ça ne peut pas se faire un par un ») ───
+// « répare les images de la semaine », Outils › Réparer en série : Flora compte les vidéos de
+// la période sans image ou à l'écran de refus (jamais une bonne image), annonce, et
+// l'application les fait une à la fois (Serie.java), l'image choisie seule. À la fin, une
+// planche : toucher une image la refait à la main. Au premier refus de TikTok, arrêt net.
+const aLancer = new Map();   // carte de Flora → { liste, nom }
+let serieEnCours = null;      // { liste, nom, faites }
+async function preparerSerie(texte = '') {
+  if (!captures.peutSerie()) {
+    direFlora(captures.dansLAppli ? 'Cette version de l\'application ne sait pas encore réparer en série : il faut la nouvelle (Outils › l\'appli).'
+      : 'Réparer les images, je ne le sais que dans l\'application (le téléphone).');
+    return;
+  }
+  if (serieEnCours) { direFlora('Une série est déjà en cours.'); return; }
+  const etat = serie.lireEtat();
+  let p = texte ? serie.periodeDe(texte) : null;
+  if (texte && serie.estReprise(texte) && etat.periode && !/\bpass[ée]s? r[ée]cents?\b|semaine|mois|jours?|hier|aujourd|janvier|f[ée]vrier|mars|avril|mai|juin|juillet|ao[uû]t|septembre|octobre|novembre|d[ée]cembre/i.test(texte)) p = etat.periode;
+  if (!p) p = serie.periodeDe('');
+  if (p.recent) {   // le passé récent : les 2 000 cartes les plus récentes (comme Lire le passé récent)
+    const ts = S.map(s => s.t).filter(Number.isFinite).sort((a, b) => b - a);
+    p = { debut: ts[Math.min(1999, ts.length - 1)] ?? 0, fin: Date.now(), nom: 'le passé récent' };
+  }
+  const cartes = [];
+  for (const s of S) {
+    if (!s.tiktok || !(s.t >= p.debut && s.t <= p.fin)) continue;
+    const idv = s.idv || captures.idDe(s.lien);
+    if (!idv) continue;
+    let refus = false;
+    if (s.capturee) refus = !!(await imageARefaire(s.urlPetite || s.url))?.refus;
+    cartes.push({ idv, t: s.t, auteur: machineDe(s)?.auteur || s.auteur || '', capturee: !!s.capturee, refus });
+  }
+  const liste = serie.aReparer(cartes, p, etat.echecs);
+  serie.ecrireEtat({ ...etat, periode: { debut: p.debut, fin: p.fin, nom: p.nom } });
+  if (!liste.length) { direFlora(serie.annonce(liste, p.nom)); return; }
+  const id = flora.direChoix({ source: 'serie', texte: serie.annonce(liste, p.nom),
+    choix: [['lancer', `Lancer (${Math.min(serie.LOT, liste.length)})`], ['non', 'Plus tard']] });
+  aLancer.set(id, { liste, nom: p.nom });
+  flora.ouvrir(true);
+}
+ecouterFlora('flora:choix', ({ id, source, cle } = {}) => {
+  if (source !== 'serie' || !aLancer.has(id)) return;
+  const d = aLancer.get(id);
+  aLancer.delete(id);
+  if (cle !== 'lancer') { direFlora('D\'accord. « Répare les images de la semaine » quand tu voudras.'); return; }
+  const lot = d.liste.slice(0, serie.LOT);
+  serieEnCours = { liste: lot, nom: d.nom, faites: [], reste: d.liste.length - lot.length };
+  flora.ouvrir(false);
+  captures.reparerSerie(lot);
+});
+captures.quandSerie(e => {
+  if (!e || !serieEnCours) return;
+  if (e.quoi === 'faite') serieEnCours.faites.push(String(e.id));
+  if (e.quoi !== 'fin') return;
+  const sc = serieEnCours;
+  serieEnCours = null;
+  const etat = serie.lireEtat();
+  const faites = (e.faites || []).map(String);
+  serie.ecrireEtat({ ...etat, echecs: [...(etat.echecs || []).filter(x => !faites.includes(x)), ...(e.echecs || []).map(String)], dernier: { t: Date.now(), refus: !!e.refus } });
+  const restantes = (e.restantes || 0) + sc.reste;
+  direFlora(serie.bilan(e, restantes));
+  flora.ouvrir(true);
+  if (faites.length) ouvrirPlanche(sc.liste.filter(v => faites.includes(String(v.id))), restantes > 0 && !e.refus);
+});
+// Ce qu'on dit à Flora : avant « passé récent » (la lecture) et « répare son image » (une carte)
+flora.intercepter(texte => {
+  if (!serie.estDemande(texte)) return false;
+  preparerSerie(texte).catch(e => direFlora('Je n\'ai pas pu compter les vidéos : ' + (e?.message || e)));
+  return true;
+});
+document.getElementById('reparer-serie')?.addEventListener('click', () => preparerSerie('').catch(e => direFlora('Je n\'ai pas pu compter les vidéos : ' + (e?.message || e))));
+// La planche de révision : les images choisies, en grille ; toucher une image la refait à la
+// main (la réparation d'une carte : la vidéo joue, on touche la bonne image).
+let elPlanche = null;
+function ouvrirPlanche(videos, suite) {
+  fermerPlanche();
+  elPlanche = document.createElement('div');
+  elPlanche.className = 'planche-serie';
+  elPlanche.style.cssText = 'position:fixed;inset:0;z-index:60;background:#0b0b10;color:#e8e6df;display:flex;flex-direction:column;font:14px system-ui,sans-serif';
+  const tete = document.createElement('div');
+  tete.style.cssText = 'padding:12px 16px 6px';
+  tete.textContent = `Les ${videos.length} image${videos.length > 1 ? 's' : ''} choisie${videos.length > 1 ? 's' : ''}. Touche celle qui ne va pas : la vidéo s'ouvre, tu choisis toi-même.`;
+  const grille = document.createElement('div');
+  grille.style.cssText = 'flex:1;overflow-y:auto;display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:6px 16px';
+  for (const v of videos) {
+    const img = document.createElement('img');
+    img.dataset.id = v.id;
+    img.src = captures.urlCapture(v.id, true, Date.now());
+    img.style.cssText = 'width:100%;aspect-ratio:9/16;object-fit:cover;border-radius:6px;background:#1c1c26';
+    img.addEventListener('click', () => captures.reparer(v.id, v.auteur));
+    grille.append(img);
+  }
+  const pied = document.createElement('div');
+  pied.style.cssText = 'display:flex;gap:8px;padding:8px 16px 16px';
+  const bouton = (t, f) => { const b = document.createElement('button'); b.textContent = t; b.style.cssText = 'flex:1;padding:12px;border-radius:10px;border:1px solid #555;background:#1c1c26;color:#e8e6df;font:600 14px system-ui,sans-serif'; b.addEventListener('click', f); pied.append(b); };
+  if (suite) bouton('Lot suivant', () => { fermerPlanche(); preparerSerie('reprends la réparation').catch(() => {}); });
+  bouton('Fini', fermerPlanche);
+  elPlanche.append(tete, grille, pied);
+  document.body.append(elPlanche);
+}
+function fermerPlanche() { elPlanche?.remove(); elPlanche = null; }
+function repeindrePlanche(id) {
+  const img = elPlanche?.querySelector(`img[data-id="${CSS.escape(id)}"]`);
+  if (img) img.src = captures.urlCapture(id, true, Date.now());
+}
+
 // « mes sessions », « liste des sessions », « efface les sessions » : la liste, sans l'IA
 flora.intercepter(texte => {
   if (!/\b(?:mes|les|liste\w*|toutes? les|efface\w*(?: les)?)\s+(?:sessions?|fen[eê]tres? de sessions?)\b/i.test(texte) || !sessions.possible()) return false;
@@ -5420,8 +5526,9 @@ function brancherCaptures() {
     parId.get(s.idv).push(k);
     if (deja.has(s.idv)) marquerCapturee(s); else attente.push(s.idv);
   }
-  captures.quandCapturee(id => {   // aussi une image réparée à la main
+  captures.quandCapturee(id => {   // aussi une image réparée à la main, ou en série
     for (const k of parId.get(String(id)) || []) marquerCapturee(S[k], S[k].capturee ? Date.now() : 0);
+    repeindrePlanche(String(id));
   });
   if (!CAPTURES_TIKTOK) { captures.suspendre(); return; }
   // les vidéos partagées sur le moment passent en tête de file

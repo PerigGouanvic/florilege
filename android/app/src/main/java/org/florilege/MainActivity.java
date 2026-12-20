@@ -31,6 +31,7 @@ public class MainActivity extends Activity {
     Capteur capteur;
     Regard regard;
     Reparation reparation;
+    Serie serie;
     ValueCallback<Uri[]> choix;
 
     @Override
@@ -113,6 +114,8 @@ public class MainActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         // la réparation d'une capture, posée par-dessus la carte quand on la demande
         reparation = new Reparation(this, racine, capteur, js -> vue.evaluateJavascript(js, null));
+        // réparer les images en série (Serie.java), par-dessus la carte aussi
+        serie = new Serie(this, racine, capteur, js -> vue.evaluateJavascript(js, null));
         setContentView(racine);
 
         // toujours la dernière version publiée : l'adresse change à chaque
@@ -190,7 +193,8 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        if (reparation != null && reparation.ouverte()) reparation.retour();
+        if (serie != null && serie.ouverte()) serie.arreter("toi", false);
+        else if (reparation != null && reparation.ouverte()) reparation.retour();
         else if (vue.canGoBack()) vue.goBack();
         else super.onBackPressed();
     }
@@ -199,6 +203,8 @@ public class MainActivity extends Activity {
     protected void onPause() {
         super.onPause();
         if (!pardessus()) { devant = false; Pastille.cacher(false); }
+        // la série a besoin de l'écran : quitter Florilège l'arrête (pas un refus de TikTok)
+        if (serie != null && serie.ouverte() && !pardessus()) serie.arreter("tu as quitté Florilège", false);
         capteur.mettreEnPause(true);
     }
 
@@ -215,7 +221,7 @@ public class MainActivity extends Activity {
             Pastille.lancer(this);
             vue.evaluateJavascript("window.florilegePastille && window.florilegePastille('lancee')", null);
         }
-        capteur.mettreEnPause(reparation != null && reparation.ouverte());   // en réparation, le capteur attend
+        capteur.mettreEnPause((reparation != null && reparation.ouverte()) || (serie != null && serie.ouverte()));   // en réparation, le capteur attend
         surveillerAgenda();
         signalerAgenda();   // ce qui a changé dans l'agenda pendant qu'on était ailleurs
         // les onglets d'IA et les notifications notés pendant qu'on était ailleurs (sessions.js)
@@ -405,6 +411,9 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void resoudre(String lien) { resoudreTikTok(lien); }
         // réparer la capture d'une vidéo (« Visiter TikTok… ») : la vraie page, par-dessus la carte
         @JavascriptInterface public void reparer(String id, String auteur) { runOnUiThread(() -> reparation.ouvrir(id, auteur)); }
+        // réparer en série : [{ id, auteur }, …], une à la fois, l'image choisie seule (Serie.java)
+        @JavascriptInterface public void reparerSerie(String json) { runOnUiThread(() -> { reparation.fermer(); serie.lancer(json); }); }
+        @JavascriptInterface public void arreterSerie() { runOnUiThread(() -> serie.arreter("toi", false)); }
         // l'aperçu d'un lien noté (Apercu.java) ; revoir à la main ceux qu'il ne lit pas (Instagram)
         @JavascriptInterface public void apercu(String adresse, String page) { Apercu.lire(MainActivity.this, adresse, page); }
         // une adresse lue pour la page (YouTube : chercher.js, youtube.js)

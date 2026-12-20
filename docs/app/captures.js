@@ -44,6 +44,12 @@ export function quandCapturee(f) { if (typeof window !== 'undefined') window.flo
 // window.florilegeCapture comme une capture ordinaire.
 export const peutReparer = () => !!(pont && typeof pont.reparer === 'function');
 export const reparer = (id, auteur = '') => appeler('reparer', String(id), String(auteur || ''));
+// Réparer en série (Serie.java) : une liste courte de { id, auteur }, une vidéo à la fois,
+// l'image choisie seule ; l'application dit chaque pas par window.florilegeSerie({ quoi, … }).
+export const peutSerie = () => !!(pont && typeof pont.reparerSerie === 'function');
+export const reparerSerie = liste => appeler('reparerSerie', JSON.stringify(liste.map(v => ({ id: String(v.id), auteur: String(v.auteur || '') }))));
+export const arreterSerie = () => appeler('arreterSerie');
+export function quandSerie(f) { if (typeof window !== 'undefined') window.florilegeSerie = f; }
 
 // L'aperçu d'un lien noté (apercus.js) : l'application lit la page `page` (pour
 // `adresse`) et répond par window.florilegeApercu(adresse, { statut, url, type, html?,
