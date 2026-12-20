@@ -37,7 +37,12 @@ final class SerieTikTok {
 
     // "ok", ou ce qui manque : "pastille", "liseuse", "tiktok", "vide"
     static String lancer(Context c, String json) {
-        if (Pastille.ici == null || !Pastille.active) return "pastille";
+        // la pastille ne se pose d'elle-même qu'en quittant Florilège : juste après une installation,
+        // elle ne tourne pas encore (Perig, 20 déc. : « ça m'a mis le vieux menu ») ; on la lance
+        if (Pastille.ici == null || !Pastille.active) {
+            if (!android.provider.Settings.canDrawOverlays(c)) return "pastille";
+            try { Pastille.lancer(c); } catch (Exception e) { return "pastille"; }
+        }
         if (Liseuse.ici == null) return "liseuse";
         String paquet = paquetTikTok(c);
         if (paquet == null) return "tiktok";

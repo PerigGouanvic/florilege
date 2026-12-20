@@ -19,7 +19,7 @@ import { contenuPret, photosDeLaVisite } from './visite-contenu.js?v=1';
 import * as THREE from './lib/three.module.min.js';
 import { importerExportTikTok, lireFichierExport, GESTES } from './importeur-tiktok.js?v=11';
 import { enVideo, aResoudre } from './partages.js?v=1';
-import * as captures from './captures.js?v=20';
+import * as captures from './captures.js?v=21';
 import * as serie from './serie.js?v=4';   // réparer les images en série (20 déc.)
 import { imageARefaire, dejaLue } from './a-reparer.js?v=20261212-1030';
 import { aApercevoir, pageALire, lireApercu, depuisMain, avecApercu } from './apercus.js?v=1';
@@ -4461,6 +4461,12 @@ flora.intercepter(texte => {
   return true;
 });
 document.getElementById('reparer-serie')?.addEventListener('click', () => preparerSerie('').catch(e => direFlora('Je n\'ai pas pu compter les vidéos : ' + (e?.message || e))));
+// La réparation d'une vidéo retombée sur l'ancienne (lecteur à intégrer) : Flora dit pourquoi
+window.florilegeRepli = r => direFlora({
+  pastille: 'Je n\'ai pas pu ouvrir TikTok avec ma pastille par-dessus : il faut la permission « par-dessus les autres applis » (Outils › Pastille). En attendant, voici l\'ancienne réparation.',
+  liseuse: 'Pour réparer dans TikTok, active « Flora (lasso) » dans Réglages › Accessibilité. En attendant, voici l\'ancienne réparation.',
+  tiktok: 'Je ne trouve pas l\'application TikTok : voici l\'ancienne réparation.',
+}[r] || 'Je n\'ai pas pu ouvrir TikTok (' + r + ') : voici l\'ancienne réparation.');
 // La planche de révision : les images choisies, en grille ; toucher une image la refait à la
 // main (la réparation d'une carte : la vidéo joue, on touche la bonne image).
 let elPlanche = null;

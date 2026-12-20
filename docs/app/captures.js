@@ -48,8 +48,12 @@ export const peutReparer = () => !!(pont && typeof pont.reparer === 'function');
 // d'une seule vidéo, la pastille photographie, puis retour dans Florilège. Sinon (pastille ou
 // Liseuse absentes, ancienne application) : la réparation dans le lecteur à intégrer.
 export function reparer(id, auteur = '') {
-  if (pont && typeof pont.serieTikTok === 'function'
-      && appeler('serieTikTok', JSON.stringify([{ id: String(id), auteur: String(auteur || '') }])) === 'ok') return 'tiktok';
+  if (pont && typeof pont.serieTikTok === 'function') {
+    const r = appeler('serieTikTok', JSON.stringify([{ id: String(id), auteur: String(auteur || '') }]));
+    if (r === 'ok') return 'tiktok';
+    // repli sur l'ancienne réparation : la page le dit (window.florilegeRepli), jamais en silence
+    try { window.florilegeRepli?.(r || 'sans réponse'); } catch (_) { /* rien */ }
+  }
   return appeler('reparer', String(id), String(auteur || ''));
 }
 // Réparer en série (Serie.java) : une liste courte de { id, auteur }, une vidéo à la fois,
