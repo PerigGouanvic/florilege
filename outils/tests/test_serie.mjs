@@ -67,6 +67,13 @@ b = serie.bilan({ faites: ['1'], echecs: [], arret: null }, 4);
 assert.match(b, /Il en reste 4/);
 assert.match(serie.bilan({ faites: [], arret: 'toi' }), /à ta demande/);
 
+// la série guidée dans TikTok
+const g = serie.annonceTikTok([{ id: '1', sorte: 'sans' }, { id: '2', sorte: 'refus' }], 'la semaine');
+assert.match(g, /application TikTok/);
+assert.match(g, /Effacer l'affichage/);
+assert.match(g, /Deux touchers : passer/);
+assert.match(serie.bilan({ faites: ['1'], echecs: ['2', '3'] }, 0, { guidee: true }), /1 image réparée, 2 passées\./);
+
 // l'état gardé
 const m = new Map();
 const magasin = { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, v) };

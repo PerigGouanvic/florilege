@@ -16,6 +16,9 @@
 
     <!-- voir le nom des applications qu'on lance (pour dire « Tu regardais Brave ») -->
     <queries>
+        <!-- l'application TikTok, où la série guidée ouvre les vidéos (SerieTikTok.java) -->
+        <package android:name="com.zhiliaoapp.musically" />
+        <package android:name="com.ss.android.ugc.trill" />
         <!-- les services de reconnaissance vocale (Dictee.java choisit celui de Google) -->
         <intent>
             <action android:name="android.speech.RecognitionService" />

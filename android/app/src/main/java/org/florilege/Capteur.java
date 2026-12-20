@@ -74,9 +74,11 @@ class Capteur {
     boolean demande = false;
     int essai = 0;
 
+    static volatile Capteur ici;   // celui de l'application (SerieTikTok y range ses photos)
     Capteur(Context ctx, FrameLayout racine, Consumer<String> annonce) {
         this.annonce = annonce;
         this.ctx = ctx;
+        ici = this;
         dossier = new File(ctx.getFilesDir(), "captures");
         dossier.mkdirs();
         recompter();
@@ -265,23 +267,8 @@ class Capteur {
     // la grande et la petite, la copie dans le dossier de sauvegarde, la page prévenue.
     // Aussi pour une capture réparée à la main (Reparation). Sur le fil principal.
     boolean garder(String id, Bitmap b) {
-        Bitmap grande = Bitmap.createScaledBitmap(b, LARGEUR_CAPTURE, HAUTEUR_CAPTURE, true);
-        Bitmap petite = Bitmap.createScaledBitmap(b, LARGEUR_PETITE, HAUTEUR_PETITE, true);
-        // la petite d'abord : une grande sans petite serait prise pour une ancienne
+        if (!ecrireDans(dossier, id, b)) return false;
         File fp = new File(dossier, id + "-p.jpg"), fg = new File(dossier, id + ".jpg");
-        File tmp = new File(dossier, id + ".tmp");
-        try {
-            try (FileOutputStream out = new FileOutputStream(fp)) { petite.compress(Bitmap.CompressFormat.JPEG, 80, out); }
-            try (FileOutputStream out = new FileOutputStream(tmp)) { grande.compress(Bitmap.CompressFormat.JPEG, 82, out); }
-            if (!tmp.renameTo(fg)) throw new Exception("renommage");
-        } catch (Exception e) {
-            if (grande != b) grande.recycle();
-            if (petite != b) petite.recycle();
-            tmp.delete();
-            return false;
-        }
-        if (grande != b) grande.recycle();
-        if (petite != b) petite.recycle();
         synchronized (this) {
             anciennes.remove(id);
             faites.add(id);
@@ -290,6 +277,34 @@ class Capteur {
         copies.execute(() -> { Dossier.copierCapture(ctx, fp); Dossier.copierCapture(ctx, fg); });
         annonce.accept(id);
         return true;
+    }
+
+    // Les deux tailles écrites dans le dossier des captures (la petite d'abord : une grande
+    // sans petite serait prise pour une ancienne)
+    static boolean ecrireDans(File dossier, String id, Bitmap b) {
+        Bitmap grande = Bitmap.createScaledBitmap(b, LARGEUR_CAPTURE, HAUTEUR_CAPTURE, true);
+        Bitmap petite = Bitmap.createScaledBitmap(b, LARGEUR_PETITE, HAUTEUR_PETITE, true);
+        File fp = new File(dossier, id + "-p.jpg"), fg = new File(dossier, id + ".jpg");
+        File tmp = new File(dossier, id + ".tmp");
+        try {
+            try (FileOutputStream out = new FileOutputStream(fp)) { petite.compress(Bitmap.CompressFormat.JPEG, 80, out); }
+            try (FileOutputStream out = new FileOutputStream(tmp)) { grande.compress(Bitmap.CompressFormat.JPEG, 82, out); }
+            if (!tmp.renameTo(fg)) throw new Exception("renommage");
+            return true;
+        } catch (Exception e) {
+            tmp.delete();
+            return false;
+        } finally {
+            if (grande != b) grande.recycle();
+            if (petite != b) petite.recycle();
+        }
+    }
+    // Sans la carte ouverte (la photo prise hors de Florilège) : le fichier seul ; la page le
+    // trouvera à la prochaine ouverture (recompter)
+    static boolean ecrire(android.content.Context c, String id, Bitmap b) {
+        File d = new File(c.getFilesDir(), "captures");
+        d.mkdirs();
+        return ecrireDans(d, id, b);
     }
 
     // Une image presque d'une seule couleur : le lecteur n'a encore rien dessiné.

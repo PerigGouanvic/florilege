@@ -132,8 +132,46 @@ async def essai(port):
         await pg.screenshot(path=str(SORTIE / "3-refus.png"))
 
         assert not erreurs, erreurs
+        await ctx.close()
+
+        # ── la série guidée dans l'application TikTok (l'application la connaît) ──
+        ctx = await b.new_context(viewport={"width": 412, "height": 860}, device_scale_factor=1, has_touch=True)
+        await ctx.add_init_script(PONT + """
+window.__tiktok = []; window.__reponse = 'ok';
+Florilege.serieTikTok = j => { __tiktok.push(JSON.parse(j)); return __reponse; };""")
+        await ctx.route("**/__capture/**", lambda r: r.fulfill(status=200, content_type="image/jpeg", body=bonne()))
+        pg = await ctx.new_page()
+        pg.on("pageerror", lambda e: erreurs.append(str(e)))
+        await pg.goto(f"http://127.0.0.1:{port}/app/?jeu=petit&flora-bulle-essai=1")
+        await pg.wait_for_timeout(3000)
+        await dire(pg, "Répare les images du passé récent")
+        texte = await pg.inner_text("#bulle")
+        assert "application TikTok" in texte and "Effacer l'affichage" in texte and "touche-moi" in texte, texte[-600:]
+        assert await pg.query_selector("#bulle button[data-choix='lancer']:has-text('Ouvrir TikTok')"), "le bouton dit Ouvrir TikTok"
+        await pg.click("#bulle button[data-choix='lancer']")
+        await pg.wait_for_timeout(400)
+        lots = await pg.evaluate("__tiktok")
+        assert len(lots) == 1 and 0 < len(lots[0]) <= 30, lots
+        assert not await pg.evaluate("__serie"), "pas le lecteur à intégrer"
+        ids = [v["id"] for v in lots[0]]
+        await pg.evaluate(f"window.florilegeSerie({{quoi:'faite',id:'{ids[0]}'}})")
+        fin = {"quoi": "fin", "faites": [ids[0]], "echecs": ids[1:2], "restantes": 0, "arret": "toi", "refus": False}
+        await pg.evaluate(f"window.florilegeSerie({json.dumps(fin)})")
+        await pg.wait_for_timeout(600)
+        texte = await pg.inner_text("#bulle")
+        assert "1 image réparée" in texte and ("1 passée" in texte or len(ids) < 2), texte[-500:]
+        assert await pg.is_visible(".planche-serie"), "la planche paraît"
+        await pg.screenshot(path=str(SORTIE / "4-guidee.png"))
+        await pg.click(".planche-serie button:has-text('Fini')")
+        # sans la Liseuse : Flora dit quoi activer
+        await pg.evaluate("__reponse = 'liseuse'")
+        await dire(pg, "Répare les images du passé récent")
+        await pg.click("#bulle li:last-child button[data-choix='lancer']")
+        await pg.wait_for_timeout(500)
+        assert "Accessibilité" in await pg.inner_text("#bulle")
+        assert not erreurs, erreurs
         await b.close()
-        print("Réparer en série : compte, lot lancé sans les bonnes images, bilan, planche, refaire à la main, arrêt net au refus : bon")
+        print("Réparer en série : compte, lot lancé sans les bonnes images, bilan, planche, refaire à la main, arrêt net au refus, série guidée dans TikTok : bon")
 
 
 if __name__ == "__main__":

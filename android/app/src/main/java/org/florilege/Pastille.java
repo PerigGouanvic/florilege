@@ -354,12 +354,19 @@ public final class Pastille extends Service {
             // le toucher simple attend d'être sûr qu'il n'y en aura pas un second
             @Override public boolean onSingleTapConfirmed(MotionEvent e) {
                 raviver();
+                // la série guidée dans TikTok : toucher = photographier (SerieTikTok)
+                if (SerieTikTok.enCours() && !filOuvert) { SerieTikTok.toucher(Pastille.this); return true; }
                 effacerLasso();
                 basculerFil();
                 return true;
             }
             // toucher deux fois : « qu'est-ce que tu vois ? » (elle lit tout l'écran)
-            @Override public boolean onDoubleTap(MotionEvent e) { raviver(); voir(); return true; }
+            @Override public boolean onDoubleTap(MotionEvent e) {
+                raviver();
+                if (SerieTikTok.enCours() && !filOuvert) { SerieTikTok.passer(Pastille.this); return true; }   // passer sans photo
+                voir();
+                return true;
+            }
             @Override public void onLongPress(MotionEvent e) {
                 if (glisse) return;
                 raviver();
@@ -373,7 +380,7 @@ public final class Pastille extends Service {
             switch (e.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
                     figer();   // tenue, elle garde sa transparence ; seule une action la ravive
-                    if (!filOuvert && fenetres == null) Liseuse.photographierDevant();   // on va peut-être la quitter
+                    if (!filOuvert && fenetres == null && !SerieTikTok.enCours()) Liseuse.photographierDevant();   // on va peut-être la quitter
                     sansFenetres = false;
                     montrerZones(false);   // un reste d'un geste qui n'a pas fini
                     doigtX = e.getRawX(); doigtY = e.getRawY();
@@ -440,6 +447,8 @@ public final class Pastille extends Service {
                         boolean retirer = z != null && z == croix, espace = z != null && z == fleur,
                                 versApplis = z != null && z == applis, versPrecedente = z != null && z == precedente;
                         montrerZones(false);
+                        // pendant la série guidée, le × l'arrête (Florilège revient, la planche) ; Flora reste
+                        if (retirer && SerieTikTok.enCours()) { raviver(); rangerAuBord(); SerieTikTok.arreter(this, true); glisse = false; break; }
                         if (retirer) { stopSelf(); return true; }
                         if (versApplis || versPrecedente || espace) raviver();
                         if (versApplis) { allerA(retourX, retourY); ouvrirApplis(); glisse = false; break; }

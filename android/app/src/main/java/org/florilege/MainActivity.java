@@ -116,6 +116,8 @@ public class MainActivity extends Activity {
         reparation = new Reparation(this, racine, capteur, js -> vue.evaluateJavascript(js, null));
         // réparer les images en série (Serie.java), par-dessus la carte aussi
         serie = new Serie(this, racine, capteur, js -> vue.evaluateJavascript(js, null));
+        // la série guidée dans l'application TikTok (SerieTikTok.java) : ses nouvelles vont à la page
+        SerieTikTok.versPage = js -> vue.evaluateJavascript(js, null);
         setContentView(racine);
 
         // toujours la dernière version publiée : l'adresse change à chaque
@@ -215,6 +217,8 @@ public class MainActivity extends Activity {
         Bulle.retirer(this);   // l'ancienne bulle système, si une version d'avant l'a laissée
         devant = true;
         Liseuse.passage(getPackageName());   // pour l'appli d'avant (le coin en bas à droite)
+        // revenir dans Florilège pendant la série guidée l'arrête : la planche
+        if (SerieTikTok.enCours()) SerieTikTok.arreter(this, false);
         Pastille.cacher(true);
         // retour des réglages : la permission « par-dessus les autres applis » vient d'être donnée
         if (Pastille.attendue && android.provider.Settings.canDrawOverlays(this)) {
@@ -414,6 +418,14 @@ public class MainActivity extends Activity {
         // réparer en série : [{ id, auteur }, …], une à la fois, l'image choisie seule (Serie.java)
         @JavascriptInterface public void reparerSerie(String json) { runOnUiThread(() -> { reparation.fermer(); serie.lancer(json); }); }
         @JavascriptInterface public void arreterSerie() { runOnUiThread(() -> serie.arreter("toi", false)); }
+        // la série guidée : chaque vidéo ouverte dans TikTok, la pastille photographie ("ok", ou ce qui manque)
+        @JavascriptInterface public String serieTikTok(String json) {
+            final String[] r = { "ok" };
+            final java.util.concurrent.CountDownLatch fait = new java.util.concurrent.CountDownLatch(1);
+            runOnUiThread(() -> { try { reparation.fermer(); r[0] = SerieTikTok.lancer(MainActivity.this, json); } finally { fait.countDown(); } });
+            try { fait.await(3, java.util.concurrent.TimeUnit.SECONDS); } catch (InterruptedException e) { /* tant pis */ }
+            return r[0];
+        }
         // l'aperçu d'un lien noté (Apercu.java) ; revoir à la main ceux qu'il ne lit pas (Instagram)
         @JavascriptInterface public void apercu(String adresse, String page) { Apercu.lire(MainActivity.this, adresse, page); }
         // une adresse lue pour la page (YouTube : chercher.js, youtube.js)

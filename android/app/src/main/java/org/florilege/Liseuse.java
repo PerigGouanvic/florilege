@@ -957,4 +957,90 @@ public class Liseuse extends AccessibilityService {
             return pm.getApplicationLabel(ai).toString();
         } catch (Exception e) { return paquet; }
     }
+
+    // ─── La photo de l'appli devant (Perig, 20 déc. : « une capture d'écran à l'extérieur de
+    // l'application Florilège est beaucoup plus fiable » que chaque lecteur à intégrer, qui
+    // demande chacun sa méthode) ───
+    // Une brique générale : la fenêtre d'une des applis nommées, seule (Android 14 et plus :
+    // sans la pastille ni les autres couches), en pleine taille. Ce qu'on en fait (le cadrage,
+    // à quoi on la rattache) appartient à qui la demande : TikTok d'abord (SerieTikTok).
+    interface PhotoRecue {
+        void recue(android.graphics.Bitmap b, String paquet);   // l'appelant la recycle
+        void ratee(String raison);
+    }
+    static final String[] TIKTOK = { "com.zhiliaoapp.musically", "com.ss.android.ugc.trill" };
+    static final android.os.Handler PRINCIPAL = new android.os.Handler(android.os.Looper.getMainLooper());
+    static void photographierAppli(String[] paquets, PhotoRecue r) {
+        Liseuse l = ici;
+        if (l == null) { r.ratee("liseuse"); return; }
+        A_PART.execute(() -> {
+            try { l.photoAppli(paquets, r, 0); } catch (Throwable e) { r.ratee("photo impossible"); }
+        });
+    }
+    void photoAppli(String[] paquets, PhotoRecue r, int essai) {
+        AccessibilityWindowInfo w = null;
+        String trouve = null;
+        if (android.os.Build.VERSION.SDK_INT >= 34) {
+            for (String q : paquets) { w = fenetreDe(q); if (w != null) { trouve = q; break; } }
+            if (w == null) { r.ratee("appli absente"); return; }
+        } else {
+            AccessibilityNodeInfo racine = getRootInActiveWindow();
+            CharSequence pq = racine == null ? null : racine.getPackageName();
+            for (String q : paquets) if (pq != null && q.contentEquals(pq)) trouve = q;
+            if (trouve == null) { r.ratee("appli absente"); return; }
+        }
+        final String paquet = trouve;
+        TakeScreenshotCallback recevoir = new TakeScreenshotCallback() {
+            @Override public void onSuccess(ScreenshotResult res) {
+                android.hardware.HardwareBuffer hb = res.getHardwareBuffer();
+                try {
+                    android.graphics.Bitmap hw = android.graphics.Bitmap.wrapHardwareBuffer(hb, res.getColorSpace());
+                    if (hw == null) { r.ratee("photo vide"); return; }
+                    android.graphics.Bitmap logiciel = hw.copy(android.graphics.Bitmap.Config.ARGB_8888, false);
+                    hw.recycle();
+                    if (logiciel == null) { r.ratee("photo vide"); return; }
+                    r.recue(logiciel, paquet);
+                } catch (Throwable e) { r.ratee("photo impossible"); }
+                finally { try { hb.close(); } catch (Throwable e) { /* déjà fermé */ } }
+            }
+            @Override public void onFailure(int code) {
+                // trop tôt après la dernière (Android en espace les photos) : un peu plus tard
+                if (code == ERROR_TAKE_SCREENSHOT_INTERVAL_TIME_SHORT && essai < 3) {
+                    PRINCIPAL.postDelayed(() -> A_PART.execute(() -> {
+                        try { photoAppli(paquets, r, essai + 1); } catch (Throwable e) { r.ratee("photo impossible"); }
+                    }), 1100);
+                } else r.ratee(code == ERROR_TAKE_SCREENSHOT_SECURE_WINDOW ? "écran protégé" : "photo refusée (" + code + ")");
+            }
+        };
+        if (w != null) takeScreenshotOfWindow(w.getId(), A_PART, recevoir);
+        else takeScreenshot(android.view.Display.DEFAULT_DISPLAY, A_PART, recevoir);
+    }
+    // Le mot (un nom d'auteur) se lit-il dans la fenêtre de l'une de ces applis ? null : on ne sait pas
+    static Boolean voitTexte(String[] paquets, String mot) {
+        Liseuse l = ici;
+        if (l == null || mot == null || mot.isEmpty()) return null;
+        String m = mot.toLowerCase(java.util.Locale.ROOT).replaceFirst("^@", "");
+        try {
+            for (AccessibilityWindowInfo w : l.getWindows()) {
+                AccessibilityNodeInfo racine = w.getRoot();
+                if (racine == null || racine.getPackageName() == null) continue;
+                boolean bonne = false;
+                for (String q : paquets) if (q.contentEquals(racine.getPackageName())) bonne = true;
+                if (!bonne) continue;
+                java.util.ArrayDeque<AccessibilityNodeInfo> file = new java.util.ArrayDeque<>();
+                file.add(racine);
+                int n = 0;
+                while (!file.isEmpty() && n++ < 4000) {
+                    AccessibilityNodeInfo x = file.poll();
+                    if (x == null) continue;
+                    CharSequence t = x.getText(), d = x.getContentDescription();
+                    if (t != null && t.toString().toLowerCase(java.util.Locale.ROOT).contains(m)) return true;
+                    if (d != null && d.toString().toLowerCase(java.util.Locale.ROOT).contains(m)) return true;
+                    for (int k = 0; k < x.getChildCount(); k++) file.add(x.getChild(k));
+                }
+                return false;
+            }
+        } catch (Throwable e) { return null; }
+        return null;
+    }
 }

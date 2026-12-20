@@ -4384,7 +4384,7 @@ setTimeout(choixEnAttente, 2500);
 const aLancer = new Map();   // carte de Flora → { liste, nom }
 let serieEnCours = null;      // { liste, nom, faites }
 async function preparerSerie(texte = '') {
-  if (!captures.peutSerie()) {
+  if (!captures.peutSerie() && !captures.peutSerieTikTok()) {
     if (captures.dansLAppli) flora.direChoix({ source: 'appli', choix: [['telecharger', 'Télécharger'], ['plus-tard', 'Plus tard']],
       texte: 'Cette version de l\'application ne sait pas encore réparer en série : il faut la nouvelle. Ouvre-la une fois téléchargée : elle s\'installe par-dessus l\'ancienne, rien n\'est perdu. Puis redemande-le-moi.' });
     else direFlora('Réparer les images, je ne le sais que dans l\'application (le téléphone).');
@@ -4411,9 +4411,13 @@ async function preparerSerie(texte = '') {
   const liste = serie.aReparer(cartes, p, etat.echecs);
   serie.ecrireEtat({ ...etat, periode: { debut: p.debut, fin: p.fin, nom: p.nom } });
   if (!liste.length) { direFlora(serie.annonce(liste, p.nom)); return; }
-  const id = flora.direChoix({ source: 'serie', texte: serie.annonce(liste, p.nom),
-    choix: [['lancer', `Lancer (${Math.min(serie.LOT, liste.length)})`], ['non', 'Plus tard']] });
-  aLancer.set(id, { liste, nom: p.nom });
+  // la série guidée dans l'application TikTok, quand l'application la connaît (le lecteur à
+  // intégrer est refusé depuis le 20 déc.)
+  const guidee = captures.peutSerieTikTok();
+  const lot = guidee ? serie.LOT_TIKTOK : serie.LOT;
+  const id = flora.direChoix({ source: 'serie', texte: guidee ? serie.annonceTikTok(liste, p.nom) : serie.annonce(liste, p.nom),
+    choix: [['lancer', `${guidee ? 'Ouvrir TikTok' : 'Lancer'} (${Math.min(lot, liste.length)})`], ['non', 'Plus tard']] });
+  aLancer.set(id, { liste, nom: p.nom, guidee, lot });
   flora.ouvrir(true);
 }
 ecouterFlora('flora:choix', ({ id, source, cle } = {}) => {
@@ -4421,10 +4425,17 @@ ecouterFlora('flora:choix', ({ id, source, cle } = {}) => {
   const d = aLancer.get(id);
   aLancer.delete(id);
   if (cle !== 'lancer') { direFlora('D\'accord. « Répare les images de la semaine » quand tu voudras.'); return; }
-  const lot = d.liste.slice(0, serie.LOT);
-  serieEnCours = { liste: lot, nom: d.nom, faites: [], rates: new Map(), reste: d.liste.length - lot.length };
-  flora.ouvrir(false);
-  captures.reparerSerie(lot);
+  const lot = d.liste.slice(0, d.lot || serie.LOT);
+  serieEnCours = { liste: lot, nom: d.nom, faites: [], rates: new Map(), reste: d.liste.length - lot.length, guidee: !!d.guidee };
+  if (!d.guidee) { flora.ouvrir(false); captures.reparerSerie(lot); return; }
+  const r = captures.serieTikTok(lot);
+  if (r === 'ok') { flora.ouvrir(false); return; }
+  serieEnCours = null;
+  direFlora({
+    pastille: 'Il me faut ma pastille par-dessus l\'écran : Outils › Pastille, puis redemande-le-moi.',
+    liseuse: 'Pour photographier TikTok, active « Flora (lasso) » dans Réglages › Accessibilité, puis redemande-le-moi.',
+    tiktok: 'Je ne trouve pas l\'application TikTok sur le téléphone.',
+  }[r] || 'Je n\'ai pas pu ouvrir TikTok (' + (r || 'sans réponse') + ').');
 });
 captures.quandSerie(e => {
   if (!e || !serieEnCours) return;
@@ -4437,7 +4448,7 @@ captures.quandSerie(e => {
   const faites = (e.faites || []).map(String);
   serie.ecrireEtat({ ...etat, echecs: [...(etat.echecs || []).filter(x => !faites.includes(x)), ...(e.echecs || []).map(String)], dernier: { t: Date.now(), refus: !!e.refus } });
   const restantes = (e.restantes || 0) + sc.reste;
-  direFlora(serie.bilan(e, restantes));
+  direFlora(serie.bilan(e, restantes, { guidee: sc.guidee }));
   flora.ouvrir(true);
   const rates = sc.liste.filter(v => sc.rates.has(String(v.id))).map(v => ({ ...v, ...sc.rates.get(String(v.id)) }));
   if (faites.length || rates.length) ouvrirPlanche(sc.liste.filter(v => faites.includes(String(v.id))), restantes > 0 && !e.refus, rates);

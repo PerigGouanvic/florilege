@@ -49,6 +49,10 @@ export const reparer = (id, auteur = '') => appeler('reparer', String(id), Strin
 export const peutSerie = () => !!(pont && typeof pont.reparerSerie === 'function');
 export const reparerSerie = liste => appeler('reparerSerie', JSON.stringify(liste.map(v => ({ id: String(v.id), auteur: String(v.auteur || '') }))));
 export const arreterSerie = () => appeler('arreterSerie');
+// la série guidée dans l'application TikTok (SerieTikTok.java) : 'ok', ou ce qui manque
+// ('pastille', 'liseuse', 'tiktok', 'vide')
+export const peutSerieTikTok = () => !!(pont && typeof pont.serieTikTok === 'function');
+export const serieTikTok = liste => appeler('serieTikTok', JSON.stringify(liste.map(v => ({ id: String(v.id), auteur: String(v.auteur || '') }))));
 export function quandSerie(f) { if (typeof window !== 'undefined') window.florilegeSerie = f; }
 
 // L'aperçu d'un lien noté (apercus.js) : l'application lit la page `page` (pour

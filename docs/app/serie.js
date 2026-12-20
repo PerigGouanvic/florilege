@@ -9,6 +9,9 @@
 
 export const LOT = 15;          // une quinzaine de vidéos d'une traite (quelques minutes)
 export const CLE = 'florilege-serie-v1';
+// la série guidée dans TikTok : c'est Perig qui regarde et touche, sans risque d'être pris
+// pour un robot ; une trentaine d'une traite, il arrête quand il veut
+export const LOT_TIKTOK = 30;
 const JOUR = 86400000;
 
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
@@ -92,11 +95,24 @@ export function annonce(liste, nom) {
     + `Je choisis chaque image seule ; à la fin, une planche pour refaire celles qui ne vont pas. Au premier refus de TikTok, j'arrête net.`;
 }
 
+// La phrase de Flora avant la série guidée, dans l'application TikTok (Perig, 20 déc. :
+// 4c, rappeler « Effacer l'affichage » ; 5a, toucher, deux touchers, le ×)
+export function annonceTikTok(liste, nom) {
+  if (!liste.length) return annonce(liste, nom);
+  const n = compte(liste), lot = Math.min(LOT_TIKTOK, liste.length);
+  const parts = [];
+  if (n.sans) parts.push(`${n.sans} sans image`);
+  if (n.refus) parts.push(`${n.refus} avec l'écran de refus de TikTok`);
+  return `Pour ${nom}, ${liste.length} vidéo${liste.length > 1 ? 's' : ''} à réparer (${parts.join(', ')}). `
+    + `Je les ouvre ${lot === liste.length ? '' : `(${lot} maintenant) `}une à une dans l'application TikTok. Quand l'image est bonne, touche-moi : je la photographie et j'ouvre la suivante. `
+    + `Deux touchers : passer. Emporte-moi sur le × pour arrêter. Pour une image sans les inscriptions de TikTok : appui long sur la vidéo › Effacer l'affichage.`;
+}
+
 // Ce que Flora dit à la fin d'un lot
-export function bilan({ faites = [], echecs = [], arret = null, refus = false } = {}, restantes = 0) {
+export function bilan({ faites = [], echecs = [], arret = null, refus = false } = {}, restantes = 0, { guidee = false } = {}) {
   const f = faites.length, e = echecs.length;
   let t = f ? `${f} image${f > 1 ? 's' : ''} réparée${f > 1 ? 's' : ''}` : 'Aucune image réparée';
-  if (e) t += `, ${e} sans succès (bordées de rouge dans la planche : ce que j'ai vu)`;
+  if (e) t += guidee ? `, ${e} passée${e > 1 ? 's' : ''}` : `, ${e} sans succès (bordées de rouge dans la planche : ce que j'ai vu)`;
   t += '.';
   if (refus) t += ` J'ai arrêté net : ${arret}. Je ne reprends que si tu me le demandes (« reprends la réparation »).`;
   else if (arret === 'toi') t += ' Arrêtée à ta demande.';
