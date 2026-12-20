@@ -25,6 +25,10 @@ import org.json.JSONObject;
 final class GardeTikTok {
     static final java.util.regex.Pattern PARTAGER = java.util.regex.Pattern.compile("(?i)\\b(partag|share)");
     static final java.util.regex.Pattern COPIER = java.util.regex.Pattern.compile("(?i)(copier (le )?lien|copy link|copier)");
+    // Flora efface elle-même l'affichage avant la photo (2a) : en pause (Perig, 20 déc., après l'essai :
+    // « Je ne trouve pas le bouton Partager. Je vois : » sans rien, boutons visibles ; « partir du cas
+    // le plus basique »). On revient d'abord au geste simple, avec les étapes dites en cas d'échec.
+    static final boolean EFFACER_SOI = false;
     static final java.util.regex.Pattern EFFACER = java.util.regex.Pattern.compile("(?i)(effacer l.affichage|clear display|masquer l.affichage)");
     static final java.util.regex.Pattern LIEN = java.util.regex.Pattern.compile("https?://[^\\s]*tiktok\\.com/[^\\s]*");
     static volatile boolean enCours;
@@ -73,10 +77,12 @@ final class GardeTikTok {
         String note = "";
         boolean efface = !boutons;   // 2b : déjà effacé
         android.graphics.Rect f = Liseuse.fenetreAppli(Liseuse.TIKTOK);
-        if (boutons && f != null) {
+        StringBuilder etapes = new StringBuilder("boutons vus : " + (boutons ? "oui" : "non"));
+        if (EFFACER_SOI && boutons && f != null) {
             if (Liseuse.geste(f.centerX(), f.centerY(), 900)) {
                 String e = null;
                 for (int k = 0; k < 6 && e == null; k++) { Thread.sleep(300); e = Liseuse.toucherMotif(Liseuse.TIKTOK, EFFACER); }
+                etapes.append(" ; appui long fait ; « Effacer l'affichage » : ").append(e != null ? "touché" : "pas trouvé");
                 if (e != null) { efface = true; Thread.sleep(800); }
                 else {
                     note = " (avec les boutons : je ne trouve pas « Effacer l'affichage » ; je vois : " + Liseuse.vus(Liseuse.TIKTOK, 10) + ")";
@@ -99,6 +105,7 @@ final class GardeTikTok {
         });
         fait.await(6, java.util.concurrent.TimeUnit.SECONDS);
         if ("liseuse".equals(rate[0])) return "Pour garder une vidéo, active « Flora (lasso) » dans Réglages › Accessibilité.";
+        etapes.append(" ; photo : ").append(photo[0] != null ? "prise" : rate[0] == null ? "pas venue" : rate[0]);
         // 3. les boutons reviennent : un toucher sur la vidéo, deux au plus
         if (efface) {
             f = Liseuse.fenetreAppli(Liseuse.TIKTOK);
@@ -107,12 +114,12 @@ final class GardeTikTok {
                 Thread.sleep(800);
             }
             if (!Liseuse.voitMotif(Liseuse.TIKTOK, PARTAGER))
-                return liberer(photo[0], "J'ai la photo, mais je ne fais pas revenir les boutons de TikTok. Je vois : " + Liseuse.vus(Liseuse.TIKTOK, 14));
+                return liberer(photo[0], "J'ai la photo, mais je ne fais pas revenir les boutons de TikTok. Je vois : " + Liseuse.vus(Liseuse.TIKTOK, 14) + diagnostic(etapes));
             if (ecran.isEmpty()) ecran = Liseuse.textesAppli(Liseuse.TIKTOK, 2000);
         }
         // 2. Partager, puis Copier le lien
         String partage = Liseuse.toucherMotif(Liseuse.TIKTOK, PARTAGER);
-        if (partage == null) return liberer(photo[0], "Je ne trouve pas le bouton Partager. Je vois : " + Liseuse.vus(Liseuse.TIKTOK, 14));
+        if (partage == null) return liberer(photo[0], "Je ne trouve pas le bouton Partager. Je vois : " + Liseuse.vus(Liseuse.TIKTOK, 14) + diagnostic(etapes));
         String copie = null;
         for (int essai = 0; essai < 6 && copie == null; essai++) {
             Thread.sleep(400);
@@ -151,6 +158,11 @@ final class GardeTikTok {
         if (page != null) Liseuse.PRINCIPAL.post(() -> { try { page.accept("window.florilegeRecu && window.florilegeRecu()"); } catch (Throwable e) { /* page partie */ } });
         if (id.isEmpty()) return "Gardé le lien, mais je n'ai pas trouvé le numéro de la vidéo : je réessaierai à l'ouverture de Florilège.";
         return "Gardée" + (auteur.isEmpty() ? "" : " : @" + auteur) + (image ? "" : " (sans image : la photo n'a pas pris)") + "." + note;
+    }
+
+    // ce qui s'est passé, pour la séance : les étapes, l'appli devant, les fenêtres que la Liseuse voit
+    static String diagnostic(StringBuilder etapes) {
+        return " (" + etapes + " ; devant : " + Liseuse.devant() + " ; fenêtres : " + Liseuse.fenetresVues() + ")";
     }
 
     static String liberer(Bitmap b, String dire) { if (b != null) b.recycle(); return dire; }

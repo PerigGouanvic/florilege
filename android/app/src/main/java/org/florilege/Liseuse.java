@@ -1136,6 +1136,20 @@ public class Liseuse extends AccessibilityService {
         } catch (Throwable e) { /* rien */ }
         return null;
     }
+    // les fenêtres que la Liseuse voit (type et paquet), pour dire pourquoi elle ne trouve rien
+    static String fenetresVues() {
+        Liseuse l = ici;
+        if (l == null) return "pas de Liseuse";
+        StringBuilder sb = new StringBuilder();
+        try {
+            for (AccessibilityWindowInfo w : l.getWindows()) {
+                AccessibilityNodeInfo r = w.getRoot();
+                if (sb.length() > 0) sb.append(", ");
+                sb.append(w.getType()).append(':').append(r == null ? "sans contenu" : String.valueOf(r.getPackageName()));
+            }
+        } catch (Throwable e) { sb.append(e.getClass().getSimpleName()); }
+        return sb.length() == 0 ? "aucune" : sb.toString();
+    }
     static boolean dans(String[] paquets, CharSequence p) {
         for (String q : paquets) if (q.contentEquals(p)) return true;
         return false;

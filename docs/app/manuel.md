@@ -181,13 +181,13 @@ Pour beaucoup de vidéos d'un coup (celles d'une période), dans l'application s
 Dans l'application seulement, avec la pastille par-dessus l'écran et « Flora (lasso) » activée dans **Réglages › Accessibilité**.
 
 - Dans TikTok, sur la vidéo qu'on veut garder, **glisser Flora sur le bouton Partager** : il s'entoure d'or, « ✿ Garder dans Florilège ». La lâcher là.
-- Flora lit le texte autour de la vidéo, fait elle-même l'appui long › **Effacer l'affichage**, photographie l'image propre (la part 9:16 du milieu), fait revenir les boutons d'un toucher, puis touche **Partager › Copier le lien** (les menus passent une seconde). On reste sur TikTok.
+- Flora lit le texte autour de la vidéo, photographie l'image (la part 9:16 du milieu), puis touche **Partager › Copier le lien** (le menu passe une seconde). On reste sur TikTok. (L'image propre faite par Flora elle-même, appui long › Effacer l'affichage, est en pause : on vérifie d'abord le geste simple.)
 - Affichage déjà effacé (pas de bouton) : lâcher Flora **n'importe où sur la vidéo**, qui s'entoure d'or.
 - Flora dit « Gardée : @auteur » dans une petite bulle à côté d'elle. La vidéo entre dans Florilège à l'heure présente, avec son image ; si elle y est déjà (une ❤️ de l'export), seule son image est réparée.
 - Toucher Flora, dans TikTok comme ailleurs, ouvre son fil : ce n'est pas garder.
-- Si Flora ne trouve pas un bouton, ou ne fait pas revenir les boutons, elle dit ce qu'elle voit à l'écran : le recopier dans la séance. Si elle dit qu'Android ne la laisse pas faire l'appui long : éteindre puis rallumer « Flora (lasso) » dans Réglages › Accessibilité (elle a besoin d'une permission de plus).
+- Si Flora ne trouve pas un bouton, ou ne fait pas revenir les boutons, elle dit ce qu'elle voit à l'écran, et entre parenthèses ses étapes, l'appli devant et les fenêtres qu'elle voit : le recopier dans la séance. Si elle dit qu'Android ne la laisse pas faire l'appui long : éteindre puis rallumer « Flora (lasso) » dans Réglages › Accessibilité (elle a besoin d'une permission de plus).
 
-*État : fait le 20 déc. ; refait le même jour après l'essai de Perig (« je perds l'usage du bouton Flora », « si je glisse Flora sur le bouton partager, c'est là qu'il comprend » ; l'image propre faite par Flora, 2a et 2b) ; nouvelle application, rien d'essayé de la nouvelle façon. Inconnus : si Flora trouve « Effacer l'affichage » dans le menu de l'appui long ; si un toucher fait revenir les boutons (ou met la vidéo en pause).*
+*État : fait le 20 déc. ; refait le même jour après l'essai de Perig (« je perds l'usage du bouton Flora », « si je glisse Flora sur le bouton partager, c'est là qu'il comprend » ; l'image propre faite par Flora, 2a et 2b) ; essayé : « Je ne trouve pas le bouton Partager. Je vois : » sans rien, alors que le cadre doré était autour de Partager ; l'effacement par Flora mis en pause, un diagnostic ajouté. Inconnus : si Flora trouve « Effacer l'affichage » dans le menu de l'appui long ; si un toucher fait revenir les boutons (ou met la vidéo en pause).*
 
 ### 🟠 Lier dès la capture
 Quand on garde une vidéo dans TikTok avec la pastille (voir l'entrée précédente). Il faut la clé OpenRouter et les conversations déjà vectorisées (**⋯ › Outils**).
