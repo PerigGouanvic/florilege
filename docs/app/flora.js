@@ -39,12 +39,15 @@ import * as iaLocale from './flora-ia-locale.js?v=20261217-1305';
 import { rendre, reglerImages } from './texte-riche.js?v=20261203-0400';
 import * as images from './images.js?v=20261212-2350';
 import * as conversations from './conversations.js?v=20261203-0500';
-import { creerVectorisation, magasinTelephone, dollars, lireGroupes, ecrireGroupes } from './vecteurs.js?v=20261205-2000';
+import { creerVectorisation, magasinTelephone, dollars, lireGroupes, ecrireGroupes, vectoriserPaquet, normaliserA, DIM } from './vecteurs.js?v=20261205-2000';
+import * as capture from './capture-liens.js?v=1';
+import { adresseOembed, depuisOembed, garderLegende } from './legendes.js?v=1';
+import { lire as lireLiens } from './liens.js?v=20261217-1';
 import { debroussailler } from './groupes.js?v=20261205-1800';
 import { passages as decouper, GRAIN } from './passages.js?v=20261205-2000';
 import * as corps from './corps.js?v=20261206-2300';
 import { reprendre } from './garde-export.js?v=11';
-import { creerVectorisationElements, magasinElements, texteVideo, cleVideo, texteAgenda, cleAgenda, versosVideosASoi, elementsEcrits, texteEcrit, cleEcrit } from './vecteurs-elements.js?v=20261209-7';
+import { creerVectorisationElements, magasinElements, texteVideo, cleVideo, texteAgenda, cleAgenda, versosVideosASoi, elementsEcrits, texteEcrit, cleEcrit, empreinte } from './vecteurs-elements.js?v=20261209-7';
 import * as agenda from './agenda.js?v=20261210-0052';
 import * as sessionsAilleurs from './sessions.js?v=20261212-2350';
 import * as corbeille from './corbeille.js?v=20261211-0231';
@@ -969,6 +972,7 @@ function recevoirEcran() {
   if (o.copie) { recevoirCopie(o); return; }
   if (o.lemmeVu) { montrerLemme(o.lemmeVu); return; }
   if (o.lasso) { recevoirLasso(o); return; }
+  if (o.garde) { recevoirGarde(o.garde); return; }
   const quoi = o.titre ? `« ${o.titre} »` + (o.app ? ` dans ${o.app}` : '') : (o.app || 'une page');
   if (o.url) ajouter({ de: 'adresse', intro: 'Tu regardais' + (o.app ? ' dans ' + o.app : ''), url: o.url, titre: o.titre, texte: o.url });
   else ajouter({ de: 'flora', texte: `Tu regardais ${quoi}, mais l'application ne m'a pas donné d'adresse.` });
@@ -984,6 +988,118 @@ function recevoirEcran() {
     vuDansPressePapiers(o.url);   // la même adresse ne sera pas reproposée par le presse-papiers
   }
 }
+
+// ─── Lier dès la capture (capture-liens.js) ──────────────────────────────
+// Une vidéo gardée par la pastille dans TikTok (GardeTikTok.java) : la bulle s'ouvre par-dessus
+// TikTok avec une seule carte, « Gardée », et une case pour un mot au verso (Perig, 20 déc. :
+// « le bon moment pour un commentaire au verso, quand il a encore à l'esprit l'émotion et le
+// contexte du dépôt »). Pendant ce temps, Flora cherche sa légende, la compare par le sens aux
+// captures de la même série, et propose de lier la plus proche : Lier / Non / Plus tard.
+// Un mot écrit au verso compte : elle compare de nouveau.
+function recevoirGarde(g) {
+  if (!g || !g.idv) return;
+  bulle?.classList.add('garde');
+  if (g.lien) vuDansPressePapiers(String(g.lien).replace(/[.,;:!?)\]»]+$/, ''));   // le lien copié par Flora n'est pas une nouvelle
+  const c = capture.noterCapture({ idv: String(g.idv), t: g.t || Date.now(), auteur: g.auteur || '', ecran: g.ecran || '' });
+  const id = direChoix({
+    texte: `Gardée${c.auteur ? ' : @' + c.auteur : ''}.` + (g.image === false ? ' (Sans image : la photo n\'a pas pris.)' : ''),
+    choix: [['verso', 'Au verso']], champ: 'Un mot pour son verso…', source: 'garde', annonce: false, plie: false });
+  capture.changerCapture(c.idv, { carte: id });
+  comparerCapture(c.idv);
+}
+const noteGarde = texte => direChoix({ texte, source: 'garde-note', annonce: false, plie: false });
+
+async function legendeDeCapture(c) {
+  const deja = lireLegendes()[c.idv];
+  if (deja?.legende) return capture.changerCapture(c.idv, { legende: deja.legende, legendeDemandee: true });
+  let l = null;
+  try {
+    const ctl = new AbortController(), minuteur = setTimeout(() => ctl.abort(), 5000);
+    const r = await fetch(adresseOembed(c.idv, c.auteur), { signal: ctl.signal });
+    clearTimeout(minuteur);
+    if (r.ok) l = depuisOembed(await r.json());
+  } catch (_) { /* hors ligne, ou TikTok ne dit rien : le texte lu à l'écran suffira */ }
+  if (l) garderLegende(c.idv, { ...l, source: 'oembed' });
+  return capture.changerCapture(c.idv, { legende: l?.legende || '', legendeDemandee: true });
+}
+
+// le lien d'une carte → le numéro de sa vidéo (vidéo de l'export, ou vidéo partagée : un écrit)
+function idDeCarte() {
+  const parEcrit = new Map();
+  for (const e of lireEcrits()) if (e?.idv) parEcrit.set('ecrit:' + e.t + (e.n ? '-' + e.n : ''), String(e.idv));
+  return cle => (String(cle).match(/\/video\/(\d+)/) || [])[1] || parEcrit.get(cle) || null;
+}
+
+const enComparaison = new Set();
+async function comparerCapture(idv) {
+  if (enComparaison.has(idv)) return;
+  enComparaison.add(idv);
+  try {
+    let c = capture.lireCaptures().find(x => x.idv === idv);
+    if (!c) return;
+    if (!c.legendeDemandee) c = await legendeDeCapture(c) || c;
+    const s = capture.serie(capture.lireCaptures(), c, capture.heuresAutres(lireEcrits()));
+    if (!s.length) return;   // la première de sa série : rien à comparer
+    const cle = lireBrut(CLES.cleIA);
+    const meta = await magasinTelephone().meta().catch(() => null);
+    if (!cle || !meta?.modele) {
+      noteGarde(!cle ? 'Pour la comparer aux précédentes, il me faut la clé OpenRouter (⋯ › Outils).'
+        : 'Pour la comparer aux précédentes, il faut d\'abord vectoriser tes conversations (⋯ › Outils).');
+      return;
+    }
+    // un vecteur pour chaque capture dont le texte est neuf ou a changé (un mot au verso)
+    const aFaire = [c, ...s].map(x => ({ x, t: capture.texteCapture(x) })).filter(({ x, t }) => t && x.h !== empreinte(t));
+    if (aFaire.length) {
+      const { vecteurs } = await vectoriserPaquet({ cle, modele: meta.modele, textes: aFaire.map(a => a.t), fetch: globalThis.fetch.bind(globalThis) });
+      aFaire.forEach((a, k) => capture.changerCapture(a.x.idv, { v: capture.compacter(normaliserA(vecteurs[k], DIM)), h: empreinte(a.t) }));
+    }
+    const toutes = capture.lireCaptures(), cour = toutes.find(x => x.idv === idv);
+    if (!cour?.v) return;
+    const candidates = s.map(x => toutes.find(y => y.idv === x.idv)).filter(Boolean);
+    const attente = capture.lireLiensAttente();
+    const deja = attente.filter(l => l.a === idv || l.b === idv).map(l => (l.a === idv ? l.b : l.a));
+    const p = capture.plusProche(cour, candidates, { sauf: new Set([...(cour.refusees || []), ...Object.values(cour.propositions || {}), ...deja]) });
+    if (p) proposerLienCapture(cour, p);
+  } catch (e) {
+    noteGarde(`Je n'ai pas pu la comparer aux précédentes : ${String(e?.message || e).slice(0, 140)}`);
+  } finally { enComparaison.delete(idv); }
+}
+
+function proposerLienCapture(cour, p) {
+  const autre = p.capture, ext = capture.extrait(autre);
+  const n = capture.tailleMaillage(autre.idv, lireLiens(), capture.lireLiensAttente(), idDeCarte());
+  const texte = `Semblable à ${autre.auteur ? '@' + autre.auteur : 'une vidéo'}, gardée ${capture.ilYa(autre.t)}` + (ext ? ` : « ${ext} »` : '') + '.'
+    + (n > 1 ? ` Elle est dans un maillage de ${n} cartes.` : '') + ` Je les lie ?\n*ressemblance ${p.score.toFixed(2).replace('.', ',')}*`;
+  const id = direChoix({ texte, choix: [['lier', n > 1 ? 'Prolonger le maillage' : 'Lier'], ['non', 'Non'], ['plus', 'Plus tard']],
+    source: 'garde-lien', annonce: false, plie: false });
+  capture.changerCapture(cour.idv, { propositions: { ...(cour.propositions || {}), [id]: autre.idv } });
+}
+
+ecouter('flora:choix', ({ id, source, cle, mot } = {}) => {
+  if (source === 'garde') {
+    const c = capture.lireCaptures().find(x => x.carte === id);
+    if (!c || !mot) return;
+    capture.versoEnAttente(c.idv, mot);
+    capture.changerCapture(c.idv, { mot: [c.mot, mot].filter(Boolean).join('\n') });
+    noteGarde('Au verso. Je la compare de nouveau avec ton mot.');
+    comparerCapture(c.idv);
+    return;
+  }
+  if (source !== 'garde-lien') return;
+  const c = capture.lireCaptures().find(x => x.propositions && id in x.propositions);
+  if (!c) return;
+  const vers = c.propositions[id];
+  if (cle === 'lier') {
+    capture.lierEnAttente(c.idv, vers);
+    noteGarde('Liées. Le lien se posera dans l\'espace au retour dans Florilège.');
+  } else if (cle === 'non') capture.changerCapture(c.idv, { refusees: [...new Set([...(c.refusees || []), vers])] });
+  else if (cle === 'plus') {
+    const m = messages.find(x => x.id === id);
+    if (!m) return;
+    const nid = mettreDeCote({ de: 'choix', texte: m.texte, choix: m.choix.filter(x => x[0] !== 'plus'), source: 'garde-lien', champ: '', etat: 'attente' }, 'garde:' + c.idv + ':' + vers);
+    capture.changerCapture(c.idv, { propositions: { ...c.propositions, [nid]: vers } });
+  }
+});
 
 // Le sommaire d'une session (Perig, 12 déc. : « rendre les fenêtres lisibles ») : sur une page
 // de conversation d'IA, ce qu'on entoure peut devenir ce que montre sa carte. C'est Perig qui
@@ -1335,11 +1451,11 @@ ecouter('flora:choix', ({ id, source, cle } = {}) => {
 // Bulle fermée, toute carte compte comme un non-lu (annonce : false pour s'en passer).
 // nouvelle : la carte n'est pas la réponse à un geste ou à une phrase, elle est mise de côté
 // (« N nouvelles ›») sous cette clé ; une nouvelle de même clé remplace la précédente.
-export function direChoix({ texte, choix = [], source = '', champ: mot = '', annonce = true, liste = false, garde, nouvelle = '' } = {}) {
+export function direChoix({ texte, choix = [], source = '', champ: mot = '', annonce = true, liste = false, garde, nouvelle = '', plie = true } = {}) {
   const carte = { de: 'choix', texte, choix, source, champ: mot, etat: choix.length ? 'attente' : 'dite',
     ...(liste ? { liste: true, garde: garde || ['aller:', 'x:'] } : garde ? { garde } : {}) };
   if (nouvelle) return mettreDeCote(carte, nouvelle);
-  const m = ajouter(carte);
+  const m = ajouter(carte, plie);
   if (annonce) nouveauDeFlora(premiereLigne(texte), m.id);
   return m.id;
 }
@@ -1354,6 +1470,8 @@ ecouter('flora:choix', ({ id, source, cle } = {}) => {
 function peindreChoix(li, m) {
   li.replaceChildren();
   li.classList.add('flora');
+  // une vidéo gardée par la pastille, cette ouverture-ci : seule visible par-dessus TikTok (flora.css)
+  li.classList.toggle('garde-vue', String(m.source || '').startsWith('garde') && m.quand >= NAISSANCE);
   peindreAvecBlocs(li, m.texte);
   if (m.etat === 'attente') {
     let entree = null;

@@ -23,6 +23,8 @@ final class GardeTikTok {
     static final java.util.regex.Pattern COPIER = java.util.regex.Pattern.compile("(?i)(copier (le )?lien|copy link|copier)");
     static final java.util.regex.Pattern LIEN = java.util.regex.Pattern.compile("https?://[^\\s]*tiktok\\.com/[^\\s]*");
     static volatile boolean enCours;
+    // la dernière vidéo gardée (pour la bulle : Lier dès la capture), ou null si rien n'a été gardé
+    static volatile JSONObject garde;
 
     static boolean devant() {
         String p = Liseuse.devant();
@@ -38,11 +40,27 @@ final class GardeTikTok {
         final Context c = p.getApplicationContext();
         new Thread(() -> {
             String dire;
+            garde = null;
             try { dire = travailler(c); }
             catch (Throwable e) { dire = "Je n'ai pas pu garder cette vidéo (" + e.getClass().getSimpleName() + ")."; }
             final String d = dire;
+            final JSONObject g = garde;
             enCours = false;
-            Liseuse.PRINCIPAL.post(() -> { Pastille q = Pastille.ici; if (q != null) q.direBref(d); });
+            // gardée : la bulle s'ouvre par-dessus TikTok (Lier dès la capture : un mot au verso, et
+            // Flora propose de la lier à une capture semblable de la même série) ; sinon, un mot bref
+            Liseuse.PRINCIPAL.post(() -> {
+                Pastille q = Pastille.ici;
+                if (q == null) return;
+                if (g != null && !q.filOuvert) {
+                    try {
+                        JSONObject o = new JSONObject().put("garde", g);
+                        c.getSharedPreferences("florilege", Context.MODE_PRIVATE).edit().putString("ecran", o.toString()).commit();
+                        q.ouvrirFil();
+                        return;
+                    } catch (Throwable e) { /* le mot bref, alors */ }
+                }
+                q.direBref(d);
+            });
         }).start();
     }
 
@@ -61,6 +79,8 @@ final class GardeTikTok {
         });
         fait.await(6, java.util.concurrent.TimeUnit.SECONDS);
         if ("liseuse".equals(rate[0])) return "Pour garder une vidéo, active « Flora (lasso) » dans Réglages › Accessibilité.";
+        // le texte autour de la vidéo (description, mots-clics, son), avant que le menu ne le couvre
+        String ecran = Liseuse.textesAppli(Liseuse.TIKTOK, 2000);
         // 2. Partager, puis Copier le lien
         String partage = Liseuse.toucherMotif(Liseuse.TIKTOK, PARTAGER);
         if (partage == null) return liberer(photo[0], "Je ne trouve pas le bouton Partager. Je vois : " + Liseuse.vus(Liseuse.TIKTOK, 14));
@@ -92,7 +112,12 @@ final class GardeTikTok {
         boolean image = false;
         if (!id.isEmpty() && photo[0] != null && !Capteur.presqueUnie(photo[0])) image = SerieTikTok.ranger(c, id, photo[0]);
         if (photo[0] != null) photo[0].recycle();
-        noter(c, lien, id, auteur);
+        long t = noter(c, lien, id, auteur);
+        if (!id.isEmpty()) {
+            JSONObject g = new JSONObject().put("idv", id).put("t", t).put("image", image).put("ecran", ecran).put("lien", lien);
+            if (!auteur.isEmpty()) g.put("auteur", auteur);
+            garde = g;
+        }
         java.util.function.Consumer<String> page = SerieTikTok.versPage;
         if (page != null) Liseuse.PRINCIPAL.post(() -> { try { page.accept("window.florilegeRecu && window.florilegeRecu()"); } catch (Throwable e) { /* page partie */ } });
         if (id.isEmpty()) return "Gardé le lien, mais je n'ai pas trouvé le numéro de la vidéo : je réessaierai à l'ouverture de Florilège.";
@@ -132,10 +157,11 @@ final class GardeTikTok {
     }
 
     // noté comme un partage (la page le prend : recevoirPartages)
-    static void noter(Context c, String lien, String id, String auteur) throws Exception {
+    static long noter(Context c, String lien, String id, String auteur) throws Exception {
+        long t = System.currentTimeMillis();
         JSONObject o = new JSONObject();
         o.put("texte", lien);
-        o.put("t", System.currentTimeMillis());
+        o.put("t", t);
         o.put("pastille", true);
         if (!id.isEmpty()) o.put("idv", id);
         if (!auteur.isEmpty()) o.put("auteur", auteur);
@@ -145,5 +171,6 @@ final class GardeTikTok {
             a.put(o);
             prefs.edit().putString("partages", a.toString()).commit();
         }
+        return t;
     }
 }

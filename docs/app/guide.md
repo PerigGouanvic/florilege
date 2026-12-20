@@ -78,6 +78,9 @@ Quand beaucoup de vidéos n'ont pas d'image, dis-moi « répare les images de la
 ### Garder une vidéo vue dans TikTok
 Quand une vidéo te plaît dans TikTok, touche-moi, c'est tout. Je photographie l'image, je copie moi-même le lien de la vidéo (tu verras passer le menu de partage une seconde) et je la range dans Florilège, avec son image. Tu restes sur TikTok. Si la vidéo y était déjà, je ne fais que réparer son image. Pour une image propre, fais d'abord un appui long sur la vidéo, puis Effacer l'affichage.
 
+### Lier dès la capture
+Quand je garde une vidéo dans TikTok, ma bulle s'ouvre en bas : « Gardée ». Si tu as un mot à dire sur elle, écris-le dans la case et touche **Au verso** : c'est le bon moment, tant que tu l'as en tête. Pendant ce temps, je la compare à celles que tu viens de garder (tant que tu n'as rien déposé d'autre entre-temps). Si l'une lui ressemble, je te demande si je les lie : **Lier**, **Non** ou **Plus tard**. Les liens se posent dans l'espace quand tu reviens dans Florilège. Touche le haut de l'écran pour me refermer.
+
 ### Les versos TikTok
 Un fichier de versos (le résumé, la description et les paroles de chaque vidéo) se charge par **⋯ › tout › Ouvrir › Versos TikTok**. Je les lis au dos des cartes, et ils m'aident à chercher et à placer par le sens.
 

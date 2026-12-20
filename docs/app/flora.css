@@ -308,6 +308,12 @@ html.pardessus #bulle.lemme .flora-bulle-saisie { margin-top: auto; padding: 2px
   background: rgba(13,15,20,0.66); box-shadow: 0 2px 12px rgba(0,0,0,0.5); }
 html.pardessus #bulle.lemme.lemme-place .flora-bulle-saisie { position: absolute; left: 10px; right: 10px; margin: 0; }
 html.pardessus #bulle.lemme #flora-bulle-mode { color: #C8186E; opacity: 1; text-shadow: none; }   /* ✿ : un lemme, la fleur du dehors */
+/* une vidéo gardée par la pastille dans TikTok (flora.js, recevoirGarde ; Perig, 20 déc. : « Flora est discrète,
+   juste une bulle ») : par-dessus TikTok, seules les cartes de cette garde, en bas ; ni le reste du fil, ni la saisie */
+html.pardessus #bulle.garde .flora-bulle-fil > li:not(.garde-vue) { display: none; }
+html.pardessus #bulle.garde .flora-bulle-fil { justify-content: flex-end; }
+html.pardessus #bulle.garde > :not(.flora-bulle-fil) { display: none; }
+html.pardessus #bulle.garde .flora-bulle-fil li.garde-vue { max-width: 92%; background: rgba(24,27,35,0.9); box-shadow: 0 2px 12px rgba(0,0,0,0.5); }
 html.pardessus #flora-ouvrir-appli { display: none; }   /* on retrouve l'espace en emportant la pastille vers la fleur, en haut */
 /* le guide de Flora (guide.js) : un mot à écrire sous une fiche, en mode essais */
 .flora-choix-mot { display: block; box-sizing: border-box; width: 100%; margin: 8px 0 2px; padding: 7px 10px; border-radius: 10px;

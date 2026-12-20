@@ -27,7 +27,7 @@ import { lireLegendes, garderLegende, aDemander, depuisOembed, depuisPage, enVer
 import { reprendreExport, reprendre, garder } from './garde-export.js?v=11';
 import { infos, dessiner, THEMES, hacher } from './vignettes.js?v=11';
 import * as photos from './photos.js?v=12';
-import * as flora from './flora.js?v=20261217-1305';
+import * as flora from './flora.js?v=20261220-2120';
 import './flora-cerveau.js?v=20261220-1900';   // le cerveau de Flora (sans clé, il se tait)
 import { brancherScene, sorteDe } from './flora-scene.js?v=20261217-1';   // l'espace prêté à Flora
 import * as sauvegarde from './sauvegarde.js?v=20261210-0052';
@@ -50,7 +50,8 @@ import { creerParente } from './parente.js?v=20261204-1';
 import { chercheur, vecteurDuTexte } from './resonance.js?v=20261212-1654';
 import { creerLasso, dedans } from './lasso-carte.js?v=20261211-0231';
 import * as corbeille from './corbeille.js?v=20261211-0231';
-import * as liens from './liens.js?v=20261217-1';   // les liens bruts (Lier…) et les floriliens de contiguïté
+import * as liens from './liens.js?v=20261217-1';
+import * as captureLiens from './capture-liens.js?v=1';   // lier dès la capture : liens et versos en attente   // les liens bruts (Lier…) et les floriliens de contiguïté
 import * as ranger from './ranger.js?v=20261217-1';   // Ranger avec Flora (17 déc.)
 import * as correction from './correction.js?v=20261217-1305';   // la correction de ce qui est dicté
 import { estLemme, peindreFleur, fleurSVG, FLEUR_DEDANS } from './lemmes-dehors.js?v=2';   // les lemmes posés dehors
@@ -5761,6 +5762,7 @@ document.getElementById('poser').addEventListener('click', () => {
 // l'application en annonce un
 function recevoirPartages() {
   if (!N) return;   // rien n'est encore posé : on les prendra après
+  poserCapturesEnAttente();   // ce qui attendait des cartes déjà là
   apercevoirLiens(3000);   // l'aperçu des liens notés, une fois la vie posée
   const tous = captures.partages();
   if (!tous.length) { resoudrePartages(); return; }   // les partages d'avant, s'il en reste à suivre
@@ -5785,9 +5787,24 @@ function recevoirPartages() {
     return e;
   }));
   montrerMessage(recus.length > 1 ? `${recus.length} partages reçus` : 'Partage reçu', 2500);
+  poserCapturesEnAttente();   // et pour les vidéos qui viennent d'entrer
   resoudrePartages();
 }
 captures.quandPartage(recevoirPartages);
+
+// Lier dès la capture (capture-liens.js) : dans TikTok, la bulle de Flora a lié deux vidéos
+// gardées par la pastille, ou gardé un mot pour un verso, avant que leurs cartes existent.
+// Les voici posés, sur les cartes de ces vidéos (liens de contiguïté, comme Ranger avec Flora).
+function poserCapturesEnAttente() {
+  const parId = new Map();
+  for (const s of S) { const id = s.idv || (s.tiktok && captures.idDe(s.lien)); if (id && !parId.has(String(id))) parId.set(String(id), s.lien); }
+  const r = captureLiens.resoudre({
+    lienDe: id => parId.get(String(id)) || null,
+    relier: (paires, quand) => liens.relierTous(paires, quand, localStorage, 'contiguite'),
+    verso: (lien, t) => { const avant = versoDe(lien); if (!avant.includes(t)) garderVerso(lien, [avant, t].filter(Boolean).join('\n')); },
+  });
+  if (r.liens) montrerMessage(r.liens > 1 ? `${r.liens} liens posés depuis TikTok` : 'Un lien posé depuis TikTok', 2500);
+}
 
 // Une vidéo TikTok partagée n'arrive qu'avec un lien court : l'application le
 // suit jusqu'au numéro, qu'on garde avec le partage ; il devient alors une

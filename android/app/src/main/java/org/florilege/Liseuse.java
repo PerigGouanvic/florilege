@@ -1083,6 +1083,42 @@ public class Liseuse extends AccessibilityService {
         } catch (Throwable e) { return null; }
         return null;
     }
+    // Tout le texte visible d'une appli devant (Lier dès la capture, 20 déc.) : la description,
+    // les mots-clics, le son d'une vidéo TikTok, avec les onglets et les compteurs, que la page
+    // trie (capture-liens.js, nettoyerEcran). Une ligne par texte, sans doublon, au plus max caractères.
+    static String textesAppli(String[] paquets, int max) {
+        Liseuse l = ici;
+        if (l == null) return "";
+        java.util.LinkedHashSet<String> deja = new java.util.LinkedHashSet<>();
+        int total = 0;
+        try {
+            for (AccessibilityWindowInfo w : l.getWindows()) {
+                AccessibilityNodeInfo racine = w.getRoot();
+                if (racine == null || racine.getPackageName() == null) continue;
+                boolean bonne = false;
+                for (String q : paquets) if (q.contentEquals(racine.getPackageName())) bonne = true;
+                if (!bonne) continue;
+                java.util.ArrayDeque<AccessibilityNodeInfo> file = new java.util.ArrayDeque<>();
+                file.add(racine);
+                int n = 0;
+                while (!file.isEmpty() && n++ < 4000 && total < max) {
+                    AccessibilityNodeInfo x = file.poll();
+                    if (x == null) continue;
+                    for (int k = 0; k < x.getChildCount(); k++) file.add(x.getChild(k));
+                    if (!x.isVisibleToUser()) continue;
+                    CharSequence t = x.getText();
+                    if (t == null || t.length() < 2) t = x.getContentDescription();
+                    if (t == null || t.length() < 2) continue;
+                    String v = t.toString().replace('\n', ' ').trim();
+                    if (v.length() < 2 || !deja.add(v)) continue;
+                    total += v.length() + 1;
+                }
+            }
+        } catch (Throwable e) { /* ce qu'on a */ }
+        String res = String.join("\n", deja);
+        return res.length() > max ? res.substring(0, max) : res;
+    }
+
     // Les textes et descriptions visibles de ces applis (pour dire ce qu'on a vu quand on ne trouve pas)
     static String vus(String[] paquets, int max) {
         Liseuse l = ici;
