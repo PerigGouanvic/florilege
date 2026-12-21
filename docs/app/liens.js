@@ -57,3 +57,13 @@ export function chaine(depart) {
     },
   };
 }
+
+// L'ancre d'un bout du lien (Perig, 21 déc. : le florilien reste un lien pur ; il s'accroche à un
+// segment du verso d'un de ses bouts, jamais à un texte à lui) : { face: 'verso', debut, fin }.
+// La carte `cote` est a ou b ; son ancre va dans `de` (a) ou `vers` (b). Rend le lien, ou null.
+export function ancrer(a, b, cote, ancre, stock = globalThis.localStorage) {
+  const liste = lire(stock), l = liste.find(x => relies(x, a, b));
+  if (!l || (cote !== l.a && cote !== l.b)) return null;
+  if (cote === l.a) l.de = ancre; else l.vers = ancre;
+  return ecrire(liste, stock) ? l : null;
+}

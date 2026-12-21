@@ -475,6 +475,16 @@ Relier deux cartes, même très éloignées, vite et sans rien écrire : un lien
 
 *État : fait le 15 déc. (Perig : « la capacité de faire un lien entre deux choses distantes dès maintenant est la priorité »). Pas encore essayé. Le mode pinceau attendra (Perig : « au fond c'est juste que l'on fait tap tap tap au lieu de glisser »). Lier avec Flora ajouté le 20 déc. (Perig : « une manière simple de lier avec Flora après coup »), pas encore essayé.*
 
+### 🟠 Flora apprend des liens
+Chaque lien que tu fais à la main (**Lier…**, ou avec Flora) lui apprend quelque chose, et sert à vérifier son sens des choses.
+
+- Flora mesure le lien : l'autre carte est-elle parmi les plus proches de celle-ci, par le sens ? Si oui, rien ne se passe.
+- Sinon (hors des 5 % les plus proches, ou une carte sans vecteur), elle a un « 1 » : « Ce lien, je ne l'aurais pas vu. Qu'est-ce qui les relie ? », avec les deux cartes A et B, une case, **Au dos de A**, **Au dos de B**, **Laisser**.
+- Ton mot va au dos de la carte choisie (il compte alors pour son sens), et le lien s'y accroche. Le lien lui-même ne garde aucun texte : seulement l'endroit du verso où il s'accroche.
+- **« journal des liens »** à Flora : chaque lien fait à la main, sa mesure (« 412ᵉ plus proche sur 9 000 ») et les deux textes comparés, les plus faibles d'abord, à copier (⧉) pour la séance. C'est là qu'on verra ce qu'il faut encore retirer de la vectorisation.
+
+*État : fait le 21 déc. (Perig : un lien fait à la main « doit enseigner à Flora des similarités qu'elle n'a pas vues » ; le florilien reste « un lien pur », le commentaire au verso d'un bout) ; pas encore essayé. Pas encore : la fleur en exposant et en indice dans le verso, à l'endroit de l'ancre ; les règles (même son, mot-clic rare…) choisies d'après le journal.*
+
 ### 🟠 Voir les liens
 Une carte liée porte un **bouton** par lien : une petite bille d'or luisante, posée sur le bord de la carte, du côté de l'autre bout (la boussole : il tourne autour de la carte quand on se déplace).
 

@@ -50,8 +50,9 @@ import { creerParente } from './parente.js?v=20261204-1';
 import { chercheur, vecteurDuTexte } from './resonance.js?v=20261212-1654';
 import { creerLasso, dedans } from './lasso-carte.js?v=20261211-0231';
 import * as corbeille from './corbeille.js?v=20261211-0231';
-import * as liens from './liens.js?v=20261217-1';   // les liens bruts (Lier…) et les floriliens de contiguïté
-import * as captureLiens from './capture-liens.js?v=4';   // lier dès la capture : liens et versos en attente
+import * as liens from './liens.js?v=20261221-1';   // les liens bruts (Lier…) et les floriliens de contiguïté
+import * as captureLiens from './capture-liens.js?v=4';
+import * as apprendre from './apprendre-liens.js?v=1';   // Flora apprend des liens faits à la main   // lier dès la capture : liens et versos en attente
 import * as ranger from './ranger.js?v=20261217-1';
 import * as elastique from './elastique.js?v=1';   // les liens élastiques (21 déc.)   // Ranger avec Flora (17 déc.)
 import * as correction from './correction.js?v=20261217-1305';   // la correction de ce qui est dicté
@@ -2407,7 +2408,7 @@ function toucherLiaison(px, py) {
     return true;
   }
   const l = liaison.chaine.toucher(S[i].lien, Date.now());
-  if (l) { liaison.n++; carteLiens = null; eclat(i); if (navigator.vibrate) navigator.vibrate(15); montrerMessage('Liées. Touche une autre carte, ou le vide pour finir.', 1800); }
+  if (l) { liaison.n++; carteLiens = null; eclat(i); if (navigator.vibrate) navigator.vibrate(15); montrerMessage('Liées. Touche une autre carte, ou le vide pour finir.', 1800); apprendreDuLien(l.a, l.b); }
   else montrerMessage('Déjà liées (ou la même) : touche une autre carte.', 1800);
   return true;
 }
@@ -7400,6 +7401,70 @@ ecouterFlora('flora:portee', ({ px, py } = {}) => {
   elMot.style.transform = `translate(${Math.min(Math.max(px - lm / 2, m), innerWidth - lm - m)}px, ${ym}px)`;
   document.getElementById('flora')?.classList.add('vise');
 });
+// ─── Flora apprend des liens faits à la main (apprendre-liens.js) ─────────
+// Perig, 21 déc. : un lien fait à la main « doit enseigner à Flora des similarités qu'elle n'a pas
+// vues », et c'est un débogage de la vectorisation. Chaque lien est mesuré et noté au journal ;
+// faible pour le sens, Flora demande ce qui les relie (sans ouvrir sa bulle : un « 1 ») ; le mot
+// va au dos d'un des deux bouts (il compte alors pour le sens), le florilien s'y accroche (une
+// ancre, jamais le texte). « journal des liens » à Flora : le journal, à copier pour la séance.
+function texteDuSens(s) {
+  if (s.conv) return [s.titre, s.question].filter(Boolean).join('\n');
+  if (s.tiktok) return texteVideo(machineDe(s), versoDe(s.lien));
+  if (s.agenda) return texteAgenda(s);
+  if (s.session) return [s.titre, versoDe(s.lien)].filter(Boolean).join('\n');
+  if (s.ecrit) return texteEcrit(s.texte, versoDe(s.lien));
+  return '';
+}
+let vecteursPourLiens = null;
+async function tousLesVecteurs() {
+  if (vecteursPourLiens && Date.now() - vecteursPourLiens.quand < 120000) return vecteursPourLiens.tous;
+  const conv = await magasinTelephone().tous().catch(() => new Map());
+  const autres = await magasinElements().tous().catch(() => new Map());
+  vecteursPourLiens = { quand: Date.now(), tous: new Map([...conv, ...autres]) };
+  return vecteursPourLiens.tous;
+}
+async function apprendreDuLien(a, b) {
+  try {
+    const ia = indiceDuLien(a), ib = indiceDuLien(b);
+    if (ia < 0 || ib < 0) return;
+    const sa = S[ia], sb = S[ib], ka = cleSens(sa), kb = cleSens(sb);
+    const tous = await tousLesVecteurs();
+    const va = ka && tous.get(ka), vb = kb && tous.get(kb);
+    const mesure = va && vb ? apprendre.mesurer(ka, va, kb, vb, tous) : null;
+    const e = apprendre.noter({ quand: Date.now(), a, b, nomA: nomCarte(ia), nomB: nomCarte(ib), texteA: texteDuSens(sa), texteB: texteDuSens(sb), mesure });
+    if (mesure && !mesure.faible) return;
+    const id = flora.direChoix({
+      texte: (mesure ? 'Ce lien, je ne l\'aurais pas vu.' : 'Je ne peux pas mesurer ce lien : une des deux cartes n\'a pas encore de sens (pas de vecteur).')
+        + `\n\n**A** ${nomCarte(ia)}\n**B** ${nomCarte(ib)}\n\nQu'est-ce qui les relie ? Ton mot ira au dos de l'une, et le lien s'y accrochera.`
+        + (mesure ? `\n*${apprendre.direMesure(mesure)}*` : ''),
+      choix: [['dos-a', 'Au dos de A'], ['dos-b', 'Au dos de B'], ['laisser', 'Laisser']], champ: 'Ce qui les relie…', source: 'apprendre-lien',
+    });
+    apprendre.changer(e.quand, { carte: id });
+    montrerMessage('Un lien que je n\'aurais pas vu : dis-moi ce qui les relie (touche-moi).', 2600);
+  } catch (_) { /* la mesure n'est qu'une aide */ }
+}
+ecouterFlora('flora:choix', ({ id, source, cle, mot } = {}) => {
+  if (source !== 'apprendre-lien' || cle === 'laisser') return;
+  const e = apprendre.lireJournal().find(x => x.carte === id);
+  const t = String(mot || '').trim();
+  if (!e) return;
+  if (!t) { direFlora('Écris d\'abord ce qui les relie dans la case, puis choisis le dos.'); return; }
+  const cote = cle === 'dos-b' ? e.b : e.a;
+  const avant = versoDe(cote), tout = [avant, t].filter(Boolean).join('\n');
+  garderVerso(cote, tout);
+  liens.ancrer(e.a, e.b, cote, { face: 'verso', debut: tout.length - t.length, fin: tout.length });
+  apprendre.changer(e.quand, { mot: t, cote });
+  direFlora(`C'est au dos de ${cote === e.a ? 'A' : 'B'}, et le lien s'y accroche. Ce mot compte maintenant pour son sens.`);
+});
+const DEMANDE_JOURNAL = /\bjournal des liens\b/i;
+flora.intercepter(texte => {
+  if (!DEMANDE_JOURNAL.test(texte)) return false;
+  const l = apprendre.lireJournal();
+  if (!l.length) { direFlora('Le journal est vide : il se remplit à chaque lien que tu fais à la main (Lier…, ou avec moi).'); return true; }
+  direFlora('Voici le journal des liens faits à la main, les plus faibles d\'abord. Touche ⧉ pour le copier dans la séance.\n\n```\n' + apprendre.enTexte(l) + '\n```');
+  return true;
+});
+
 // lier avec Flora : la carte où elle a été lâchée en dernier (le premier bout), pour trois minutes
 let lienDepuis = null;   // { lien, t }
 const LIEN_DUREE = 180000;
@@ -7415,6 +7480,7 @@ function lierAvecFlora(i) {
     navigator.vibrate?.(15);
     lienDepuis = { lien: S[i].lien, t: Date.now() };
     montrerMessage(l ? 'Liées. Emporte-moi sur une autre pour continuer, ou lâche-moi dans le vide.' : 'Elles étaient déjà liées.', 2600);
+    if (l) apprendreDuLien(l.a, l.b);
     return true;
   }
   lienDepuis = { lien: S[i].lien, t: Date.now() };

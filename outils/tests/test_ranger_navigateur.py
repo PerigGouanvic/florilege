@@ -260,14 +260,46 @@ async def essai(port):
 
         # ── lier avec Flora : lâchée sur une carte, puis sur une autre (le flora:lachee de la pastille) ──
         cartes = (await pg.evaluate("__essai.liensVus()"))["cartes"]
-        deux = [c for c in cartes if 0 < c[2] < 400 and 80 < c[3] < 760][:2]
-        assert len(deux) == 2, cartes
+        dans = [c for c in cartes if 0 < c[2] < 400 and 80 < c[3] < 760]
+        deja = {frozenset((x["a"], x["b"])) for x in await pg.evaluate("__essai.liens()")}
+        deux = next(([p, q] for k, p in enumerate(dans) for q in dans[k + 1:] if p[0] != q[0] and frozenset((p[0], q[0])) not in deja), [])
+        assert len(deux) == 2, (cartes, deja)
         for (_, _, x, y) in deux:
             await pg.evaluate("async ([x, y]) => { const c = await import('./flora-contrat.js'); c.emettre('flora:lachee', { px: x, py: y }); }", [x, y])
             await pg.wait_for_timeout(300)
         apres_l = await pg.evaluate("__essai.liens()")
         a_, b_ = deux[0][0], deux[1][0]
         assert any({x["a"], x["b"]} == {a_, b_} for x in apres_l), (a_, b_, apres_l[-3:])
+        # le lien fait à la main est mesuré et noté au journal ; faible (ou sans vecteur), Flora demande ce qui les relie
+        await pg.wait_for_timeout(600)
+        journal = json.loads(await pg.evaluate("localStorage.getItem('florilege-journal-liens-v1') || '[]'"))
+        assert any({e["a"], e["b"]} == {a_, b_} for e in journal), journal
+        e = next(e for e in journal if {e["a"], e["b"]} == {a_, b_})
+        if not (e.get("mesure") and not e["mesure"]["faible"]):
+            if not await pg.evaluate("document.getElementById('bulle').classList.contains('visible')"):
+                await pg.click("#flora")
+                await pg.wait_for_timeout(300)
+            carte = pg.locator(f"{FIL}").filter(has_text="Qu'est-ce qui les relie").last
+            await carte.locator("input.flora-choix-mot").fill("la même idée de partage")
+            await carte.locator("button[data-choix=dos-a]").click()
+            await pg.wait_for_timeout(400)
+            versos = json.loads(await pg.evaluate("localStorage.getItem('florilege-versos-v1') || '{}'"))
+            assert "la même idée de partage" in versos.get(e["a"], {}).get("texte", ""), versos
+            l2 = next(x for x in await pg.evaluate("__essai.liens()") if {x["a"], x["b"]} == {a_, b_})
+            ancre = l2["de"] if l2["a"] == e["a"] else l2["vers"]
+            assert ancre["face"] == "verso" and ancre["fin"] - ancre["debut"] == len("la même idée de partage"), l2
+            await pg.click("#flora")
+            await pg.wait_for_timeout(250)
+        # le journal, à copier
+        if not await pg.evaluate("document.getElementById('bulle').classList.contains('visible')"):
+            await pg.click("#flora")
+            await pg.wait_for_timeout(250)
+        await pg.fill("#texte", "journal des liens")
+        await pg.click("#poser")
+        await pg.wait_for_timeout(500)
+        assert "Journal des liens faits à la main" in await pg.locator(FIL).last.text_content()
+        await pg.click("#flora")
+        await pg.wait_for_timeout(250)
         await pg.evaluate("async () => { const c = await import('./flora-contrat.js'); c.emettre('flora:lachee', { px: 3, py: 3 }); }")
 
         # ── Flora passe sur une carte liée : ses liens, et les liens des liens, apparaissent ; lâchée, ils s'effacent ──
