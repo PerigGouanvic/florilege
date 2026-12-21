@@ -470,9 +470,10 @@ Relier deux cartes, même très éloignées, vite et sans rien écrire : un lien
 - Appui long sur la première carte, lâche sans glisser : **Lier…** apparaît à droite, sous la consigne. Touche-le.
 - Va où tu veux (glisser, pincer, Flora), puis touche la seconde carte : un éclat doré, elles sont liées.
 - Touche-en une autre : elle se lie à la précédente (en chaîne : A–B, B–C…). Touche le vide pour finir.
+- **Avec Flora** : emporte-la sur une carte et lâche-la (« Emporte-moi sur une autre carte pour les lier »), puis emporte-la sur une autre : le mot « ✿ Lier » s'affiche au-dessus d'elle ; lâche, elles sont liées. Emportée ensuite sur une troisième, celle-ci se lie à la deuxième (en chaîne). Lâchée dans le vide : fini. Trois minutes au plus entre deux.
 - Les liens sont gardés dans le téléphone et dans la sauvegarde. On les voit avec **Voir les liens**.
 
-*État : fait le 15 déc. (Perig : « la capacité de faire un lien entre deux choses distantes dès maintenant est la priorité »). Pas encore essayé. Le mode pinceau attendra (Perig : « au fond c'est juste que l'on fait tap tap tap au lieu de glisser »).*
+*État : fait le 15 déc. (Perig : « la capacité de faire un lien entre deux choses distantes dès maintenant est la priorité »). Pas encore essayé. Le mode pinceau attendra (Perig : « au fond c'est juste que l'on fait tap tap tap au lieu de glisser »). Lier avec Flora ajouté le 20 déc. (Perig : « une manière simple de lier avec Flora après coup »), pas encore essayé.*
 
 ### 🟠 Voir les liens
 Une carte liée porte un **bouton** par lien : une petite bille d'or luisante, posée sur le bord de la carte, du côté de l'autre bout (la boussole : il tourne autour de la carte quand on se déplace).
@@ -480,6 +481,7 @@ Une carte liée porte un **bouton** par lien : une petite bille d'or luisante, p
 - **Elle a la taille de la fleur qu'elle deviendra** : plus petite qu'un caractère (la moitié du texte, comme la fleur d'un lemme). Elle fait partie de la carte et grandit ou rapetisse avec elle. De loin, on ne la voit pas : ce sont les lignes qui montreront les liens de loin. Dès qu'on la voit, on peut la toucher (un rond invisible autour d'elle).
 - **Le toucher** : un bouton touché emmène la caméra à l'autre bout, qui s'éclaire. Il porte son bouton tourné vers toi, pour revenir.
 - **La ligne de constellation** : à chaque bouton touché, une ligne dorée relie les deux cartes, et **elle reste**. En allant de lien en lien, les lignes s'ajoutent les unes aux autres.
+- **Flora qui passe** : emportée sur une carte, Flora montre les lignes de ses liens, et des liens de ses liens, le temps qu'elle y reste ; lâchée, elles s'effacent (sauf celles tracées pour de bon).
 - **Les effacer** : un double toucher dans le vide.
 
 *État : fait le 15 déc., repris le même jour après l'essai de Perig (taille liée à la carte, forme de bille, lignes qui restent) ; le soir, la taille d'une fleur, plus petite qu'un caractère. Pas encore essayé dans cette forme. Ensuite : un appui long sur le bouton fait venir l'autre bout en visite ; puis les lignes à plusieurs liens.*

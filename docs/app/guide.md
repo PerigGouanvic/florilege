@@ -199,9 +199,11 @@ En pause, comme la revue : les groupes se font maintenant en liens, avec **Range
 ### Lier deux cartes
 Une carte t'en rappelle une autre, loin d'ici ? Appuie longtemps sur la première et lâche sans glisser : touche **Lier…**. Va où tu veux, puis touche l'autre : un éclat doré, elles sont liées. Touches-en encore une, elle se lie à la précédente ; touche le vide quand tu as fini. Pas besoin d'écrire quoi que ce soit : c'est un bouton de fleur, il fleurira plus tard.
 
+Tu peux aussi le faire avec moi : lâche-moi sur une carte, puis emporte-moi sur une autre ; quand je dis « ✿ Lier », lâche-moi. Lâche-moi dans le vide pour finir.
 ### Voir les liens
 Une carte liée porte une petite bille dorée par lien, au bord de la carte, du côté où se trouve l'autre bout, comme une boussole. Elle a la taille de la fleur qu'elle deviendra, plus petite qu'une lettre : de loin, tu ne la vois pas, ce sont les lignes qui te montreront les liens. Touche-la : je t'emmène à l'autre bout, et une ligne dorée relie les deux cartes. Elle reste, et les suivantes s'y ajoutent à mesure que tu vas de lien en lien. Pour les effacer, touche deux fois le vide.
 
+Quand tu m'emportes sur une carte, je te montre aussi ses liens, et les liens de ses liens, le temps que j'y reste.
 ### Voir tous les liens
 Dis-moi « montre-moi tous les liens » : je trace chaque lien en ligne dorée et je recule pour que tu les voies tous d'un coup. Un double toucher dans le vide les efface.
 

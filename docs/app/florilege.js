@@ -2433,10 +2433,33 @@ document.body.appendChild(elConst);
 const tracees = [];   // [{ a, b }] : les liens (S[i].lien) dont la ligne est tracée
 const lignesConst = [];    // les <line>, une par trace
 function tracer(a, b) {
-  if (tracees.some(t => (t.a === a && t.b === b) || (t.a === b && t.b === a))) return;
+  const t = tracees.find(t => (t.a === a && t.b === b) || (t.a === b && t.b === a));
+  if (t) { delete t.survol; return; }   // tracée le temps d'un survol de Flora : elle reste, maintenant
   tracees.push({ a, b });
 }
 function effacerConstellation() { tracees.length = 0; }
+// Flora passe sur une carte (Perig, 20 déc. : « les liens, et les liens des liens, d'une carte
+// apparaissent quand Flora passe sur une carte ») : leurs lignes, le temps qu'elle y reste ;
+// celles tracées pour de bon restent.
+let survolLiens = -1;
+function survolerLiens(i) {
+  if (i === survolLiens) return;
+  survolLiens = i;
+  for (let k = tracees.length - 1; k >= 0; k--) if (tracees[k].survol) tracees.splice(k, 1);
+  if (i < 0 || !S[i]) return;
+  const tous = liens.lire(), voisins = new Map();
+  for (const l of tous) for (const [x, y] of [[l.a, l.b], [l.b, l.a]]) { if (!voisins.has(x)) voisins.set(x, []); voisins.get(x).push(y); }
+  const depart = S[i].lien, vus = new Set([depart]);
+  let bord = [depart];
+  for (let pas = 0; pas < 2; pas++) {   // les liens, et les liens des liens
+    const suivant = [];
+    for (const x of bord) for (const y of voisins.get(x) || []) {
+      if (!tracees.some(t => (t.a === x && t.b === y) || (t.a === y && t.b === x))) tracees.push({ a: x, b: y, survol: true });
+      if (!vus.has(y)) { vus.add(y); suivant.push(y); }
+    }
+    bord = suivant;
+  }
+}
 // lien d'une carte → son indice, refait quand l'espace change (toutes les lignes à chaque image :
 // « montre-moi tous les liens » peut en tracer des centaines)
 let indiceLiens = null, indicesLiensPour = null, indicesLiensN = -1;
@@ -7262,6 +7285,7 @@ ecouterFlora('flora:portee', ({ px, py } = {}) => {
     return;
   }
   const i = sousLeDoigt(px, py, rayonLoupe());
+  survolerLiens(i);
   suivreLoupe(px, py, i);
   suivreEnvol(px, py);
   if (envol.etat === 'loin') envol.cible = i;
@@ -7272,7 +7296,8 @@ ecouterFlora('flora:portee', ({ px, py } = {}) => {
   else if (i !== prise.i || Math.hypot(px - prise.x, py - prise.y) > IMMOBILE) {
     prise.i = i; prise.t0 = performance.now(); prise.x = px; prise.y = py;
   }
-  const o = i >= 0 ? offreDe(i) : null;
+  // lier avec Flora : après l'avoir lâchée sur une carte, l'emporter sur une autre (« ✿ Lier »)
+  const o = i >= 0 ? (lienEnCours(i) ? { quoi: 'lier', mot: '✿ Lier' } : offreDe(i)) : null;
   const r = o && rectEcran(i);
   if (!r) { cacherPosee(); return; }
   if (i !== poseeSous) { poseeSous = i; navigator.vibrate?.(8); }
@@ -7287,6 +7312,28 @@ ecouterFlora('flora:portee', ({ px, py } = {}) => {
   elMot.style.transform = `translate(${Math.min(Math.max(px - lm / 2, m), innerWidth - lm - m)}px, ${ym}px)`;
   document.getElementById('flora')?.classList.add('vise');
 });
+// lier avec Flora : la carte où elle a été lâchée en dernier (le premier bout), pour trois minutes
+let lienDepuis = null;   // { lien, t }
+const LIEN_DUREE = 180000;
+function lienEnCours(i) { return !!(lienDepuis && Date.now() - lienDepuis.t < LIEN_DUREE && S[i] && S[i].lien !== lienDepuis.lien); }
+// rend vrai si le lâcher a servi à lier (le second bout) ; sinon, la carte devient le premier bout
+function lierAvecFlora(i) {
+  if (i < 0) { if (lienDepuis) { lienDepuis = null; montrerMessage('Fini de lier.', 1500); } return false; }
+  if (lienEnCours(i)) {
+    const l = liens.relier(lienDepuis.lien, S[i].lien);
+    carteLiens = null;
+    tracer(lienDepuis.lien, S[i].lien);
+    eclat(i);
+    navigator.vibrate?.(15);
+    lienDepuis = { lien: S[i].lien, t: Date.now() };
+    montrerMessage(l ? 'Liées. Emporte-moi sur une autre pour continuer, ou lâche-moi dans le vide.' : 'Elles étaient déjà liées.', 2600);
+    return true;
+  }
+  lienDepuis = { lien: S[i].lien, t: Date.now() };
+  sceneFlora.montrerIndices([i], 4000);
+  montrerMessage('Emporte-moi sur une autre carte pour les lier.', 2200);
+  return false;
+}
 const aReparer = new Map();   // carte de Flora → la vidéo { id, auteur }
 let dernierePosee = { i: -1, t: 0 };   // la carte où Flora a été lâchée (« répare son image »)
 ecouterFlora('flora:lachee', async ({ px, py } = {}) => {
@@ -7298,12 +7345,17 @@ ecouterFlora('flora:lachee', async ({ px, py } = {}) => {
     if (question) demanderTemps();
     return;
   }
+  survolerLiens(-1);   // ses lignes s'effacent avec le lâcher
   // une carte portée : elle se pose là, et c'est tout
   if (prise.g) { finirLoupe(); return; }
   prise.i = -1;
   cacherPosee();
   const i = sousLeDoigt(px, py);
   if (i >= 0) dernierePosee = { i, t: Date.now() };
+  // lier avec Flora (Perig, 20 déc. : « une manière simple de lier avec Flora après coup ») :
+  // lâchée sur une carte, elle s'en souvient ; emportée puis lâchée sur une autre, elles sont liées,
+  // et la suivante se lie à celle-ci (en chaîne). Lâchée dans le vide : c'est fini.
+  if (lierAvecFlora(i)) return;
   const o = i >= 0 ? await offreLue(i) : null;
   if (!o) return;
   const s = S[i];

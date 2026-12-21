@@ -227,6 +227,26 @@ async def essai(port):
         await pg.screenshot(path=str(SORTIE / "5-tous-les-liens.png"))
         await pg.evaluate("__essai.effacerLignes ? __essai.effacerLignes() : null")
 
+        # ── lier avec Flora : lâchée sur une carte, puis sur une autre (le flora:lachee de la pastille) ──
+        cartes = (await pg.evaluate("__essai.liensVus()"))["cartes"]
+        deux = [c for c in cartes if 0 < c[2] < 400 and 80 < c[3] < 760][:2]
+        assert len(deux) == 2, cartes
+        for (_, _, x, y) in deux:
+            await pg.evaluate("async ([x, y]) => { const c = await import('./flora-contrat.js'); c.emettre('flora:lachee', { px: x, py: y }); }", [x, y])
+            await pg.wait_for_timeout(300)
+        apres_l = await pg.evaluate("__essai.liens()")
+        a_, b_ = deux[0][0], deux[1][0]
+        assert any({x["a"], x["b"]} == {a_, b_} for x in apres_l), (a_, b_, apres_l[-3:])
+        await pg.evaluate("async () => { const c = await import('./flora-contrat.js'); c.emettre('flora:lachee', { px: 3, py: 3 }); }")
+
+        # ── Flora passe sur une carte liée : ses liens, et les liens des liens, apparaissent ; lâchée, ils s'effacent ──
+        await pg.evaluate("__essai.effacerLignes ? __essai.effacerLignes() : null")
+        await pg.evaluate("async ([x, y]) => { const c = await import('./flora-contrat.js'); c.emettre('flora:portee', { px: x, py: y }); }", [deux[0][2], deux[0][3]])
+        await pg.wait_for_timeout(200)
+        survol = (await pg.evaluate("__essai.constellation()"))["tracees"]
+        assert survol >= 1, survol
+        await pg.evaluate("async () => { const c = await import('./flora-contrat.js'); c.emettre('flora:lachee', { px: 3, py: 3 }); }")
+
         # ── ranger de nouveau : les cartes reliées ne reviennent pas ──
         await pg.evaluate("__essai.lenteur(0.15)")
         pid = await dire("range mes notes du mois")
