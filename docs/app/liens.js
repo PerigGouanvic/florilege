@@ -9,8 +9,20 @@
 
 export const CLE = 'florilege-liens-v1';
 
-export function lire(stock = globalThis.localStorage) {
+// Les liens générés (le guide dans l'espace, guide-bloc.js) : en mémoire seulement, jamais écrits
+// sous CLE (ni sauvegarde ni corbeille), mais lus avec les autres pour se voir et s'étirer.
+let generes = [];
+export function poserGeneres(liste) { generes = Array.isArray(liste) ? liste.slice() : []; }
+export const lesGeneres = () => generes;
+// ceux de la personne seuls, tels qu'ils sont gardés
+export function lireGardes(stock = globalThis.localStorage) {
   try { const l = JSON.parse(stock.getItem(CLE) || '[]'); return Array.isArray(l) ? l : []; } catch (_) { return []; }
+}
+// ceux de la personne, puis les générés (sauf ceux qu'elle a déjà faits elle-même)
+export function lire(stock = globalThis.localStorage) {
+  const l = lireGardes(stock);
+  if (!generes.length || stock !== globalThis.localStorage) return l;
+  return l.concat(generes.filter(g => !l.some(x => relies(x, g.a, g.b))));
 }
 function ecrire(liste, stock) {
   try { stock.setItem(CLE, JSON.stringify(liste)); return true; } catch (_) { return false; }
@@ -22,7 +34,7 @@ export const relies = (l, a, b) => (l.a === a && l.b === b) || (l.a === b && l.b
 // absente pour le lien brut fait à la main.
 export function relier(a, b, quand = Date.now(), stock = globalThis.localStorage, sorte = null) {
   if (!a || !b || a === b) return null;
-  const liste = lire(stock);
+  const liste = lireGardes(stock);
   if (liste.some(l => relies(l, a, b))) return null;
   const lien = { a, b, quand, de: '', vers: '', ...(sorte ? { sorte } : {}) };
   liste.push(lien);
@@ -30,7 +42,7 @@ export function relier(a, b, quand = Date.now(), stock = globalThis.localStorage
 }
 // plusieurs paires d'un coup (une seule écriture) ; rend les liens neufs, ou null si pas gardé
 export function relierTous(paires, quand = Date.now(), stock = globalThis.localStorage, sorte = null) {
-  const liste = lire(stock), neufs = [];
+  const liste = lireGardes(stock), neufs = [];
   for (const [a, b] of paires) {
     if (!a || !b || a === b || liste.some(l => relies(l, a, b))) continue;
     const lien = { a, b, quand, de: '', vers: '', ...(sorte ? { sorte } : {}) };
@@ -62,7 +74,7 @@ export function chaine(depart) {
 // segment du verso d'un de ses bouts, jamais à un texte à lui) : { face: 'verso', debut, fin }.
 // La carte `cote` est a ou b ; son ancre va dans `de` (a) ou `vers` (b). Rend le lien, ou null.
 export function ancrer(a, b, cote, ancre, stock = globalThis.localStorage) {
-  const liste = lire(stock), l = liste.find(x => relies(x, a, b));
+  const liste = lireGardes(stock), l = liste.find(x => relies(x, a, b));
   if (!l || (cote !== l.a && cote !== l.b)) return null;
   if (cote === l.a) l.de = ancre; else l.vers = ancre;
   return ecrire(liste, stock) ? l : null;

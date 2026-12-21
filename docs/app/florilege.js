@@ -27,7 +27,7 @@ import { lireLegendes, garderLegende, aDemander, depuisOembed, depuisPage, enVer
 import { reprendreExport, reprendre, garder } from './garde-export.js?v=11';
 import { infos, dessiner, THEMES, hacher } from './vignettes.js?v=11';
 import * as photos from './photos.js?v=12';
-import * as flora from './flora.js?v=20261220-2250';
+import * as flora from './flora.js?v=20261221-1';
 import './flora-cerveau.js?v=20261220-1900';   // le cerveau de Flora (sans clé, il se tait)
 import { brancherScene, sorteDe } from './flora-scene.js?v=20261217-1';   // l'espace prêté à Flora
 import * as sauvegarde from './sauvegarde.js?v=20261210-0052';
@@ -50,11 +50,12 @@ import { creerParente } from './parente.js?v=20261204-1';
 import { chercheur, vecteurDuTexte } from './resonance.js?v=20261212-1654';
 import { creerLasso, dedans } from './lasso-carte.js?v=20261211-0231';
 import * as corbeille from './corbeille.js?v=20261211-0231';
-import * as liens from './liens.js?v=20261221-1';   // les liens bruts (Lier…) et les floriliens de contiguïté
+import * as liens from './liens.js?v=20261221-2';   // les liens bruts (Lier…) et les floriliens de contiguïté
 import * as captureLiens from './capture-liens.js?v=4';
 import * as apprendre from './apprendre-liens.js?v=1';   // Flora apprend des liens faits à la main   // lier dès la capture : liens et versos en attente
 import * as ranger from './ranger.js?v=20261217-1';
-import * as elastique from './elastique.js?v=1';   // les liens élastiques (21 déc.)   // Ranger avec Flora (17 déc.)
+import * as elastique from './elastique.js?v=1';
+import * as guideBloc from './guide-bloc.js?v=1';   // le guide dans l'espace (21 déc.)   // les liens élastiques (21 déc.)   // Ranger avec Flora (17 déc.)
 import * as correction from './correction.js?v=20261217-1305';   // la correction de ce qui est dicté
 import { estLemme, peindreFleur, fleurSVG, FLEUR_DEDANS } from './lemmes-dehors.js?v=2';   // les lemmes posés dehors
 import { creerBallet, placesOrganiques } from './ballet.js?v=20261207-0100';
@@ -368,6 +369,7 @@ function dessinerFleur(ctx, w, h, s, { papier = false } = {}) {
 }
 function dessinerEcrit(ctx, w, h, s, { date = '', papier = false } = {}) {
   if (s.fleur) { dessinerFleur(ctx, w, h, s, { papier }); return; }
+  if (s.guide) date = '';   // le guide n'a pas d'heure à lui : il est avant tout
   // partagé : un papier un peu bleuté ; agenda : un peu vert ; une session tenue ailleurs : un peu
   // mauve, doré quand elle a répondu depuis ta dernière visite (sessions.js)
   ctx.fillStyle = s.session ? (s.attend ? '#f3e3c3' : '#e8e4ef') : s.agenda ? '#e3ece0' : s.partage ? '#e6ecef' : '#efe9da'; ctx.fillRect(0, 0, w, h);
@@ -705,6 +707,7 @@ function installer(spicae) {
   // l'espace inventé de la visite : ses photos dessinées, avec la vie inventée
   if (photosVisite.length) { const deja = new Set(posees.map(s => s.lien)); posees = posees.concat(photosVisite.filter(p => !deja.has(p.lien))); }
   spicae = posees.concat(lireEcrits(), conversations.spicae(), agenda.spicae(), sessions.spicae());
+  spicae = spicae.concat(spicaeDuGuide(spicae));   // le guide dans l'espace, avant la plus ancienne carte
   // ce qui est dans la corbeille n'est plus posé, même réimporté (corbeille.js)
   const jetees = corbeille.liens();
   if (jetees.size) spicae = spicae.filter(s => !jetees.has(s.lien));
@@ -712,7 +715,7 @@ function installer(spicae) {
   N = S.length;
   S.forEach((s, i) => { s.i = i; });
   const gardes = lireProfondeurs();
-  for (const sp of S) { sp.prof = gardes[sp.lien] || 0; sp.reglee = sp.lien in gardes; }
+  for (const sp of S) { sp.prof = sp.lien in gardes ? gardes[sp.lien] || 0 : sp.guide ? sp.profGuide : 0; sp.reglee = sp.lien in gardes; }
   plisMain = lirePlis();
   poser();
   appliquerProfondeurs();
@@ -807,7 +810,7 @@ const cleSens = s => s.conv ? s.uuid : s.tiktok ? cleVideo(s.idv || captures.idD
   : s.agenda ? (s.cleSens ??= cleAgenda(texteAgenda(s)))
   : s.session ? cleEcrit(texteEcrit([s.titre, s.sommaires?.at(-1)?.texte || ''].filter(Boolean).join('\n\n'), versoDe(s.lien)))   // une session ailleurs : son titre (et son sommaire), comme une note
   : s.ecrit ? cleEcrit(texteEcrit(s.texte, versoDe(s.lien))) : null;
-const estNote = s => s.ecrit && !s.agenda;   // écrite dans Flora, partagée vers Florilège, une fleur, une session ailleurs
+const estNote = s => s.ecrit && !s.agenda && !s.guide;   // écrite dans Flora, partagée vers Florilège, une fleur, une session ailleurs
 const GENRES_SENS = [['tiktok', s => s.tiktok, 'avecVideos'], ['agenda', s => s.agenda, 'avecAgenda'], ['ecrit', estNote, 'avecEcrits']];
 function couloirsDesConversations() {
   const centres = new Map();
@@ -856,6 +859,7 @@ function pasParLeSens() {
     else if (s.tiktok) n.videos++;
     else if (s.agenda) n.agenda++;
     else if (s.session) n.sessions++;
+    else if (s.guide) continue;
     else if (s.ecrit && texteEcrit(s.texte, versoDe(s.lien))) n.notes++;
     else if (s.ecrit) {
       let h = 'sans adresse';
@@ -929,6 +933,10 @@ function poser() {
   for (const i of parTemps) {
     const s = S[i];
     s.y = yDe(s.t);
+    if (s.guide) {   // le bloc du guide garde ses places à lui (guide-bloc.js), avant la plus ancienne carte
+      s.x = s.gx * L; s.zBase = s.z = 0; s.centreX = MILIEU; s.xMaison = s.x; s.groupeX = undefined; occupation[i] = 0;
+      continue;
+    }
     const th = indiceTheme.get(s.inf.theme.nom);              // les photos n'ont pas de thème : au milieu
     const parSens = cv.centres.has(i);
     const centre = parSens ? cv.centres.get(i) : th === undefined ? MILIEU : centres[th];
@@ -1595,7 +1603,9 @@ function garderVerso(lien, texte) {
     for (const nt of nettes) if (nt.i === i) { nt.i = -1; nt.maille.visible = false; }
   }
 }
-const versoDe = lien => versos[lien]?.texte || '';
+const versoDe = lien => versos[lien]?.texte || versosGuide.get(lien) || '';
+let textesGuide = null;   // manuel.md, guide.md, guide-liens.md (guide-bloc.js)
+let versosGuide = new Map();   // le dos des cartes du guide : fabriqué (guide-bloc.js), jamais gardé
 // Les versos de machine : résumé, transcription, auteur et description de
 // chaque vidéo TikTok, préparés à part (dépôt transcriptions) et rangés dans
 // le téléphone (Flora → Ouvrir → Versos TikTok). Distincts de ce que la
@@ -1621,6 +1631,11 @@ reprendre('versos-tiktok').then(v => {
 const SOURCES_DATE = { exif: 'date de la prise de vue', nom: 'date lue dans le nom du fichier', jour: 'jour lu dans le nom du fichier', fichier: 'date du fichier' };
 function faitsDe(s) {
   const f = [];
+  if (s.guide) {
+    f.push(['Le guide de Flora', s.groupeGuide]);
+    if (s.sorteGuide !== 'groupe') f.push([s.sorteGuide === 'geste' ? 'Un geste de' : s.sorteGuide === 'exemple' ? 'Un exemple de' : 'Fonction', s.titreGuide]);
+    return f;
+  }
   const quand = dateFr.format(s.t);
   if (s.agenda) {
     f.push(['Agenda', s.nomAgenda || 'du téléphone']);
@@ -1699,6 +1714,18 @@ function construireVerso(s) {
   for (const ev of ['pointerdown', 'touchstart', 'touchmove', 'wheel'])
     v.addEventListener(ev, e => e.stopPropagation(), { passive: true });
   v.prepend(dl);
+  if (s.guide) {   // le guide : son dos est fabriqué (les instructions du manuel, le pourquoi de ses liens)
+    const p = document.createElement('div'); p.className = 'resume guide-dos';
+    rendre(p, versosGuide.get(s.lien) || '');
+    v.append(p);
+    if (s.sorteGuide === 'fonction' && guideBloc.TITRES_SCENES.has(s.titreGuide)) {   // sa mise en scène (visite-scenes.js)
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'reparer montre-moi'; b.textContent = '▶ Montre-moi';
+      b.addEventListener('click', e => { e.stopPropagation(); emettreFlora('flora:guide-montre', { titre: s.titreGuide }); });
+      v.append(b);
+    }
+    return v;
+  }
   v.append(zone);
   // une vidéo dont la capture est ratée (« Visiter TikTok… ») : la revoir dans la vraie
   // page TikTok et garder soi-même l'image (dans l'application seulement)
@@ -1773,7 +1800,7 @@ function dessinerDos(ctx, w, h, s, note, grand) {
   ctx.textBaseline = 'top';
   ctx.fillStyle = '#ffd678';
   ctx.font = `600 ${Math.round(w * 0.07)}px system-ui, sans-serif`;
-  ctx.fillText(`${signeDe(s)}  ${(grand ? dateFr : dateCourte).format(s.t)}`, m, m);
+  ctx.fillText(s.guide ? `✿  ${s.titreGuide}` : `${signeDe(s)}  ${(grand ? dateFr : dateCourte).format(s.t)}`, m, m);
   let y = m + w * 0.12;
   const lignes = note ? [note] : resume ? [s.conv ? s.titre + ' · ' + resume : (mv.auteur ? '@' + mv.auteur + ' · ' : '') + resume]
     : faitsDe(s).slice(1).filter(([k]) => k !== 'Lien' && k !== 'Fichier').map(([k, v]) => `${k} : ${v}`);
@@ -5425,7 +5452,7 @@ async function rangerAvecFlora(args = {}) {
   const base = baseSansSorte(elements), els = sansLaSorte(elements);
   let q = null;
   if (args.sujet) q = projeter(await vecteurDuNom(args.sujet), base);
-  const tousLiens = liens.lire();
+  const tousLiens = liens.lireGardes();   // ranger : les liens de la personne, pas ceux du guide
   const mailles = new Set(tousLiens.flatMap(l => [l.a, l.b]));
   const choisis = ranger.choisir(els, { sortes: args.sortes || [], debut: args.debut ?? null, fin: args.fin ?? null, q, exclure: mailles });
   const nCartes = choisis.reduce((k, e) => k + e.cartes.length, 0);
@@ -5457,7 +5484,7 @@ function proposerAmas(r) {
   const lesLiens = [...new Set(gardes.flatMap(e => e.cartes.map(c => c.lien)))];
   rg.k++;
   if (lesLiens.length < 2) { direFlora(`${r.nom} : il reste moins de deux cartes, rien à relier.`); montrerAmasSuivant(); return; }
-  const { membres } = ranger.maillages(liens.lire());
+  const { membres } = ranger.maillages(liens.lireGardes());
   const mailles = membres.map(m => m.map(l => ({ lien: l, v: rg.vecParLien.get(l) })).filter(x => x.v));
   const a = ranger.accroche(lesLiens.map(l => ({ lien: l, v: rg.vecParLien.get(l) })).filter(x => x.v), mailles);
   dernierRangement?.accroches.push({ sorte: a.sorte, q: a.q.slice(0, 3) });
@@ -5521,7 +5548,7 @@ function accepterAmas({ lesLiens, a: proposee, membres }, avecAccroche) {
 let selection = null;   // Set d'indices
 const CONSIGNE_SELECTION = 'Tout ce qui est relié est entouré : appuie longuement sur l\'une de ces cartes, puis glisse de côté, tout suit. Touche le vide pour finir.';
 function selectionnerRelie(i) {
-  const tout = ranger.relieesA(S[i].lien, liens.lire());
+  const tout = ranger.relieesA(S[i].lien, liens.lireGardes());
   if (tout.length < 2) return { ok: false, message: 'cette carte n\'est reliée à rien' };
   const ici = new Map(S.map(s => [s.lien, s.i]));
   selection = new Set(tout.map(l => ici.get(l)).filter(x => x !== undefined));
@@ -5737,6 +5764,62 @@ boutons.detail.addEventListener('click', () => {
 // IA…) arrive de la même façon ; s'il contient un lien, la carte l'ouvre.
 // Une fleur du développement porte son heure en première ligne
 // (« 🌸 Fleur · 2026-12-01 13:40 ») : elle se pose à cette heure-là.
+// ─── Le guide dans l'espace (guide-bloc.js ; Perig, 21 déc.) ─────────────────
+// Fabriqué depuis manuel.md, guide.md et guide-liens.md, posé avant la plus ancienne carte,
+// hors de la sauvegarde et de la corbeille ; « retire le guide », « remets le guide ».
+// Pas dans l'espace inventé de la visite.
+function spicaeDuGuide(autres) {
+  versosGuide = new Map();
+  if (!textesGuide || window.florilegeVisite || guideBloc.retire()) { liens.poserGeneres([]); return []; }
+  let t0 = Infinity;
+  for (const s of autres) if (Number.isFinite(s.t) && s.t < t0) t0 = s.t;
+  if (!Number.isFinite(t0)) t0 = tMaintenant;
+  const b = guideBloc.fabriquer({ ...textesGuide, tFin: t0 - guideBloc.MARGE });
+  versosGuide = b.versos;
+  liens.poserGeneres(b.liens);
+  carteLiens = null;
+  return b.spicae.map(sp => ({ ...sp, profGuide: sp.prof }));
+}
+function reposerGuide() {
+  if (!S.length && !posees.length) return;
+  garderCamera();
+  const incl = vue.incl;
+  installer(posees);
+  if (S.some(x => x.reelle)) brancherCaptures();
+  vue.incl = incl;
+}
+guideBloc.charger().then(t => {
+  if (!t || !t.manuel) return;
+  textesGuide = t;
+  if (N && !window.florilegeVisite && !guideBloc.retire()) reposerGuide();
+}).catch(() => { /* sans textes : pas de guide dans l'espace */ });
+function premiereCarteDuGuide() {
+  let k = -1;
+  for (const s of S) if (s.guide && s.sorteGuide === 'groupe' && (k < 0 || s.t < S[k].t)) k = s.i;
+  return k;
+}
+flora.intercepter(texte => {
+  const d = guideBloc.demande(texte);
+  if (!d) return false;
+  flora.fermerCommandes();
+  if (window.florilegeVisite) { direFlora('Ici, c\'est l\'espace inventé de la visite : le guide est dans ton espace à toi.'); flora.ouvrir(true); return true; }
+  if (d === 'retirer') {
+    if (guideBloc.retire()) direFlora('Le guide n\'est déjà plus dans ton espace. « Remets le guide » le ramène.');
+    else { guideBloc.retirer(true); reposerGuide(); direFlora('J\'ai retiré le guide de ton espace. Il ne reviendra pas de lui-même ; dis-moi « remets le guide » quand tu voudras.'); }
+  } else {
+    if (!guideBloc.retire() && S.some(s => s.guide)) direFlora('Le guide est déjà là, juste avant ta plus ancienne carte.');
+    else if (!textesGuide) { guideBloc.retirer(false); direFlora('Je n\'arrive pas à lire le guide pour l\'instant ; il reviendra à la prochaine ouverture.'); }
+    else {
+      guideBloc.retirer(false); reposerGuide();
+      const k = premiereCarteDuGuide();
+      direFlora('Le guide est revenu, juste avant ta plus ancienne carte.');
+      if (k >= 0) volerVers(cadrerSpica(k), 1200);
+    }
+  }
+  flora.ouvrir(true);
+  return true;
+});
+
 const CLE_ECRITS = 'florilege-ecrits-v1';
 // le premier lien qui n'est pas une image montrée dans la fleur (![…](…) ou adresse d'image)
 const premierLien = texte => {
@@ -5964,8 +6047,10 @@ function montrerTousLesLiens() {
   for (const x of l) tracer(x.a, x.b);
   carteLiens = null;
   const is = [...new Set(l.flatMap(x => [indiceDuLien(x.a), indiceDuLien(x.b)]))];
+  // tous tracés, mais la vue va aux tiens : ceux du guide sont loin, avant tout (guide-bloc.js)
+  const lesTiens = l.filter(x => !x.guide), cadre = lesTiens.length ? lesTiens : l;
   flora.ouvrir(false);
-  volerVers(cadrerCartes(is), 900);
+  volerVers(cadrerCartes([...new Set(cadre.flatMap(x => [indiceDuLien(x.a), indiceDuLien(x.b)]))]), 900);
   montrerMessage(`${l.length} lien${l.length > 1 ? 's' : ''} entre ${is.length} cartes. Double toucher dans le vide pour les effacer.`, 5000);
 }
 
@@ -6543,7 +6628,13 @@ function nomCarte(i) {
 const aEffacer = new Map();   // carte de Flora → les cartes entourées { lien, titre, t }
 function proposerEffacer(ix) {
   ix = [...new Set(ix)].filter(i => S[i]);
-  if (!ix.length) return;
+  // le guide ne va pas à la corbeille : il se retire en entier (guide-bloc.js)
+  const avecGuide = ix.some(i => S[i].guide);
+  ix = ix.filter(i => !S[i].guide);
+  if (!ix.length) {
+    if (avecGuide) { flora.fermerCommandes(); direFlora('Ce sont des cartes du guide : il ne s\'efface pas carte par carte. « Retire le guide » le retire en entier, « remets le guide » le ramène.'); flora.ouvrir(true); }
+    return;
+  }
   const n = ix.length, plus = n - 6;
   const liste = ix.slice(0, 6).map(i => '- ' + nomCarte(i)).join('\n') + (plus > 0 ? `\n- et ${plus} autre${plus > 1 ? 's' : ''}` : '');
   sceneFlora.montrerIndices(ix);
@@ -7684,7 +7775,7 @@ initPastille();
 window.__essai = {
   // Ranger avec Flora : ce qui a été trouvé et accroché, la sélection, les liens, les places
   rangement: () => ({ dernier: dernierRangement, enCours: !!rangement, k: rangement ? rangement.k : null, selection: selection ? [...selection].sort((a, b) => a - b) : null }),
-  liens: () => liens.lire(),
+  liens: () => liens.lireGardes(),
   xDe: i => ({ x: S[i].x, xDroit: S[i].xDroit, couloir: couloirDe(i), y: S[i].yDroit, t: S[i].t }),
   constellation: () => ({ tracees: tracees.length, vues: lignesConst.filter(l => l.style.display !== 'none').length }),
   liensVus: () => ({ billes: points.filter(d => d._display === 'flex').map(d => parseFloat(d._bille.style.width)), cartes: Array.from(visibles.i.slice(0, visibles.n), (i, k) => { const r = visibles.rects[k]; return [S[i].lien, r.h, r.x + r.w / 2, r.y + r.h / 2]; }).sort((a, b) => b[1] - a[1]), points: points.filter(d => d._display === 'flex').length, oublier: () => { carteLiens = null; } }),
@@ -7696,7 +7787,10 @@ window.__essai = {
   videos: () => S.filter(s => s.tiktok).map(s => ({ i: s.i, id: s.idv || captures.idDe(s.lien), lien: s.lien, t: s.t, x: s.x, z: s.zBase })),
   bilanX: () => bilanX, mainsX: () => ({ ...mainsX }), detente: () => ({ en_cours: !!detente, ...(derniereDetente || {}) }), modes: () => ({ modes: modesSaisie, mode: modeDeplace }), glisseX: () => dernierGlisseX, saisie: () => saisie,
   agenda: () => S.filter(s => s.agenda).map(s => ({ i: s.i, lien: s.lien, titre: s.titre, texte: s.texte, t: s.t, x: s.x, y: s.y, z: s.z })),
-  notes: () => S.filter(s => s.ecrit && !s.agenda).map(s => ({ i: s.i, lien: s.lien, texte: s.texte, t: s.t, x: s.x, z: s.z, fleur: !!s.fleur, lemme: !!s.lemme })),
+  guide: () => S.filter(s => s.guide).map(s => ({ i: s.i, lien: s.lien, sorte: s.sorteGuide, titre: s.titreGuide, groupe: s.groupeGuide, t: s.t, x: s.x, y: s.y, z: s.z, prof: s.prof, echelle: s.echelle, fleur: !!s.fleur })),
+  liensGeneres: () => liens.lesGeneres(),
+  plusAncienne: () => S.reduce((m, s) => s.guide ? m : Math.min(m, s.t), Infinity),
+  notes: () => S.filter(s => s.ecrit && !s.agenda && !s.guide).map(s => ({ i: s.i, lien: s.lien, texte: s.texte, t: s.t, x: s.x, z: s.z, fleur: !!s.fleur, lemme: !!s.lemme })),
   sessions: () => S.filter(s => s.session).map(s => ({ i: s.i, lien: s.lien, titre: s.titre, service: s.service, texte: s.texte, t: s.t, y: s.y, attend: s.attend, adresse: s.adresse, appli: s.appli, paquet: s.paquet, photo: !!s.photo, photoSession: s.photoSession || '' })),
   page: () => elPage.classList.contains('visible') ? { lien: elPage.querySelector('.lien')?.textContent || '', href: elPage.querySelector('.lien')?.href || '' } : null,
   // la face d'une carte telle que l'espace la peint (pour regarder, dans les essais)

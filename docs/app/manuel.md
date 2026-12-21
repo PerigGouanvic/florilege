@@ -357,6 +357,19 @@ Flora sait aussi le faire : « avance-la », « rapproche ces deux moments », �
 
 *État : fait le 1er déc.*
 
+### 🟠 Le guide dans l'espace
+Le guide de Flora vit aussi dans ton espace, comme un bloc à part : juste avant ta plus ancienne carte (il remonte si tu importes plus ancien), au milieu en X, loin derrière en Z. Il est fabriqué à partir de ce manuel, du guide (`guide.md`) et de ses liens (`guide-liens.md`), et refait à chaque nouvelle version : on ne l'écrit jamais à la main.
+
+- **Les groupes** de ce manuel sont des fleurs (texte blanc sur la nuit), devant, qui couvrent leurs fonctions : on les lit d'en haut. Les groupes se suivent de haut en bas, dans l'ordre du manuel ; les fonctions d'un groupe, en rangées de six.
+- **Une carte par fonction**, au plan du bloc : au recto la fiche du guide, dite par Flora ; au dos, les instructions de ce manuel (sans la couleur), puis le pourquoi de ses liens. Sur les quatre fonctions qui ont leur mise en scène, **▶ Montre-moi**, au dos, emmène la visite dans l'espace inventé, à cette fiche.
+- **Derrière chaque fonction**, ses gestes : une carte par point de liste de ses instructions ; sans liste, une par phrase qui nomme un bouton ou une commande. **Plus loin derrière**, ses exemples d'usage.
+- **Les liens du guide** relient des fonctions qui vont ensemble ; ils se voient et s'étirent comme les tiens (billes, « montre-moi tous les liens », liens élastiques), mais ne sont pas gardés avec eux : ni dans la sauvegarde, ni dans Ranger avec Flora.
+- **Retirer, remettre** : dis à Flora « retire le guide » ; il ne reviendra pas de lui-même. « Remets le guide » le ramène, et la vue y vole. Le lasso ne l'efface pas carte par carte, et il ne va jamais dans la corbeille.
+- Il n'est pas dans l'espace inventé de la visite, qui reste à part.
+- Les profondeurs sont des valeurs de départ (bloc à −4, fleurs 3,5 devant, gestes 1,5 et exemples 3 derrière), à régler à l'œil.
+
+*État : fait le 21 déc. (Perig : le guide comme un bloc de sa carte, au début du temps, loin en Z−) ; trois liens et deux exemples pour l'essai, le reste viendra. Pas encore essayé.*
+
 ## Placer
 
 ### 🟢 Vectoriser les conversations

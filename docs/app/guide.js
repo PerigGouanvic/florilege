@@ -19,6 +19,7 @@
 
 import { lireManuel, texte as texteDuManuel } from './manuel.js?v=2';
 import { ecouter } from './flora-contrat.js';
+import { demande as demandeDuBloc, TITRES_SCENES } from './guide-bloc.js?v=1';
 
 const CLE_TEXTE = 'florilege-guide';           // la dernière copie de guide.md (hors ligne)
 const CLE_ETAT = 'florilege-guide-etat';       // { vus, annonces : { titre: empreinte }, reprise, favoris: { titre: true } }
@@ -238,7 +239,6 @@ function navigation(g, nom, i, f) {
 
 // ── les mises en scène (visite-scenes.js), chargées seulement dans l'espace inventé ──
 let scenes = null;
-const TITRES_SCENES = new Set(['Glisser et pincer', 'Plier le temps à la main', 'Les fenêtres à roulette', 'Écrire au présent']);
 const aSaScene = titre => TITRES_SCENES.has(titre);
 // ▶ Montre-moi, dans l'espace inventé seulement ; sans liste (une question), la fiche est prise dans son groupe
 function boutonScene(g, f, nom, i) {
@@ -416,6 +416,7 @@ const MODE_ESSAIS = /^\s*(mode )?essais?\s*:?\s*(oui|non|on|off)?\s*[.!]?\s*$/i;
 // Ce que demande la phrase : { quoi: essais | labo | favoris | recommencer | refaire | reprendre | guide } ou null.
 export function commandeDuGuide(texte) {
   const t = String(texte || '').trim();
+  if (demandeDuBloc(t)) return null;   // « retire le guide », « remets le guide » : le bloc dans l'espace (florilege.js)
   const m = MODE_ESSAIS.exec(t);
   if (m) return { quoi: 'essais', oui: m[2] ? /^(oui|on)$/i.test(m[2]) : undefined };
   if (LABO.test(t)) return { quoi: 'labo' };
@@ -485,6 +486,18 @@ export async function brancher(a) {
     (guide ? Promise.resolve(guide) : charger()).then(g => { if (g) { guide = g; repondre(g, cle, mot); } });
   });
   a.intercepter(intercepter);
+  // ▶ Montre-moi sur la carte d'une fonction, dans le guide de l'espace (guide-bloc.js, florilege.js) :
+  // la visite part de cette fiche, dans l'espace inventé, où Flora la montre
+  ecouter('flora:guide-montre', ({ titre }) => {
+    (guide ? Promise.resolve(guide) : charger()).then(g => {
+      if (!g) return;
+      guide = g;
+      const s = g.sections.findIndex(x => x.fiches.some(f => f.titre === titre));
+      if (s < 0) return;
+      a.ouvrir?.();
+      visiter(g, `section:${s}`, g.sections[s].fiches.findIndex(f => f.titre === titre));
+    });
+  });
   const bouton = document.getElementById('guide');
   if (bouton) bouton.addEventListener('click', () => { a.fermerCommandes(); charger().then(g => { if (g) { guide = g; sommaire(g); } else dire('Je n\'arrive pas à lire mon guide (hors ligne ?).'); }); });
   const be = document.getElementById('essais');

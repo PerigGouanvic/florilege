@@ -84,7 +84,7 @@ for (const ph of ["j'ai rendu visite à ma mère", 'retrouve la visite chez Cami
   assert.equal(commandeDuGuide(ph), null, `« ${ph} » : pas le guide`);
 
 // les mises en scène de la visite : guide.js connaît les titres de visite-scenes.js, chacun est une fiche
-const titresGuide = [...lu('guide.js').match(/TITRES_SCENES = new Set\((\[[^\]]*\])\)/)[1].matchAll(/'([^']+)'/g)].map(m => m[1]).sort();
+const titresGuide = [...lu('guide-bloc.js').match(/TITRES_SCENES = new Set\((\[[^\]]*\])\)/)[1].matchAll(/'([^']+)'/g)].map(m => m[1]).sort();
 const titresScenes = [...lu('visite-scenes.js').matchAll(/^  '([^']+)': \{/gm)].map(m => m[1]).sort();
 assert.deepEqual(titresGuide, titresScenes, 'guide.js et visite-scenes.js : les mêmes scènes');
 for (const t of titresScenes) assert.ok(a.fiches.some(f => f.titre === t), `la scène « ${t} » a sa fiche`);

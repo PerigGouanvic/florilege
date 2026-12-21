@@ -155,6 +155,9 @@ Après un lasso, **⋯ › Avancer** ou **Reculer** : la conversation vient vers
 ### Chercher
 **⋯ › tout › Chercher** : écris quelques mots, je cherche partout (dos des cartes, résumés, notes, conversations). Touche un résultat et la vue y va. Tu peux aussi me demander « où est… ».
 
+### Le guide dans l'espace
+Ce que je te montre ici, je l'ai aussi posé dans ton espace, avant ta plus ancienne carte, au milieu, loin derrière : un bloc à moi. Mes groupes y sont des fleurs, devant ; chaque fonction a sa carte, avec ma fiche au recto et ses instructions au dos ; derrière elle, ses gestes, puis des exemples. Des liens relient ce qui va ensemble, et leur pourquoi est écrit au dos. Si tu préfères ton espace sans moi, dis-moi « retire le guide » ; « remets le guide » me ramène.
+
 ## Placer
 
 ### Vectoriser les conversations

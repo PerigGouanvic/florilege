@@ -254,7 +254,8 @@ async def essai(port):
         await pg.click("#poser")
         await pg.wait_for_timeout(2500)
         c = await pg.evaluate("__essai.constellation()")
-        assert c["tracees"] == len(ls) and c["vues"] >= 1, (c, len(ls))
+        guide = len(await pg.evaluate("__essai.liensGeneres()"))   # les liens du guide dans l'espace aussi
+        assert c["tracees"] == len(ls) + guide and c["vues"] >= 1, (c, len(ls), guide)
         await pg.screenshot(path=str(SORTIE / "5-tous-les-liens.png"))
         await pg.evaluate("__essai.effacerLignes ? __essai.effacerLignes() : null")
 
