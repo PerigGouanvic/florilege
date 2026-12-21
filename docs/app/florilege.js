@@ -27,7 +27,7 @@ import { lireLegendes, garderLegende, aDemander, depuisOembed, depuisPage, enVer
 import { reprendreExport, reprendre, garder } from './garde-export.js?v=11';
 import { infos, dessiner, THEMES, hacher } from './vignettes.js?v=11';
 import * as photos from './photos.js?v=12';
-import * as flora from './flora.js?v=20261220-2220';
+import * as flora from './flora.js?v=20261220-2250';
 import './flora-cerveau.js?v=20261220-1900';   // le cerveau de Flora (sans clé, il se tait)
 import { brancherScene, sorteDe } from './flora-scene.js?v=20261217-1';   // l'espace prêté à Flora
 import * as sauvegarde from './sauvegarde.js?v=20261210-0052';
@@ -51,7 +51,7 @@ import { chercheur, vecteurDuTexte } from './resonance.js?v=20261212-1654';
 import { creerLasso, dedans } from './lasso-carte.js?v=20261211-0231';
 import * as corbeille from './corbeille.js?v=20261211-0231';
 import * as liens from './liens.js?v=20261217-1';   // les liens bruts (Lier…) et les floriliens de contiguïté
-import * as captureLiens from './capture-liens.js?v=3';   // lier dès la capture : liens et versos en attente
+import * as captureLiens from './capture-liens.js?v=4';   // lier dès la capture : liens et versos en attente
 import * as ranger from './ranger.js?v=20261217-1';   // Ranger avec Flora (17 déc.)
 import * as correction from './correction.js?v=20261217-1305';   // la correction de ce qui est dicté
 import { estLemme, peindreFleur, fleurSVG, FLEUR_DEDANS } from './lemmes-dehors.js?v=2';   // les lemmes posés dehors
@@ -4054,6 +4054,15 @@ const boutons = {
   cL.value = lenteur; direL();
   cL.addEventListener('input', () => { lenteur = +cL.value; direL(); });
   cL.addEventListener('change', () => { try { localStorage.setItem(CLE_LENTEUR, String(lenteur)); } catch (_) { /* rien */ } });
+  // les liens proposés dans TikTok (capture-liens.js) : à gauche prudente, à droite généreuse ;
+  // on lit combien une vidéo doit ressortir des autres pour être proposée
+  const cG = document.getElementById('generosite'), vG = document.getElementById('generositeVal');
+  if (cG) {
+    const direG = () => { const e = captureLiens.reglages(+cG.value).ecarts; vG.textContent = e.toFixed(e % 1 ? 1 : 0).replace('.', ',') + ' écart' + (e > 1 ? 's' : ''); };
+    cG.value = captureLiens.lireGenerosite(); direG();
+    cG.addEventListener('input', direG);
+    cG.addEventListener('change', () => captureLiens.ecrireGenerosite(+cG.value));
+  }
   const curseur = document.getElementById('zDefaut'), val = document.getElementById('zDefautVal');
   const dire = () => { val.textContent = (zDefaut > 0 ? '+' : '') + zDefaut.toFixed(1).replace('.', ','); };
   curseur.value = zDefaut; dire();

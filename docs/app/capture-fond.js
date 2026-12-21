@@ -5,7 +5,7 @@
 // pastille la dit dans une petite bulle à côté d'elle, sans rien bloquer. La toucher ouvre le fil
 // avec les choix (flora.js, montrerCapture). Ces fonctions servent aussi au fil, après un mot au verso.
 
-import * as capture from './capture-liens.js?v=3';
+import * as capture from './capture-liens.js?v=4';
 import { vectoriserPaquet, normaliserA, DIM, magasinTelephone, ErreurVecteurs } from './vecteurs.js?v=20261205-2000';
 import { adresseOembed, depuisOembed, garderLegende, lireLegendes } from './legendes.js?v=1';
 import { empreinte } from './vecteurs-elements.js?v=20261209-7';
@@ -61,7 +61,9 @@ export function phraseDe(p) {
 // la phrase courte, dans la petite bulle à côté de la pastille
 export function court(p) {
   const autre = capture.lireCaptures().find(c => c.idv === p.vers);
-  return `Semblable ${p.par === 'mot' ? 'par ton mot ' : ''}à ${autre?.auteur ? '@' + autre.auteur : 'une vidéo'}, gardée ${capture.ilYa(autre?.t ?? Date.now())}. Touche pour voir.`;
+  const quand = capture.ilYa(autre?.t ?? Date.now());
+  if (p.par === 'auteur') return `Du même auteur que celle gardée ${quand}. Touche pour voir.`;
+  return `Semblable ${p.par === 'mot' ? 'par ton mot ' : ''}à ${autre?.auteur ? '@' + autre.auteur : 'une vidéo'}, gardée ${quand}. Touche pour voir.`;
 }
 
 // capture.html : la page invisible
@@ -73,7 +75,7 @@ export async function lancer(pont = window.FloraFond) {
   capture.noterCapture({ idv, t: g.t || Date.now(), auteur: g.auteur || '', ecran: g.ecran || '' });
   try {
     const ps = await comparerIci(idv);
-    if (ps.length) pont?.dire?.(court(ps[0]), idv);
+    if (ps.length) pont?.dire?.(court(ps[0]) + (ps.length > 1 ? ` (et ${ps.length - 1} autre${ps.length > 2 ? 's' : ''})` : ''), idv);
   } catch (e) {
     pont?.dire?.(String(e?.message || e).slice(0, 160), idv);
   }

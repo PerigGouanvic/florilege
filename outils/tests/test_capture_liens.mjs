@@ -82,6 +82,19 @@ assert.equal(c.ilYa(0, 3 * 36e5), 'il y a 3 h');
 assert.ok(c.extrait({ legende: 'x'.repeat(200) }).endsWith('…'));
 assert.ok(c.phrase({ par: 'mot', score: 0.6, ecarts: 3.14 }, { auteur: 'a', t: 0 }, 3, 12 * 6e4).includes('par ton mot, ressort de 3,1 écarts'));
 
+// le même auteur, quel que soit le sens ; la plus récente de la série
+const sa = [{ idv: 'u1', t: 1, auteur: 'Boulange' }, { idv: 'u2', t: 2, auteur: 'boulange' }, { idv: 'u3', t: 3, auteur: 'autre' }];
+const pa = c.propositions({ idv: 'u4', auteur: 'boulange' }, sa, sa);
+assert.deepEqual(pa.map(p => [p.par, p.capture.idv]), [['auteur', 'u2']]);
+assert.equal(c.propositions({ idv: 'u4', auteur: 'boulange' }, sa, sa, new Set(['u2'])).map(p => p.capture.idv)[0], 'u1');
+assert.ok(c.phrase(pa[0], sa[1], 1, 6e4 * 10).startsWith('Du même auteur, @boulange'));
+// la générosité : 3 par défaut, 5 la plus généreuse
+assert.deepEqual(c.reglages(3), { ecarts: c.ECARTS, seuilSeul: c.SEUIL_SEUL, scoreMin: c.SCORE_MIN });
+assert.ok(c.reglages(5).ecarts < c.reglages(3).ecarts && c.reglages(1).ecarts > c.reglages(3).ecarts);
+const sg = stock();
+assert.equal(c.lireGenerosite(sg), 3); c.ecrireGenerosite(4.5, sg); assert.equal(c.lireGenerosite(sg), 4.5);
+assert.equal(c.ressortante([{ idv: 'a' }], [{ idv: 'a' }], () => 0.4, { reglage: c.reglages(5) }).capture.idv, 'a', 'généreuse : 0,4 suffit avec peu de captures');
+
 // toute la comparaison, vecteurs simulés
 const s3 = stock();
 const T = 1e12;

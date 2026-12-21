@@ -30,6 +30,19 @@ export const SCORE_MIN = 0.25;        // et la ressemblance (sans le commun) doi
 export const REFERENCES_MIN = 8;      // moins de captures pour mesurer les écarts : un seuil fixe, haut
 export const SEUIL_SEUL = 0.55;       // ce seuil (cosinus sans le commun), tant qu'il y a moins de REFERENCES_MIN captures
 export const CLE_PROPOSITIONS = 'florilege-captures-propositions-v1';
+// Le curseur « Liens proposés (TikTok) » de Voir (Perig, 20 déc. : « il va nous falloir un curseur pour
+// le niveau de ressemblance parce qu'on manque trop de choses ») : une générosité de 1 (prudente) à
+// 5 (généreuse) ; 3, les réglages ci-dessus. Gardée dans le téléphone, lue à chaque comparaison.
+export const CLE_GENEROSITE = 'florilege-captures-generosite';
+export const GENEROSITE = 3;
+export function reglages(g = GENEROSITE) {
+  const x = Math.min(5, Math.max(1, Number(g) || GENEROSITE)), d = GENEROSITE - x;   // d : 2 (prudente) … -2 (généreuse)
+  return { ecarts: ECARTS + d, seuilSeul: SEUIL_SEUL + 0.1 * d, scoreMin: SCORE_MIN + 0.05 * d };
+}
+export function lireGenerosite(stock = globalThis.localStorage) {
+  try { const g = parseFloat(stock.getItem(CLE_GENEROSITE)); return Number.isFinite(g) ? Math.min(5, Math.max(1, g)) : GENEROSITE; } catch (_) { return GENEROSITE; }
+}
+export function ecrireGenerosite(g, stock = globalThis.localStorage) { try { stock.setItem(CLE_GENEROSITE, String(g)); } catch (_) { /* rien */ } }
 const LONGUEUR = 1200;
 
 const lireJSON = (stock, cle, defaut) => { try { const v = JSON.parse(stock.getItem(cle) || 'null'); return v ?? defaut; } catch (_) { return defaut; } };
@@ -136,7 +149,8 @@ export const sansCommun = (v, m) => (v && m ? normer(v.map((x, i) => x - m[i])) 
 // La plus ressortante parmi les candidates (la série), mesurée contre toutes les autres captures
 // (références) : score(c) → nombre, ou null si on ne peut pas comparer. Rend { capture, score,
 // ecarts } ou null. Assez de références : il faut ressortir d'ECARTS écarts (médiane, écart médian) ; sinon, SEUIL_SEUL.
-export function ressortante(candidates, references, score, { sauf = new Set(), ecarts = ECARTS } = {}) {
+export function ressortante(candidates, references, score, { sauf = new Set(), reglage = reglages() } = {}) {
+  const { ecarts, seuilSeul, scoreMin } = reglage;
   const tous = references.map(c => ({ c, s: score(c) })).filter(x => x.s != null);
   let mieux = null;
   for (const c of candidates) {
@@ -145,32 +159,39 @@ export function ressortante(candidates, references, score, { sauf = new Set(), e
     if (s != null && (!mieux || s > mieux.score)) mieux = { capture: c, score: s };
   }
   if (!mieux) return null;
-  if (tous.length < REFERENCES_MIN) return mieux.score >= SEUIL_SEUL ? { ...mieux, ecarts: null } : null;
+  if (tous.length < REFERENCES_MIN) return mieux.score >= seuilSeul ? { ...mieux, ecarts: null } : null;
   // médiane et écart médian (une série de vidéos semblables ne fait pas monter la mesure)
   const med = l => { const t = [...l].sort((a, b) => a - b), k = t.length >> 1; return t.length % 2 ? t[k] : (t[k - 1] + t[k]) / 2; };
   const m = med(tous.map(x => x.s));
   const et = Math.max(ECART_MIN, 1.4826 * med(tous.map(x => Math.abs(x.s - m))));
   const z = (mieux.score - m) / et;
-  return z >= ecarts && mieux.score >= SCORE_MIN ? { ...mieux, ecarts: z } : null;
+  return z >= ecarts && mieux.score >= scoreMin ? { ...mieux, ecarts: z } : null;
 }
 
-// Les propositions pour une capture : par le contenu, puis par le mot (une autre vidéo).
-// captures : toutes (avec vb, vm) ; serie : les candidates ; sauf : à ne pas proposer.
-export function propositions(cour, captures, serie, sauf = new Set()) {
+// Les propositions pour une capture : par le contenu, par le mot, par l'auteur (une autre vidéo
+// chaque fois). captures : toutes (avec vb, vm) ; serie : les candidates ; sauf : à ne pas proposer.
+export function propositions(cour, captures, serie, sauf = new Set(), reglage = reglages()) {
   const autres = captures.filter(c => c.idv !== cour.idv);
   const m = commun(captures);
   const res = [];
+  const deja = () => new Set([...sauf, ...res.map(r => r.capture.idv)]);
   if (cour.vb) {
     const q = sansCommun(cour.vb, m);
-    const p = ressortante(serie, autres, c => (c.vb ? cosinus(q, sansCommun(c.vb, m)) : null), { sauf });
+    const p = ressortante(serie, autres, c => (c.vb ? cosinus(q, sansCommun(c.vb, m)) : null), { sauf, reglage });
     if (p) res.push({ ...p, par: 'contenu' });
   }
   if (cour.vm) {
     // par analogie : le mot ressemble à la légende ou au mot d'une autre
     const s = c => { const l = [c.vb && cosinus(cour.vm, c.vb), c.vm && cosinus(cour.vm, c.vm)].filter(x => typeof x === 'number'); return l.length ? Math.max(...l) : null; };
-    const deja = new Set([...sauf, ...res.map(r => r.capture.idv)]);
-    const p = ressortante(serie, autres, s, { sauf: deja });
+    const p = ressortante(serie, autres, s, { sauf: deja(), reglage });
     if (p) res.push({ ...p, par: 'mot' });
+  }
+  // le même auteur, indépendamment du sens (Perig, 20 déc.) : la plus récente de la série
+  const a = String(cour.auteur || '').toLowerCase();
+  if (a) {
+    const ex = deja();
+    const meme = serie.filter(c => !ex.has(c.idv) && String(c.auteur || '').toLowerCase() === a).sort((x, y) => y.t - x.t)[0];
+    if (meme) res.push({ capture: meme, score: 1, ecarts: null, par: 'auteur' });
   }
   return res;
 }
@@ -204,7 +225,7 @@ export async function comparer({ idv, vectoriser, legende, ecrits = [], empreint
   const candidates = serieAvant.map(x => toutes.find(y => y.idv === x.idv)).filter(Boolean);
   const dejaProposees = lirePropositions(stock).filter(p => p.idv === idv).map(p => p.vers);
   const liees = lireLiensAttente(stock).filter(l => l.a === idv || l.b === idv).map(l => (l.a === idv ? l.b : l.a));
-  const ps = propositions(cour, toutes, candidates, new Set([...(cour.refusees || []), ...dejaProposees, ...liees]));
+  const ps = propositions(cour, toutes, candidates, new Set([...(cour.refusees || []), ...dejaProposees, ...liees]), reglages(lireGenerosite(stock)));
   const neuves = ps.map((p, k) => ({ id: 'cap-' + maintenant.toString(36) + '-' + k, idv, vers: p.capture.idv, par: p.par,
     score: p.score, ecarts: p.ecarts, quand: maintenant, etat: 'attente' }));
   if (neuves.length) ecrirePropositions([...lirePropositions(stock), ...neuves], stock);
@@ -223,10 +244,12 @@ export function changerProposition(id, changement, stock = globalThis.localStora
 }
 // la phrase de Flora pour une proposition
 export function phrase(p, autre, n = 1, maintenant = Date.now()) {
-  const ext = extrait(autre);
+  const ext = extrait(autre), quand = ilYa(autre?.t ?? maintenant, maintenant);
+  const fin = (ext ? ` : « ${ext} »` : '') + '.' + (n > 1 ? ` Elle est dans un maillage de ${n} cartes.` : '') + ' Je les lie ?';
+  if (p.par === 'auteur') return `Du même auteur, @${autre?.auteur || '?'} : une vidéo gardée ${quand}` + fin + '\n*même auteur*';
   const force = p.ecarts != null ? `ressort de ${p.ecarts.toFixed(1).replace('.', ',')} écarts` : `ressemblance ${p.score.toFixed(2).replace('.', ',')}`;
-  return `Semblable ${p.par === 'mot' ? 'par ton mot ' : ''}à ${autre?.auteur ? '@' + autre.auteur : 'une vidéo'}, gardée ${ilYa(autre?.t ?? maintenant, maintenant)}`
-    + (ext ? ` : « ${ext} »` : '') + '.' + (n > 1 ? ` Elle est dans un maillage de ${n} cartes.` : '') + ` Je les lie ?\n*${p.par === 'mot' ? 'par ton mot' : 'par le contenu'}, ${force}*`;
+  return `Semblable ${p.par === 'mot' ? 'par ton mot ' : ''}à ${autre?.auteur ? '@' + autre.auteur : 'une vidéo'}, gardée ${quand}`
+    + fin + `\n*${p.par === 'mot' ? 'par ton mot' : 'par le contenu'}, ${force}*`;
 }
 
 // un vecteur rangé court (4 décimales) : 256 nombres par capture
