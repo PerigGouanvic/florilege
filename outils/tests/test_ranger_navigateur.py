@@ -215,6 +215,37 @@ async def essai(port):
         recharge = {i: (await pg.evaluate(f"__essai.xDe({i})"))["couloir"] for i in sel}
         assert recharge == apres, (recharge, apres)
 
+        # ── les liens élastiques : saisie à la main, la carte reliée tire son maillage ──
+        tenue = sel[0]
+        r = await pg.evaluate(f"__essai.rect({tenue})")
+        x, y = r["x"] + r["w"] / 2, r["y"] + r["h"] / 2
+        await cdp.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": x, "y": y, "id": 8}]})
+        await pg.wait_for_timeout(700)   # appui long
+        md = await pg.evaluate("__essai.modes()")
+        assert md["mode"] == "liens" and md["modes"][:3] == ["liens", "seule", "bloc"], md
+        assert "Avec ses liens" in await pg.text_content("#mode-groupe")
+        for k in range(1, 31):
+            await pg.wait_for_timeout(16)
+            await cdp.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": [{"x": x + 12 * k, "y": y, "id": 8}]})
+        await pg.wait_for_timeout(300)
+        assert (await pg.evaluate("__essai.detente()"))["en_cours"], "le maillage suit pendant qu'on tire"
+        await cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+        await pg.wait_for_timeout(2500)   # le petit rebond, puis posées
+        g = await pg.evaluate("__essai.glisseX()")
+        dt_ = await pg.evaluate("__essai.detente()")
+        assert g and g.get("elastique", 0) >= 1 and not dt_["en_cours"], (g, dt_)
+        el = {i: (await pg.evaluate(f"__essai.xDe({i})"))["couloir"] for i in sel}
+        d_tenue = el[tenue] - recharge[tenue]
+        assert d_tenue > 0, (el, recharge)
+        autres = [el[i] - recharge[i] for i in sel if i != tenue]
+        assert all(0 <= d <= d_tenue for d in autres) and any(d > 0 for d in autres), (d_tenue, autres)
+        await pg.screenshot(path=str(SORTIE / "4b-elastique.png"))
+        await pg.touchscreen.tap(*vide)   # relâcher
+        await pg.wait_for_timeout(250)
+        await pg.reload()
+        await pg.wait_for_timeout(3000)
+        assert {i: (await pg.evaluate(f"__essai.xDe({i})"))["couloir"] for i in sel} == el, "gardé d'une ouverture à l'autre"
+
         # ── « montre-moi tous les liens » : chaque lien en ligne, la vue les montre tous (sans l'IA) ──
         if not await pg.evaluate("document.getElementById('bulle').classList.contains('visible')"):
             await pg.click("#flora")

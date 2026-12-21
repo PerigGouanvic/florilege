@@ -4,6 +4,8 @@
 // (a et b : le lien de chaque carte ; quand : le moment où il naît ; de et vers :
 // les fragments de départ et d'arrivée, à venir). Gardés dans le téléphone sous
 // une clé « florilege… », donc dans la sauvegarde.
+// Raideur (Perig, 21 déc. : « c'est le florilien qui va contenir des données d'élasticité
+// et de rigidité ») : l.raideur, de 0 à 1, facultative ; absente, celle d'elastique.js.
 
 export const CLE = 'florilege-liens-v1';
 

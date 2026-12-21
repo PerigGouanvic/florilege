@@ -211,7 +211,10 @@ Dis-moi « montre-moi tous les liens » : je trace chaque lien en ligne dorée e
 Dis-moi ce que tu veux ranger : « range ce que j'ai posé de TikTok cette semaine », ou « mes notes sur le jardin depuis un mois ». Je trouve ce qui va ensemble et je te montre chaque amas à son tour. Lance vers le haut ou le bas ce qui n'en est pas, garde le reste. Puis je te dis à quoi il s'accroche dans ce qui est déjà relié : il prolonge un groupe, en part comme une branche, en unit deux, ou il est nouveau. Accepte, et ses cartes se resserrent et se lient à leurs voisines. Je ne donne pas de nom : ce sont les liens qui font le groupe.
 
 ### Déplacer ce qui est relié
-Demande-moi de sélectionner tout ce qui est relié à une carte : je l'entoure d'or, de proche en proche. Appuie longuement sur l'une de ces cartes et glisse de côté : tout suit d'un bloc, sans se déformer, et reste là où tu le lâches. Touche le vide quand tu as fini.
+Demande-moi de sélectionner tout ce qui est relié à une carte : je l'entoure d'or, de proche en proche. Appuie longuement sur l'une de ces cartes et glisse de côté : tout suit d'un bloc, sans se déformer, et reste là où tu le lâches. Touche le vide quand tu as fini. Sans moi, c'est aussi **Tout d'un bloc** sur le bouton en haut à gauche, quand tu tiens une carte reliée.
+
+### Les liens élastiques
+Tiens une carte reliée (appui long) et glisse-la de côté : tout son maillage la suit, de moins en moins loin d'elle, comme au bout d'élastiques, et le temps ne bouge pas. Lâche : les cartes dépassent un peu leur place, rebondissent, puis s'y posent, et elles y restent. Pour la déplacer seule, ou tout d'un bloc, touche d'un autre doigt le bouton en haut à gauche.
 
 ## Flora
 

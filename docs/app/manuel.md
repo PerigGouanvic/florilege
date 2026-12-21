@@ -504,7 +504,7 @@ Demander à Flora de ranger ce qu'on a posé : elle trouve ce qui va ensemble, o
 - **Accepter, avec l'accroche**, **Accepter sans l'accroche** ou **Écarter**. Accepté, l'amas se resserre en X (son heure et sa profondeur ne bougent pas) près de ce à quoi il s'accroche, sinon là où sont ses cartes. Chaque carte se lie à ses voisines directes, comme un quadrillage, pas toutes à toutes. Un éclat doré montre les liens qui naissent.
 - C'est ensuite à toi de le placer : voir **Déplacer ce qui est relié**.
 
-*État : fait le 17 déc. (Perig : « florilège capte la mouvance et le flux, il faut cesser de s'accrocher à des idées ; les liens font le travail » ; les intrus dès maintenant ; l'accroche proposée). Pas encore essayé. Les seuils de l'accroche sont estimés, à régler à l'essai. Le jello (déplacer une carte entraîne les autres selon les liens) et le pinceau viendront après.*
+*État : fait le 17 déc. (Perig : « florilège capte la mouvance et le flux, il faut cesser de s'accrocher à des idées ; les liens font le travail » ; les intrus dès maintenant ; l'accroche proposée). Pas encore essayé. Les seuils de l'accroche sont estimés, à régler à l'essai. Le jello (déplacer une carte entraîne les autres selon les liens) est fait le 21 déc. : voir **Les liens élastiques** ; le pinceau viendra après.*
 
 ### 🟠 Déplacer ce qui est relié
 Prendre tout ce qui est relié à une carte et le déplacer d'un bloc en X, sans rien déformer.
@@ -512,8 +512,21 @@ Prendre tout ce qui est relié à une carte et le déplacer d'un bloc en X, sans
 - Dis à Flora « sélectionne tout ce qui est relié à cette carte » : elle propose **Entourer tout ce qui est relié…**. Accepte : toutes les cartes reliées, de proche en proche, sont entourées d'or.
 - Appuie longuement sur l'une d'elles, puis glisse de côté : toutes suivent, du même nombre de couloirs. Lâche : elles restent là, d'une ouverture à l'autre (comme une carte déplacée seule à la main).
 - Tu peux recommencer autant de fois que tu veux. Touche le vide pour finir (deux fois si une carte est encore saisie).
+- Sans passer par Flora : saisis une carte reliée (appui long), puis touche d'un autre doigt le bouton en haut à gauche jusqu'à **Tout d'un bloc**, et glisse.
 
 *État : fait le 17 déc. (Perig : « demander verbalement à Flora de sélectionner tous les éléments pour les déplacer, sans aucune distorsion dans ce cas, ce sera une simple translation du groupe »). Pas encore essayé.*
+
+### 🟠 Les liens élastiques
+Tirer une carte reliée de côté : tout son maillage suit, de moins en moins loin d'elle, comme au bout d'élastiques. Le temps ne bouge jamais.
+
+- Appui long sur une carte reliée, puis glisse de côté sans lever le doigt. Ses voisines directes font 70 % du chemin, celles d'après 49 %, et ainsi de suite dans tout le maillage (en dessous de 5 %, plus rien ne bouge).
+- Elles suivent avec un léger retard ; lâchées, elles dépassent un peu leur place, puis s'y posent (un petit rebond, une seconde environ).
+- Chaque carte qui a bougé d'au moins un demi-couloir garde sa place d'une ouverture à l'autre, comme une carte déplacée à la main.
+- Le bouton en haut à gauche, à toucher d'un autre doigt, change la façon : **Avec ses liens** (au départ) · **Seule** · **Tout d'un bloc** (une translation, voir **Déplacer ce qui est relié**), et, dans un groupe, **Tout « son groupe »**.
+- Chaque lien a sa raideur (0,7 pour l'instant, gardée sur le lien lui-même) ; un réglage viendra après l'essai.
+- Flora qui porte une carte la porte seule.
+
+*État : fait le 21 déc. (Perig, 20 déc. : « Les lignes doivent servir à ranger. […] une certaine rigidité, mais tout en étant quelque peu élastiques » ; entrevue : la main seule, pouvoir déplacer seule, gardé, la sélection raide gardée, un petit rebond ; « c'est le florilien qui va contenir des données d'élasticité et de rigidité »). Pas encore essayé.*
 
 ## Flora
 

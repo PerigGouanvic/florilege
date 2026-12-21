@@ -52,7 +52,8 @@ import { creerLasso, dedans } from './lasso-carte.js?v=20261211-0231';
 import * as corbeille from './corbeille.js?v=20261211-0231';
 import * as liens from './liens.js?v=20261217-1';   // les liens bruts (Lier…) et les floriliens de contiguïté
 import * as captureLiens from './capture-liens.js?v=4';   // lier dès la capture : liens et versos en attente
-import * as ranger from './ranger.js?v=20261217-1';   // Ranger avec Flora (17 déc.)
+import * as ranger from './ranger.js?v=20261217-1';
+import * as elastique from './elastique.js?v=1';   // les liens élastiques (21 déc.)   // Ranger avec Flora (17 déc.)
 import * as correction from './correction.js?v=20261217-1305';   // la correction de ce qui est dicté
 import { estLemme, peindreFleur, fleurSVG, FLEUR_DEDANS } from './lemmes-dehors.js?v=2';   // les lemmes posés dehors
 import { creerBallet, placesOrganiques } from './ballet.js?v=20261207-0100';
@@ -2308,7 +2309,7 @@ const elConsigne = document.getElementById('consigne');
 const CONSIGNE_SAISIE = 'Glisse de côté pour la déplacer (son heure ne bouge pas). Pose un second doigt : sa distance fixe le cercle des voisines. Écarte pour avancer, rapproche pour reculer. Touche l\'écran pour relâcher.';
 function saisir(i) {
   saisie = i;
-  modeGroupe = false;
+  modesDe(i);
   if (navigator.vibrate) navigator.vibrate(18);
   elConsigne.textContent = CONSIGNE_SAISIE;
   elConsigne.style.display = 'block';
@@ -2318,26 +2319,39 @@ function saisir(i) {
 // Une carte d'un groupe, saisie (Perig, 13 déc. : « 3a mais par défaut juste la carte ») : un
 // bouton sous la consigne, à toucher d'un autre doigt, choisit ce qui glisse de côté : cette
 // carte seule (au départ) ou tout son groupe, qui garde alors le couloir où on le lâche.
-let modeGroupe = false;
+// Une carte reliée (Perig, 21 déc., les liens élastiques) : Avec ses liens (au départ : le
+// maillage suit, de moins en moins loin d'elle), Seule, ou Tout d'un bloc (une translation).
+let modeDeplace = 'seule', modesSaisie = ['seule'], tirees = null;   // tirees : Map indice → poids
+function modesDe(i) {
+  tirees = new Map();
+  const w = elastique.poids(S[i].lien, liens.lire());
+  if (w.size) { const ici = new Map(S.map(s => [s.lien, s.i])); for (const [k, p] of w) { const m = ici.get(k); if (m !== undefined && m !== i) tirees.set(m, p); } }
+  modesSaisie = tirees.size ? ['liens', 'seule', 'bloc'] : ['seule'];
+  if (S[i].groupeX !== undefined) modesSaisie.push('groupe');
+  modeDeplace = modesSaisie[0];
+}
 const elModeGroupe = document.createElement('button');
 elModeGroupe.id = 'mode-groupe';
-elModeGroupe.style.cssText = 'position:fixed;left:50%;top:calc(150px + env(safe-area-inset-top));transform:translateX(-50%);z-index:30;display:none;'
-  + 'padding:10px 16px;border-radius:22px;border:1px solid rgba(255,255,255,.5);background:rgba(20,20,28,.88);color:#eee;font:15px system-ui,sans-serif;max-width:90vw';
+elModeGroupe.style.cssText = 'position:fixed;left:12px;top:calc(150px + env(safe-area-inset-top));z-index:30;display:none;white-space:nowrap;'
+  + 'padding:10px 14px;border-radius:22px;border:1px solid rgba(255,255,255,.5);background:rgba(20,20,28,.88);color:#eee;font:14px system-ui,sans-serif;max-width:calc(100vw - 120px);overflow:hidden;text-overflow:ellipsis';
 document.body.appendChild(elModeGroupe);
 elModeGroupe.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); basculerModeGroupe(); });
 function peindreModeGroupe() {
-  const id = saisie >= 0 ? S[saisie].groupeX : undefined;
-  if (id === undefined) { elModeGroupe.style.display = 'none'; return; }
+  if (saisie < 0 || modesSaisie.length < 2) { elModeGroupe.style.display = 'none'; return; }
+  const id = S[saisie].groupeX;
   const nom = ordreGroupesX.find(x => x.id === id)?.nom || 'son groupe';
+  const noms = { liens: 'Avec ses liens', seule: tirees && tirees.size ? 'Seule' : 'Cette carte', bloc: 'Tout d\'un bloc', groupe: `Tout « ${nom} »` };
   const part = (t, actif) => { const e = document.createElement(actif ? 'b' : 'span'); e.textContent = t; e.style.cssText = actif ? 'color:#f5d27a' : 'opacity:.55'; return e; };
-  elModeGroupe.replaceChildren(part('Cette carte', !modeGroupe), ' · ', part(`Tout « ${nom} »`, modeGroupe));
+  const morceaux = [];
+  modesSaisie.forEach((m, k) => { if (k) morceaux.push(' · '); morceaux.push(part(noms[m], m === modeDeplace)); });
+  elModeGroupe.replaceChildren(...morceaux);
   elModeGroupe.style.display = 'block';
 }
 function basculerModeGroupe() {
-  if (saisie < 0 || S[saisie].groupeX === undefined) return;
+  if (saisie < 0 || modesSaisie.length < 2) return;
   const g = geste && geste.glisseX;
   if (g) remettreGlisseX(g);
-  modeGroupe = !modeGroupe;
+  modeDeplace = modesSaisie[(modesSaisie.indexOf(modeDeplace) + 1) % modesSaisie.length];
   if (navigator.vibrate) navigator.vibrate(12);
   if (g) {   // pendant le glissement : la même distance, pour l'autre
     const n = debutGlisseX(g.i);
@@ -2578,7 +2592,17 @@ function debutGlisseX(i) {
     g.orig = new Map([...selection].map(m => [m, S[m].xDroit]));
     return g;
   }
-  if (modeGroupe && s.groupeX !== undefined) {   // tout le groupe : chacune garde son écart à celle qu'on tient
+  if (modeDeplace === 'bloc' && tirees && tirees.size) {   // tout le maillage d'un bloc : une translation, comme la sélection
+    g.selection = true; g.bloc = true; g.attachee = false;
+    g.orig = new Map([[i, s.xDroit], ...[...tirees.keys()].map(m => [m, S[m].xDroit])]);
+    return g;
+  }
+  if (modeDeplace === 'liens' && tirees && tirees.size) {   // avec ses liens : chacune suit sa part, au bout d'un ressort
+    g.elast = new Map([...tirees].map(([m, p]) => [m, { p, x0: S[m].xDroit }]));
+    arreterDetente();
+    detente = { cartes: new Map([...g.elast].map(([m, e]) => [m, { x: e.x0, v: 0, cible: e.x0 }])), g, debut: performance.now() };
+  }
+  if (modeDeplace === 'groupe' && s.groupeX !== undefined) {   // tout le groupe : chacune garde son écart à celle qu'on tient
     g.groupe = s.groupeX; g.attachee = false;
     g.orig = new Map(S.filter(x => x.groupeX === s.groupeX).map(x => [x.i, x.xDroit]));
   }
@@ -2587,10 +2611,34 @@ function debutGlisseX(i) {
 function appliquerGlisseX(g) {
   if (g.groupe !== undefined || g.selection) { const dx = g.brut - g.x0; for (const [m, x] of g.orig) placerX(m, x + dx); }
   else placerX(g.i, g.brut);
+  if (g.elast && detente && detente.g === g) { const dx = g.brut - g.x0; for (const [m, e] of g.elast) detente.cartes.get(m).cible = e.x0 + e.p * dx; }
 }
 function remettreGlisseX(g) {   // ce qui a glissé revient d'où il est parti
   if (g.groupe !== undefined || g.selection) for (const [m, x] of g.orig) placerX(m, x);
   else placerX(g.i, g.x0);
+  if (g.elast) { if (detente && detente.g === g) detente = null; for (const [m, e] of g.elast) placerX(m, e.x0); }
+}
+// Le maillage au bout de ses ressorts (les liens élastiques, 21 déc.) : pendant qu'on tire,
+// chaque carte reliée court vers sa part du chemin ; lâchée, vers sa nouvelle place, en
+// dépassant un peu (le petit rebond), puis s'y pose. Y ne bouge jamais (placerX).
+let detente = null;   // { cartes: Map indice → { x, v, cible }, g, debut }
+let derniereDetente = null;   // pour les essais
+function avancerDetente(dt) {
+  if (!detente) return;
+  const ech = L * 1.12;
+  let calme = !detente.g || detente.g.lache;
+  for (const [m, e] of detente.cartes) {
+    elastique.pas(e, e.cible, Math.min(dt, 0.05));
+    if (!elastique.repos(e, e.cible, ech)) calme = false;
+    placerX(m, e.x);
+  }
+  if (calme || (detente.g && detente.g.lache && performance.now() - detente.debut > 4000)) arreterDetente();
+}
+function arreterDetente() {   // chacune exactement à sa place
+  if (!detente) return;
+  const d = detente;
+  detente = null;
+  for (const [m, e] of d.cartes) placerX(m, e.cible);
 }
 function placerX(i, xd) {   // la carte à cet x (avant les plis), sur son heure
   const s = S[i];
@@ -2626,8 +2674,9 @@ function defilerBord(dt) {
 }
 function finirGlisseX(g) {
   const s = S[g.i], PAS = L * 1.12, avant = mainsX[s.lien];
-  if (g.brut === g.x0) return;   // elle n'a pas bougé
+  if (g.brut === g.x0) { if (g.elast) remettreGlisseX(g); return; }   // elle n'a pas bougé
   if (g.selection) { finirGlisseSelection(g); return; }
+  if (g.elast) { finirGlisseElastique(g); return; }
   if (g.groupe !== undefined) { finirGlisseGroupe(g); return; }
   g.attachee = chezElle(g);
   dernierGlisseX = { i: g.i, attachee: g.attachee, couloirs: (g.brut - g.maison) / PAS };
@@ -2643,6 +2692,42 @@ function finirGlisseX(g) {
   }
   garderMainsX();
   reposerX();   // posée comme elle le sera à la prochaine ouverture ; ses voisines s'écartent s'il le faut
+}
+// le maillage lâché : la carte tenue reste où on la lâche ; chaque carte reliée garde sa part du
+// chemin, arrondie au couloir (à la main, comme une carte déplacée seule) ; puis tout se pose,
+// les reliées au bout de leurs ressorts
+function finirGlisseElastique(g) {
+  const PAS = L * 1.12, dx = g.brut - g.x0;
+  const ecrire = (s, xd) => {
+    const decal = Math.round(xd / PAS) + MILIEU - s.centreX, m = { c: decal };
+    if (s.conv && bilanX && bilanX.parUnite) m.s = +(decal / bilanX.parUnite).toFixed(4);
+    mainsX[s.lien] = m;
+  };
+  const sa = S[g.i];
+  g.attachee = chezElle(g);
+  if (g.attachee) delete mainsX[sa.lien]; else ecrire(sa, g.brut);
+  let n = 0;
+  for (const [m, e] of g.elast) {
+    const s = S[m], d = Math.round(e.p * dx / PAS);
+    if (!d) continue;   // moins d'un demi-couloir : elle reste
+    ecrire(s, e.x0 + e.p * dx); n++;
+  }
+  dernierGlisseX = { i: g.i, attachee: g.attachee, couloirs: dx / PAS, elastique: n };
+  garderMainsX();
+  // où chacune en est (pendant qu'on tirait), avant que tout se repose
+  const ou = new Map(detente && detente.g === g ? [...detente.cartes].map(([m, e]) => [m, { x: e.x, v: e.v }]) : []);
+  detente = null;
+  reposerX();
+  const cartes = new Map();
+  for (const [m] of g.elast) {
+    const o = ou.get(m) || { x: S[m].xDroit, v: 0 }, cible = S[m].xDroit;
+    cartes.set(m, { x: o.x, v: o.v, cible });
+    placerX(m, o.x);
+  }
+  g.lache = true;
+  detente = { cartes, g, debut: performance.now() };
+  derniereDetente = { cartes: g.elast.size, deplacees: n };
+  if (n) montrerMessage(`${f0(n)} carte${n > 1 ? 's' : ''} reliée${n > 1 ? 's' : ''} ${n > 1 ? 'ont' : 'a'} suivi.`, 1800);
 }
 // le groupe lâché : il garde ce couloir (placeX) ; l'ordre suit les places ; les autres s'écartent en glissant
 function finirGlisseGroupe(g) {
@@ -2660,7 +2745,7 @@ function finirGlisseGroupe(g) {
 }
 function relacher() {
   saisie = -1;
-  modeGroupe = false; elModeGroupe.style.display = 'none'; elLier.style.display = 'none';
+  modeDeplace = 'seule'; modesSaisie = ['seule']; tirees = null; elModeGroupe.style.display = 'none'; elLier.style.display = 'none';
   elSaisie.style.display = 'none';
   elConsigne.style.display = 'none';
   if (selection) { elConsigne.textContent = CONSIGNE_SELECTION; elConsigne.style.display = 'block'; }   // la sélection continue
@@ -3891,6 +3976,7 @@ function boucle(maintenant) {
   if (ballet.actif()) { compter('ballet', () => ballet.pas(dt, maintenant / 1000, poserMobile)); derniereVue = ''; }
   if (glisse) avancerGlisse(maintenant / 1000);
   defilerBord(dt);
+  avancerDetente(dt);
   porterAuBord(dt);
   attendrePrise(maintenant);
   avancerEnvol(maintenant, dt);
@@ -5469,9 +5555,11 @@ function finirGlisseSelection(g) {
   }
   garderMainsX();
   reposerX();
-  peindreSelection();
-  elConsigne.textContent = CONSIGNE_SELECTION;
-  elConsigne.style.display = 'block';
+  if (selection) {
+    peindreSelection();
+    elConsigne.textContent = CONSIGNE_SELECTION;
+    elConsigne.style.display = 'block';
+  }
   montrerMessage(`Déplacé : ${f0(g.orig.size)} cartes, ${Math.abs(dl)} couloir${Math.abs(dl) > 1 ? 's' : ''} ${dl < 0 ? 'à gauche' : 'à droite'}.`, 2200);
 }
 
@@ -7046,10 +7134,10 @@ function attendrePrise(maintenant) {
   if (prise.p >= 1) prendre(prise.i);
 }
 function prendre(i) {
-  const mg = modeGroupe;
-  modeGroupe = false;   // la carte seule (un groupe se déplace par la saisie à la main)
+  const mg = modeDeplace;
+  modeDeplace = 'seule';   // la carte seule (un groupe, un maillage se déplacent par la saisie à la main)
   const g = debutGlisseX(i);
-  modeGroupe = mg;
+  modeDeplace = mg;
   g.aff0 = S[i].x;
   prise.g = g; prise.i = -1; prise.p = 0;
   elPrise.style.display = 'none';
@@ -7540,7 +7628,7 @@ window.__essai = {
   partagees: () => S.filter(s => s.videoPartagee).map(s => ({ i: s.i, idv: s.idv, tiktok: !!s.tiktok, ecrit: !!s.ecrit, t: s.t, capturee: !!s.capturee, url: s.url || '' })),
   conversations: () => S.filter(s => s.conv).map(s => ({ i: s.i, uuid: s.uuid, t: s.t, x: s.x, y: s.y })),
   videos: () => S.filter(s => s.tiktok).map(s => ({ i: s.i, id: s.idv || captures.idDe(s.lien), lien: s.lien, t: s.t, x: s.x, z: s.zBase })),
-  bilanX: () => bilanX, mainsX: () => ({ ...mainsX }), glisseX: () => dernierGlisseX, saisie: () => saisie,
+  bilanX: () => bilanX, mainsX: () => ({ ...mainsX }), detente: () => ({ en_cours: !!detente, ...(derniereDetente || {}) }), modes: () => ({ modes: modesSaisie, mode: modeDeplace }), glisseX: () => dernierGlisseX, saisie: () => saisie,
   agenda: () => S.filter(s => s.agenda).map(s => ({ i: s.i, lien: s.lien, titre: s.titre, texte: s.texte, t: s.t, x: s.x, y: s.y, z: s.z })),
   notes: () => S.filter(s => s.ecrit && !s.agenda).map(s => ({ i: s.i, lien: s.lien, texte: s.texte, t: s.t, x: s.x, z: s.z, fleur: !!s.fleur, lemme: !!s.lemme })),
   sessions: () => S.filter(s => s.session).map(s => ({ i: s.i, lien: s.lien, titre: s.titre, service: s.service, texte: s.texte, t: s.t, y: s.y, attend: s.attend, adresse: s.adresse, appli: s.appli, paquet: s.paquet, photo: !!s.photo, photoSession: s.photoSession || '' })),
