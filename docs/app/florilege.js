@@ -27,7 +27,7 @@ import { lireLegendes, garderLegende, aDemander, depuisOembed, depuisPage, enVer
 import { reprendreExport, reprendre, garder } from './garde-export.js?v=11';
 import { infos, dessiner, THEMES, hacher } from './vignettes.js?v=11';
 import * as photos from './photos.js?v=12';
-import * as flora from './flora.js?v=20261221-1';
+import * as flora from './flora.js?v=20261222-1';
 import './flora-cerveau.js?v=20261220-1900';   // le cerveau de Flora (sans clé, il se tait)
 import { brancherScene, sorteDe } from './flora-scene.js?v=20261217-1';   // l'espace prêté à Flora
 import * as sauvegarde from './sauvegarde.js?v=20261210-0052';
@@ -55,6 +55,7 @@ import * as captureLiens from './capture-liens.js?v=4';
 import * as apprendre from './apprendre-liens.js?v=1';   // Flora apprend des liens faits à la main   // lier dès la capture : liens et versos en attente
 import * as ranger from './ranger.js?v=20261217-1';
 import * as elastique from './elastique.js?v=1';
+import { brancherBloc } from './visite-bloc.js?v=1';   // la visite de Flora dans le bloc du guide (22 déc.)
 import * as guideBloc from './guide-bloc.js?v=1';   // le guide dans l'espace (21 déc.)   // les liens élastiques (21 déc.)   // Ranger avec Flora (17 déc.)
 import * as correction from './correction.js?v=20261217-1305';   // la correction de ce qui est dicté
 import { estLemme, peindreFleur, fleurSVG, FLEUR_DEDANS } from './lemmes-dehors.js?v=2';   // les lemmes posés dehors
@@ -997,7 +998,9 @@ let plisMain = [];   // en Y : { ta, tb, xc, w, angle } (ta, la lèvre du prése
 function lirePlis() {
   try { return (JSON.parse(localStorage.getItem(CLE_PLIS)) || {})[sourceDe()] || []; } catch (_) { return []; }
 }
+let plisPassagers = false;   // la visite du guide plie et déplie : rien n'en est gardé (visite-bloc.js)
 function garderPlis() {
+  if (plisPassagers) return;
   try {
     const tous = JSON.parse(localStorage.getItem(CLE_PLIS)) || {};
     if (plisMain.length) tous[sourceDe()] = plisMain; else delete tous[sourceDe()];
@@ -5818,6 +5821,46 @@ flora.intercepter(texte => {
   }
   flora.ouvrir(true);
   return true;
+});
+
+// La visite de Flora dans ce bloc (visite-bloc.js) : ce que l'espace lui prête. Les cartes par leur
+// nom stable ; les plis de la visite ne sont jamais gardés dans le téléphone.
+const poserPlis = plis => {
+  if (JSON.stringify(plis) === JSON.stringify(plisMain)) return;
+  plisMain = plis.map(p => ({ ...p })); garderPlis();
+  plierTout(); remplirPositions(); derniereVue = '';
+  for (const nt of nettes) { nt.i = -1; nt.maille.visible = false; }
+};
+brancherBloc({
+  large: L / H,
+  etat: () => window.florilegeVisite || !textesGuide || !S.length ? 'absent' : guideBloc.retire() ? 'retire' : S.some(s => s.guide) ? 'pret' : 'absent',
+  remettre: () => { guideBloc.retirer(false); reposerGuide(); return S.some(s => s.guide); },
+  cartes: () => S.filter(s => s.guide).map(s => ({ lien: s.lien, sorte: s.sorteGuide, titre: s.titreGuide, groupe: s.groupeGuide })),
+  // les liens qui partent d'une fonction, avec leur ligne au dos (« → Vers : pourquoi »)
+  liens: titre => {
+    const a = guideBloc.PREFIXE + guideBloc.nom(titre);
+    return liens.lesGeneres().filter(l => l.a === a && l.de).map(l => ({ a, b: l.b, ligne: (versosGuide.get(a) || '').slice(l.de.debut, l.de.fin) }));
+  },
+  rect: lien => { const i = indiceDuLien(lien); return i >= 0 ? rectEcran(i) : null; },
+  vue: () => ({ ...vue }),
+  // monter : on s'éloigne assez pour voir le départ et l'arrivée ; sinon, l'arc du vol de Flora
+  voler: (lien, { v, f }, { monter = false } = {}) => {
+    const i = indiceDuLien(lien);
+    if (i < 0) return Promise.resolve(false);
+    const c = carteVol(i), b = vols.vueSur(c, f, v, TAN);
+    return monter ? volerVers(b) : volerEnArc(b, { autour: c });
+  },
+  reculer: fois => volerVers({ ...vue, dist: vue.dist * fois }, 1200 * lenteur),
+  revenir: v => volerVers(v),
+  // les lignes de la visite ; celles que la personne a tracées restent
+  lignes: paires => {
+    for (let k = tracees.length - 1; k >= 0; k--) if (tracees[k].visite) tracees.splice(k, 1);
+    for (const [a, b] of paires) if (!tracees.some(t => (t.a === a && t.b === b) || (t.a === b && t.b === a))) tracees.push({ a, b, visite: true });
+  },
+  plis: () => plisMain.map(p => ({ ...p })),
+  remettrePlis: poserPlis,
+  passagers: oui => { plisPassagers = oui; },
+  plier: (a, b) => plierEntre(indiceDuLien(a), indiceDuLien(b)),
 });
 
 const CLE_ECRITS = 'florilege-ecrits-v1';

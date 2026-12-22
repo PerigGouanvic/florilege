@@ -105,10 +105,10 @@ Chaque exemple devient une carte, derrière les gestes de sa fonction. -->
 - Une conversation de l'an dernier arrive à côté de celle que tu lis, dans sa propre fenêtre.
 
 ### Le vol de Flora
-- Tu poses Flora sur une carte d'avril : la vue plonge jusqu'à elle, puis revient là où tu étais.
+- Tu poses Flora sur une carte d'avril : la vue plonge jusqu'à elle ; tu lâches, et elle remonte à la hauteur de départ, au-dessus d'avril.
 
 ### Aller à un temps précis
-- Tu écris le 3 mars de l'an dernier : la vue y va, et la date reste écrite à côté de la tête.
+- Tu portes Flora dans le coin en bas à gauche, puis le long du bord jusqu'à mars : la vue plonge sur la première carte de mars.
 
 ### Parler à Flora
 - Tu lui demandes les conversations sur un sujet : elle te les montre, et tu touches celle qui t'intéresse.
@@ -117,7 +117,7 @@ Chaque exemple devient une carte, derrière les gestes de sa fonction. -->
 - Tu lui demandes de ranger les conversations de la semaine : elle les propose par amas, et tu confirmes.
 
 ### Chercher
-- Tu tapes un mot de recette : les cartes qui en parlent s'éclairent dans l'espace.
+- Tu tapes un mot de recette : la liste de ce qui en parle paraît, et toucher un résultat t'y emmène.
 
 ### Revoir un lien
 - L'aperçu est resté vide : tu ouvres la vraie page, tu gardes le titre et l'image que tu choisis.
@@ -141,13 +141,13 @@ Chaque exemple devient une carte, derrière les gestes de sa fonction. -->
 - Tu rassembles trois notes sur un même sujet, puis tu les colles dans une conversation d'IA.
 
 ### Mesures
-- L'espace rame : les mesures montrent quelle carte pèse le plus, et tu peux la copier.
+- L'espace rame : les mesures disent ce qui a ralenti l'image, et tu les copies pour qui t'aide.
 
 ### La sauvegarde
 - Avant de changer de téléphone, tu gardes tout dans un dossier : la reprise se fait après réinstallation.
 
 ### Installer l'application
-- Tu l'installes, et Flora te dit par où commencer, sans rien demander.
+- Tu l'installes, et tu peux partager une page vers Florilège depuis ton navigateur.
 
 ### L'agenda du téléphone
 - Un rendez-vous de la semaine prochaine se pose à son heure, avec son lieu et sa description.
@@ -162,7 +162,7 @@ Chaque exemple devient une carte, derrière les gestes de sa fonction. -->
 - Les photos d'un voyage se posent à l'heure où elles ont été prises, et tu les retrouves dans la journée.
 
 ### Glisser et pincer
-- Deux doigts pour avancer dans le temps, un glissé pour le parcourir de côté.
+- Tu glisses un doigt vers le bas pour remonter à la semaine passée, puis tu écartes deux doigts sur la carte qui t'intrigue.
 
 ### Le lasso hors de Florilège
 - Tu entoures un passage dans Chrome : Flora le lit, et tu peux le garder comme lemme.

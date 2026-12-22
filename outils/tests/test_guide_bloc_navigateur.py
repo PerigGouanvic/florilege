@@ -102,8 +102,9 @@ async def essai(port):
         assert len(await guide()) == len(g)
         await pg.screenshot(path=str(SORTIE / "3-remis.png"))
 
-        # ▶ Montre-moi, au dos d'une fonction qui a sa scène : la visite part de cette fiche
-        gp = next(x for x in await guide() if x["titre"] == "Glisser et pincer" and x["sorte"] == "fonction")
+        # ▶ Montre-moi, au dos d'une fonction dont la scène se joue dans l'espace inventé
+        # (sur les cartes du guide : test_visite_bloc_navigateur.py)
+        gp = next(x for x in await guide() if x["titre"] == "Les fenêtres à roulette" and x["sorte"] == "fonction")
         await pg.evaluate(f"__essai.allerA({gp['i']})")
         await pg.wait_for_timeout(1800)
         assert await pg.evaluate("document.getElementById('page').classList.contains('visible')"), "pas de page de près"

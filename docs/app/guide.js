@@ -20,6 +20,7 @@
 import { lireManuel, texte as texteDuManuel } from './manuel.js?v=2';
 import { ecouter } from './flora-contrat.js';
 import { demande as demandeDuBloc, TITRES_SCENES } from './guide-bloc.js?v=1';
+import * as bloc from './visite-bloc.js?v=1';   // la visite dans le bloc du guide, chez la personne (22 déc.)
 
 const CLE_TEXTE = 'florilege-guide';           // la dernière copie de guide.md (hors ligne)
 const CLE_ETAT = 'florilege-guide-etat';       // { vus, annonces : { titre: empreinte }, reprise, favoris: { titre: true } }
@@ -248,14 +249,14 @@ function boutonScene(g, f, nom, i) {
 }
 // l'espace inventé, sans la bulle : avec le tour de Flora (à l'arrivée), ou seul (👁 Voir l'espace)
 function voirEspace(tour) {
-  scenes ??= import('./visite-scenes.js?v=2');
+  scenes ??= import('./visite-scenes.js?v=3');
   return scenes.then(m => m.accueillir({ tour, fermerBulle: () => api.fermer?.(), ouvrirBulle: () => api.ouvrir?.() }))
     .catch(() => 'impossible');
 }
 function jouerScene(g, nom, i) {
   const f = listeDe(g, nom)[PAR_TETE.has(nom) ? 0 : i];
   if (!f) return;
-  scenes ??= import('./visite-scenes.js?v=2');
+  scenes ??= import('./visite-scenes.js?v=3');
   scenes.then(m => m.jouer(f.titre, { fermerBulle: () => api.fermer?.(), ouvrirBulle: () => api.ouvrir?.() }))
     .then(r => r === 'arrete' ? null : dire(r === 'reussi' ? `✓ Réussi : « ${f.titre} ». On continue ?`
       : r === 'passe' ? 'D\'accord, on passe.' : 'Je n\'arrive pas à le montrer ici.', navigation(g, nom, i)))
@@ -271,8 +272,10 @@ const ATTENTE_DEPART = 1400;   // ms : le temps de lire où l'on va
 export const enVisite = () => typeof window !== 'undefined' && !!window.florilegeVisite;
 const surPlace = () => !api || api.seule || enVisite() || essais().actif || typeof document === 'undefined'
   || !document.getElementById('scene') || new URLSearchParams(location.search).get('visite') === 'non';
-function visiter(g, nom, k) {
+function visiter(g, nom, k, { scene = false, ici = true } = {}) {
+  if (ici && dansLeBloc(g, nom, k, scene)) return;
   if (surPlace() || nom === 'essayer' || !listeDe(g, nom)[PAR_TETE.has(nom) ? 0 : k]) return montrer(g, nom, k);
+  bloc.fermerLeBloc({ rester: true });   // on quitte cette page : le bloc se range
   try { localStorage.setItem(CLE_RETOUR, location.href); } catch (_) { /* rien */ }
   dire('Je t\'emmène dans un espace inventé, pour te montrer en vrai. Rien de ce qu\'on y fait ne touche le tien, et tout y est oublié en sortant : **Arrêter la visite** te ramène ici.');
   const q = new URLSearchParams(location.search);
@@ -280,6 +283,57 @@ function visiter(g, nom, k) {
   q.set('visite', '1'); q.set('neuve', '1'); q.set('jeu', 'riche'); q.set('fiche', `${nom}:${k}`);
   setTimeout(() => { location.href = location.pathname + '?' + q.toString(); }, ATTENTE_DEPART);
 }
+// ── la visite dans le bloc du guide (visite-bloc.js ; Perig, 22 déc.) ──
+// Pour les groupes déjà mis en scène là : Flora vole de fiche en fiche dans la vraie carte. Les
+// autres, un espace vide (pas de bloc) et la fiche des fenêtres à roulette (le bloc n'a pas de
+// conversation) gardent l'espace inventé. Rend vrai si la visite s'y fait, ou si Flora le propose.
+function dansLeBloc(g, nom, k, scene = false) {
+  if (surPlace() || !String(nom).startsWith('section:')) return false;
+  const s = +nom.split(':')[1], sec = g.sections[s];
+  if (!sec?.fiches[k] || !bloc.visiteCeGroupe(sec.titre)) return false;
+  const e = bloc.etatDuBloc();
+  if (e === 'absent') return false;
+  if (e === 'retire') {
+    dire('Cette partie de la visite se fait dans le guide posé dans ton espace, et tu l\'as retiré. Je le remets ? « Retire le guide » l\'enlèvera de nouveau.',
+      [[`remettre:${nom}:${k}`, 'Remets-le, on y va'], ['fin', MOT.pasMaintenant]]);
+    return true;
+  }
+  visiterBloc(g, s, k, { fleur: k === 0 && !scene, scene });
+  return true;
+}
+const apiBloc = g => ({ fermer: () => api.fermer?.(), arreter: () => arreterBloc(g) });
+function arreterBloc(g) {
+  bloc.fermerLeBloc();
+  repondre(g, 'fin:visite');
+}
+async function visiterBloc(g, s, k, { fleur = false, detour = null, parLien = false, scene = false } = {}) {
+  const sec = g.sections[s], a = apiBloc(g);
+  if (fleur && !await bloc.montrerGroupe(a, { titre: sec.titre, n: sec.fiches.length })) return;
+  // detour : une fiche atteinte par un lien ; la visite reprend à la fiche d'où l'on est parti
+  const f = detour ? g.fiches.find(x => x.titre === detour) : sec.fiches[k];
+  marquerVue(f, detour ? null : { nom: `section:${s}`, titre: f.titre, propose: false });
+  const apres = g.sections[s + 1];
+  const aller = (n, o) => () => visiterBloc(g, s, n, o);
+  await bloc.montrerFiche(a, {
+    titre: f.titre, rang: detour ? 0 : k + 1, total: sec.fiches.length,
+    nuance: NUANCE[f.couleur] || '',
+    favori: () => !!etat().favoris[f.titre],
+    basculer: () => { const e = etat(); if (e.favoris[f.titre]) delete e.favoris[f.titre]; else e.favoris[f.titre] = true; ecrire(CLE_ETAT, e); },
+    precedent: k > 0 ? aller(k - 1) : null,
+    detour: detour ? { mot: `‹ Revenir à « ${sec.fiches[k].titre} »`, f: aller(k, { parLien: true }) } : null,
+    suivant: k + 1 < sec.fiches.length ? { mot: 'Suivant ›', f: aller(k + 1) }
+      : apres ? { mot: `Suite : ${apres.titre} ›`, f: () => { if (!bloc.visiteCeGroupe(apres.titre)) api.ouvrir?.(); visiter(g, `section:${s + 1}`, 0); } } : null,
+    scene: !aSaScene(f.titre) ? '' : bloc.SCENES_BLOC[f.titre] ? 'bloc' : 'invente',
+    jouer: scene && !!bloc.SCENES_BLOC[f.titre],
+    inventer: () => {
+      const s2 = g.sections.findIndex(x => x.fiches.includes(f));
+      bloc.fermerLeBloc(); api.ouvrir?.();
+      visiter(g, `section:${s2}`, g.sections[s2].fiches.indexOf(f), { ici: false });
+    },
+    versFiche: titre => visiterBloc(g, s, k, { detour: titre === sec.fiches[k].titre ? null : titre, parLien: true }),
+  }, { parLien });
+}
+
 // le labo du surplomb (labo-surplomb.js) : dans l'espace inventé, sans fiche
 function allerAuLabo() {
   if (typeof document === 'undefined' || !document.getElementById('scene')) { dire('Le labo du surplomb s\'ouvre dans l\'espace, pas dans la bulle seule.'); return; }
@@ -337,12 +391,17 @@ function repondre(g, cle, mot) {
     const k = +r.pop() || 0;
     return jouerScene(g, r.join(':'), k);
   }
+  if (quoi === 'remettre') {
+    const k = +r.pop() || 0;
+    if (bloc.remettreLeBloc()) return visiter(g, r.join(':'), k);
+    return dire('Je n\'arrive pas à remettre le guide pour l\'instant ; il reviendra à la prochaine ouverture.');
+  }
   if (quoi === 'reprendre') { const o = ouReprendre(g); return o ? visiter(g, o.nom, o.k) : sommaire(g); }
   if (quoi === 'liste') {
     const nom = r[0] === 'section' ? `section:${r[1]}` : r[0];
     const k = +(r[0] === 'section' ? r[2] : r[1]) || 0;
     // entrer dans une liste (k = 0, ou la reprise) emmène dans l'espace inventé ; dans la visite, on y est
-    return k === 0 && r[0] !== 'essayer' ? visiter(g, nom, k) : montrer(g, nom, k);
+    return (k === 0 || bloc.enCoursDansLeBloc()) && r[0] !== 'essayer' ? visiter(g, nom, k) : montrer(g, nom, k);
   }
   if (quoi === 'bilan') {
     const texte = bilan(g);
@@ -495,7 +554,7 @@ export async function brancher(a) {
       const s = g.sections.findIndex(x => x.fiches.some(f => f.titre === titre));
       if (s < 0) return;
       a.ouvrir?.();
-      visiter(g, `section:${s}`, g.sections[s].fiches.findIndex(f => f.titre === titre));
+      visiter(g, `section:${s}`, g.sections[s].fiches.findIndex(f => f.titre === titre), { scene: true });
     });
   });
   const bouton = document.getElementById('guide');

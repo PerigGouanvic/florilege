@@ -16,7 +16,7 @@ const essai = () => (typeof window !== 'undefined' && window.__essai) || null;
 
 // ── le bandeau : ce que Flora fait, puis ce qui est à toi ──
 let bandeau = null;
-function peindre(texte, boutons = []) {
+export function peindre(texte, boutons = []) {
   if (!bandeau) {
     bandeau = document.createElement('div');
     bandeau.id = 'visite-consigne';
@@ -27,7 +27,7 @@ function peindre(texte, boutons = []) {
     document.body.append(bandeau);
   }
   bandeau.replaceChildren();
-  const p = document.createElement('div'); p.className = 'texte'; p.textContent = texte; bandeau.append(p);
+  const p = document.createElement('div'); p.className = 'texte'; p.style.whiteSpace = 'pre-line'; p.textContent = texte; bandeau.append(p);
   if (boutons.length) {
     const r = document.createElement('div'); r.style.cssText = 'margin-top:8px;display:flex;gap:14px;flex-wrap:wrap';
     for (const [mot, f] of boutons) {
@@ -40,7 +40,7 @@ function peindre(texte, boutons = []) {
   }
   bandeau.hidden = false;
 }
-const effacer = () => { if (bandeau) bandeau.hidden = true; };
+export const effacer = () => { if (bandeau) bandeau.hidden = true; };
 
 // ── trouver les cartes inventées ──
 function indiceDe(o, quoi) {
@@ -115,23 +115,25 @@ export const aUneScene = titre => !!SCENES[titre];
 // ── jouer : Flora fait, puis à toi. Rend 'reussi', 'passe' (la personne a passé),
 // 'arrete' (une autre fiche ou une autre scène a pris la place) ou 'impossible'. ──
 let enCours = 0, finir = null;
-export async function jouer(titre, { fermerBulle, ouvrirBulle } = {}) {
-  const sc = SCENES[titre];
+// scene, releve : une scène jouée ailleurs que dans l'espace inventé (visite-bloc.js, sur les cartes du guide)
+export async function jouer(titre, { fermerBulle, ouvrirBulle, scene = null, releve = null } = {}) {
+  const sc = scene || SCENES[titre];
   if (!sc) return 'impossible';
   const moi = ++enCours;
   const e0 = Date.now();
-  while (!(essai() && laScene() && essai().conversations().length) && Date.now() - e0 < 15000) await pause(300);
+  while (!scene && !(essai() && laScene() && essai().conversations().length) && Date.now() - e0 < 15000) await pause(300);
   if (moi !== enCours) return 'arrete';
-  if (!essai() || !laScene()) { effacer(); return 'impossible'; }
+  if (!scene && (!essai() || !laScene())) { effacer(); return 'impossible'; }
   fermerBulle?.();
   const o = {
+    encore: () => moi === enCours,
     dire: t => { if (moi === enCours) peindre(t); },
     executer: async (action, args = {}) => { try { return await laScene().executer(action, args); } catch (_) { return { ok: false }; } },
-    releve: () => {
+    releve: releve || (() => {
       const e = essai();
       return { vue: e.vue(), plis: e.plis().length, notes: e.notes().length,
         defilements: Object.fromEntries(e.fenetres().map(f => [f.i, f.defilement])) };
-    },
+    }),
   };
   await sc.faire(o);
   if (moi !== enCours) return 'arrete';
@@ -146,7 +148,7 @@ export async function jouer(titre, { fermerBulle, ouvrirBulle } = {}) {
     const r = await fin;
     clearInterval(tic);
     if (moi !== enCours || r === 'arrete') return 'arrete';
-    if (r === 'revoir') { effacer(); return jouer(titre, { fermerBulle, ouvrirBulle }); }
+    if (r === 'revoir') { effacer(); return jouer(titre, { fermerBulle, ouvrirBulle, scene, releve }); }
     if (r === 'passer') { effacer(); ouvrirBulle?.(); return 'passe'; }
   }
   peindre('✓ C\'est ça !' + (sc.fin ? ' ' + sc.fin : ''));

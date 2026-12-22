@@ -21,7 +21,7 @@ Sur Android, l'application fait ce qu'une page seule ne peut pas faire : photogr
 C'est moi, la pastille qui flotte. Fais-moi glisser où tu veux. Touche-moi et ma bulle s'ouvre : notre conversation, un champ pour m'écrire, et **⋯** pour les commandes, dans son petit rond sombre. **⋯** montre le manuel et les quatre dernières commandes ; **tout** les montre toutes. Touche l'espace pour me refermer. Quand je suis fermée, le nombre sur moi dit combien de fois je t'ai dit ou fait quelque chose depuis ; ce que tu ne m'as pas demandé, je le garde dans mes nouvelles, sans le compter.
 
 ### Le guide de Flora
-C'est ce que tu lis en ce moment : je te montre ce que je sais faire, une chose à la fois. **‹ Précédent** et **Suivant ›** passent d'une fiche à l'autre ; **Arrêter la visite**, et je me souviens où : dis-moi « reprends la visite ». Une fonction te plaît ? **☆ Mettre en favori** la garde ; **★ Favoris**, ou « mes favoris », t'y ramène. La visite se fait dans un espace inventé, à part du tien, oublié en sortant ; **Rentrer chez moi**, en haut, te ramène. En arrivant, je t'en fais le tour ; **👁 Voir l'espace** le rouvre. Là-bas, **▶ Montre-moi** : je fais le geste, puis c'est à toi. Tu peux aussi me demander « comment je fais pour… ».
+C'est ce que tu lis en ce moment : je te montre ce que je sais faire, une chose à la fois. **‹ Précédent** et **Suivant ›** passent d'une fiche à l'autre ; **Arrêter la visite**, et je me souviens où : dis-moi « reprends la visite ». Une fonction te plaît ? **☆ Mettre en favori** la garde ; **★ Favoris**, ou « mes favoris », t'y ramène. Pour « Se déplacer dans l'espace », je te promène dans le guide posé chez toi. Le reste de la visite se fait dans un espace inventé, à part du tien, oublié en sortant ; **Rentrer chez moi**, en haut, te ramène. En arrivant, je t'en fais le tour ; **👁 Voir l'espace** le rouvre. Là-bas, **▶ Montre-moi** : je fais le geste, puis c'est à toi. Tu peux aussi me demander « comment je fais pour… ».
 
 ## Se déplacer dans l'espace
 
@@ -156,7 +156,7 @@ Après un lasso, **⋯ › Avancer** ou **Reculer** : la conversation vient vers
 **⋯ › tout › Chercher** : écris quelques mots, je cherche partout (dos des cartes, résumés, notes, conversations). Touche un résultat et la vue y va. Tu peux aussi me demander « où est… ».
 
 ### Le guide dans l'espace
-Ce que je te montre ici, je l'ai aussi posé dans ton espace, avant ta plus ancienne carte, au milieu, loin derrière : un bloc à moi. Mes groupes y sont des fleurs, devant ; chaque fonction a sa carte, avec ma fiche au recto et ses instructions au dos ; derrière elle, ses gestes, puis des exemples. Des liens relient ce qui va ensemble, et leur pourquoi est écrit au dos. Si tu préfères ton espace sans moi, dis-moi « retire le guide » ; « remets le guide » me ramène.
+Ce que je te montre ici, je l'ai aussi posé dans ton espace, avant ta plus ancienne carte, au milieu, loin derrière : un bloc à moi. Mes groupes y sont des fleurs, devant ; chaque fonction a sa carte, avec ma fiche au recto et ses instructions au dos ; derrière elle, ses gestes, puis des exemples. Des liens relient ce qui va ensemble, et leur pourquoi est écrit au dos. Je t'y promène : dans **⋯ › tout › Guide**, choisis « Se déplacer dans l'espace ». **Les gestes** te fait descendre derrière une carte, **Y aller** suit un lien, et **Arrêter la visite** te rend la vue d'avant. Si tu préfères ton espace sans moi, dis-moi « retire le guide » ; « remets le guide » me ramène.
 
 ## Placer
 
