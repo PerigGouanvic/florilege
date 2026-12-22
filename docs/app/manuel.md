@@ -522,9 +522,10 @@ Une carte liée porte un **bouton** par lien : une petite bille d'or luisante, p
 - **Le toucher** : un bouton touché emmène la caméra à l'autre bout, qui s'éclaire. Il porte son bouton tourné vers toi, pour revenir.
 - **La ligne de constellation** : à chaque bouton touché, une ligne dorée relie les deux cartes, et **elle reste**. En allant de lien en lien, les lignes s'ajoutent les unes aux autres. Recharger la page les efface aussi ; les liens, eux, sont gardés : « montre-moi tous les liens » les retrace.
 - **Flora qui passe** : emportée sur une carte, Flora montre les lignes de ses liens, et des liens de ses liens, le temps qu'elle y reste ; lâchée, elles s'effacent (sauf celles tracées pour de bon).
+- **Quand on bouge une carte liée** (à la main, d'un bloc, ou portée par Flora) : les lignes de son groupe paraissent, tout le maillage et lui seul, et suivent les cartes. Une fois tout posé, elles restent un instant puis s'estompent (un peu moins de trois secondes) ; toucher ailleurs les fait partir tout de suite. Celles tracées pour de bon restent.
 - **Les effacer** : un double toucher dans le vide.
 
-*État : fait le 15 déc., repris le même jour après l'essai de Perig (taille liée à la carte, forme de bille, lignes qui restent) ; le soir, la taille d'une fleur, plus petite qu'un caractère. Pas encore essayé dans cette forme. Ensuite : un appui long sur le bouton fait venir l'autre bout en visite ; puis les lignes à plusieurs liens.*
+*État : fait le 15 déc., repris le même jour après l'essai de Perig (taille liée à la carte, forme de bille, lignes qui restent) ; le soir, la taille d'une fleur, plus petite qu'un caractère. Pas encore essayé dans cette forme. Le 22 déc., les lignes du groupe pendant qu'on bouge une carte : pas encore essayé. Ensuite : un appui long sur le bouton fait venir l'autre bout en visite ; puis les lignes à plusieurs liens.*
 
 ### 🟠 Voir tous les liens
 Dis à Flora « montre-moi tous les liens » (ou « affiche les liens »). Chaque lien devient une ligne dorée entre ses deux cartes, et la vue recule jusqu'à les voir toutes. Un double toucher dans le vide les efface.

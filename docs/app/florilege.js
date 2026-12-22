@@ -59,7 +59,7 @@ import * as ranger from './ranger.js?v=20261217-1';
 import * as approcher from './approcher.js?v=1';   // « approche-moi les cartes qui parlent de… »
 import * as effacer from './effacer.js?v=1';   // supprimer une carte en le disant
 import * as present from './present.js?v=2';   // aller au présent
-import * as elastique from './elastique.js?v=1';
+import * as elastique from './elastique.js?v=2';
 import { brancherBloc } from './visite-bloc.js?v=3';   // la visite de Flora dans le bloc du guide (22 déc.)
 import * as guideBloc from './guide-bloc.js?v=4';   // le guide dans l'espace (21 déc.)   // les liens élastiques (21 déc.)   // Ranger avec Flora (17 déc.)
 import * as correction from './correction.js?v=20261217-1305';   // la correction de ce qui est dicté
@@ -2602,7 +2602,31 @@ function tracer(a, b) {
   if (t) { delete t.survol; return; }   // tracée le temps d'un survol de Flora : elle reste, maintenant
   tracees.push({ a, b });
 }
-function effacerConstellation() { tracees.length = 0; }
+function effacerConstellation() { tracees.length = 0; lignesGroupe = null; }
+// Bouger une carte liée montre les lignes de son groupe, et de lui seul (Perig, 22 déc. :
+// « forcément quand on bouge un membre d'un groupe […] juste les lignes de ce groupe ») ; tout
+// posé, elles restent un instant puis s'estompent, ou s'en vont dès qu'on touche ailleurs. À part
+// des lignes tracées, qui ne changent pas.
+let lignesGroupe = null;   // { g, paires: [{ a, b }], t: dernier mouvement, vite: touché ailleurs à }
+const LIGNES_RESTENT = 1200, LIGNES_ESTOMPE = 1500, LIGNES_VITE = 250;   // millisecondes
+function montrerGroupe(g) {   // g : ce qu'on déplace (debutGlisseX)
+  const t = performance.now();
+  if (lignesGroupe && lignesGroupe.g === g) { lignesGroupe.t = t; return; }
+  const paires = elastique.liensDuGroupe([g.i, ...(g.orig ? g.orig.keys() : [])].map(i => S[i].lien), liens.lire());
+  lignesGroupe = paires.length ? { g, paires, t, vite: 0 } : null;
+}
+function estomperGroupe() { if (lignesGroupe && !lignesGroupe.vite) lignesGroupe.vite = performance.now(); }
+function forceGroupe() {   // de 1 (pleines) à 0 (parties)
+  const l = lignesGroupe;
+  if (!l) return 0;
+  const t = performance.now();
+  // tant qu'on tient la carte, ou que les autres finissent de se poser
+  if ((geste && geste.glisseX === l.g) || prise.g === l.g || detente || glisse) l.t = t;
+  let f = Math.min(1, 1 - (t - l.t - LIGNES_RESTENT) / LIGNES_ESTOMPE);
+  if (l.vite) f = Math.min(f, 1 - (t - l.vite) / LIGNES_VITE);
+  if (f <= 0) { lignesGroupe = null; return 0; }
+  return f;
+}
 // Flora passe sur une carte (Perig, 20 déc. : « les liens, et les liens des liens, d'une carte
 // apparaissent quand Flora passe sur une carte ») : leurs lignes, le temps qu'elle y reste ;
 // celles tracées pour de bon restent.
@@ -2634,14 +2658,20 @@ function indiceDuLien(lien) {
   return i === undefined ? -1 : i;
 }
 function peindreConstellation() {
-  while (lignesConst.length < tracees.length) {
+  const force = forceGroupe();
+  let aPeindre = tracees;
+  if (force) {   // sans repasser sur une ligne déjà tracée
+    const deja = new Set(tracees.flatMap(t => [t.a + '\n' + t.b, t.b + '\n' + t.a]));
+    aPeindre = tracees.concat(lignesGroupe.paires.filter(p => !deja.has(p.a + '\n' + p.b)));
+  }
+  while (lignesConst.length < aPeindre.length) {
     const l = document.createElementNS('http://www.w3.org/2000/svg', 'line');
     l.setAttribute('stroke', '#f5d27a'); l.setAttribute('stroke-width', '1.5'); l.setAttribute('stroke-linecap', 'round');
     l.style.filter = 'drop-shadow(0 0 3px rgba(245,210,122,.9))';
     elConst.appendChild(l); lignesConst.push(l);
   }
   lignesConst.forEach((l, k) => {
-    const t = tracees[k];
+    const t = aPeindre[k];
     let ok = false;
     if (t) {
       const ia = indiceDuLien(t.a), ib = indiceDuLien(t.b);
@@ -2655,6 +2685,7 @@ function peindreConstellation() {
         }
       }
     }
+    styler(l, 'opacity', k < tracees.length ? '1' : force.toFixed(2));
     styler(l, 'display', ok ? '' : 'none');
   });
 }
@@ -2768,6 +2799,7 @@ function debutGlisseX(i) {
   return g;
 }
 function appliquerGlisseX(g) {
+  montrerGroupe(g);
   if (g.groupe !== undefined || g.selection) { const dx = g.brut - g.x0; for (const [m, x] of g.orig) placerX(m, x + dx); }
   else placerX(g.i, g.brut);
   if (g.elast && detente && detente.g === g) { const dx = g.brut - g.x0; for (const [m, e] of g.elast) detente.cartes.get(m).cible = e.x0 + e.p * dx; }
@@ -3218,7 +3250,7 @@ function finDoigt(e) {
   if (geste && geste.fenetre) geste.fenetre.finGlisse();
   if (geste && doigts.size === 0) {
     const duree = performance.now() - geste.debut;
-    if (geste.bouge < 10 && duree < 350) { if (saisie >= 0) relacher(); else if (!toucherSelection(geste.x, geste.y) && !toucherFenetre(geste.x, geste.y)) { doubleToucherVide(geste.x, geste.y); toucher(geste.x, geste.y); } }
+    if (geste.bouge < 10 && duree < 350) { estomperGroupe(); if (saisie >= 0) relacher(); else if (!toucherSelection(geste.x, geste.y) && !toucherFenetre(geste.x, geste.y)) { doubleToucherVide(geste.x, geste.y); toucher(geste.x, geste.y); } }
     if (geste.fenetre) { vitesse.x = vitesse.y = 0; geste = null; return; }
     if (performance.now() - geste.dernier > 80) vitesse.x = vitesse.y = 0;
   }
@@ -7558,6 +7590,7 @@ function suivrePortee(g, dxp) {
   if (!w || !dxp) return;
   g.aff += w.x;
   g.brut = deplier(plisEnX(), s.yDroit, g.aff);
+  montrerGroupe(g);
   placerX(g.i, g.brut);
 }
 function finirPortee() {
@@ -8056,8 +8089,8 @@ window.__essai = {
   approche: () => approche && { sujet: approche.sujet, i0: approche.i0, total: approche.liste.length, page: approche.page, ici: approcher.page(approche.liste, approche.page).ici.map(x => x.i), parLeSens: approche.parLeSens },
   rangement: () => ({ dernier: dernierRangement, enCours: !!rangement, k: rangement ? rangement.k : null, selection: selection ? [...selection].sort((a, b) => a - b) : null }),
   liens: () => liens.lireGardes(),
-  xDe: i => ({ x: S[i].x, xDroit: S[i].xDroit, couloir: couloirDe(i), y: S[i].yDroit, t: S[i].t }),
-  constellation: () => ({ tracees: tracees.length, vues: lignesConst.filter(l => l.style.display !== 'none').length }),
+  xDe: i => ({ lien: S[i].lien, x: S[i].x, xDroit: S[i].xDroit, couloir: couloirDe(i), y: S[i].yDroit, t: S[i].t }),
+  constellation: () => ({ groupe: lignesGroupe ? lignesGroupe.paires.map(p => [p.a, p.b]) : [], force: forceGroupe(), tracees: tracees.length, vues: lignesConst.filter(l => l.style.display !== 'none').length }),
   liensVus: () => ({ billes: points.filter(d => d._display === 'flex').map(d => parseFloat(d._bille.style.width)), cartes: Array.from(visibles.i.slice(0, visibles.n), (i, k) => { const r = visibles.rects[k]; return [S[i].lien, r.h, r.x + r.w / 2, r.y + r.h / 2]; }).sort((a, b) => b[1] - a[1]), points: points.filter(d => d._display === 'flex').length, oublier: () => { carteLiens = null; } }),
   version: () => verifierVersion({ toujours: true }),   // (la nouvelle version, sans attendre)
   appli: () => verifierAppli({ toujours: true }),

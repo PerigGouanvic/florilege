@@ -227,8 +227,20 @@ async def essai(port):
             await cdp.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": [{"x": x + 12 * k, "y": y, "id": 8}]})
         await pg.wait_for_timeout(300)
         assert (await pg.evaluate("__essai.detente()"))["en_cours"], "le maillage suit pendant qu'on tire"
+        # les lignes de son groupe, et de lui seul, pendant qu'on la bouge
+        gr = await pg.evaluate("__essai.constellation()")
+        tous_l = {frozenset((l["a"], l["b"])) for l in await pg.evaluate("__essai.liens().concat(__essai.liensGeneres())")}
+        du_groupe, bord_g = set(), {(await pg.evaluate(f"__essai.xDe({tenue})"))["lien"]}
+        while neufs := {p for p in tous_l - du_groupe if p & bord_g}:
+            du_groupe |= neufs
+            bord_g |= set().union(*neufs)
+        assert {frozenset(p) for p in gr["groupe"]} == du_groupe and len(gr["groupe"]) == len(du_groupe) < len(tous_l), (gr, len(du_groupe), len(tous_l))
+        assert gr["force"] == 1 and gr["vues"] >= 1 and gr["tracees"] == 0, gr
+        await pg.screenshot(path=str(SORTIE / "4a-lignes-du-groupe.png"))
         await cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
-        await pg.wait_for_timeout(2500)   # le petit rebond, puis posées
+        await pg.wait_for_timeout(500)
+        assert (await pg.evaluate("__essai.constellation()"))["force"] > 0, "lâchée : les lignes restent un instant"
+        await pg.wait_for_timeout(2000)   # le petit rebond, puis posées
         g = await pg.evaluate("__essai.glisseX()")
         dt_ = await pg.evaluate("__essai.detente()")
         assert g and g.get("elastique", 0) >= 1 and not dt_["en_cours"], (g, dt_)
@@ -238,9 +250,35 @@ async def essai(port):
         autres = [el[i] - recharge[i] for i in sel if i != tenue]
         assert all(0 <= d <= d_tenue for d in autres) and any(d > 0 for d in autres), (d_tenue, autres)
         await pg.screenshot(path=str(SORTIE / "4b-elastique.png"))
+        await pg.wait_for_function("__essai.constellation().vues === 0", timeout=8000)   # puis elles s'estompent, seules
+        assert (await pg.evaluate("__essai.constellation()"))["groupe"] == []
         await pg.reload()
         await pg.wait_for_timeout(3000)
         assert {i: (await pg.evaluate(f"__essai.xDe({i})"))["couloir"] for i in sel} == el, "gardé d'une ouverture à l'autre"
+        # bougée puis ramenée ; toucher ailleurs : ses lignes partent tout de suite
+        r = await pg.evaluate(f"__essai.rect({tenue})")
+        await pg.evaluate(f"__essai.cadrer({tenue}, 0.12)")   # loin des bords, où la vue défile avec la carte
+        await pg.wait_for_timeout(1200)
+        r = await pg.evaluate(f"__essai.rect({tenue})")
+        x, y = r["x"] + r["w"] / 2, r["y"] + r["h"] / 2
+        assert 80 < x < 280, r
+        await cdp.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": x, "y": y, "id": 9}]})
+        await pg.wait_for_timeout(700)
+        for dx in (15, 30, 45, 30, 15, 0):
+            await cdp.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": [{"x": x + dx, "y": y, "id": 9}]})
+            await pg.wait_for_timeout(30)
+        await cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+        await pg.wait_for_timeout(100)
+        assert (await pg.evaluate("__essai.constellation()"))["force"] == 1
+        vide = await pg.evaluate("""is => { const rs = is.map(i => __essai.rect(i)).filter(Boolean);
+          for (const x of [400, 12, 200, 300, 100]) for (const y of [700, 250, 500, 820]) if (!rs.some(r => x > r.x - 20 && x < r.x + r.w + 20 && y > r.y - 20 && y < r.y + r.h + 20)) return [x, y];
+          return [400, 700]; }""", sel)
+        await pg.touchscreen.tap(*vide)
+        await pg.wait_for_timeout(500)
+        c = await pg.evaluate("__essai.constellation()")
+        assert c["groupe"] == [] and c["vues"] == 0, ("toucher ailleurs", c)
+        ramenees = {i: (await pg.evaluate(f"__essai.xDe({i})"))["couloir"] for i in sel}
+        assert ramenees == el, ("ramenée, rien n'a changé", ramenees, el)
 
         # ── « montre-moi tous les liens » : chaque lien en ligne, la vue les montre tous (sans l'IA) ──
         if not await pg.evaluate("document.getElementById('bulle').classList.contains('visible')"):

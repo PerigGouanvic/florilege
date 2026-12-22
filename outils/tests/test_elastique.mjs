@@ -1,7 +1,7 @@
 // node outils/tests/test_elastique.mjs
 // Les liens élastiques : ce que suit chaque carte du maillage, et le ressort qui la pose.
 import assert from 'node:assert/strict';
-import { poids, pas, repos, raideurDe, RAIDEUR, SEUIL } from '../../docs/app/elastique.js';
+import { poids, pas, repos, raideurDe, RAIDEUR, SEUIL, liensDuGroupe } from '../../docs/app/elastique.js';
 
 // une chaîne A–B–C–D : chaque cran un peu moins
 const chaine = [{ a: 'A', b: 'B' }, { a: 'C', b: 'B' }, { a: 'C', b: 'D' }];
@@ -35,4 +35,12 @@ let max = 0, t = 0;
 while (t < 1.5 && !(t > 0.2 && repos(e, 1, 1))) { pas(e, 1, 1 / 60); max = Math.max(max, e.x); t += 1 / 60; }
 assert.ok(max > 1.03 && max < 1.4, 'un petit rebond : ' + max);
 assert.ok(repos(e, 1, 1), 'posée après ' + t.toFixed(2) + ' s');
+// les lignes d'un groupe : tout son maillage (une boucle, un lien écrit dans les deux sens), une fois
+// chaque paire, et rien de l'autre groupe
+const deux = [{ a: 'a', b: 'b' }, { a: 'b', b: 'c' }, { a: 'c', b: 'a' }, { a: 'b', b: 'a' }, { a: 'c', b: 'd' }, { a: 'x', b: 'y' }];
+const noms = l => l.map(p => [p.a, p.b].sort().join('')).sort();
+assert.deepEqual(noms(liensDuGroupe(['d'], deux)), ['ab', 'ac', 'bc', 'cd']);
+assert.deepEqual(noms(liensDuGroupe(['a', 'b'], deux)), ['ab', 'ac', 'bc', 'cd']);
+assert.deepEqual(noms(liensDuGroupe(['y', 'd'], deux)), ['ab', 'ac', 'bc', 'cd', 'xy']);
+assert.deepEqual(liensDuGroupe(['seule'], deux), []);
 console.log('liens élastiques : ok');

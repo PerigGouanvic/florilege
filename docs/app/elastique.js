@@ -16,6 +16,29 @@ export const raideurDe = l => {
   return Math.max(0, Math.min(1, r));
 };
 
+// Les liens du groupe de ces cartes : tout le maillage, de proche en proche, chaque paire une
+// seule fois. Les autres groupes n'y sont pas.
+export function liensDuGroupe(departs, liste) {
+  const voisins = new Map();
+  for (const l of liste || []) {
+    if (!l || !l.a || !l.b || l.a === l.b) continue;
+    for (const [x, y] of [[l.a, l.b], [l.b, l.a]]) {
+      if (!voisins.has(x)) voisins.set(x, new Set());
+      voisins.get(x).add(y);
+    }
+  }
+  const vus = new Set(departs), file = [...vus], faites = new Set(), paires = [];
+  while (file.length) {
+    const x = file.pop();
+    for (const y of voisins.get(x) || []) {
+      if (!faites.has(y)) paires.push({ a: x, b: y });   // y déjà faite : la paire y est
+      if (!vus.has(y)) { vus.add(y); file.push(y); }
+    }
+    faites.add(x);
+  }
+  return paires;
+}
+
 // Ce que suit chaque carte du maillage quand on tire `depart` : Map cle → poids (0 à 1),
 // sans `depart`. Par plusieurs chemins, le plus fort l'emporte (produit des raideurs).
 export function poids(depart, liste) {

@@ -211,9 +211,9 @@ Si elles sont loin l'une de l'autre, demande-moi d'abord de les rapprocher : on 
 Quand tu lies deux cartes à la main, je regarde si je les aurais rapprochées moi-même. Si non, je te demande ce qui les relie : écris-le, et choisis au dos de laquelle le mettre. Ton mot m'aide à comprendre la prochaine fois, et le lien s'y accroche. Dis-moi « journal des liens » pour voir ce que j'ai mesuré, et le copier.
 
 ### Voir les liens
-Une carte liée porte une petite bille dorée par lien, au bord de la carte, du côté où se trouve l'autre bout, comme une boussole. Elle a la taille de la fleur qu'elle deviendra, plus petite qu'une lettre : de loin, tu ne la vois pas, ce sont les lignes qui te montreront les liens. Touche-la : je t'emmène à l'autre bout, et une ligne dorée relie les deux cartes. Elle reste, et les suivantes s'y ajoutent à mesure que tu vas de lien en lien. Pour les effacer, touche deux fois le vide. Elles s'en vont aussi quand la page se recharge ; tes liens, eux, sont gardés : dis « montre-moi tous les liens » pour les revoir.
+Une carte liée porte une petite bille dorée par lien, au bord de la carte, du côté de l'autre bout, comme une boussole. Elle est plus petite qu'une lettre : de loin, tu ne la vois pas. Touche-la : je t'emmène à l'autre bout, et une ligne dorée relie les deux cartes. Elle reste, et les suivantes s'y ajoutent. Pour les effacer, touche deux fois le vide. Recharger la page les efface aussi, jamais tes liens : dis « montre-moi tous les liens » pour les revoir.
 
-Quand tu m'emportes sur une carte, je te montre aussi ses liens, et les liens de ses liens, le temps que j'y reste.
+Emporte-moi sur une carte : je te montre ses liens, et les liens de ses liens, le temps que j'y reste. Déplace une carte liée : les lignes de son groupe paraissent, puis s'estompent une fois tout posé, ou dès que tu touches ailleurs.
 ### Voir tous les liens
 Dis-moi « montre-moi tous les liens » : je trace chaque lien en ligne dorée et je recule pour que tu les voies tous d'un coup. Un double toucher dans le vide les efface.
 
