@@ -492,7 +492,7 @@ Chaque groupe gardé (**La revue des amas**, **Les centres d'intérêt**) a sa p
 
 *État : fait le 13 déc. (Perig : « L'amas compact n'a pas à être large. On repousse en z » ; l'ordre proposé par Flora et corrigé, « 4c » ; une carte de deux groupes au plus proche, « 5a » ; les cartes glissent à chaque page gardée, « 6a »). Le même soir, déplacer un groupe à la main (Perig : « 3a mais par défaut juste la carte »). Pas encore essayé. Les terriers (reculer un groupe entier) viendront après. En pause depuis le 20 déc. : les groupes de la revue ne sont qu'un débroussaillage (Perig, 15 et 17 déc.) ; c'est « Ranger avec Flora » qui fait les groupes, en liens, sans nom.*
 
-### 🟠 Lier deux cartes
+### 🟢 Lier deux cartes
 Toucher les deux cartes avec deux doigts, un sur chacune, sans glisser. Un cercle doré paraît autour des deux ; lever les doigts : une ligne entre elles, elles sont liées. Rien à écrire : un lien brut, le bouton d'un florilink (deux cartes, son moment, des fragments encore vides).
 
 - Pas besoin d'être vif ni immobile : un doigt peut venir après l'autre, trembler un peu, rester posé. Tant que le cercle est là, la vue ne bouge pas.
@@ -503,7 +503,7 @@ Toucher les deux cartes avec deux doigts, un sur chacune, sans glisser. Un cercl
 - **Deux cartes éloignées** ne se lient pas à distance : Flora les rapproche d'abord (les sœurs qu'elle fait venir, Ranger avec Flora, un pli du temps), puis on touche les deux.
 - Les liens sont gardés dans le téléphone et dans la sauvegarde. On les voit avec **Voir les liens**.
 
-*État : refait le 22 déc. après l'essai de Perig : l'ancienne façon (le bouton « Lier… » après un appui long, et Flora lâchée d'une carte à l'autre) n'était « pas ergonomique », avec « trop de déclenchements involontaires » ; elle est retirée. Le geste est le sien : « toucher les deux cartes avec les deux doigts ». Essayé par Perig le 22 déc. : « ne marche pas ». Une carte restée saisie bloquait le geste, et un doigt qui tremblait ou s'attardait l'annulait, sans rien dire. Refait le même jour, à réessayer.*
+*État : refait le 22 déc. après l'essai de Perig : l'ancienne façon (le bouton « Lier… » après un appui long, et Flora lâchée d'une carte à l'autre) n'était « pas ergonomique », avec « trop de déclenchements involontaires » ; elle est retirée. Le geste est le sien : « toucher les deux cartes avec les deux doigts ». Essayé par Perig le 22 déc. : « ne marche pas ». Une carte restée saisie bloquait le geste, et un doigt qui tremblait ou s'attardait l'annulait, sans rien dire. Refait et réessayé le même jour : « super beau », « on peut dire que ça marche ».*
 
 ### 🟠 Flora apprend des liens
 Chaque lien que tu fais à la main (deux cartes touchées de deux doigts) lui apprend quelque chose, et sert à vérifier son sens des choses.
