@@ -405,7 +405,7 @@ Chaque conversation se pose entre les places des groupes qui lui ressemblent ; d
 Appui long sur une carte, puis glisser de côté sans lever le doigt : elle suit, son heure ne bouge pas.
 
 - Elle suit le doigt exactement ; lâchée, elle reste où on la lâche (ses voisines s'écartent s'il le faut), et elle n'est plus saisie : on peut en prendre une autre aussitôt.
-- Lâchée sans avoir glissé, elle reste saisie, pour régler sa profondeur ou choisir ce qui glisse avec elle ; toucher l'écran la relâche, un appui long sur une autre carte prend l'autre.
+- Lâchée sans avoir glissé, elle reste saisie, pour régler sa profondeur ou choisir ce qui glisse avec elle, ou l'effacer (**🗑 Effacer**, voir « Effacer, la corbeille ») ; toucher l'écran la relâche, un appui long sur une autre carte prend l'autre.
 - Lâchée dans le couloir de sa place, elle y reprend sa place, placée par le sens.
 - Une fenêtre se prend par son en-tête ; le doigt tenu au bord de l'écran fait défiler.
 
@@ -753,11 +753,18 @@ Tout ce qui est dicté à Flora est corrigé, sans rien dire, et **ce qui avait 
 *État : faite le 2 déc. ; pas encore essayée jusqu'à la réinstallation.*
 
 ### 🟠 Effacer, la corbeille
-Appui long sur Flora, puis l'emmener autour d'une carte, ou de plusieurs : Flora les nomme et demande ; **Effacer** les enlève de l'espace. Toute carte peut l'être, même importée : une nouvelle importation ne la ramène pas. Une conversation ouverte s'efface aussi par son lasso de mots : **⋯ › Effacer la conversation**.
+Pour supprimer une carte, quatre façons ; chaque fois, Flora la nomme et demande, et **Effacer** l'enlève de l'espace :
+
+- **La tenir** : appui long sur la carte, lever le doigt sans glisser, puis **🗑 Effacer**, à gauche.
+- **La regarder** : s'approcher d'elle, puis dire à Flora « supprime cette carte ».
+- **La décrire** : « supprime la note sur les courges ». Si plusieurs cartes ont ces mots, Flora demande laquelle ; si la carte est loin, **La voir** y mène, et Flora redemande là. Une description plus libre (« la note d'hier, celle qui est une erreur ») passe par l'IA, qui propose ; **Oui** le fait.
+- **L'entourer**, elle ou plusieurs : appui long sur Flora, puis l'emmener autour.
+
+Toute carte peut l'être, même importée : une nouvelle importation ne la ramène pas. Une conversation ouverte s'efface aussi par son lasso de mots : **⋯ › Effacer la conversation**.
 
 Rien n'est perdu : les cartes effacées vont dans la corbeille. **Ramener**, juste après, ou dire à Flora « ramène ce que j'ai effacé » (ou « la corbeille ») les remet à leur place.
 
-*État : fait le 11 déc.*
+*État : le lasso et la corbeille, faits le 11 déc. Le 22 déc. (Perig ne retrouvait plus le geste, et Flora disait qu'ici rien ne se supprime) : tenir, regarder, décrire ; Flora sait maintenant que c'est possible. Pas encore essayé.*
 
 ## Outils
 

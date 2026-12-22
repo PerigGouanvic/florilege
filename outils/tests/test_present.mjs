@@ -15,10 +15,10 @@ for (const t of ['Écris au présent', 'Pose cette note au présent', 'Ramène-m
   assert.ok(!demande(t), t);
 
 for (const t of ['Je descends dans le présent.', 'D\'accord, je descends dans le présent.', 'J\'y vais.', 'Je t\'emmène au présent.', 'OK ! Je vole vers le présent…', 'On y va !',
-  'Bien sûr. Je te ramène à aujourd\'hui.', 'Te voilà au présent.', 'Voilà, tu es maintenant au présent.', 'Je vais au présent.', 'Je les rassemble.', 'Je t\'ai emmené au présent.'])
+  'Bien sûr. Je te ramène à aujourd\'hui.', 'Te voilà au présent.', 'Voilà, tu es maintenant au présent.', 'Je vais au présent.', 'Je les rassemble.', 'Je la supprime.', 'D\'accord, je l\'efface.', 'Je t\'ai emmené au présent.'])
   assert.ok(annonceGeste(t), t);
 for (const t of ['J\'y vais ?', 'Je t\'emmène au présent ?', 'Tu veux que je descende ?', 'Je propose de garder ce texte.', 'Je vais chercher un autre mot.', 'Je descends vers elle quand tu m\'arrêtes dessus.',
-  'Tu y parlais de courges plantées au sud.', 'Je ne sais pas le faire.', 'Voici le résumé.', 'Le présent est tout en bas.', 'Je descends. ' + 'Une longue explication. '.repeat(12), ''])
+  'Tu y parlais de courges plantées au sud.', 'Je ne sais pas le faire.', 'Voici le résumé.', 'Je l\'efface ?', 'Elle est dans la corbeille.', 'Le présent est tout en bas.', 'Je descends. ' + 'Une longue explication. '.repeat(12), ''])
   assert.ok(!annonceGeste(t), t);
 
 assert.ok(yPresent(10) > 0 && yPresent(10) < 10, 'la ligne du maintenant reste à l\'écran, vers le bas');

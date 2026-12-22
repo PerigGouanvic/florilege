@@ -27,11 +27,11 @@ import { lireLegendes, garderLegende, aDemander, depuisOembed, depuisPage, enVer
 import { reprendreExport, reprendre, garder } from './garde-export.js?v=11';
 import { infos, dessiner, THEMES, hacher } from './vignettes.js?v=11';
 import * as photos from './photos.js?v=12';
-import * as flora from './flora.js?v=20261222-7';
+import * as flora from './flora.js?v=20261222-8';
 import * as nouvelleAppli from './nouvelle-appli.js?v=20261222-1';   // une application plus récente dans Releases
 import { dateVersion } from './nouvelle-appli.js?v=20261222-1';
-import './flora-cerveau.js?v=20261222-2';   // le cerveau de Flora (sans clé, il se tait)
-import { brancherScene, sorteDe } from './flora-scene.js?v=20261222-1';   // l'espace prêté à Flora
+import './flora-cerveau.js?v=20261222-3';   // le cerveau de Flora (sans clé, il se tait)
+import { brancherScene, sorteDe } from './flora-scene.js?v=20261222-2';   // l'espace prêté à Flora
 import * as sauvegarde from './sauvegarde.js?v=20261210-0052';
 import { initPastille } from './pastille.js?v=20261212-1330';
 import * as lentille from './loupe.js?v=20261213-0250';
@@ -57,7 +57,8 @@ import * as captureLiens from './capture-liens.js?v=4';
 import * as apprendre from './apprendre-liens.js?v=2';   // Flora apprend des liens faits à la main   // lier dès la capture : liens et versos en attente
 import * as ranger from './ranger.js?v=20261217-1';
 import * as approcher from './approcher.js?v=1';   // « approche-moi les cartes qui parlent de… »
-import * as present from './present.js?v=1';   // aller au présent
+import * as effacer from './effacer.js?v=1';   // supprimer une carte en le disant
+import * as present from './present.js?v=2';   // aller au présent
 import * as elastique from './elastique.js?v=1';
 import { brancherBloc } from './visite-bloc.js?v=3';   // la visite de Flora dans le bloc du guide (22 déc.)
 import * as guideBloc from './guide-bloc.js?v=4';   // le guide dans l'espace (21 déc.)   // les liens élastiques (21 déc.)   // Ranger avec Flora (17 déc.)
@@ -2357,6 +2358,7 @@ function saisir(i) {
   elConsigne.textContent = CONSIGNE_SAISIE;
   elConsigne.style.display = 'block';
   peindreModeGroupe();
+  elEffacerSaisie.style.display = S[i].guide ? 'none' : 'block';
 }
 // Une carte d'un groupe, saisie (Perig, 13 déc. : « 3a mais par défaut juste la carte ») : un
 // bouton sous la consigne, à toucher d'un autre doigt, choisit ce qui glisse de côté : cette
@@ -2377,6 +2379,23 @@ elModeGroupe.id = 'mode-groupe';
 elModeGroupe.style.cssText = 'position:fixed;left:12px;top:calc(150px + env(safe-area-inset-top));z-index:30;display:none;white-space:nowrap;'
   + 'padding:10px 14px;border-radius:22px;border:1px solid rgba(255,255,255,.5);background:rgba(20,20,28,.88);color:#eee;font:14px system-ui,sans-serif;max-width:calc(100vw - 120px);overflow:hidden;text-overflow:ellipsis';
 document.body.appendChild(elModeGroupe);
+// Tenue, une carte peut aussi aller à la corbeille (Perig, 22 déc. : « soit j'appuie longuement
+// pour sélectionner ») : le bouton ne fait que demander, Flora nomme la carte et attend un oui.
+const elEffacerSaisie = document.createElement('button');
+elEffacerSaisie.id = 'effacer-saisie';
+elEffacerSaisie.textContent = '🗑 Effacer';
+elEffacerSaisie.style.cssText = 'position:fixed;left:12px;top:calc(202px + env(safe-area-inset-top));z-index:30;display:none;white-space:nowrap;'
+  + 'padding:10px 14px;border-radius:22px;border:1px solid rgba(255,255,255,.5);background:rgba(20,20,28,.88);color:#eee;font:14px system-ui,sans-serif';
+document.body.appendChild(elEffacerSaisie);
+elEffacerSaisie.addEventListener('pointerdown', e => e.stopPropagation());
+elEffacerSaisie.addEventListener('click', () => {
+  const i = saisie;
+  if (i < 0) return;
+  // un doigt tient encore la carte : le glissement en cours est défait, elle reste où elle était
+  if (geste && geste.glisseX) { remettreGlisseX(geste.glisseX); geste = null; }
+  relacher();
+  proposerEffacer([i], 'C\'est bien cette carte que j\'efface ?');
+});
 elModeGroupe.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); basculerModeGroupe(); });
 function peindreModeGroupe() {
   if (saisie < 0 || modesSaisie.length < 2) { elModeGroupe.style.display = 'none'; return; }
@@ -2886,7 +2905,7 @@ function finirGlisseGroupe(g) {
 }
 function relacher() {
   saisie = -1;
-  modeDeplace = 'seule'; modesSaisie = ['seule']; tirees = null; elModeGroupe.style.display = 'none';
+  modeDeplace = 'seule'; modesSaisie = ['seule']; tirees = null; elModeGroupe.style.display = 'none'; elEffacerSaisie.style.display = 'none';
   elSaisie.style.display = 'none';
   elConsigne.style.display = 'none';
   if (selection) { elConsigne.textContent = CONSIGNE_SELECTION; elConsigne.style.display = 'block'; }   // la sélection continue
@@ -6599,6 +6618,7 @@ const sceneFlora = brancherScene({
   },
   disperser: () => finirAppel(),
   allerAuPresent: () => allerAuPresent(),
+  effacer: is => effacerAvecFlora(is),
   ranger: args => rangerAvecFlora(args),
   selectionner: i => selectionnerRelie(i),
 });
@@ -6838,7 +6858,8 @@ function nomCarte(i) {
   return `${s.lemme ? 'lemme' : s.fleur ? 'fleur' : sorteDe(s)[0]}${quand ? ', ' + quand : ''}${titre ? ` : « ${titre} »` : ''}`;
 }
 const aEffacer = new Map();   // carte de Flora → les cartes entourées { lien, titre, t }
-function proposerEffacer(ix) {
+// dit : comment Flora présente les cartes (« Tu as entouré… » au lasso)
+function proposerEffacer(ix, dit = '') {
   ix = [...new Set(ix)].filter(i => S[i]);
   // le guide ne va pas à la corbeille : il se retire en entier (guide-bloc.js)
   const avecGuide = ix.some(i => S[i].guide);
@@ -6852,12 +6873,85 @@ function proposerEffacer(ix) {
   sceneFlora.montrerIndices(ix);
   flora.fermerCommandes();
   const id = flora.direChoix({
-    texte: `Tu as entouré ${n > 1 ? n + ' cartes' : 'une carte'} :\n${liste}\n\n${n > 1 ? 'Je les efface ? Elles iront' : 'Je l\'efface ? Elle ira'} dans la corbeille ; « ramène ce que j'ai effacé » ${n > 1 ? 'les' : 'la'} remet à sa place.`,
-    choix: [['effacer', n > 1 ? `Effacer les ${n}` : 'Effacer'], ['laisser', 'Laisser']], source: 'effacer',
+    texte: `${dit || `Tu as entouré ${n > 1 ? n + ' cartes' : 'une carte'} :`}\n${liste}\n\n${dit ? '' : n > 1 ? 'Je les efface ? ' : 'Je l\'efface ? '}${n > 1 ? 'Elles iront' : 'Elle ira'} dans la corbeille ; « ramène ce que j'ai effacé » ${n > 1 ? 'les' : 'la'} remet à sa place.`,
+    choix: [['effacer', n > 1 ? `Effacer les ${n}` : 'Effacer'], ...(n === 1 && !bienVue(ix[0]) ? [['voir', 'La voir']] : []), ['laisser', 'Laisser']],
+    source: 'effacer',
   });
   aEffacer.set(id, ix.map(i => ({ lien: S[i].lien, titre: nomCarte(i), t: S[i].t })));
   flora.ouvrir(true);
 }
+// assez grande à l'écran, et dedans : on la reconnaît
+function bienVue(i) {
+  const r = rectEcran(i);
+  return !!r && r.h > innerHeight * 0.18 && r.x + r.w / 2 > 0 && r.x + r.w / 2 < innerWidth && r.y + r.h / 2 > 0 && r.y + r.h / 2 < innerHeight;
+}
+// Les cartes { lien, titre, t } vont à la corbeille ; Flora le dit, avec Ramener. Rend combien.
+function mettreALaCorbeille(cartes) {
+  const jetees = corbeille.jeter(cartes), n = jetees.length;
+  if (!n) return 0;
+  reposerCorbeille();
+  flora.direChoix({
+    texte: `${n > 1 ? `Effacées : ${n} cartes` : 'Effacée'}, dans la corbeille. « Ramène ce que j'ai effacé » ${n > 1 ? 'les' : 'la'} remet à sa place.`,
+    choix: [['ramener:' + jetees[0].quand, 'Ramener']], source: 'corbeille',
+  });
+  return n;
+}
+// L'action de l'IA, déjà acceptée (flora-scene.js) ; ses cartes s'entourent d'or dès qu'elle propose
+function effacerAvecFlora(is) {
+  const ix = is.filter(i => S[i] && !S[i].guide);
+  if (!ix.length) return { ok: false, message: 'le guide ne s\'efface pas carte par carte ; « retire le guide » le retire en entier' };
+  return mettreALaCorbeille(ix.map(i => ({ lien: S[i].lien, titre: nomCarte(i), t: S[i].t }))) ? { ok: true } : { ok: false, message: 'déjà dans la corbeille' };
+}
+ecouterFlora('flora:proposition', ({ action, args } = {}) => { if (action === 'effacer') sceneFlora.montrer(args?.ids || []); });
+// « Supprime cette carte », « efface la note sur les courges » (Perig, 22 déc. ; effacer.js) :
+// la carte tenue, celle qu'on lit, ou celle du milieu de l'écran ; ou celles qui portent les mots dits.
+function carteRegardee() {
+  if (saisie >= 0 && S[saisie]) return saisie;
+  if (pageI >= 0 && S[pageI] && elPage.classList.contains('visible')) return pageI;
+  const { fixee } = sceneFlora.regard();
+  return fixee == null ? -1 : sceneFlora.indiceDe(fixee);
+}
+const SORTE_EFFACER = { ...DE_SORTE, fleur: s => !!s.fleur, lemme: s => !!s.lemme, session: s => !!s.session, agenda: s => !!s.agenda, photo: s => !!(s.photo || s.imageRecue) };
+const LESQUELLES = 6;
+flora.intercepter(texte => {
+  const d = effacer.demande(texte);
+  if (!d) return false;
+  if (d.quoi !== 'decrite') {
+    // « supprime-la » : la carte tenue ; sinon peut-être celle dont on parlait, et l'IA le sait
+    if (d.quoi === 'pronom' && saisie < 0 && localStorage.getItem(CLES_FLORA.cleIA)) return false;
+    const i = carteRegardee();
+    if (saisie >= 0) relacher();
+    if (i >= 0) proposerEffacer([i], 'C\'est bien cette carte que j\'efface ?');
+    else { direFlora('Je ne vois pas de quelle carte tu parles. Approche-toi d\'elle, tiens-la du doigt, ou décris-la-moi : « supprime la carte qui parle de… ».'); flora.ouvrir(true); }
+    return true;
+  }
+  const trouvees = chercherMots(effacer.mots(d.sujet)).map(r => r.i).filter(i => S[i] && !S[i].guide);
+  const deSorte = d.sorte ? trouvees.filter(i => SORTE_EFFACER[d.sorte](S[i])) : trouvees;
+  const l = deSorte.length ? deSorte : trouvees;
+  if (!l.length) {
+    if (localStorage.getItem(CLES_FLORA.cleIA)) return false;   // l'IA cherchera autrement
+    direFlora(`Je ne trouve aucune carte avec « ${courtTitre(d.sujet, 40)} ». Dis-moi un mot qui est dessus, ou approche-toi d'elle.`);
+    flora.ouvrir(true);
+    return true;
+  }
+  if (l.length === 1) { proposerEffacer(l, 'Tu parles bien de cette carte ? Je l\'efface ?'); return true; }
+  const plus = l.length - LESQUELLES;
+  sceneFlora.montrerIndices(l.slice(0, LESQUELLES));
+  flora.fermerCommandes();
+  flora.direChoix({
+    texte: `De laquelle parles-tu ?${plus > 0 ? ` Voici les ${LESQUELLES} plus proches ; ${plus > 1 ? `${plus} autres portent` : 'une autre porte'} aussi ces mots.` : ''}`,
+    choix: [...l.slice(0, LESQUELLES).map(i => ['aller:' + S[i].lien, nomCarte(i)]), ['aucune', 'Aucune']], source: 'effacer-laquelle', liste: true, garde: [],
+  });
+  flora.ouvrir(true);
+  return true;
+});
+ecouterFlora('flora:choix', ({ source, cle } = {}) => {
+  if (source !== 'effacer-laquelle') return;
+  if (!String(cle).startsWith('aller:')) { sceneFlora.montrerIndices([], 0); return; }
+  const i = indiceDuLien(String(cle).slice(6));
+  if (i === undefined || i < 0) { direFlora('Cette carte n\'est plus dans l\'espace.'); return; }
+  proposerEffacer([i], 'C\'est bien cette carte que j\'efface ?');
+});
 // l'espace reposé sans ce qui est dans la corbeille (ou avec ce qui en revient), la vue gardée
 function reposerCorbeille() {
   garderCamera();
@@ -6883,15 +6977,17 @@ ecouterFlora('flora:choix', ({ id, source, cle } = {}) => {
   if (source === 'effacer') {
     const cartes = aEffacer.get(id);
     aEffacer.delete(id);
-    if (cle !== 'effacer') { sceneFlora.montrerIndices([], 0); return; }
-    if (!cartes) { direFlora('Ce lasso est d\'avant le dernier chargement : entoure à nouveau les cartes.'); return; }
-    const jetees = corbeille.jeter(cartes), n = jetees.length;
-    if (!n) { direFlora('Elles étaient déjà dans la corbeille.'); return; }
-    reposerCorbeille();
-    flora.direChoix({
-      texte: `${n > 1 ? `Effacées : ${n} cartes` : 'Effacée'}, dans la corbeille. « Ramène ce que j'ai effacé » ${n > 1 ? 'les' : 'la'} remet à sa place.`,
-      choix: [['ramener:' + jetees[0].quand, 'Ramener']], source: 'corbeille',
-    });
+    if (cle === 'voir' && cartes) {   // la vue y va ; arrivée, Flora redemande, la carte sous les yeux
+      const lien = cartes[0].lien, i = indiceDuLien(lien);
+      if (i < 0) { direFlora('Cette carte n\'est plus dans l\'espace.'); return; }
+      flora.ouvrir(false);
+      sceneFlora.montrerIndices([i], 8000);
+      volerVers(cadrerSpica(i, 0.55), 900).then(() => { const j = indiceDuLien(lien); if (j >= 0) proposerEffacer([j], 'C\'est bien cette carte que j\'efface ?'); });
+      return;
+    }
+    if (cle !== 'effacer' && cle !== 'voir') { sceneFlora.montrerIndices([], 0); return; }
+    if (!cartes) { direFlora('Cette demande est d\'avant le dernier chargement : redis-moi quelle carte, ou entoure-la.'); return; }
+    if (!mettreALaCorbeille(cartes)) direFlora('Elles étaient déjà dans la corbeille.');
     return;
   }
   if (source !== 'corbeille' || cle === 'laisser') return;

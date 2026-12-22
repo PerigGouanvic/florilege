@@ -10,8 +10,9 @@
 
 import * as contrat from './flora-contrat.js';
 import { sorteDuMot, SORTES, ACTIONS_RANGER } from './ranger.js?v=20261217-1';
-import { ACTIONS_PRESENT } from './present.js?v=1';
-const ACTIONS = { ...contrat.ACTIONS, ...ACTIONS_RANGER, ...ACTIONS_PRESENT }, LECTURES = contrat.LECTURES || {};   // un contrat en cache n'a pas encore les lectures
+import { ACTIONS_PRESENT } from './present.js?v=2';
+import { ACTIONS_EFFACER, EFFACER_MAX } from './effacer.js?v=1';
+const ACTIONS = { ...contrat.ACTIONS, ...ACTIONS_RANGER, ...ACTIONS_PRESENT, ...ACTIONS_EFFACER }, LECTURES = contrat.LECTURES || {};   // un contrat en cache n'a pas encore les lectures
 
 const LIGNE = /^[\s>*_`-]*ACTION\b\s*:?\s*([A-Za-z_]+)\s*(.*)$/i;
 
@@ -130,6 +131,17 @@ export function verifier(nomBrut, args, scene, defauts = {}) {
       if (!bons.length) return { erreur: `${action} : aucun de ces identifiants n'existe (${demandes.join(', ') || 'liste vide'})` };
       const quoi = bons.length === 1 ? `« ${titre(bons[0])} »` : `${bons.length} éléments`;
       return { action, args: { ids: bons }, resume: (action === 'avancer' ? 'Avancer ' : 'Reculer ') + quoi };
+    }
+    case 'effacer': {
+      const demandes = ids(args.ids ?? args.id);
+      const bons = [...new Set(demandes.filter(fiche))];
+      if (!bons.length) return { erreur: `effacer : aucun de ces identifiants n'existe (${demandes.join(', ') || 'liste vide'})` };
+      if (bons.length > EFFACER_MAX) return { erreur: `effacer : ${EFFACER_MAX} cartes au plus à la fois` };
+      // la personne doit reconnaître la carte : sa sorte, sa date, son titre
+      const nom = id => { const c = fiche(id), d = new Date(c.t); return `« ${titre(id)} » (${[c.type, Number.isFinite(c.t) ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` : ''].filter(Boolean).join(', ')})`; };
+      const plus = bons.length - 6;
+      return { action, args: { ids: bons }, resume: bons.length === 1 ? `Mettre à la corbeille ${nom(bons[0])}`
+        : `Mettre ces ${bons.length} cartes à la corbeille : ${bons.slice(0, 6).map(nom).join(', ')}${plus > 0 ? ` et ${plus} autre${plus > 1 ? 's' : ''}` : ''}` };
     }
     case 'plier': {
       const demandes = ids(args.ids ?? [args.a, args.b].filter(x => x != null));

@@ -19,13 +19,14 @@
 import * as contrat from './flora-contrat.js';
 import { priseOpenRouter } from './flora-cerveau-prise.js?v=20261203-0400';
 import * as iaLocale from './flora-ia-locale.js?v=20261217-1305';
-import { lireReponse, ligneAction, extraire, lireJson, reponses } from './flora-cerveau-actions.js?v=20261222-1';
+import { lireReponse, ligneAction, extraire, lireJson, reponses } from './flora-cerveau-actions.js?v=20261222-2';
 import { lireGroupes as lireGroupesTel, ecrireGroupes as ecrireGroupesTel } from './vecteurs.js?v=20261205-2000';
 import { verifierOrdre } from './groupes.js?v=20261205-1800';
 import { ACTIONS_RANGER } from './ranger.js?v=20261217-1';
-import { ACTIONS_PRESENT, annonceGeste } from './present.js?v=1';
+import { ACTIONS_PRESENT, annonceGeste } from './present.js?v=2';
+import { ACTIONS_EFFACER } from './effacer.js?v=1';
 const { emettre, ecouter, laScene, CLES, MODELE_PAR_DEFAUT } = contrat;
-const ACTIONS = { ...contrat.ACTIONS, ...ACTIONS_RANGER, ...ACTIONS_PRESENT };
+const ACTIONS = { ...contrat.ACTIONS, ...ACTIONS_RANGER, ...ACTIONS_PRESENT, ...ACTIONS_EFFACER };
 // un contrat encore en cache (d'avant le 10 déc.) n'a pas les lectures : sans elles, pas de panne
 const LECTURES = contrat.LECTURES || {};
 
@@ -67,6 +68,7 @@ Actions possibles :
 ${liste(ACTIONS)}
 Les dates s'écrivent "AAAA-MM-JJ", ou une année seule ("1987").
 Seule la ligne ACTION fait bouger quelque chose, et seulement une fois acceptée. N'écris donc jamais « je descends », « j'y vais » ou « c'est fait » : propose (« Je t'emmène au présent ? »), avec la ligne ACTION. Si aucune action ne fait ce qu'elle demande, dis-le simplement.
+Elle peut supprimer des cartes : ne dis jamais que rien ne se supprime ici. Quand elle veut supprimer, effacer ou jeter une carte, trouve laquelle (celle qu'elle fixe, celle dont vous parlez, ou cherche celle qu'elle décrit), puis demande si c'est bien celle-là en la nommant (son titre et sa date), avec la ligne ACTION effacer. Si plusieurs peuvent convenir, demande d'abord laquelle. Rien n'est perdu : la corbeille les garde.
 Exemple :
 J'ai trouvé deux conversations sur ton potager : « Semis de tomates » (2026-03-02) et « Compost » (2026-04-11). Je les fais venir près de toi ?
 ACTION rassembler {"ids": ["c1x9k2", "c7p0aa"]}
@@ -78,7 +80,7 @@ Ici, la carte n'est pas ouverte : tu ne peux ni voler, ni montrer, ni chercher d
 ACTION guide {"mots": "plier le temps"}
 Une seule action est possible : garder un texte dans la carte, comme une fleur, posée à l'heure présente (la carte la reprendra). Écris-la seule, sur la dernière ligne, exactement sous cette forme :
 ACTION poserFleur {"texte": "le texte à garder"}
-Propose-la quand la personne veut garder, poser, planter ou déposer quelque chose dans Florilège (ou « dans l'espace »), et après un résumé qu'elle t'a demandé : le "texte" est alors ce résumé, complet, précédé d'une ligne qui dit de quoi il s'agit (le titre de la page s'il est connu). Elle acceptera ou non d'un toucher : ne lui demande pas de copier. N'écris aucune autre ligne ACTION.`);
+Propose-la quand la personne veut garder, poser, planter ou déposer quelque chose dans Florilège (ou « dans l'espace »), et après un résumé qu'elle t'a demandé : le "texte" est alors ce résumé, complet, précédé d'une ligne qui dit de quoi il s'agit (le titre de la page s'il est connu). Elle acceptera ou non d'un toucher : ne lui demande pas de copier. Supprimer une carte se peut, mais dans Florilège ouvert : dis-lui de l'ouvrir et de te le redemander là. N'écris aucune autre ligne ACTION.`);
 }
 
 // L'entrevue d'accueil (ETAT.md, concept 9) : la personne place ses grands

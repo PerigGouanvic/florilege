@@ -309,7 +309,7 @@ Ce que tu me dictes, je le corrige sans rien dire, et je garde toujours ce que l
 **⋯ › tout › Outils › Sauvegarde**, puis choisis un dossier du téléphone. J'y copie tes images au fil de l'eau et ta carte à chaque sortie ; tout revient après une réinstallation.
 
 ### Effacer, la corbeille
-Pour effacer une carte, ou plusieurs, entoure-les avec mon lasso : un appui long sur moi, puis fais le tour. Je te dis ce que tu as entouré et je te demande ; **Effacer**, et elles quittent l'espace. Dans une conversation ouverte, c'est **⋯ › Effacer la conversation**, après un lasso sur ses mots. Rien n'est perdu : je les garde dans la corbeille. Touche **Ramener**, ou dis-moi « ramène ce que j'ai effacé », et je les remets à leur place.
+Une carte est de trop, ou c'est une erreur ? Tiens-la du doigt (appui long, sans glisser) et touche **🗑 Effacer**. Ou approche-toi d'elle et dis-moi « supprime cette carte ». Ou décris-la : « supprime la note sur les courges » ; si j'hésite entre plusieurs, je te demande laquelle. Pour plusieurs à la fois, entoure-les avec mon lasso : un appui long sur moi, puis fais le tour. Je te nomme toujours ce que je vais effacer, et j'attends que tu touches **Effacer**. Dans une conversation ouverte, c'est **⋯ › Effacer la conversation**, après un lasso sur ses mots. Rien n'est perdu : je les garde dans la corbeille. Touche **Ramener**, ou dis-moi « ramène ce que j'ai effacé », et je les remets à leur place.
 
 ## Outils
 
