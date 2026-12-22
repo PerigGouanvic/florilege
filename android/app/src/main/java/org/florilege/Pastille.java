@@ -69,7 +69,7 @@ import android.view.animation.OvershootInterpolator;
 //
 // Au repos (5 déc., Perig : « le changement de taille servira à autre chose ») :
 // pincer et toucher deux fois ne font rien (changerTaille reste). Sans usage, elle
-// pâlit vite (palir) ; déplacée sans rien faire, elle reste pâle (figer).
+// pâlit et rapetisse vite (palir) ; déplacée sans rien faire, elle reste ainsi (figer).
 // Dans Florilège même, elle se cache : une seule Flora, celle de la carte.
 public final class Pastille extends Service {
     static final String CANAL = "pastille";
@@ -113,8 +113,9 @@ public final class Pastille extends Service {
     SharedPreferences prefs;
 
     Rond rond;
-    WindowManager.LayoutParams lpRond;
-    int taille;   // en px
+    WindowManager.LayoutParams lpRond;   // sa place, comme si elle était pleine (bords, coins, zones, cibles)
+    WindowManager.LayoutParams lpVue;    // sa fenêtre, plus petite quand elle a pâli (placer)
+    int taille;   // en px, pleine
 
     Zone croix, fleur, applis, precedente;   // en bas, en haut, en haut à droite, en bas à droite
     WindowManager.LayoutParams lpCroix, lpFleur, lpApplis, lpPrecedente;
@@ -151,6 +152,8 @@ public final class Pastille extends Service {
         lpRond = parametres(taille, taille, true);
         lpRond.x = prefs.getInt("x", largeurEcran - taille - px(6));
         lpRond.y = prefs.getInt("y", hauteurEcran / 3);
+        lpVue = parametres(taille, taille, true);
+        placer();
         gestes();
         // la couche des fenêtres des applis : ajoutée avant la pastille, elle reste sous elle
         // (Flora se voit quand on l'emmène sur une fenêtre) ; vide, elle ne fait qu'un point
@@ -158,7 +161,7 @@ public final class Pastille extends Service {
         lpHote = parametres(1, 1, false);
         lpHote.x = 0; lpHote.y = 0;
         try { wm.addView(hote, lpHote); } catch (Exception e) { hote = null; }
-        wm.addView(rond, lpRond);
+        wm.addView(rond, lpVue);
         raviver();
 
         active = true;
@@ -180,6 +183,7 @@ public final class Pastille extends Service {
         active = false;
         if (ici == this) ici = null;
         if (anim != null) anim.cancel();
+        if (animEchelle != null) animEchelle.cancel();
         fermerTout(false);
         viderResultats();
         Agenda.oublier(this, observateurAgenda);
@@ -314,8 +318,15 @@ public final class Pastille extends Service {
     // La déplacer sans rien faire ne la ravive pas (Perig : par discrétion, mal placée et
     // pâle, elle reste pâle) : on la tient, elle garde sa transparence ; lâchée, elle reprend
     // où elle en était. Dépliée, elle reste pleine.
+    // En pâlissant, elle rapetisse aussi, jusqu'à la moitié (Perig, 22 déc. : translucide,
+    // « elle reste trop encombrante ») : du côté de son bord, à mi-hauteur de sa place. Les
+    // mêmes règles : tenue, elle garde sa taille ; ravivée, elle regrandit.
     static final long PLEINE = 5_000, PALIR = 30_000, PAS_PALIR = 1_000;
     static final float PLANCHER = 0.25f;
+    static final float PETITE = 0.5f;    // sa taille, toute pâle : 30 dp
+    static final int PRISE = 40;         // en dp : petite, sa fenêtre garde de quoi la saisir
+    float echelle = 1f;                  // de 1 à PETITE
+    ValueAnimator animEchelle;
     long dernierUsage;
     final Runnable palir = this::palir;
 
@@ -325,6 +336,29 @@ public final class Pastille extends Service {
         rond.animate().cancel();
         rond.setAlpha(1f);
         rond.postDelayed(palir, PLEINE);
+        regrandir();
+    }
+    void regrandir() {
+        if (echelle >= 1f || (animEchelle != null && animEchelle.isRunning())) return;
+        animEchelle = ValueAnimator.ofFloat(echelle, 1f);
+        animEchelle.setDuration(220);
+        animEchelle.addUpdateListener(a -> { echelle = (float) a.getAnimatedValue(); placer(); });
+        animEchelle.start();
+    }
+    // la fenêtre, d'après sa place (lpRond) et son échelle. Rangée, le disque reste à la même
+    // distance de son bord ; loin des bords, il est au centre de sa place. Entre les deux, le
+    // décalage fond peu à peu : pas de saut quand on l'emporte.
+    void placer() {
+        int d = Math.round(taille * echelle), c = Math.max(d, Math.min(taille, px(PRISE)));
+        int marge = px(6);
+        float fondu = px(60);
+        float gauche = Math.max(0f, Math.min(1f, 1f - (lpRond.x - marge) / fondu));
+        float droite = Math.max(0f, Math.min(1f, 1f - (largeurEcran - taille - marge - lpRond.x) / fondu));
+        lpVue.width = lpVue.height = c;
+        lpVue.x = Math.round(lpRond.x + (taille - c) / 2f + (droite - gauche) * (taille - d) / 2f);
+        lpVue.y = Math.round(lpRond.y + (taille - c) / 2f);
+        rond.disque(d);
+        maj(rond, lpVue);
     }
     // tenue : elle garde la transparence qu'elle a (rien ne change pendant le geste)
     void figer() {
@@ -341,6 +375,8 @@ public final class Pastille extends Service {
         if (filOuvert) { raviver(); return; }
         float f = Math.max(0f, Math.min(1f, (System.currentTimeMillis() - dernierUsage - PLEINE) / (float) PALIR));
         rond.animate().alpha(1f - (1f - PLANCHER) * f).setDuration(PAS_PALIR).setInterpolator(new android.view.animation.LinearInterpolator()).start();
+        echelle = 1f - (1f - PETITE) * f;   // un point environ par seconde
+        placer();
         if (f < 1f) rond.postDelayed(palir, PAS_PALIR);
     }
 
@@ -409,7 +445,7 @@ public final class Pastille extends Service {
                     if (glisse) {
                         lpRond.x = departX + Math.round(dx);
                         lpRond.y = departY + Math.round(dy);
-                        maj(rond, lpRond);
+                        placer();
                         Zone z = zoneSous();
                         // le coin des applis : les fenêtres paraissent ; on y emmène Flora
                         if (z == applis && fenetres == null && !sansFenetres) sansFenetres = !montrerFenetres(false);
@@ -608,7 +644,7 @@ public final class Pastille extends Service {
         lpRond.width = lpRond.height = t;
         lpRond.x = cx - t / 2;
         lpRond.y = cy - t / 2;
-        maj(rond, lpRond);
+        placer();
     }
 
     // ─── Les vues : le fil de Flora, ou l'espace qui parle ─────────────────
@@ -659,6 +695,7 @@ public final class Pastille extends Service {
     void deplier(int retourX, int retourY) {
         if (!filOuvert) { avantX = retourX; avantY = retourY; }
         filOuvert = true;
+        raviver();   // dépliée, elle est pleine, qui que ce soit qui l'ouvre (un lemme, la page)
         allerA(px(10), haut());
         montrerRangee(true);
     }
@@ -774,7 +811,7 @@ public final class Pastille extends Service {
             float f = (float) a.getAnimatedValue();
             lpRond.x = Math.round(x0 + (x - x0) * f);
             lpRond.y = Math.round(y0 + (y - y0) * f);
-            maj(rond, lpRond);
+            placer();
         });
         anim.start();
     }
@@ -1077,7 +1114,7 @@ public final class Pastille extends Service {
     void centrerSur(float x, float y) {
         lpRond.x = Math.round(x - taille / 2f);
         lpRond.y = Math.round(y - taille / 2f);
-        maj(rond, lpRond);
+        placer();
     }
 
     // ─── Les dessins ──────────────────────────────────────────────────────
@@ -1089,6 +1126,9 @@ public final class Pastille extends Service {
         final Matrix matrice = new Matrix();
         final BitmapShader shader;
         boolean allume;   // au-dessus d'une cible : l'anneau s'avive et s'épaissit
+        int disque;       // son diamètre, en px : plus petit que la fenêtre quand elle a rapetissé
+
+        void disque(int d) { if (d != disque) { disque = d; invalidate(); } }
 
         void allumer(boolean oui) { if (oui != allume) { allume = oui; invalidate(); } }
 
@@ -1102,7 +1142,8 @@ public final class Pastille extends Service {
         }
 
         @Override protected void onDraw(Canvas c) {
-            float t = Math.min(getWidth(), getHeight());
+            float t = disque;
+            c.translate((getWidth() - t) / 2f, (getHeight() - t) / 2f);
             float r = t / 2f;
             float bord = Math.max(2f, t * 0.03f);
             float e = t / Math.min(image.getWidth(), image.getHeight());
