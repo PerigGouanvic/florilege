@@ -71,12 +71,17 @@ async def essai(port):
 
         # ── l'application : une nouvelle version dans Releases (la pré-version « apk ») ──
         app = await b.new_context(viewport={"width": 412, "height": 860}, device_scale_factor=1, has_touch=True)
-        await app.add_init_script("window.Florilege = { version: () => '20261210-1200' }")
+        await app.add_init_script("window.Florilege = { version: () => '20261210-1200' }; window.__plus = 0; { const n = performance.now.bind(performance); performance.now = () => n() + window.__plus; }")
         publiee = {"nom": "florilege-appli-2026-12-10-12h00.apk"}
         demandes = []
 
+        panne = {"code": 0}
+
         async def release(route):
             demandes.append(route.request.url)
+            if panne["code"]:
+                await route.fulfill(status=panne["code"], body="{}", headers={"Access-Control-Allow-Origin": "*"})
+                return
             await route.fulfill(json={"tag_name": "apk", "assets": [{"name": "florilege.apk"}, {"name": publiee["nom"]}]}, headers={"Access-Control-Allow-Origin": "*"})
         await app.route("https://api.github.com/repos/PerigGouanvic/florilege/releases/tags/apk", release)
         telechargee = []
@@ -106,15 +111,65 @@ async def essai(port):
         assert await pa.evaluate(APPLI) == 1
         texte = await pa.evaluate("[...document.querySelectorAll('.flora-bulle-fil > li')].at(-1).textContent")
         assert "dans Releases (du 13 déc. 01 h 05 ; tu as celle du 10 déc. 12 h 00). Veux-tu la télécharger ?" in texte, texte
-        # (ouvrir Flora ne redemande pas au service : une fois par demi-heure)
+        # (ouvrir Flora aussitôt ne redemande pas au service)
         assert len(demandes) == n + 1
         await pa.click(".flora-bulle-fil button[data-choix=telecharger] >> nth=-1")
         await pa.wait_for_timeout(1500)
         assert telechargee, "le téléchargement de l'application"
+
+        # une autre paraît quatre minutes plus tard : dite sans attendre une demi-heure (22 déc.)
+        publiee["nom"] = "florilege-appli-2026-12-13-01h09.apk"
+        n = len(demandes)
+        await pa.evaluate("window.__plus += 4 * 60000; window.florilegeSessions()")
+        await pa.wait_for_function(LIGNE, timeout=5000)
+        assert len(demandes) == n + 1
+        # une question sans réponse ne compte pas : la suivante repart aussitôt
+        publiee["nom"] = "florilege-appli-2026-12-13-01h20.apk"
+        panne["code"] = 500
+        await pa.evaluate("window.__plus += 4 * 60000; window.florilegeSessions()")
+        await pa.wait_for_timeout(500)
+        panne["code"] = 0
+        n = len(demandes)
+        await pa.evaluate("window.florilegeSessions()")
+        await pa.wait_for_timeout(500)
+        assert len(demandes) == n + 1
+        assert "01h20" not in await pa.evaluate("document.querySelector('.flora-bulle-fil').textContent")
+
+        # demandé : tout de suite, dans le fil, et la nouvelle ne se répète pas
+        DERNIERE = "[...document.querySelectorAll('.flora-bulle-fil > li')].at(-1)"
+        await pa.evaluate("document.getElementById('nouvelle-appli').click()")
+        await pa.wait_for_timeout(500)
+        texte = await pa.evaluate(DERNIERE + ".textContent")
+        assert "13 déc. 01 h 20" in texte and "Télécharger" in texte, texte
+        assert not await pa.evaluate(LIGNE)
+        # la même : elle le dit
+        publiee["nom"] = "florilege-appli-2026-12-10-12h00.apk"
+        await pa.evaluate("document.getElementById('nouvelle-appli').click()")
+        await pa.wait_for_timeout(500)
+        assert "Tu as la dernière application" in await pa.evaluate(DERNIERE + ".textContent")
+        # GitHub refuse : elle dit pourquoi, et propose quand même ; en mots, sans l'IA
+        panne["code"] = 403
+        if not await pa.is_visible(".flora-bulle textarea, #bulle textarea"):
+            await pa.click("#flora")
+        await pa.fill("#bulle textarea", "Y a-t-il une nouvelle version ?")
+        await pa.keyboard.press("Enter")
+        await pa.wait_for_timeout(700)
+        texte = await pa.evaluate(DERNIERE + ".textContent")
+        assert "GitHub répond 403" in texte and "Télécharger" in texte, texte
+
+        # dans le fil de la pastille (la bulle seule), Télécharger télécharge aussi
+        avant = len(telechargee)
+        pb = await app.new_page()
+        pb.on("pageerror", lambda e: erreurs.append(str(e)))
+        await pb.goto(f"http://127.0.0.1:{port}/app/bulle.html?pardessus=1")
+        await pb.wait_for_timeout(1500)
+        await pb.click(".flora-bulle-fil button[data-choix=telecharger] >> nth=-1")
+        await pb.wait_for_timeout(1200)
+        assert len(telechargee) == avant + 1, "Télécharger, dans la bulle seule"
         assert not erreurs, erreurs
         await b.close()
     print("nouvelle version : rien si c'est la même, une nouvelle au retour (pas le « 1 »), une fois, Recharger ; "
-          "l'application : la version de Releases, Télécharger : ok")
+          "l'application : la version de Releases, Télécharger ; quatre minutes après, une question sans réponse, demandé (bouton, mots), un refus, la bulle seule : ok")
 
 
 if __name__ == "__main__":

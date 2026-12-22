@@ -1365,6 +1365,19 @@ export function remplacerChoix(id, changement = {}) {
 // ici ; le reste (aller à une carte, les filtres, effacer en bloc) ouvre Florilège, qui le
 // reprend (florilege.js, choixEnAttente). Perig, 11 déc. : toucher une ligne n'y faisait rien.
 ecouter('flora:choix', ({ id, source, cle } = {}) => {
+  // une nouvelle version, dite par l'espace et lue ici (les nouvelles sont les mêmes) : sans lui,
+  // Télécharger et Recharger ne faisaient rien (22 déc.)
+  if (seule && source === 'appli' && cle === 'telecharger') {
+    const a = document.createElement('a'); a.rel = 'noopener';   // (l'application confie le lien au navigateur)
+    a.href = 'https://github.com/PerigGouanvic/florilege/releases/download/apk/florilege.apk';
+    document.body.append(a); a.click(); a.remove();
+    return;
+  }
+  if (seule && source === 'version' && cle === 'recharger') {
+    try { localStorage.setItem('florilege-choix-en-attente', JSON.stringify({ id, source, cle, quand: Date.now() })); } catch (_) { /* rien */ }
+    window.FloraBulle?.ouvrirFlorilege?.();
+    return;
+  }
   if (!seule || source !== 'sessions') return;
   const m = messages.find(x => x.id === id), c = String(cle || '');
   if (!m) return;
