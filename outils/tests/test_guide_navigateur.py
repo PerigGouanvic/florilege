@@ -120,7 +120,7 @@ async def essai(port):
         dit = await dire("Qu'est-ce que tu sais faire ?")
         assert dit.startswith("Je peux te montrer ce que je sais faire"), dit
         dit = await dire("Comment je plie le temps ?")
-        assert dit.startswith("Voici ce que je sais là-dessus.Plier le temps à la main"), dit
+        assert dit.startswith("Voici ce que je sais là-dessus.Plier le temps avec Flora"), dit
         await pg.wait_for_timeout(2800)
         fil = await pg.eval_on_selector_all(".flora-bulle-fil > li", "l => l.map(x => x.textContent)")
         assert not any("pas encore de cerveau" in f for f in fil[-3:]), "le guide a répondu : pas de note « sans cerveau »"

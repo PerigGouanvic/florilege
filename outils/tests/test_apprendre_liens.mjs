@@ -23,6 +23,12 @@ const t = a.enTexte(a.lireJournal(s));
 assert.ok(t.indexOf('« la même lumière »') < t.indexOf('deux'), 'les liens faibles d\'abord');
 assert.match(t, /: 2, dont 1 que le sens ne voit pas/);
 
+// un lien défait sort du journal
+const sortis = a.oublier('C', 'A', s);
+assert.equal(sortis.length, 1); assert.equal(sortis[0].mot, 'la même lumière');
+assert.deepEqual(a.lireJournal(s).map(e => e.quand), [1]);
+assert.deepEqual(a.oublier('C', 'A', s), []);
+
 // le florilien reste un lien pur : une ancre sur le verso d'un bout, jamais du texte
 const sl = stock();
 relier('A', 'C', 5, sl);

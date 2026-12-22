@@ -27,7 +27,7 @@ import { lireLegendes, garderLegende, aDemander, depuisOembed, depuisPage, enVer
 import { reprendreExport, reprendre, garder } from './garde-export.js?v=11';
 import { infos, dessiner, THEMES, hacher } from './vignettes.js?v=11';
 import * as photos from './photos.js?v=12';
-import * as flora from './flora.js?v=20261222-2';
+import * as flora from './flora.js?v=20261222-3';
 import './flora-cerveau.js?v=20261220-1900';   // le cerveau de Flora (sans clé, il se tait)
 import { brancherScene, sorteDe } from './flora-scene.js?v=20261217-1';   // l'espace prêté à Flora
 import * as sauvegarde from './sauvegarde.js?v=20261210-0052';
@@ -50,13 +50,13 @@ import { creerParente } from './parente.js?v=20261204-1';
 import { chercheur, vecteurDuTexte } from './resonance.js?v=20261212-1654';
 import { creerLasso, dedans } from './lasso-carte.js?v=20261211-0231';
 import * as corbeille from './corbeille.js?v=20261211-0231';
-import * as liens from './liens.js?v=20261221-2';   // les liens bruts (Lier…) et les floriliens de contiguïté
+import * as liens from './liens.js?v=20261222-1';   // les liens bruts (deux doigts) et les floriliens de contiguïté
 import * as captureLiens from './capture-liens.js?v=4';
-import * as apprendre from './apprendre-liens.js?v=1';   // Flora apprend des liens faits à la main   // lier dès la capture : liens et versos en attente
+import * as apprendre from './apprendre-liens.js?v=2';   // Flora apprend des liens faits à la main   // lier dès la capture : liens et versos en attente
 import * as ranger from './ranger.js?v=20261217-1';
 import * as elastique from './elastique.js?v=1';
-import { brancherBloc } from './visite-bloc.js?v=1';   // la visite de Flora dans le bloc du guide (22 déc.)
-import * as guideBloc from './guide-bloc.js?v=2';   // le guide dans l'espace (21 déc.)   // les liens élastiques (21 déc.)   // Ranger avec Flora (17 déc.)
+import { brancherBloc } from './visite-bloc.js?v=2';   // la visite de Flora dans le bloc du guide (22 déc.)
+import * as guideBloc from './guide-bloc.js?v=3';   // le guide dans l'espace (21 déc.)   // les liens élastiques (21 déc.)   // Ranger avec Flora (17 déc.)
 import * as correction from './correction.js?v=20261217-1305';   // la correction de ce qui est dicté
 import { estLemme, peindreFleur, fleurSVG, FLEUR_DEDANS } from './lemmes-dehors.js?v=2';   // les lemmes posés dehors
 import { creerBallet, placesOrganiques } from './ballet.js?v=20261207-0100';
@@ -66,7 +66,7 @@ import { construireTemps, bPourNuit, dureeCourte } from './temps.js?v=1';
 import { lireAmas, texteAnalyse, seuilVoisin, VECTEURS_MAX } from './amas.js?v=20261212-2330';
 import { lireGroupesAmas, ecrireGroupesAmas, nouveauGroupe, nouveauCentre, ajouterAuGroupe, retirerDuGroupe, effacerGroupe, partager, ordreDeRevue, sansLaSorte, baseSansSorte, projeter, estDe, demandeDeRevue, affiner, PROPOSEES } from './revue.js?v=6';   // la revue des amas, les centres d'intérêt
 import { placerGroupes, couloirsReserves, deplacer as deplacerGroupe, demandeDePlace, DEMI_LARGEUR, RECUL_PILE, PILE_MAX } from './places-groupes.js?v=2';   // la place des groupes en X
-import { plier as plierPoint, deplier, ajouter, ecart, angleDeLEcart, part, ouverture, ANGLE_MAX } from './plis.js?v=6';
+import { plier as plierPoint, deplier, ajouter, ecart, angleDeLEcart, ouverture, ANGLE_MAX } from './plis.js?v=6';
 // Les images TikTok en pause (Perig, 11 déc. : « c'est des refus à répétition, je pense que
 // je suis en train de me faire bannir ») : celles qui sont faites restent, on n'en demande
 // plus ; réparer une image à la main reste possible.
@@ -993,15 +993,15 @@ function poser() {
   plierTout();
 }
 
-// ─── Le pli à la main ────────────────────────────────────────────────────
-// Deux doigts posés ensemble sur deux moments, immobiles un instant : le
-// téléphone vibre, et en rapprochant les doigts on plie le tissu du temps
-// entre eux (plis.js). Les lèvres sont gardées en heures, si bien qu'un pli
+// ─── Le pli ──────────────────────────────────────────────────────────────
+// Flora plie le tissu du temps entre deux cartes (plierEntre, plis.js), à la demande ou
+// depuis le lasso. Le geste à deux doigts est retiré (Perig, 22 déc. 2026 : « un geste ayant
+// trop de conséquences » ; « on conserve la fonctionnalité mais pas le geste »). Les lèvres sont gardées en heures, si bien qu'un pli
 // survit à un changement de largeur ou de manière de compter le temps. Le
 // pli est une vue : les heures, X et la profondeur choisie restent intacts.
 const CLE_PLIS = 'florilege-plis-v1';
 // Deux sortes de plis, par le même mécanisme : en Y, le temps se plie entre
-// deux moments ; en X, l'espace des sujets se plie entre deux colonnes (pour
+// deux moments ; en X (ceux d'avant, faits à la main : Flora ne plie que le temps), l'espace des sujets se plie entre deux colonnes (pour
 // rapprocher durablement deux sujets, même s'il y en a d'autres entre eux).
 let plisMain = [];   // en Y : { ta, tb, xc, w, angle } (ta, la lèvre du présent) ; en X : { axe: 'x', xa, xb, tc, w, angle }
 function lirePlis() {
@@ -2038,7 +2038,7 @@ function dessinerReperes(yBas, yHaut, pxu) {
     d = suivant(d, p); compte++;
   }
   // les colonnes, à un pas rond de couloirs, sur la largeur visible
-  if (plisY.length || plisX.length || pliEnCours) {
+  if (plisY.length || plisX.length) {
     const PAS = L * 1.12, demi = vue.dist * TAN * camera.aspect * 1.3;
     let pasX = PAS;
     for (const m of [1, 2, 5, 10, 20, 50, 100, 200, 500]) { pasX = m * PAS; if (2 * demi / pasX <= 14) break; }
@@ -2355,7 +2355,6 @@ function saisir(i) {
   elConsigne.textContent = CONSIGNE_SAISIE;
   elConsigne.style.display = 'block';
   peindreModeGroupe();
-  elLier.style.display = 'block';
 }
 // Une carte d'un groupe, saisie (Perig, 13 déc. : « 3a mais par défaut juste la carte ») : un
 // bouton sous la consigne, à toucher d'un autre doigt, choisit ce qui glisse de côté : cette
@@ -2403,29 +2402,96 @@ function basculerModeGroupe() {
   peindreModeGroupe();
 }
 
-// ─── Lier… (Perig, 15 déc. : le lien brut, entre deux cartes même éloignées) ──
-// La carte saisie (appui long, lâchée sans bouger) montre Lier…. On va où l'on veut
-// (glisser déplace la vue comme d'habitude), puis on touche une carte : elles sont
-// liées. En chaîne (« 3a ») : la suivante se lie à celle-ci, et ainsi de suite. Toucher
-// le vide finit. Pas de confirmation ; un éclat doré dit que le lien est né.
-const elLier = document.createElement('button');
-elLier.id = 'lier';
-elLier.textContent = 'Lier…';
-elLier.style.cssText = 'position:fixed;right:14px;top:calc(150px + env(safe-area-inset-top));z-index:30;display:none;'
-  + 'padding:10px 18px;border-radius:22px;border:1px solid #f5d27a;background:rgba(20,20,28,.88);color:#f5d27a;font:15px system-ui,sans-serif';
-document.body.appendChild(elLier);
-let liaison = null;   // { chaine, n } pendant Lier…
-const CONSIGNE_LIER = 'Lier : va où tu veux, puis touche la carte à relier ; puis une autre, et ainsi de suite (chacune se lie à la précédente). Touche le vide pour finir.';
-elLier.addEventListener('pointerdown', e => {
-  e.preventDefault(); e.stopPropagation();
-  if (saisie < 0) return;
-  const i = saisie;
-  relacher();
-  liaison = { chaine: liens.chaine(S[i].lien), n: 0 };
-  eclat(i);
-  elConsigne.textContent = CONSIGNE_LIER;
-  elConsigne.style.display = 'block';
-});
+// ─── Lier : toucher deux cartes de deux doigts (Perig, 22 déc. 2026) ──────
+// « Il faut que ce soit un geste qui ne puisse pas se confondre ni entrer en conflit […]
+// toucher les deux cartes avec les deux doigts. » Un doigt sur chaque carte, un toucher bref,
+// sans glisser : elles sont liées. Rien à allumer, rien à finir. Remplace le bouton Lier… et
+// Flora lâchée d'une carte à l'autre (trop de liens involontaires). Deux cartes éloignées ne se
+// lient pas : Flora les rapproche d'abord (les sœurs, le rangement, le pli), et on voit ce qu'on fait.
+// Refait sur deux cartes déjà liées, le geste propose de les délier.
+const PAIRE_DUREE = 900, PAIRE_BOUGE = 12, PAIRE_BORD = 8, PAIRE_HAUTEUR = 32;   // ms ; px : le jeu d'un doigt, le débord permis, la plus petite carte
+let paire = null;   // { i, j, t0, bouge } entre les deux doigts posés et le dernier levé
+// la carte vraiment sous le doigt (jamais la plus proche, comme le fait sousLeDoigt)
+function carteTouchee(px, py) {
+  const f = fenetreSous(px, py);
+  if (f) return f.i;
+  let meilleur = -1, taille = 0, pres = PAIRE_BORD, voisine = -1;
+  for (let k = 0; k < visibles.n; k++) {
+    const r = visibles.rects[k];
+    if (traversee(r)) continue;
+    const d = Math.hypot(Math.max(r.x - px, 0, px - r.x - r.w), Math.max(r.y - py, 0, py - r.y - r.h));
+    if (d === 0) { if (r.h > taille) { taille = r.h; meilleur = visibles.i[k]; } }
+    else if (d < pres) { pres = d; voisine = visibles.i[k]; }
+  }
+  return meilleur >= 0 ? meilleur : voisine;
+}
+function commencerPaire() {
+  const poses = new Map([...doigts].map(([id, d]) => [id, { x: d.x, y: d.y }]));
+  const [i, j] = [...poses.values()].map(d => carteTouchee(d.x, d.y));
+  paire = i < 0 || j < 0 || i === j ? null : { i, j, t0: performance.now(),
+    bouge: e => { const p = poses.get(e.pointerId); return !p || Math.hypot(e.clientX - p.x, e.clientY - p.y) > PAIRE_BOUGE; } };
+}
+function lierPaire({ i, j }) {
+  if (!S[i] || !S[j]) return;
+  const ri = rectEcran(i), rj = rectEcran(j);
+  if (!ri || !rj) return;
+  if (Math.min(ri.h, rj.h) < PAIRE_HAUTEUR) { montrerMessage('Trop loin pour lier : approche-toi des deux cartes.', 2200); return; }
+  const a = S[i].lien, b = S[j].lien;
+  finirBarreLien();
+  if (liens.lire().some(l => liens.relies(l, a, b))) {
+    tracer(a, b);
+    if (liens.lireGardes().some(l => liens.relies(l, a, b))) montrerBarreLien('Déjà liées.', 'Délier', () => delierPaire(a, b));
+    else montrerMessage('Déjà liées, par le guide.', 1800);
+    return;
+  }
+  const l = liens.relier(a, b);
+  if (!l) { montrerMessage('Le lien n\'a pas pu être gardé (plus de place ?).', 3000); return; }
+  carteLiens = null;
+  tracer(a, b);
+  eclat(i); eclat(j);
+  navigator.vibrate?.(15);
+  // Flora mesure le lien une fois passé le temps de le défaire
+  montrerBarreLien('Liées.', 'Défaire', () => delierPaire(a, b, true), () => apprendreDuLien(a, b));
+}
+function delierPaire(a, b, neuf = false) {   // neuf : défait avant que Flora l'ait mesuré
+  const l = liens.delier(a, b);
+  if (!l) return;
+  const notes = apprendre.oublier(a, b);
+  const effacer = () => { for (let k = tracees.length - 1; k >= 0; k--) if (liens.relies(tracees[k], a, b)) tracees.splice(k, 1); };
+  carteLiens = null; effacer();
+  montrerBarreLien('Déliées.', 'Remettre', () => {
+    if (!liens.remettre(l)) return;
+    for (const e of notes) apprendre.noter(e);
+    if (neuf) apprendreDuLien(a, b);
+    carteLiens = null; tracer(a, b);
+    montrerMessage('Remises ensemble.', 1500);
+  });
+}
+// Un mot et un bouton, quelques secondes : Défaire, Délier, Remettre. `apres` : ce qui se
+// fait si on n'a pas touché le bouton.
+const BARRE_DUREE = 6000;
+const elBarreLien = document.createElement('div');
+elBarreLien.id = 'barre-lien';
+elBarreLien.style.cssText = 'position:fixed;left:50%;top:calc(60px + env(safe-area-inset-top));transform:translateX(-50%);z-index:31;display:none;align-items:center;gap:12px;'
+  + 'padding:6px 6px 6px 16px;border-radius:24px;border:1px solid rgba(245,210,122,.6);background:rgba(20,20,28,.92);color:#eee;font:15px system-ui,sans-serif;white-space:nowrap;touch-action:none';
+elBarreLien.innerHTML = '<span></span><button style="min-height:40px;padding:0 16px;border-radius:20px;border:1px solid #f5d27a;background:transparent;color:#f5d27a;font:inherit"></button>';
+document.body.appendChild(elBarreLien);
+let barreLien = null;   // { faire, apres, minuterie }
+function montrerBarreLien(mot, bouton, faire, apres = null) {
+  finirBarreLien();
+  elBarreLien.firstChild.textContent = mot; elBarreLien.lastChild.textContent = bouton;
+  elBarreLien.style.display = 'flex';
+  barreLien = { faire, apres, minuterie: setTimeout(finirBarreLien, BARRE_DUREE) };
+}
+function finirBarreLien(defait = false) {
+  const b = barreLien;
+  if (!b) return;
+  clearTimeout(b.minuterie); barreLien = null;
+  elBarreLien.style.display = 'none';
+  if (defait !== true && b.apres) b.apres();
+}
+elBarreLien.lastChild.addEventListener('click', () => { const b = barreLien; if (!b) return; finirBarreLien(true); b.faire(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) finirBarreLien(); });
 function eclat(i) {
   const r = rectEcran(i);
   if (!r) return;
@@ -2436,23 +2502,6 @@ function eclat(i) {
   requestAnimationFrame(() => requestAnimationFrame(() => { d.style.opacity = '0'; d.style.transform = 'scale(1.15)'; }));
   setTimeout(() => d.remove(), 1000);
 }
-// un toucher pendant Lier… : rend vrai s'il est pris
-function toucherLiaison(px, py) {
-  if (!liaison) return false;
-  const f = fenetreSous(px, py);
-  const i = f ? f.i : sousLeDoigt(px, py);
-  if (i < 0) {
-    const n = liaison.n;
-    liaison = null; elConsigne.style.display = 'none';
-    montrerMessage(n ? `Fini : ${n} lien${n > 1 ? 's' : ''}.` : 'Rien de lié.', 2200);
-    return true;
-  }
-  const l = liaison.chaine.toucher(S[i].lien, Date.now());
-  if (l) { liaison.n++; carteLiens = null; eclat(i); if (navigator.vibrate) navigator.vibrate(15); montrerMessage('Liées. Touche une autre carte, ou le vide pour finir.', 1800); apprendreDuLien(l.a, l.b); }
-  else montrerMessage('Déjà liées (ou la même) : touche une autre carte.', 1800);
-  return true;
-}
-
 // Voir les liens (Perig, 15 déc. : « la priorité maintenant c'est que nous soyons capables
 // de voir les liens ») : sur chaque carte assez grande à l'écran, un point doré par lien
 // (la fleur qui montre ses pétales, pas son cœur rose : une étoile), en haut à droite.
@@ -2786,7 +2835,7 @@ function finirGlisseGroupe(g) {
 }
 function relacher() {
   saisie = -1;
-  modeDeplace = 'seule'; modesSaisie = ['seule']; tirees = null; elModeGroupe.style.display = 'none'; elLier.style.display = 'none';
+  modeDeplace = 'seule'; modesSaisie = ['seule']; tirees = null; elModeGroupe.style.display = 'none';
   elSaisie.style.display = 'none';
   elConsigne.style.display = 'none';
   if (selection) { elConsigne.textContent = CONSIGNE_SELECTION; elConsigne.style.display = 'block'; }   // la sélection continue
@@ -2878,7 +2927,7 @@ function poserDoigt(e) {
   doigts.set(e.pointerId, { x: e.clientX, y: e.clientY });
   // pendant le vol de Flora, les doigts de l'autre main règlent la hauteur du vol (le manche
   // à balai) : rien d'autre (ni arrêter l'arc, ni saisir, ni plier, ni toucher)
-  if (mancheABalai()) { clearTimeout(appuiLong); clearTimeout(appuiDeux); pliPose = null; deux = null; geste = null; return; }
+  if (mancheABalai()) { clearTimeout(appuiLong); paire = null; deux = null; geste = null; return; }
   arreterParcours();
   regarderDevant(performance.now() / 1000);
   if (vol && vol.fin) vol.fin();
@@ -2886,6 +2935,7 @@ function poserDoigt(e) {
   clearTimeout(appuiLong);
   // un doigt posé hors d'une fenêtre en lecture (elle prend les siens) : on en sort
   for (const f of fenetres.values()) if (f.enLecture()) f.lire(false);
+  const unSeulBref = !!geste && geste.bouge < 10;   // le premier doigt vient de se poser, sans rien faire encore
   if (doigts.size === 1) {
     geste = { debut: performance.now(), x: e.clientX, y: e.clientY, bouge: 0, dernier: performance.now() };
     // un doigt posé sur une fenêtre à roulette : il la fait défiler
@@ -2927,21 +2977,11 @@ function poserDoigt(e) {
     if (geste && geste.glisseX) { finirGlisseX(geste.glisseX); elConsigne.textContent = CONSIGNE_SAISIE; }
     geste = null;
   }
-  // deux doigts posés ensemble, immobiles un instant : on saisit le tissu pour plier
-  clearTimeout(appuiDeux); pliPose = null;
-  if (doigts.size === 2 && saisie < 0 && N) {
-    pliPose = [...doigts.values()].map(d => ({ x: d.x, y: d.y }));
-    appuiDeux = setTimeout(() => {
-      if (doigts.size !== 2 || !pliPose || (deux && deux.mode)) return;
-      const ici = [...doigts.values()];
-      if (ici.some((d, k) => Math.hypot(d.x - pliPose[k].x, d.y - pliPose[k].y) > 12)) return;
-      commencerPli();
-    }, 450);
-  }
+  // deux doigts : peut-être un toucher de deux cartes, pour les lier
+  if (doigts.size === 2 && unSeulBref && saisie < 0 && !fiche) commencerPaire();
+  else paire = null;
   cacherAide();
 }
-
-let appuiDeux = null, pliPose = null, pliEnCours = null;
 
 // Le cercle de la charge : le second doigt posé fixe le rayon du voisinage.
 let charge = null;
@@ -2967,84 +3007,10 @@ function commencerCharge(p, q) {
   elRayon.style.display = 'block';
 }
 function finirCharge() { charge = null; elRayon.style.display = 'none'; }
-function commencerPli() {
-  const [p, q] = [...doigts.values()];
-  const A = pointDuPlan(p.x, p.y), B = pointDuPlan(q.x, q.y);
-  if (!A || !B) return;
-  // l'un au-dessus de l'autre : on plie le temps ; côte à côte : l'espace des sujets
-  const axe = Math.abs(p.y - q.y) >= Math.abs(p.x - q.x) ? 'y' : 'x';
-  if (Math.max(Math.abs(p.y - q.y), Math.abs(p.x - q.x)) < 30) return;
-  const plisY = plisEnY(), plisX = plisEnX();
-  // les deux points des doigts, ramenés au tissu à plat
-  const droit = P => { const yd = deplier(plisY, P.x / ex, P.y); return { x: deplier(plisX, yd, P.x / ex), y: yd }; };
-  const a = droit(A), b = droit(B);
-  const [l1, l2] = axe === 'y' ? [Math.min(a.y, b.y), Math.max(a.y, b.y)] : [Math.min(a.x, b.x), Math.max(a.x, b.x)];
-  const centre = axe === 'y' ? (a.x + b.x) / 2 : (a.y + b.y) / 2;
-  const liste = axe === 'y' ? plisY : plisX;
-  // un pli déjà là entre les doigts : on le reprend (l'écarter le déplie)
-  let repris = null, recouvre = 0;
-  for (const z of liste) {
-    if (part(z, centre) < 0.3) continue;   // un pli d'ailleurs, qui n'agit pas ici
-    const r = Math.min(l2, z.yb) - Math.max(l1, z.ya);
-    if (r > recouvre) { recouvre = r; repris = z.p; }
-  }
-  let pli;
-  if (repris) pli = repris;
-  else {
-    // la moitié de la largeur (ou de la hauteur) visible
-    const demi = axe === 'y' ? Math.max(vue.dist * TAN * camera.aspect, 2 * L) : Math.max(vue.dist * TAN, 2 * H);
-    pli = axe === 'y' ? { ta: tDe(l1), tb: tDe(l2), xc: centre, w: demi, angle: 0 }
-                      : { axe: 'x', xa: l1, xb: l2, tc: tDe(centre), w: demi, angle: 0 };
-    remplacerPlis(axe, ajouter(liste, { ya: l1, yb: l2, xc: centre, w: demi, angle: 0, p: pli }));
-  }
-  const ecartDoigts = () => axe === 'y' ? Math.abs(p.y - q.y) : Math.abs(p.x - q.x);
-  // la lèvre du présent (en Y) ou de gauche (en X) reste sous son doigt : le
-  // doigt le plus bas, ou le plus à gauche
-  const doigtLevre = () => axe === 'y' ? (p.y > q.y ? p : q) : (p.x < q.x ? p : q);
-  pliEnCours = { pli, axe, repris: !!repris, bouge: 0, g0: ouverture(pli), d0: ecartDoigts(), ecartDoigts, doigtLevre };
-  deux = { mode: 'plier', m: 0, l: 0 };
-  if (navigator.vibrate) navigator.vibrate([20, 40, 20]);
-  elConsigne.textContent = repris ? 'Écarte pour déplier ou étirer, rapproche pour plier. Lâche sans bouger : le pli est défait.'
-    : axe === 'y' ? 'Rapproche les doigts : le temps se plie entre eux. Écarte-les : il s\'étire.' : 'Rapproche les doigts : les sujets entre eux se plient. Écarte-les : ils s\'étirent.';
-  elConsigne.style.display = 'block';
-}
-function suivrePli() {
-  const d1 = pliEnCours.ecartDoigts();
-  // l'écart entre les lèvres suit celui des doigts
-  // l'écart entre les lèvres suit celui des doigts : plus petit, le tissu plonge ;
-  // plus grand, la région s'étire à plat
-  const g = Math.min(6, pliEnCours.g0 * d1 / pliEnCours.d0);
-  pliEnCours.bouge = Math.max(pliEnCours.bouge, Math.abs(d1 - pliEnCours.d0));
-  if (g >= 1) { pliEnCours.pli.angle = 0; pliEnCours.pli.etire = g; }
-  else { pliEnCours.pli.angle = angleDeLEcart(g); delete pliEnCours.pli.etire; }
-  plierTout();
-  // les deux lèvres suivent les doigts : la lèvre fixe dans le tissu est
-  // ramenée sous son doigt en déplaçant la vue ; l'autre suit par l'écart
-  const pl = pliEnCours.pli, o = { y: 0, dz: 0, incl: 0 }, f = pliEnCours.doigtLevre();
-  placerCamera();
-  const P = pointDuPlan(f.x, f.y);
-  if (P) {
-    if (pliEnCours.axe === 'y') { const yd = yDe(pl.ta); vue.y += plierPoint(plisEnY(), pl.xc, yd, o).y - P.y; }
-    else { const yd = yDe(pl.tc); vue.x += plierPoint(plisEnX(), yd, pl.xa, o).y - P.x / ex; }
-    placerCamera();
-  }
-  remplirPositions();
-  derniereVue = '';
-}
-function finirPli() {
-  const pli = pliEnCours.pli;
-  // presque à plat, ou un pli repris puis lâché sans bouger : il est défait
-  const defait = pliEnCours.repris && pliEnCours.bouge < 8;
-  if (defait || Math.abs(ouverture(pli) - 1) < 0.03) plisMain = plisMain.filter(z => z !== pli);
-  if (defait) montrerMessage(pliEnCours.axe === 'y' ? 'Pli défait.' : 'Pli défait (sujets).', 2000);
-  plierTout(); remplirPositions(); derniereVue = '';
-  garderPlis();
-  pliEnCours = null;
-  elConsigne.style.display = 'none';
-}
 el.addEventListener('pointermove', e => {
   const d = doigts.get(e.pointerId);
   if (!d) return;
+  if (paire && paire.bouge(e)) paire = null;   // un doigt a glissé : c'est un pincement
   if (mancheABalai()) {   // deux doigts : la hauteur du vol ; un seul ne fait rien
     if (doigts.size === 2) {
       const [p, q] = [...doigts.values()];
@@ -3101,9 +3067,6 @@ el.addEventListener('pointermove', e => {
       vue.z += S[saisie].z - zAvant;
       placerCamera(); remplirPositions();
     }
-  } else if (doigts.size === 2 && pliEnCours) {
-    d.x = e.clientX; d.y = e.clientY;
-    suivrePli();
   } else if (doigts.size === 2) {
     const [p, q] = [...doigts.values()];
     const m0 = { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 }, l0 = Math.hypot(p.x - q.x, p.y - q.y);
@@ -3138,8 +3101,8 @@ function finDoigt(e) {
   if (!doigts.has(e.pointerId)) return;
   doigts.delete(e.pointerId);
   if (envol.fChange) garderHauteurVol();
-  clearTimeout(appuiDeux); pliPose = null;
-  if (pliEnCours) finirPli();
+  if (paire && (e.type === 'pointercancel' || performance.now() - paire.t0 > PAIRE_DUREE)) paire = null;
+  if (paire && doigts.size === 0) { const p = paire; paire = null; deux = null; geste = null; vitesse.x = vitesse.y = 0; lierPaire(p); return; }
   if (charge && doigts.size < 2) finirCharge();
   if (deux && deux.mode === 'incliner') { garderPrefVue(); if (saisie < 0) elConsigne.style.display = 'none'; }
   deux = null;
@@ -3166,7 +3129,7 @@ function finDoigt(e) {
   if (geste && geste.fenetre) geste.fenetre.finGlisse();
   if (geste && doigts.size === 0) {
     const duree = performance.now() - geste.debut;
-    if (geste.bouge < 10 && duree < 350) { if (saisie >= 0) relacher(); else if (!toucherLiaison(geste.x, geste.y) && !toucherSelection(geste.x, geste.y) && !toucherFenetre(geste.x, geste.y)) { doubleToucherVide(geste.x, geste.y); toucher(geste.x, geste.y); } }
+    if (geste.bouge < 10 && duree < 350) { if (saisie >= 0) relacher(); else if (!toucherSelection(geste.x, geste.y) && !toucherFenetre(geste.x, geste.y)) { doubleToucherVide(geste.x, geste.y); toucher(geste.x, geste.y); } }
     if (geste.fenetre) { vitesse.x = vitesse.y = 0; geste = null; return; }
     if (performance.now() - geste.dernier > 80) vitesse.x = vitesse.y = 0;
   }
@@ -4248,7 +4211,7 @@ const boutons = {
   c.addEventListener('change', garderPrefVue);
 }
 boutons.deplier.addEventListener('click', () => {
-  if (!plisMain.length) { montrerMessage('Aucun pli. Pour plier : deux doigts posés ensemble sur deux moments, attendre la vibration, puis les rapprocher.', 6000); return; }
+  if (!plisMain.length) { montrerMessage('Aucun pli. Pour plier : dis à Flora entre quoi et quoi, ou entoure un passage puis « Plier jusqu\'à… ».', 6000); return; }
   plisMain = []; garderPlis();
   plierTout(); remplirPositions(); derniereVue = '';
   for (const nt of nettes) { nt.i = -1; nt.maille.visible = false; }
@@ -7529,8 +7492,7 @@ ecouterFlora('flora:portee', ({ px, py } = {}) => {
   else if (i !== prise.i || Math.hypot(px - prise.x, py - prise.y) > IMMOBILE) {
     prise.i = i; prise.t0 = performance.now(); prise.x = px; prise.y = py;
   }
-  // lier avec Flora : après l'avoir lâchée sur une carte, l'emporter sur une autre (« ✿ Lier »)
-  const o = i >= 0 ? (lienEnCours(i) ? { quoi: 'lier', mot: '✿ Lier' } : offreDe(i)) : null;
+  const o = i >= 0 ? offreDe(i) : null;
   const r = o && rectEcran(i);
   if (!r) { cacherPosee(); return; }
   if (i !== poseeSous) { poseeSous = i; navigator.vibrate?.(8); }
@@ -7591,7 +7553,7 @@ ecouterFlora('flora:choix', ({ id, source, cle, mot } = {}) => {
   if (source !== 'apprendre-lien' || cle === 'laisser') return;
   const e = apprendre.lireJournal().find(x => x.carte === id);
   const t = String(mot || '').trim();
-  if (!e) return;
+  if (!e) { direFlora('Ce lien a été défait depuis : je ne garde rien.'); return; }
   if (!t) { direFlora('Écris d\'abord ce qui les relie dans la case, puis choisis le dos.'); return; }
   const cote = cle === 'dos-b' ? e.b : e.a;
   const avant = versoDe(cote), tout = [avant, t].filter(Boolean).join('\n');
@@ -7604,34 +7566,11 @@ const DEMANDE_JOURNAL = /\bjournal des liens\b/i;
 flora.intercepter(texte => {
   if (!DEMANDE_JOURNAL.test(texte)) return false;
   const l = apprendre.lireJournal();
-  if (!l.length) { direFlora('Le journal est vide : il se remplit à chaque lien que tu fais à la main (Lier…, ou avec moi).'); return true; }
+  if (!l.length) { direFlora('Le journal est vide : il se remplit à chaque lien que tu fais à la main (deux cartes touchées de deux doigts).'); return true; }
   direFlora('Voici le journal des liens faits à la main, les plus faibles d\'abord. Touche ⧉ pour le copier dans la séance.\n\n```\n' + apprendre.enTexte(l) + '\n```');
   return true;
 });
 
-// lier avec Flora : la carte où elle a été lâchée en dernier (le premier bout), pour trois minutes
-let lienDepuis = null;   // { lien, t }
-const LIEN_DUREE = 180000;
-function lienEnCours(i) { return !!(lienDepuis && Date.now() - lienDepuis.t < LIEN_DUREE && S[i] && S[i].lien !== lienDepuis.lien); }
-// rend vrai si le lâcher a servi à lier (le second bout) ; sinon, la carte devient le premier bout
-function lierAvecFlora(i) {
-  if (i < 0) { if (lienDepuis) { lienDepuis = null; montrerMessage('Fini de lier.', 1500); } return false; }
-  if (lienEnCours(i)) {
-    const l = liens.relier(lienDepuis.lien, S[i].lien);
-    carteLiens = null;
-    tracer(lienDepuis.lien, S[i].lien);
-    eclat(i);
-    navigator.vibrate?.(15);
-    lienDepuis = { lien: S[i].lien, t: Date.now() };
-    montrerMessage(l ? 'Liées. Emporte-moi sur une autre pour continuer, ou lâche-moi dans le vide.' : 'Elles étaient déjà liées.', 2600);
-    if (l) apprendreDuLien(l.a, l.b);
-    return true;
-  }
-  lienDepuis = { lien: S[i].lien, t: Date.now() };
-  sceneFlora.montrerIndices([i], 4000);
-  montrerMessage('Emporte-moi sur une autre carte pour les lier.', 2200);
-  return false;
-}
 const aReparer = new Map();   // carte de Flora → la vidéo { id, auteur }
 let dernierePosee = { i: -1, t: 0 };   // la carte où Flora a été lâchée (« répare son image »)
 ecouterFlora('flora:lachee', async ({ px, py } = {}) => {
@@ -7650,10 +7589,6 @@ ecouterFlora('flora:lachee', async ({ px, py } = {}) => {
   cacherPosee();
   const i = sousLeDoigt(px, py);
   if (i >= 0) dernierePosee = { i, t: Date.now() };
-  // lier avec Flora (Perig, 20 déc. : « une manière simple de lier avec Flora après coup ») :
-  // lâchée sur une carte, elle s'en souvient ; emportée puis lâchée sur une autre, elles sont liées,
-  // et la suivante se lie à celle-ci (en chaîne). Lâchée dans le vide : c'est fini.
-  if (lierAvecFlora(i)) return;
   const o = i >= 0 ? await offreLue(i) : null;
   if (!o) return;
   const s = S[i];
@@ -7921,12 +7856,6 @@ window.__essai = {
   ordreIntact: () => { const parX = new Map(); for (const s of S) { if (!parX.has(s.x)) parX.set(s.x, []); parX.get(s.x).push(s); }
     for (const l of parX.values()) { l.sort((a, b) => b.t - a.t); for (let k = 1; k < l.length; k++) if (l[k].y < l[k - 1].y - 1e-6) return false; } return true; },
   vue: () => ({ ...vue }), tVue: () => tDe(vue.y), garderCamera,
-  levres: () => plisMain.map(p => {   // où sont les lèvres à l'écran (pixels CSS)
-    const o = { y: 0, dz: 0, incl: 0 };
-    if (p.axe === 'x') { const yd = yDe(p.tc), y = plierPoint(plisEnY(), p.xa, yd, o).y;
-      return [p.xa, p.xb].map(x => versEcran(plierPoint(plisEnX(), yd, x, o).y, y, 0).x); }
-    return [p.ta, p.tb].map(t => versEcran(p.xc, plierPoint(plisEnY(), p.xc, yDe(t), o).y, 0).y);
-  }),
   regarder: (incl, tour = 0) => { vue.incl = incl; vue.tour = tour; placerCamera(); derniereVue = ''; },
   spica: i => { const s = S[i]; return { t: s.t, x: s.x, y: s.y, yDroit: s.yDroit, z: s.z, incl: s.incl, xMaison: s.xMaison }; },
   rect: i => rectEcran(i), cadrer: (i, part) => volerVers(cadrerSpica(i, part), 300),

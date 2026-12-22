@@ -44,7 +44,7 @@ assert.notEqual(empreinte('a'), empreinte('b'));
 
 // chercher : par les mots, le titre d'abord
 const premier = q => (chercher(a, q, 1)[0] || {}).titre;
-assert.equal(premier('Comment je plie le temps ?'), 'Plier le temps à la main');
+assert.equal(premier('Comment je plie le temps ?'), 'Plier le temps avec Flora');
 assert.equal(premier('comment partager une page vers Florilège ?'), 'Partager vers Florilège');
 assert.equal(premier('Où est la sauvegarde ?'), 'La sauvegarde');
 assert.equal(premier('je voudrais réparer une image TikTok'), 'Réparer l\'image d\'une vidéo');
@@ -55,8 +55,8 @@ const tout = pourIA(a, '');
 assert.match(tout.pourIA, /^guide : ce que tu sais faire, par groupes/);
 assert.match(tout.pourIA, /- Lire : S'approcher d'une carte ; /);
 const pli = pourIA(a, 'plier le temps');
-assert.match(pli.pourIA, /### Plier le temps à la main \(C'est tout neuf\.\)\nPour rapprocher deux moments/);
-assert.match(pli.note, /Je relis mon guide : « Plier le temps à la main »/);
+assert.match(pli.pourIA, /### Plier le temps avec Flora \(C'est tout neuf\.\)\nPour rapprocher deux moments/);
+assert.match(pli.note, /Je relis mon guide : « Plier le temps avec Flora »/);
 assert.match(pourIA(a, 'zzzz').pourIA, /aucune fiche ne correspond/);
 
 // le bilan des essais : ✓ ½ ✗ dans l'ordre, puis ce qui est remis à plus tard

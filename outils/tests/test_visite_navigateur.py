@@ -206,13 +206,17 @@ async def essai(port):
         # les trois autres : Flora fait le geste (la vue bouge, le temps se plie), puis on passe
         for question, titre, signe in [
             ("Comment glisser et pincer ?", "Glisser et pincer", None),
-            ("Comment plier le temps à la main ?", "Plier le temps à la main", "window.__essai.plis().length > 0"),
+            ("Comment plier le temps avec Flora ?", "Plier le temps avec Flora", "window.__essai.plis().length > 0"),
             ("Comment marchent les fenêtres à roulette ?", "Les fenêtres à roulette", None),
         ]:
             vue0 = await pg.evaluate("JSON.stringify(window.__essai.vue())")
             await demander(question, titre)
             if signe:
                 await pg.wait_for_function(signe, timeout=10000)
+            if signe:   # le pli : Flora montre seulement, il n'y a plus de geste (22 déc.)
+                await pg.wait_for_function("document.querySelector('.flora-bulle-fil > li:last-child')?.textContent.startsWith('Voilà. On continue')", timeout=25000)
+                assert await pg.evaluate("JSON.stringify(window.__essai.vue())") != vue0, f"{titre} : Flora a bougé la vue"
+                continue
             await pg.wait_for_function(f"({CONSIGNE}).startsWith('À toi')", timeout=20000)
             assert await pg.evaluate("JSON.stringify(window.__essai.vue())") != vue0, f"{titre} : Flora a bougé la vue"
             await pg.click("#visite-consigne button:text-is('Passer')")

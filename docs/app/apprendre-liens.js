@@ -59,6 +59,13 @@ export function changer(quand, changement, stock = globalThis.localStorage) {
   try { stock.setItem(CLE_JOURNAL, JSON.stringify(l)); } catch (_) { /* plein */ }
   return e;
 }
+// Un lien défait sort du journal (un lien involontaire n'apprend rien) ; rend ce qui en est sorti
+export function oublier(a, b, stock = globalThis.localStorage) {
+  const l = lireJournal(stock), de = e => (e.a === a && e.b === b) || (e.a === b && e.b === a);
+  const sortis = l.filter(de);
+  if (sortis.length) try { stock.setItem(CLE_JOURNAL, JSON.stringify(l.filter(e => !de(e)))); } catch (_) { /* plein */ }
+  return sortis;
+}
 // Le journal en texte, à copier dans la séance : les liens faibles d'abord
 export function enTexte(l) {
   const net = t => String(t || '').replace(/\s+/g, ' ').trim().slice(0, 240);

@@ -18,13 +18,13 @@ Chaque exemple devient une carte, derrière les gestes de sa fonction. -->
 - Lier deux cartes → Les liens élastiques : parce qu'un lien ne sert pas qu'à se souvenir ; une fois fait, il tient tes cartes ensemble quand tu en tires une.
 - Le vol de Flora → Aller à un temps précis : parce que c'est le même vol ; seulement, tu me donnes une date au lieu d'une carte.
 - Le temps resserré → Aller à un temps précis : parce que le temps resserré met les moments proches sous les yeux ; la date t'y emmène d'un mot.
-- Plier le temps à la main → Le temps resserré : parce que les deux touchent à la hauteur du temps ; l'un le replie à la main, l'autre le serre tout seul.
+- Plier le temps avec Flora → Le temps resserré : parce que les deux touchent à la hauteur du temps ; l'un le replie quand tu me le demandes, l'autre le serre tout seul.
 - Glisser et pincer → Incliner la vue : parce que la pente se règle de la même main que l'écartement.
 - Voir à travers → S'approcher d'une carte : parce qu'une carte lue de près devient transparente au-delà de l'écran ; c'est la même lecture, poussée plus loin.
 - Vue normale et Tout voir → Les curseurs de Voir : parce que les curseurs règlent la même vue dans le détail ; la vue normale te la remet d'un geste.
 - De dos → Écrire au dos d'une carte : parce que le dos d'une carte est son verso ; l'espace vu de dos est une rangée de versos.
 - Debout → Incliner la vue : parce que ce sont deux façons de regarder l'espace de côté ; l'une se redresse, l'autre se penche.
-- Z au hasard → Plier le temps à la main : parce que les deux déplacent des cartes en profondeur ; l'un au hasard, l'autre à ta main.
+- Z au hasard → Plier le temps avec Flora : parce que les deux déplacent des cartes en profondeur ; l'un au hasard, l'autre à ta demande.
 - Le labo du surplomb → Z au hasard : parce que le labo essaie une hauteur d'amas, et Z au hasard remue la profondeur des cartes.
 - Réparer l'image d'une vidéo → Garder une vidéo vue dans TikTok : parce que c'est la même image, prise une fois en réparant, une fois en gardant.
 - Réparer les images en série → Réparer l'image d'une vidéo : parce que la série fait en lot ce que la réparation fait une à une.
@@ -46,14 +46,14 @@ Chaque exemple devient une carte, derrière les gestes de sa fonction. -->
 - Les fleurs sur la nuit → Les fleurs vues à l'écran : parce qu'une fleur écrite par une IA prend l'aspect de la nuit.
 - La première fois, au fil du temps → Les conversations Perplexity : parce que la première fois et les conversations anciennes font revenir ce qui est déjà là, à sa date.
 - Traduire, au verso, copier, les références → Chercher : parce que les deux retrouvent un passage pour toi.
-- Avancer, reculer, plier jusqu'au lasso d'avant → Plier le temps à la main : parce qu'avancer et reculer se faisaient déjà à la main.
+- Avancer, reculer, plier jusqu'au lasso d'avant → Plier le temps avec Flora : parce que c'est le même pli, demandé depuis un passage entouré.
 - Chercher → Le lasso hors de Florilège : parce que chercher cherche dedans, et le lasso cherche dehors.
 - Le guide dans l'espace → Le guide de Flora : parce que c'est le même guide, posé dans l'espace.
 - Vectoriser les conversations → L'entrevue : parce que la vectorisation donne le sens, et l'entrevue te demande comment tu l'organises.
 - L'entrevue → Ranger avec Flora : parce que l'entrevue pose les groupes, et Ranger avec Flora les range.
 - La largeur par le sens → Les curseurs de Voir : parce que la largeur se règle par le sens ou à la main.
 - Déplacer une carte à la main → Porter une carte avec Flora : parce que c'est le même glissé ; Flora le fait en te portant.
-- La profondeur d'une carte → Plier le temps à la main : parce que la profondeur sert à mettre une carte devant ou derrière.
+- La profondeur d'une carte → Plier le temps avec Flora : parce que la profondeur sert à mettre une carte devant ou derrière.
 - Les vidéos par le sens → Les versos TikTok : parce que c'est le texte du verso qui place la vidéo.
 - Les notes par le sens → Écrire au présent : parce qu'une note écrite se place par son texte.
 - Lire le passé récent → Ranger avec Flora : parce que lire montre les amas, et ranger les met en place.

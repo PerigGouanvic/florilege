@@ -27,7 +27,7 @@ import { lireManuel } from './manuel.js?v=2';
 export const CLE = 'florilege-guide-bloc-v1';   // { retire: true } quand la personne l'a retiré
 export const PREFIXE = 'guide:';
 // les fonctions qui ont leur mise en scène (visite-scenes.js) : ▶ Montre-moi, aussi sur leur carte
-export const TITRES_SCENES = new Set(['Glisser et pincer', 'Plier le temps à la main', 'Les fenêtres à roulette', 'Écrire au présent']);
+export const TITRES_SCENES = new Set(['Glisser et pincer', 'Plier le temps avec Flora', 'Les fenêtres à roulette', 'Écrire au présent']);
 
 // Les profondeurs de départ (crans de Z, la distorsion d'echelleDe s'y applique), à régler à l'œil
 export const Z = { bloc: -4, fleur: 3.5, geste: -1.5, exemple: -3 };   // fleur, geste, exemple : par rapport au bloc

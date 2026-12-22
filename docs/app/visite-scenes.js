@@ -71,7 +71,7 @@ export const SCENES = {
         reussi: (o, d) => essai().vue().dist < 0.8 * d.vue.dist },
     ],
   },
-  'Plier le temps à la main': {
+  'Plier le temps avec Flora': {
     async faire(o) {
       o.dire('Regarde : je plie le temps entre le balcon de tomates, il y a plus d\'un mois, et le basilic qui jaunit, cette semaine. Les deux se voient ensemble.');
       await o.executer('plier', { ids: [idDe(o, { conv: 'visite-tomates' }), idDe(o, { conv: 'visite-basilic' })] });
@@ -80,11 +80,8 @@ export const SCENES = {
       await o.executer('deplier');
       await pause(1200);
     },
-    etapes: [
-      { texte: 'À toi : pose deux doigts ensemble sur deux moments éloignés, garde-les immobiles jusqu\'à la vibration, puis rapproche-les.',
-        reussi: (o, d) => essai().plis().length > d.plis },
-    ],
-    fin: 'Pour défaire tes plis : Flora › tout › Voir › Déplier.',
+    etapes: [],   // Flora plie, la personne demande : pas de geste à essayer (Perig, 22 déc.)
+    fin: 'Chez toi, dis-moi entre quoi et quoi. Flora › tout › Voir › Déplier défait les plis.',
   },
   'Les fenêtres à roulette': {
     async faire(o) {
@@ -151,11 +148,12 @@ export async function jouer(titre, { fermerBulle, ouvrirBulle, scene = null, rel
     if (r === 'revoir') { effacer(); return jouer(titre, { fermerBulle, ouvrirBulle, scene, releve }); }
     if (r === 'passer') { effacer(); ouvrirBulle?.(); return 'passe'; }
   }
-  peindre('✓ C\'est ça !' + (sc.fin ? ' ' + sc.fin : ''));
+  const montre = !sc.etapes.length;   // une scène que Flora montre seulement : rien à réussir
+  peindre([montre ? '' : '✓ C\'est ça !', sc.fin].filter(Boolean).join(' '));
   await pause(sc.fin ? 3500 : 1800);
   if (moi !== enCours) return 'arrete';
   effacer(); ouvrirBulle?.();
-  return 'reussi';
+  return montre ? 'montre' : 'reussi';
 }
 export function arreter() { enCours++; finir?.('arrete'); finir = null; effacer(); }
 
