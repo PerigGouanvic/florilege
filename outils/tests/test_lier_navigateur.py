@@ -144,6 +144,41 @@ async def essai(port):
         assert len(await liens()) == 1, "remis"
         assert len(json.loads(await pg.evaluate("localStorage.getItem('florilege-journal-liens-v1')"))) == 1
 
+        # ── déplacer plusieurs cartes de suite : appui long, glisser, lâcher, la suivante (22 déc.) ──
+        async def appui(x, y, dx=0, ident=31):
+            await cdp.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": x, "y": y, "id": ident}]})
+            await pg.wait_for_timeout(650)
+            tenue = await pg.evaluate("__essai.saisie()")
+            for n in range(1, 9 if dx else 1):
+                await cdp.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": [{"x": x + dx * n / 8, "y": y, "id": ident}]})
+                await pg.wait_for_timeout(16)
+            await cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+            await pg.wait_for_timeout(400)
+            return tenue
+
+        async def lien_de(i):
+            return await pg.evaluate("i => __essai.notes().find(n => n.i === i)?.lien", i)
+        await pg.evaluate("localStorage.removeItem('florilege-liens-v1')")   # sans lien : chacune seule
+        for _ in range(2):   # deux fois de suite, sans rien toucher entre les deux
+            A, B = await deux_cartes()
+            for c in (A, B):
+                x0 = await pg.evaluate("l => { const n = __essai.notes().find(n => n.lien === l); return n.x; }", c[0])
+                r = next(d for d in await pg.evaluate("__essai.liensVus().cartes") if d[0] == c[0])
+                i = await appui(r[2], r[3], 90 if r[2] < 206 else -90)
+                assert i >= 0 and await lien_de(i) == c[0], (i, c)
+                assert await pg.evaluate("__essai.saisie()") == -1, "relâchée en la lâchant"
+                assert await pg.evaluate("document.getElementById('consigne').style.display") == "none"
+                assert await pg.evaluate("l => __essai.notes().find(n => n.lien === l).x", c[0]) != x0, "déplacée"
+        # sans glisser : elle reste saisie ; un appui long sur une autre prend l'autre ; toucher relâche
+        A, B = await deux_cartes()
+        assert await lien_de(await appui(A[2], A[3])) == A[0]
+        assert await lien_de(await pg.evaluate("__essai.saisie()")) == A[0], "gardée, pour sa profondeur"
+        assert await lien_de(await appui(B[2], B[3])) == B[0]
+        await pg.touchscreen.tap(B[2], B[3])
+        await pg.wait_for_timeout(300)
+        assert await pg.evaluate("__essai.saisie()") == -1
+        await pg.evaluate("([a, b]) => localStorage.setItem('florilege-liens-v1', JSON.stringify([{ a, b, quand: 1, de: '', vers: '' }]))", [A[0], B[0]])
+
         # ── de loin : trop petites ──
         await pg.evaluate("__essai.effacerLignes && __essai.effacerLignes()")
         petites = None

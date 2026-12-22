@@ -403,11 +403,12 @@ Chaque conversation se pose entre les places des groupes qui lui ressemblent ; d
 ### 🟠 Déplacer une carte à la main
 Appui long sur une carte, puis glisser de côté sans lever le doigt : elle suit, son heure ne bouge pas.
 
-- Elle suit le doigt exactement ; lâchée, elle reste où on la lâche (ses voisines s'écartent s'il le faut).
+- Elle suit le doigt exactement ; lâchée, elle reste où on la lâche (ses voisines s'écartent s'il le faut), et elle n'est plus saisie : on peut en prendre une autre aussitôt.
+- Lâchée sans avoir glissé, elle reste saisie, pour régler sa profondeur ou choisir ce qui glisse avec elle ; toucher l'écran la relâche, un appui long sur une autre carte prend l'autre.
 - Lâchée dans le couloir de sa place, elle y reprend sa place, placée par le sens.
 - Une fenêtre se prend par son en-tête ; le doigt tenu au bord de l'écran fait défiler.
 
-*État : fait le 8 déc. Le 13 déc., l'aimant retiré (il retenait la carte près de sa place, puis la détachait ; Perig : « c'était juste une mauvaise idée »), pas encore essayé sans lui.*
+*État : fait le 8 déc. Le 13 déc., l'aimant retiré (il retenait la carte près de sa place, puis la détachait ; Perig : « c'était juste une mauvaise idée »). Essayé le 22 déc. : la carte restait saisie après chaque déplacement (« je ne peux pas faire plusieurs déplacements de plusieurs cartes ») ; corrigé le même jour, pas encore essayé.*
 
 ### 🟡 Porter une carte avec Flora
 Plonge d'abord vers la carte (voir **Le vol de Flora**), puis bouge un peu Flora et arrête-la sur elle : un anneau d'or se remplit autour de la tête (0,8 s). Plein, la carte est prise : petite vibration, la tête de Flora s'allume, la consigne le dit. Juste après la plongée, Flora immobile ne prend rien : on lit sans risque.
@@ -547,7 +548,7 @@ Prendre tout ce qui est relié à une carte et le déplacer d'un bloc en X, sans
 
 - Dis à Flora « sélectionne tout ce qui est relié à cette carte » : elle propose **Entourer tout ce qui est relié…**. Accepte : toutes les cartes reliées, de proche en proche, sont entourées d'or.
 - Appuie longuement sur l'une d'elles, puis glisse de côté : toutes suivent, du même nombre de couloirs. Lâche : elles restent là, d'une ouverture à l'autre (comme une carte déplacée seule à la main).
-- Tu peux recommencer autant de fois que tu veux. Touche le vide pour finir (deux fois si une carte est encore saisie).
+- Tu peux recommencer autant de fois que tu veux. Touche le vide pour finir.
 - Sans passer par Flora : saisis une carte reliée (appui long), puis touche d'un autre doigt le bouton en haut à gauche jusqu'à **Tout d'un bloc**, et glisse.
 
 *État : fait le 17 déc. (Perig : « demander verbalement à Flora de sélectionner tous les éléments pour les déplacer, sans aucune distorsion dans ce cas, ce sera une simple translation du groupe »). Pas encore essayé.*
