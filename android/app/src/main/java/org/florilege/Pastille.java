@@ -69,7 +69,7 @@ import android.view.animation.OvershootInterpolator;
 //
 // Au repos (5 déc., Perig : « le changement de taille servira à autre chose ») :
 // pincer et toucher deux fois ne font rien (changerTaille reste). Sans usage, elle
-// pâlit et rapetisse vite (palir) ; déplacée sans rien faire, elle reste ainsi (figer).
+// se tourne et ne montre plus que sa tranche (palir) ; déplacée sans rien faire, elle reste ainsi.
 // Dans Florilège même, elle se cache : une seule Flora, celle de la carte.
 public final class Pastille extends Service {
     static final String CANAL = "pastille";
@@ -114,7 +114,7 @@ public final class Pastille extends Service {
 
     Rond rond;
     WindowManager.LayoutParams lpRond;   // sa place, comme si elle était pleine (bords, coins, zones, cibles)
-    WindowManager.LayoutParams lpVue;    // sa fenêtre, plus petite quand elle a pâli (placer)
+    WindowManager.LayoutParams lpVue;    // sa fenêtre, étroite quand elle est de tranche (placer)
     int taille;   // en px, pleine
 
     Zone croix, fleur, applis, precedente;   // en bas, en haut, en haut à droite, en bas à droite
@@ -183,7 +183,7 @@ public final class Pastille extends Service {
         active = false;
         if (ici == this) ici = null;
         if (anim != null) anim.cancel();
-        if (animEchelle != null) animEchelle.cancel();
+        if (animTour != null) animTour.cancel();
         fermerTout(false);
         viderResultats();
         Agenda.oublier(this, observateurAgenda);
@@ -308,76 +308,92 @@ public final class Pastille extends Service {
         if (oui && rond != null) raviver();   // de retour de Florilège : on vient de se servir d'elle
     }
 
-    // ─── Pâlir avec le temps (Perig, 12 déc. : « elle devrait devenir de plus en plus
-    // transparente à mesure que le temps passe et que l'on ne se sert pas d'elle ») ───
-    // Pleine cinq secondes après le dernier usage, puis de plus en plus transparente pendant
-    // trente secondes, jusqu'à un quart ; jamais invisible (Perig, 13 déc. : « beaucoup plus
-    // rapidement » ; c'était une minute, puis un quart d'heure). Une action (toucher, toucher
-    // deux fois, lasso, lâchée sur une zone, un coin, une fenêtre, une saisie, un bouton
-    // Copier), un mot d'elle (bulle brève, résultats), le retour de Florilège la ravivent.
-    // La déplacer sans rien faire ne la ravive pas (Perig : par discrétion, mal placée et
-    // pâle, elle reste pâle) : on la tient, elle garde sa transparence ; lâchée, elle reprend
-    // où elle en était. Dépliée, elle reste pleine.
-    // En pâlissant, elle rapetisse aussi, jusqu'à la moitié (Perig, 22 déc. : translucide,
-    // « elle reste trop encombrante ») : du côté de son bord, à mi-hauteur de sa place. Les
-    // mêmes règles : tenue, elle garde sa taille ; ravivée, elle regrandit.
-    static final long PLEINE = 5_000, PALIR = 30_000, PAS_PALIR = 1_000;
-    static final float PLANCHER = 0.25f;
-    static final float PETITE = 0.5f;    // sa taille, toute pâle : 30 dp
-    static final int PRISE = 40;         // en dp : petite, sa fenêtre garde de quoi la saisir
-    float echelle = 1f;                  // de 1 à PETITE
-    ValueAnimator animEchelle;
+    // ─── S'effacer quand on ne s'en sert pas : la tranche ─────────────────
+    // Perig, 12 et 13 déc. : pâlir vite, jamais invisible ; 22 déc. : pâle, elle restait « trop
+    // encombrante », rapetisser était « disgracieux » ; « Flora se mettrait à tourner sur elle-même
+    // sur l'axe vertical pour finir par [ne] me montrer que sa tranche très fine ». Pleine cinq
+    // secondes après le dernier usage, puis un tour et quart, comme une pièce, vers son bord : il
+    // reste un trait d'or debout, un peu transparent. Une action (toucher, toucher deux fois,
+    // lasso, lâchée sur une zone, un coin, une fenêtre, une saisie, un bouton Copier), un mot
+    // d'elle (bulle brève, résultats), le retour de Florilège la remettent de face, d'un quart de
+    // tour. La déplacer sans rien faire ne la ravive pas (Perig : par discrétion) : tirée de
+    // tranche, elle reste de tranche. Dépliée, ou pendant la série guidée dans TikTok (la toucher
+    // photographie), elle reste de face.
+    static final long PLEINE = 5_000, TOURNER = 1_800, REVENIR = 320;
+    static final float PLANCHER = 0.65f;   // son opacité, de tranche
+    static final int PRISE = 28;           // en dp : de tranche, la largeur où on la saisit
+    static final float BORD_TRANCHE = 3f;  // en dp : du bord de l'écran à la tranche
+    float tranche;                         // 0 : de face ; 1 : de tranche
+    float versBord;                        // 0 : à sa place ; 1 : la tranche contre le bord
+    boolean versTranche;                   // elle est en train de se tourner
+    ValueAnimator animTour;
     long dernierUsage;
     final Runnable palir = this::palir;
 
     void raviver() {
         dernierUsage = System.currentTimeMillis();
         rond.removeCallbacks(palir);
-        rond.animate().cancel();
-        rond.setAlpha(1f);
         rond.postDelayed(palir, PLEINE);
-        regrandir();
+        deFace();
     }
-    void regrandir() {
-        if (echelle >= 1f || (animEchelle != null && animEchelle.isRunning())) return;
-        animEchelle = ValueAnimator.ofFloat(echelle, 1f);
-        animEchelle.setDuration(220);
-        animEchelle.addUpdateListener(a -> { echelle = (float) a.getAnimatedValue(); placer(); });
-        animEchelle.start();
+    void deFace() {
+        if (tranche <= 0f || (animTour != null && animTour.isRunning() && !versTranche)) return;
+        // de tranche : un quart de tour ; prise en plein tour : au plus court
+        float a = rond.angle % 360f;
+        tourner(tranche, 0f, a > 180f ? a - 360f : a, 0f, REVENIR, false);
     }
-    // la fenêtre, d'après sa place (lpRond) et son échelle. Rangée, le disque reste à la même
-    // distance de son bord ; loin des bords, il est au centre de sa place. Entre les deux, le
-    // décalage fond peu à peu : pas de saut quand on l'emporte.
+    void tourner(float t0, float t1, float a0, float a1, long duree, boolean versLaTranche) {
+        if (animTour != null) animTour.cancel();
+        versTranche = versLaTranche;
+        final float b0 = versBord, large0 = (float) (1 - Math.cos(Math.toRadians(a0)));
+        animTour = ValueAnimator.ofFloat(0f, 1f);
+        animTour.setDuration(duree);
+        animTour.setInterpolator(new android.view.animation.AccelerateDecelerateInterpolator());
+        animTour.addUpdateListener(a -> {
+            float f = (float) a.getAnimatedValue();
+            tranche = t0 + (t1 - t0) * f;
+            float angle = a0 + (a1 - a0) * f, large = (float) (1 - Math.cos(Math.toRadians(angle)));
+            // elle tourne sur place ; dans le dernier quart de tour, à mesure qu'elle s'amincit,
+            // elle rejoint le bord (jamais coupée par lui) ; en revenant, l'inverse
+            versBord = versLaTranche ? (angle > 360f ? large : 0f) : large0 < 0.001f ? 0f : b0 * Math.min(1f, large / large0);
+            rond.tourner(angle);
+            rond.setAlpha(1f - (1f - PLANCHER) * tranche);
+            placer();
+        });
+        animTour.start();
+    }
+    // la fenêtre, d'après sa place (lpRond). De tranche, son axe est contre son bord (versBord) ; loin
+    // des bords (on l'emporte), il reste au centre de sa place, et le décalage fond entre les deux.
+    // De tranche, la fenêtre n'est plus qu'une bande étroite, qui laisse libre ce qu'il y a à côté.
     void placer() {
-        int d = Math.round(taille * echelle), c = Math.max(d, Math.min(taille, px(PRISE)));
-        int marge = px(6);
-        float fondu = px(60);
+        boolean fine = tranche >= 1f;
+        float marge = px(6), fondu = px(60), e = rond.epaisseur;
         float gauche = Math.max(0f, Math.min(1f, 1f - (lpRond.x - marge) / fondu));
         float droite = Math.max(0f, Math.min(1f, 1f - (largeurEcran - taille - marge - lpRond.x) / fondu));
-        lpVue.width = lpVue.height = c;
-        lpVue.x = Math.round(lpRond.x + (taille - c) / 2f + (droite - gauche) * (taille - d) / 2f);
-        lpVue.y = Math.round(lpRond.y + (taille - c) / 2f);
-        rond.disque(d);
+        float axe = lpRond.x + taille / 2f + (droite - gauche) * versBord * (marge + taille / 2f - px(BORD_TRANCHE) - e / 2f);
+        int l = fine ? px(PRISE) : taille;
+        int x = Math.round(axe - l / 2f);
+        if (fine) x = Math.max(0, Math.min(largeurEcran - l, x));
+        lpVue.width = l; lpVue.height = taille;
+        lpVue.x = x; lpVue.y = lpRond.y;
+        rond.poser(taille, Math.max(e / 2f, Math.min(l - e / 2f, axe - x)), fine);
         maj(rond, lpVue);
     }
-    // tenue : elle garde la transparence qu'elle a (rien ne change pendant le geste)
+    // tenue : de tranche, elle le reste ; prise en plein tour, elle revient de face
     void figer() {
         rond.removeCallbacks(palir);
-        rond.animate().cancel();
+        if (tranche < 1f) deFace();
     }
     // lâchée sans rien faire : elle reprend où elle en était
     void reprendrePalir() {
         rond.removeCallbacks(palir);
         long reste = dernierUsage + PLEINE - System.currentTimeMillis();
-        rond.postDelayed(palir, Math.max(0, reste));
+        rond.postDelayed(palir, Math.max(700, reste));   // (rangée à son bord d'abord)
     }
     void palir() {
-        if (filOuvert) { raviver(); return; }
-        float f = Math.max(0f, Math.min(1f, (System.currentTimeMillis() - dernierUsage - PLEINE) / (float) PALIR));
-        rond.animate().alpha(1f - (1f - PLANCHER) * f).setDuration(PAS_PALIR).setInterpolator(new android.view.animation.LinearInterpolator()).start();
-        echelle = 1f - (1f - PETITE) * f;   // un point environ par seconde
-        placer();
-        if (f < 1f) rond.postDelayed(palir, PAS_PALIR);
+        if (filOuvert || SerieTikTok.enCours()) { raviver(); return; }
+        if (tranche >= 1f || (animTour != null && animTour.isRunning())) return;
+        tourner(0f, 1f, 0f, 450f, TOURNER, true);
     }
 
     // ─── Les gestes ───────────────────────────────────────────────────────
@@ -419,7 +435,7 @@ public final class Pastille extends Service {
             g.onTouchEvent(e);
             switch (e.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
-                    figer();   // tenue, elle garde sa transparence ; seule une action la ravive
+                    figer();   // de tranche, elle le reste ; seule une action la ravive
                     if (!filOuvert && fenetres == null && !SerieTikTok.enCours()) Liseuse.photographierDevant();   // on va peut-être la quitter
                     sansFenetres = false;
                     montrerZones(false);   // un reste d'un geste qui n'a pas fini
@@ -1122,19 +1138,36 @@ public final class Pastille extends Service {
     static final class Rond extends View {
         final Paint peinture = new Paint(Paint.ANTI_ALIAS_FLAG);
         final Paint anneau = new Paint(Paint.ANTI_ALIAS_FLAG);
+        final Paint corps = new Paint(Paint.ANTI_ALIAS_FLAG);
         final Bitmap image;
         final Matrix matrice = new Matrix();
         final BitmapShader shader;
         boolean allume;   // au-dessus d'une cible : l'anneau s'avive et s'épaissit
-        int disque;       // son diamètre, en px : plus petit que la fenêtre quand elle a rapetissé
+        // se tourner, comme une pièce, sur l'axe vertical : de face, de tranche, de dos
+        int disque;            // son diamètre, en px
+        float angle, axe;      // en degrés ; l'axe, dans la fenêtre
+        final float epaisseur; // sa tranche
+        boolean fine;
 
-        void disque(int d) { if (d != disque) { disque = d; invalidate(); } }
+        void tourner(float a) { if (a != angle) { angle = a; invalidate(); } }
+        void poser(int d, float x, boolean f) {
+            if (d == disque && x == axe && f == fine) return;
+            disque = d; axe = x; fine = f;
+            invalidate();
+        }
+        // de tranche, contre le bord : la tirer n'est pas le geste Retour du téléphone
+        @Override protected void onLayout(boolean change, int g, int h, int dr, int b) {
+            super.onLayout(change, g, h, dr, b);
+            if (Build.VERSION.SDK_INT >= 29) setSystemGestureExclusionRects(fine
+                    ? java.util.Collections.singletonList(new Rect(0, 0, dr - g, b - h)) : java.util.Collections.<Rect>emptyList());
+        }
 
         void allumer(boolean oui) { if (oui != allume) { allume = oui; invalidate(); } }
 
         Rond(Context c, Bitmap image) {
             super(c);
             this.image = image;
+            epaisseur = 3f * c.getResources().getDisplayMetrics().density;
             anneau.setStyle(Paint.Style.STROKE);
             anneau.setColor(Color.argb(230, 232, 196, 104));
             shader = new BitmapShader(image, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
@@ -1142,16 +1175,45 @@ public final class Pastille extends Service {
         }
 
         @Override protected void onDraw(Canvas c) {
-            float t = disque;
-            c.translate((getWidth() - t) / 2f, (getHeight() - t) / 2f);
-            float r = t / 2f;
+            float t = disque, r = t / 2f, rad = (float) Math.toRadians(angle);
+            float cos = (float) Math.cos(rad), sin = (float) Math.sin(rad), large = Math.abs(cos);
+            c.translate(axe, getHeight() / 2f);
+            // le corps de la pièce : deux ovales écartés de son épaisseur, et ce qu'il y a entre
+            float demi = epaisseur * Math.abs(sin) / 2f;
+            if (demi > 0.5f) {
+                float rx = r * large + demi, fin = epaisseur / 8f;
+                corps.setStyle(Paint.Style.FILL);
+                corps.setColor(Color.rgb(214, 172, 82));
+                float coin = Math.min(rx, r);
+                c.drawRoundRect(-rx, -r, rx, r, coin, large < 0.02f ? coin : r, corps);
+                corps.setStyle(Paint.Style.STROKE);   // un filet sombre : l'or se voit aussi sur une page blanche
+                corps.setStrokeWidth(fin);
+                corps.setColor(Color.argb(150, 48, 36, 20));
+                c.drawRoundRect(-rx + fin / 2, -r + fin / 2, rx - fin / 2, r - fin / 2, coin, large < 0.02f ? coin : r, corps);
+            }
+            if (large < 0.02f) return;   // la tranche seule
+            // la face tournée vers nous
+            c.translate((cos * sin > 0 ? 1 : -1) * demi, 0);
+            c.scale(large, 1f);
+            c.translate(-r, -r);
             float bord = Math.max(2f, t * 0.03f);
-            float e = t / Math.min(image.getWidth(), image.getHeight());
-            matrice.setScale(e, e);
-            matrice.postTranslate((t - image.getWidth() * e) / 2f, (t - image.getHeight() * e) / 2f);
-            shader.setLocalMatrix(matrice);
             if (allume) bord *= 2.2f;
-            c.drawCircle(r, r, r - bord, peinture);
+            if (cos > 0) {
+                float e = t / Math.min(image.getWidth(), image.getHeight());
+                matrice.setScale(e, e);
+                matrice.postTranslate((t - image.getWidth() * e) / 2f, (t - image.getHeight() * e) / 2f);
+                shader.setLocalMatrix(matrice);
+                c.drawCircle(r, r, r - bord, peinture);
+            } else {   // le dos : sombre, une fleur
+                corps.setStyle(Paint.Style.FILL);
+                corps.setColor(Color.rgb(26, 26, 46));
+                c.drawCircle(r, r, r - bord, corps);
+                corps.setColor(Color.rgb(232, 196, 104));
+                corps.setAlpha(230);
+                for (int k = 0; k < 6; k++) c.drawCircle(r + t * 0.15f * (float) Math.cos(k * Math.PI / 3), r + t * 0.15f * (float) Math.sin(k * Math.PI / 3), t * 0.075f, corps);
+                corps.setColor(Color.rgb(255, 226, 150));
+                c.drawCircle(r, r, t * 0.07f, corps);
+            }
             anneau.setStrokeWidth(bord);
             anneau.setColor(allume ? Color.rgb(255, 214, 120) : Color.argb(230, 232, 196, 104));
             c.drawCircle(r, r, r - bord / 2f, anneau);
