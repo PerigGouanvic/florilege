@@ -203,7 +203,7 @@ Eux aussi sont en pause, pour la même raison que la revue des amas. Mes amas, j
 En pause, comme la revue : les groupes se font maintenant en liens, avec **Ranger avec Flora**. Chaque groupe que tu gardes a maintenant sa place dans l'espace : ses cartes s'y serrent, et celles qui ne tiennent pas côte à côte reculent un peu derrière. Un vide sépare deux groupes, pour que ton tri se voie. Je propose l'ordre de gauche à droite ; s'il ne te va pas, dis-moi « mets le jardin à droite de la cuisine », ou touche le groupe dans ma lecture du passé récent, puis **Sa place en X**. Tu peux aussi le déplacer à la main : saisis une de ses cartes, touche **Tout « … »** sous la consigne, et glisse de côté ; le groupe suit et reste où tu le lâches. Les cartes glissent vers leur place chaque fois qu'un groupe change.
 
 ### Lier deux cartes
-Une carte t'en rappelle une autre ? Touche les deux en même temps, un doigt sur chacune : un éclat doré, elles sont liées. Pas besoin d'écrire quoi que ce soit : c'est un bouton de fleur, il fleurira plus tard. Une erreur ? **Défaire** paraît tout de suite. Et plus tard, refais le geste sur les deux : je te propose de les **délier**.
+Une carte t'en rappelle une autre ? Pose un doigt sur chacune : un cercle doré les entoure ; lève les doigts, elles sont liées. Prends ton temps, l'un après l'autre si tu veux. Tu changes d'avis ? Glisse les doigts, le cercle s'éteint. Pas besoin d'écrire quoi que ce soit : c'est un bouton de fleur, il fleurira plus tard. Une erreur ? **Défaire** paraît tout de suite. Et plus tard, refais le geste sur les deux : je te propose de les **délier**.
 
 Si elles sont loin l'une de l'autre, demande-moi d'abord de les rapprocher : on lie mieux ce qu'on voit.
 

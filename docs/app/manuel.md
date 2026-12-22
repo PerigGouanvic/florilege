@@ -493,15 +493,17 @@ Chaque groupe gardé (**La revue des amas**, **Les centres d'intérêt**) a sa p
 *État : fait le 13 déc. (Perig : « L'amas compact n'a pas à être large. On repousse en z » ; l'ordre proposé par Flora et corrigé, « 4c » ; une carte de deux groupes au plus proche, « 5a » ; les cartes glissent à chaque page gardée, « 6a »). Le même soir, déplacer un groupe à la main (Perig : « 3a mais par défaut juste la carte »). Pas encore essayé. Les terriers (reculer un groupe entier) viendront après. En pause depuis le 20 déc. : les groupes de la revue ne sont qu'un débroussaillage (Perig, 15 et 17 déc.) ; c'est « Ranger avec Flora » qui fait les groupes, en liens, sans nom.*
 
 ### 🟠 Lier deux cartes
-Toucher les deux cartes avec deux doigts, un sur chacune, en même temps : un toucher bref, sans glisser. Un éclat doré, une ligne entre elles, elles sont liées. Rien à écrire : un lien brut, le bouton d'un florilink (deux cartes, son moment, des fragments encore vides).
+Toucher les deux cartes avec deux doigts, un sur chacune, sans glisser. Un cercle doré paraît autour des deux ; lever les doigts : une ligne entre elles, elles sont liées. Rien à écrire : un lien brut, le bouton d'un florilink (deux cartes, son moment, des fragments encore vides).
 
-- Les deux doigts doivent être vraiment sur deux cartes différentes, assez grandes pour qu'on voie ce qu'on fait (sinon Flora dit de s'approcher). Glisser les doigts pince ou incline, comme toujours, et ne lie rien.
+- Pas besoin d'être vif ni immobile : un doigt peut venir après l'autre, trembler un peu, rester posé. Tant que le cercle est là, la vue ne bouge pas.
+- **Changer d'avis** : glisser les doigts. Le cercle s'éteint, c'est un pincement, rien n'est lié.
+- **Un toucher raté** dit pourquoi : un doigt sur aucune carte, les deux sur la même, ou des cartes trop petites.
 - **Défaire** : le bouton paraît en haut pendant six secondes après chaque lien.
 - **Délier** : refaire le geste sur deux cartes déjà liées ; **Délier** paraît, puis **Remettre** si c'était une erreur. Cela vaut pour tous les liens, ceux de Ranger avec Flora et de TikTok aussi.
 - **Deux cartes éloignées** ne se lient pas à distance : Flora les rapproche d'abord (les sœurs qu'elle fait venir, Ranger avec Flora, un pli du temps), puis on touche les deux.
 - Les liens sont gardés dans le téléphone et dans la sauvegarde. On les voit avec **Voir les liens**.
 
-*État : refait le 22 déc. après l'essai de Perig : l'ancienne façon (le bouton « Lier… » après un appui long, et Flora lâchée d'une carte à l'autre) n'était « pas ergonomique », avec « trop de déclenchements involontaires » ; elle est retirée. Le geste est le sien : « toucher les deux cartes avec les deux doigts ». Pas encore essayé.*
+*État : refait le 22 déc. après l'essai de Perig : l'ancienne façon (le bouton « Lier… » après un appui long, et Flora lâchée d'une carte à l'autre) n'était « pas ergonomique », avec « trop de déclenchements involontaires » ; elle est retirée. Le geste est le sien : « toucher les deux cartes avec les deux doigts ». Essayé par Perig le 22 déc. : « ne marche pas ». Une carte restée saisie bloquait le geste, et un doigt qui tremblait ou s'attardait l'annulait, sans rien dire. Refait le même jour, à réessayer.*
 
 ### 🟠 Flora apprend des liens
 Chaque lien que tu fais à la main (deux cartes touchées de deux doigts) lui apprend quelque chose, et sert à vérifier son sens des choses.
@@ -615,13 +617,13 @@ Ce qu'elle propose, elle le fait quand on touche **Oui**, et la bulle se referme
 - **aller voir** une carte : la vue y vole, la carte entourée d'or ;
 - **montrer une période** (« montre-moi juillet 2023 ») ;
 - **entourer** des cartes à l'écran (« lesquelles parlent de jardin ? »), sans bouger la vue ;
-- **rassembler** : jusqu'à douze cartes accourent près de celle du milieu, comme les sœurs ; toucher deux fois le vide, ou lui dire « range », les renvoie ;
+- **rassembler** : jusqu'à douze cartes viennent autour de celle du milieu, entières, six à la fois, comme dans **Approcher les cartes d'un sujet** ; **Renvoyer**, ou lui dire « range », les renvoie ;
 - **avancer** ou **reculer** des cartes, **plier** le temps entre deux cartes, **déplier** ;
 - **aller au présent** : voir **Revenir au présent**.
 
 Si elle annonce un geste sans l'avoir lancé, Florilège le lui fait reprendre une fois ; si elle n'y arrive pas, elle dit que rien n'a bougé.
 
-*État : fait le 10 déc. ; dire quand rien n'a bougé, le 22 déc. (Perig : « elle a dit qu'elle le faisait mais elle ne l'a pas fait »). Pas encore essayé.*
+*État : fait le 10 déc. ; dire quand rien n'a bougé, le 22 déc. (Perig : « elle a dit qu'elle le faisait mais elle ne l'a pas fait ») ; rassembler avec les places d'un sujet, le 22 déc. Pas encore essayé.*
 
 ### 🟠 Planter un message de Flora
 Toucher un message de Flora fait paraître ⧉ (copier) et ✿ (le planter dans l'espace, maintenant). Après un résumé, Flora propose elle-même de le planter ; à propos d'une carte (« note ça à côté »), elle le plante juste dessous.

@@ -2411,8 +2411,14 @@ function basculerModeGroupe() {
 // Flora lâchée d'une carte à l'autre (trop de liens involontaires). Deux cartes éloignées ne se
 // lient pas : Flora les rapproche d'abord (les sœurs, le rangement, le pli), et on voit ce qu'on fait.
 // Refait sur deux cartes déjà liées, le geste propose de les délier.
-const PAIRE_DUREE = 900, PAIRE_BOUGE = 12, PAIRE_BORD = 8, PAIRE_HAUTEUR = 32;   // ms ; px : le jeu d'un doigt, le débord permis, la plus petite carte
-let paire = null;   // { i, j, t0, bouge } entre les deux doigts posés et le dernier levé
+// De vrais doigts (Perig, 22 déc. : « le deux doigts ne marche pas ») : ils se posent l'un après
+// l'autre, tremblent, restent. Donc ni durée ni immobilité parfaite : tant qu'aucun des deux n'a
+// glissé de PAIRE_BOUGE, la vue ne bouge pas et les deux cartes sont cerclées d'or ; levés, elles
+// sont liées ; un doigt glisse, le cercle s'éteint et c'est un pincement. Une carte restée saisie
+// (appui long) n'empêche plus rien. Un toucher qui rate dit pourquoi.
+const PAIRE_BOUGE = 24, PAIRE_BORD = 20, PAIRE_HAUTEUR = 32, PAIRE_CERCLE = 120, PAIRE_BREF = 900;   // px : le jeu d'un doigt, le débord permis, la plus petite carte ; ms : avant le cercle, un toucher bref
+let premierDoigt = null;   // { id, x, y } : où s'est posé le premier des doigts
+let paire = null;   // { i, j, t0, bouge, rate } entre les deux doigts posés et le dernier levé
 // la carte vraiment sous le doigt (jamais la plus proche, comme le fait sousLeDoigt)
 function carteTouchee(px, py) {
   const f = fenetreSous(px, py);
@@ -2430,8 +2436,36 @@ function carteTouchee(px, py) {
 function commencerPaire() {
   const poses = new Map([...doigts].map(([id, d]) => [id, { x: d.x, y: d.y }]));
   const [i, j] = [...poses.values()].map(d => carteTouchee(d.x, d.y));
-  paire = i < 0 || j < 0 || i === j ? null : { i, j, t0: performance.now(),
-    bouge: e => { const p = poses.get(e.pointerId); return !p || Math.hypot(e.clientX - p.x, e.clientY - p.y) > PAIRE_BOUGE; } };
+  if (i < 0 && j < 0) return;
+  const rate = i < 0 || j < 0 ? 'Un des deux doigts n\'était sur aucune carte.' : i === j ? 'Les deux doigts étaient sur la même carte.' : '';
+  const p = paire = { i, j, rate, t0: performance.now(),
+    bouge: e => { const q = poses.get(e.pointerId); return !q || Math.hypot(e.clientX - q.x, e.clientY - q.y) > PAIRE_BOUGE; } };
+  if (!rate) setTimeout(() => { if (paire === p) cerclerPaire(p); }, PAIRE_CERCLE);
+}
+const cerclesPaire = [0, 1].map(() => {
+  const d = document.createElement('div');
+  d.className = 'cercle-paire';
+  d.style.cssText = 'position:fixed;left:0;top:0;display:none;z-index:28;pointer-events:none;border-radius:8px;border:2px solid #f5d27a;box-shadow:0 0 18px 4px rgba(245,210,122,.6)';
+  document.body.appendChild(d);
+  return d;
+});
+function cerclerPaire({ i, j }) {
+  [i, j].forEach((k, n) => {
+    const r = rectEcran(k), d = cerclesPaire[n];
+    if (!r || r.h < PAIRE_HAUTEUR) return;
+    d.style.transform = `translate(${r.x - 5}px, ${r.y - 5}px)`;
+    d.style.width = r.w + 6 + 'px'; d.style.height = r.h + 6 + 'px';
+    d.style.display = 'block';
+  });
+}
+function oublierPaire() { paire = null; for (const d of cerclesPaire) d.style.display = 'none'; }
+// les deux doigts sont levés sans avoir glissé
+function finirPaire(p) {
+  oublierPaire();
+  deux = null; geste = null; vitesse.x = vitesse.y = 0;
+  if (p.rate) { if (performance.now() - p.t0 < PAIRE_BREF) montrerMessage(p.rate + ' Pour lier : un doigt sur chacune.', 2500); return; }
+  if (saisie >= 0) relacher();
+  lierPaire(p);
 }
 function lierPaire({ i, j }) {
   if (!S[i] || !S[j]) return;
@@ -2482,7 +2516,13 @@ let barreLien = null;   // { faire, apres, minuterie }
 function montrerBarreLien(mot, bouton, faire, apres = null) {
   finirBarreLien();
   elBarreLien.firstChild.textContent = mot; elBarreLien.lastChild.textContent = bouton;
+  // des cartes approchées occupent l'écran : la barre prend la place du mot, pour n'en couvrir aucune
+  const dedans = document.body.classList.contains('approche');
+  if (dedans) document.querySelector('#approche').prepend(elBarreLien); else document.body.appendChild(elBarreLien);
+  Object.assign(elBarreLien.style, dedans ? { position: 'static', transform: 'none', padding: '0', border: '0', background: 'none' }
+    : { position: 'fixed', transform: 'translateX(-50%)', padding: '6px 6px 6px 16px', border: '1px solid rgba(245,210,122,.6)', background: 'rgba(20,20,28,.92)' });
   elBarreLien.style.display = 'flex';
+  document.body.classList.toggle('barre-dedans', dedans);
   barreLien = { faire, apres, minuterie: setTimeout(finirBarreLien, BARRE_DUREE) };
 }
 function finirBarreLien(defait = false) {
@@ -2490,6 +2530,7 @@ function finirBarreLien(defait = false) {
   if (!b) return;
   clearTimeout(b.minuterie); barreLien = null;
   elBarreLien.style.display = 'none';
+  document.body.classList.remove('barre-dedans');
   if (defait !== true && b.apres) b.apres();
 }
 elBarreLien.lastChild.addEventListener('click', () => { const b = barreLien; if (!b) return; finirBarreLien(true); b.faire(); });
@@ -2626,9 +2667,17 @@ function suivreLiens() {
         d.innerHTML = '<div style="border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff8d8 0,#f5d27a 45%,#c9972e 100%);'
           + 'box-shadow:0 0 6px rgba(245,210,122,.85),0 0 1px #000"></div>';
         d._bille = d.firstChild;
-        d.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); });
+        // posée sur sa carte : si un autre doigt touche une autre carte, celui-ci compte pour la carte
+        d.addEventListener('pointerdown', e => {
+          e.preventDefault(); e.stopPropagation();
+          if (doigts.size) { poserDoigt(e); return; }
+          surTexte.set(e.pointerId, { e, x: e.clientX, y: e.clientY });
+          if (surTexte.size > 1) confierDoigts();
+        });
+        d.addEventListener('pointercancel', e => surTexte.delete(e.pointerId));
         d.addEventListener('pointerup', e => {
           e.preventDefault(); e.stopPropagation();
+          if (!surTexte.delete(e.pointerId)) return;
           const i = indexDe(d._vers);
           if (i < 0) { montrerMessage('L\'autre bout n\'est pas dans la carte.', 2000); return; }
           if (navigator.vibrate) navigator.vibrate(12);
@@ -2920,6 +2969,13 @@ elPage.addEventListener('pointermove', e => {
   confierDoigts();
 });
 const lacher = e => surTexte.delete(e.pointerId);
+// Une fenêtre en lecture prend ses doigts : posé là sans glisser, un doigt attend aussi ; un
+// second posé ailleurs les amène tous les deux à l'espace (deux cartes à lier).
+function ecouterLecture(f) {
+  f.el.addEventListener('pointerdown', e => { if (!surTexte.size && !doigts.size) surTexte.set(e.pointerId, { e, x: e.clientX, y: e.clientY }); });
+  f.el.addEventListener('pointermove', e => { const t = surTexte.get(e.pointerId); if (t && Math.hypot(e.clientX - t.x, e.clientY - t.y) > PAIRE_BOUGE) surTexte.delete(e.pointerId); });
+  f.el.addEventListener('pointerup', lacher); f.el.addEventListener('pointercancel', lacher);
+}
 elPage.addEventListener('pointerup', lacher); elPage.addEventListener('pointercancel', lacher);
 
 el.addEventListener('pointerdown', e => poserDoigt(e));
@@ -2929,7 +2985,7 @@ function poserDoigt(e) {
   doigts.set(e.pointerId, { x: e.clientX, y: e.clientY });
   // pendant le vol de Flora, les doigts de l'autre main règlent la hauteur du vol (le manche
   // à balai) : rien d'autre (ni arrêter l'arc, ni saisir, ni plier, ni toucher)
-  if (mancheABalai()) { clearTimeout(appuiLong); paire = null; deux = null; geste = null; return; }
+  if (mancheABalai()) { clearTimeout(appuiLong); oublierPaire(); deux = null; geste = null; return; }
   arreterParcours();
   regarderDevant(performance.now() / 1000);
   if (vol && vol.fin) vol.fin();
@@ -2937,7 +2993,11 @@ function poserDoigt(e) {
   clearTimeout(appuiLong);
   // un doigt posé hors d'une fenêtre en lecture (elle prend les siens) : on en sort
   for (const f of fenetres.values()) if (f.enLecture()) f.lire(false);
-  const unSeulBref = !!geste && geste.bouge < 10;   // le premier doigt vient de se poser, sans rien faire encore
+  // le premier doigt est-il encore où il s'est posé (à vol d'oiseau : il tremble) ? Même s'il a
+  // attendu assez pour saisir sa carte ou ouvrir la lecture : c'est qu'il attendait l'autre.
+  if (doigts.size === 1) premierDoigt = { id: e.pointerId, x: e.clientX, y: e.clientY };
+  const q1 = doigts.size === 2 && premierDoigt && doigts.get(premierDoigt.id);
+  const pose = !!q1 && !(geste && geste.deplacee) && Math.hypot(q1.x - premierDoigt.x, q1.y - premierDoigt.y) < PAIRE_BOUGE;
   if (doigts.size === 1) {
     geste = { debut: performance.now(), x: e.clientX, y: e.clientY, bouge: 0, dernier: performance.now() };
     // un doigt posé sur une fenêtre à roulette : il la fait défiler
@@ -2981,8 +3041,8 @@ function poserDoigt(e) {
     geste = null;
   }
   // deux doigts : peut-être un toucher de deux cartes, pour les lier
-  if (doigts.size === 2 && unSeulBref && saisie < 0 && !fiche) commencerPaire();
-  else paire = null;
+  oublierPaire();
+  if (pose && !fiche) commencerPaire();
   cacherAide();
 }
 
@@ -3013,7 +3073,13 @@ function finirCharge() { charge = null; elRayon.style.display = 'none'; }
 el.addEventListener('pointermove', e => {
   const d = doigts.get(e.pointerId);
   if (!d) return;
-  if (paire && paire.bouge(e)) paire = null;   // un doigt a glissé : c'est un pincement
+  if (paire && paire.rate) { if (paire.bouge(e) || (deux && deux.mode)) oublierPaire(); }   // (pas deux cartes : tout va comme d'habitude)
+  else if (paire) {   // la vue attend : ou bien elle bouge, ou bien on lie, jamais les deux
+    if (!paire.bouge(e)) return;
+    oublierPaire(); deux = null;   // un doigt a glissé : c'est un pincement, qui part d'ici
+    d.x = e.clientX; d.y = e.clientY;
+    return;
+  }
   if (mancheABalai()) {   // deux doigts : la hauteur du vol ; un seul ne fait rien
     if (doigts.size === 2) {
       const [p, q] = [...doigts.values()];
@@ -3105,8 +3171,8 @@ function finDoigt(e) {
   if (!doigts.has(e.pointerId)) return;
   doigts.delete(e.pointerId);
   if (envol.fChange) garderHauteurVol();
-  if (paire && (e.type === 'pointercancel' || performance.now() - paire.t0 > PAIRE_DUREE)) paire = null;
-  if (paire && doigts.size === 0) { const p = paire; paire = null; deux = null; geste = null; vitesse.x = vitesse.y = 0; lierPaire(p); return; }
+  if (paire && (e.type === 'pointercancel' || (paire.rate && deux && deux.mode))) oublierPaire();
+  if (paire) { if (doigts.size === 0) finirPaire(paire); return; }
   if (charge && doigts.size < 2) finirCharge();
   if (deux && deux.mode === 'incliner') { garderPrefVue(); if (saisie < 0) elConsigne.style.display = 'none'; }
   deux = null;
@@ -3522,7 +3588,7 @@ function servirFenetres(maintenant, dt) {
   for (const [i, f] of fenetres) if (!gardees.has(i)) { if (fiche && fiche.f === f) fermerFiche(); f.detruire(); fenetres.delete(i); }
   for (const [i, r] of voulues) {
     let f = fenetres.get(i);
-    if (!f) { f = ouvrirFenetre(i); fenetres.set(i, f); }
+    if (!f) { f = ouvrirFenetre(i); fenetres.set(i, f); ecouterLecture(f); }
     f.placer(r, maintenant);
     const o = ouvertureDe(remplissage(r)), os = o > 0.999 ? '' : o.toFixed(3);   // la porte, comme la carte
     if (f.el.style.opacity !== os) { f.el.style.opacity = os; f.el.style.pointerEvents = traversee(r) ? 'none' : ''; }
@@ -6525,12 +6591,11 @@ const sceneFlora = brancherScene({
   plier: (i, j) => plierEntre(i, j),
   deplier: () => { if (!plisMain.length) return false; boutons.deplier.click(); return true; },
   // des cartes viennent près d'une autre, comme les sœurs (accourir) ; deux touchers dans le vide les renvoient
+  // (Perig, 22 déc., 7a : posées comme les cartes d'un sujet, entières, six à la fois)
   rassembler: (i0, venues) => {
     if (appel) finirAppel();
-    appel = { i: i0, uuid: S[i0].uuid, tour: -1, flora: true, reliefs: new Map(),
-      reponses: new Map(venues.filter(i => S[i].conv).map(i => [S[i].uuid, -1])) };
-    volerVers(cadrerSpica(i0, PART_APPEL), 900);
-    accourir(i0, venues.map(i => ({ i, score: 1 })));
+    approche = { sujet: '', i0, liste: venues.map(i => ({ i, score: 1 })), page: 0, parLeSens: true, appel: null };
+    approcherPage(0);
   },
   disperser: () => finirAppel(),
   allerAuPresent: () => allerAuPresent(),
@@ -6576,7 +6641,7 @@ function peindreApproche() {
   document.body.classList.toggle('approche', !!approche);   // l'encart des couloirs attend (style de la page)
   if (!approche) return;
   const p = approcher.page(approche.liste, approche.page), n = approche.liste.length;
-  elApproche.querySelector('.mot').textContent = `« ${approche.sujet} » : ${p.suite ? `${p.de} à ${p.a} sur ${n}` : n > 1 ? `${n} cartes` : 'une carte'} autour${approche.parLeSens ? '' : ' (par les mots)'}. Deux doigts sur deux cartes les lient.`;
+  elApproche.querySelector('.mot').textContent = `${approche.sujet ? `« ${approche.sujet} » : ` : ''}${p.suite ? `${p.de} à ${p.a} sur ${n}` : n > 1 ? `${n} cartes` : 'une carte'} autour${approche.parLeSens ? '' : ' (par les mots)'}. Deux doigts sur deux cartes les lient.`;
   elApproche.querySelector('[data-quoi=suite]').style.display = p.suite ? '' : 'none';
 }
 function approcherPage(k) {

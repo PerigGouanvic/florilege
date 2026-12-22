@@ -12,6 +12,7 @@ Usage : python3 outils/tests/test_lier_navigateur.py [chemin de Chrome]
 
 import asyncio
 import json
+import random
 import sys
 import time
 from pathlib import Path
@@ -92,8 +93,6 @@ async def essai(port):
         await doigts([(A[2] - 6, A[3]), (A[2] + 6, A[3])])
         assert not await liens(), "la même carte"
         vue0 = await pg.evaluate("__essai.vue()")
-        await doigts(pts, 1300)
-        assert not await liens() and not await pg.evaluate("__essai.plis().length"), "tenus : ni lien, ni pli"
         await doigts(pts, 700, [(pts[0][0], pts[0][1] + 30), (pts[1][0], pts[1][1] - 30)])
         assert not await liens() and not await pg.evaluate("__essai.plis().length"), "tenus puis rapprochés : ni lien, ni pli"
         A, B = await deux_cartes()
@@ -107,6 +106,7 @@ async def essai(port):
           return null; }""")
         if vide:
             await doigts([pts[0], vide])
+            assert "sur aucune carte" in await pg.evaluate("document.body.innerText"), "le toucher raté dit pourquoi"
             assert not await liens(), "un doigt dans le vide"
 
         # ── lier, défaire, lier, délier, remettre ──
@@ -143,6 +143,59 @@ async def essai(port):
         await pg.click("#barre-lien button")
         assert len(await liens()) == 1, "remis"
         assert len(json.loads(await pg.evaluate("localStorage.getItem('florilege-journal-liens-v1')"))) == 1
+
+        # ── de vrais doigts (Perig, 22 déc. : « le deux doigts ne marche pas ») : l'un après l'autre,
+        # ils tremblent, dérivent, restent ; la vue ne bouge pas, les deux cartes sont cerclées ──
+        async def vrais(decale, tenir, trem, derive):
+            o = {1: pts[0], 2: pts[1]}
+            pos = {1: pts[0]}
+
+            async def ev(t, p):
+                await cdp.send("Input.dispatchTouchEvent", {"type": t, "touchPoints": [{"x": x, "y": y, "id": 50 + k} for k, (x, y) in p.items()]})
+
+            async def rester(ms, f0, f1):
+                t0 = time.monotonic()
+                while (u := (time.monotonic() - t0) * 1000 / ms) < 1:
+                    f = f0 + (f1 - f0) * u
+                    for k in pos:
+                        pos[k] = (o[k][0] + alea.uniform(-trem, trem) + derive * f, o[k][1] + alea.uniform(-trem, trem) + derive * f * 0.6)
+                    await ev("touchMove", pos)
+                    await pg.wait_for_timeout(12)
+            await ev("touchStart", pos)
+            await rester(decale, 0, 0)
+            pos[2] = pts[1]
+            await ev("touchStart", pos)
+            vue = await pg.evaluate("__essai.vue()")
+            await rester(tenir, 0, 1)
+            cercles = await pg.evaluate("[...document.querySelectorAll('.cercle-paire')].filter(d => d.style.display === 'block').length")
+            assert await pg.evaluate("__essai.vue()") == vue, "la vue attend"
+            pos.pop(1)
+            await ev("touchEnd", pos)
+            await pg.wait_for_timeout(40)
+            await ev("touchEnd", {})
+            await pg.wait_for_timeout(250)
+            assert not await pg.evaluate("[...document.querySelectorAll('.cercle-paire')].some(d => d.style.display === 'block')")
+            return cercles
+        alea = random.Random(4)
+        A, B = await deux_cartes()
+        pts = [(A[2], A[3]), (B[2], B[3])]
+        for l in await liens():   # rien au départ
+            await pg.evaluate("localStorage.removeItem('florilege-liens-v1')")
+        for cas in ((150, 200, 1.5, 4), (300, 300, 2, 6), (60, 500, 2, 16), (60, 1500, 1, 4), (700, 300, 1, 3)):
+            cercles = await vrais(*cas)
+            assert len(await liens()) == 1, ("de vrais doigts", cas)
+            assert cercles == 2, ("cerclées", cas, cercles)
+            assert await pg.evaluate("__essai.saisie()") == -1, ("rien ne reste saisi", cas)
+            await pg.click("#barre-lien button")
+            assert not await liens()
+        # une carte restée saisie n'empêche plus de lier
+        await cdp.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": pts[0][0], "y": pts[0][1], "id": 60}]})
+        await pg.wait_for_timeout(700)
+        await cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+        assert await pg.evaluate("__essai.saisie()") >= 0
+        await doigts(pts)
+        assert len(await liens()) == 1 and await pg.evaluate("__essai.saisie()") == -1, "liées malgré la carte saisie"
+        await pg.click("#barre-lien button")
 
         # ── déplacer plusieurs cartes de suite : appui long, glisser, lâcher, la suivante (22 déc.) ──
         async def appui(x, y, dx=0, ident=31):
