@@ -307,7 +307,9 @@ async def essai(port, captures):
         await pg.evaluate("__essai.finirAppel()")
         await pg.wait_for_timeout(6000)
         for u, c in convs.items():
-            assert await pg.evaluate("i => __essai.spica(i)", c["i"]) == avant[u], u
+            # chacune chez elle ; la ligne du maintenant a pu avancer d'une minute entre-temps
+            s = await pg.evaluate("i => __essai.spica(i)", c["i"])
+            assert s.keys() == avant[u].keys() and all(abs(s[k] - v) < 1e-3 for k, v in avant[u].items()), (u, s, avant[u])
 
         # le Z par défaut (Flora → Voir) : tout avance d'un coup, les écarts restent
         j = convs["pain"]["i"]
