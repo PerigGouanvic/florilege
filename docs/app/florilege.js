@@ -27,8 +27,10 @@ import { lireLegendes, garderLegende, aDemander, depuisOembed, depuisPage, enVer
 import { reprendreExport, reprendre, garder } from './garde-export.js?v=11';
 import { infos, dessiner, THEMES, hacher } from './vignettes.js?v=11';
 import * as photos from './photos.js?v=12';
-import * as flora from './flora.js?v=20261222-6';
-import './flora-cerveau.js?v=20261222-1';   // le cerveau de Flora (sans clé, il se tait)
+import * as flora from './flora.js?v=20261222-7';
+import * as nouvelleAppli from './nouvelle-appli.js?v=20261222-1';   // une application plus récente dans Releases
+import { dateVersion } from './nouvelle-appli.js?v=20261222-1';
+import './flora-cerveau.js?v=20261222-2';   // le cerveau de Flora (sans clé, il se tait)
 import { brancherScene, sorteDe } from './flora-scene.js?v=20261222-1';   // l'espace prêté à Flora
 import * as sauvegarde from './sauvegarde.js?v=20261210-0052';
 import { initPastille } from './pastille.js?v=20261212-1330';
@@ -119,12 +121,6 @@ const mesures = {
 };
 // La version affichée vient du numéro du script dans index.html
 // (florilege.js?v=AAAAMMJJ-HHMM, heure de Montréal) : on sait sur quoi on est.
-function dateVersion(texte) {   // AAAAMMJJ-HHMM → « 1 déc. 13 h 06 »
-  const m = /(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})/.exec(texte || '');
-  if (!m) return null;
-  const mois = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'][+m[2] - 1];
-  return `${+m[3]} ${mois} ${m[4]} h ${m[5]}`;
-}
 const datePage = dateVersion(/[?&]v=([\d-]+)/.exec(import.meta.url)?.[1]);
 const VERSION_VUE = datePage ? `v. ${datePage}` : 'version inconnue';
 // Les images lentes et ce qui les a remplies (Perig, 7 déc. : des à-coups quand les sœurs
@@ -6432,14 +6428,16 @@ document.getElementById('recharger').addEventListener('click', recharger);
 const VERSION_ICI = /[?&]v=([\d-]+)/.exec(import.meta.url)?.[1] || null;
 flora.retirerNouvelles('version', 'appli');   // la page vient de (re)charger : s'il y a du neuf, le contrôle le redira
 let versionVerifiee = -Infinity, versionAnnoncee = null;
+async function versionPubliee() {
+  try {
+    const r = await fetch(new URL('index.html?verifier=' + Date.now().toString(36), location.href), { cache: 'no-store' });
+    return r.ok ? /florilege\.js\?v=([\d-]+)/.exec(await r.text())?.[1] || null : null;
+  } catch (_) { return null; }   // hors ligne : on verra plus tard
+}
 async function verifierVersion({ toujours = false } = {}) {
   if (!VERSION_ICI || (!toujours && performance.now() - versionVerifiee < 60000)) return null;
   if (!toujours) versionVerifiee = performance.now();
-  let v = null;
-  try {
-    const r = await fetch(new URL('index.html?verifier=' + Date.now().toString(36), location.href), { cache: 'no-store' });
-    if (r.ok) v = /florilege\.js\?v=([\d-]+)/.exec(await r.text())?.[1] || null;
-  } catch (_) { return null; }   // hors ligne : on verra plus tard
+  const v = await versionPubliee();
   if (!v || v <= VERSION_ICI || v === versionAnnoncee) return v;
   versionAnnoncee = v;
   flora.direChoix({ source: 'version', nouvelle: 'version', choix: [['recharger', 'Recharger'], ['plus-tard', 'Plus tard']],
@@ -6454,32 +6452,16 @@ ecouterFlora('flora:choix', ({ source, cle } = {}) => { if (source === 'version'
 // l'ouvrir l'installe par-dessus). Au plus une question au service toutes les trois minutes :
 // c'était une demi-heure, et Flora se taisait quand une application venait de paraître (Perig,
 // 22 déc. : « il ne me dit pas de télécharger ») ; une question sans réponse ne compte pas.
-const RELEASE_APK = 'https://api.github.com/repos/PerigGouanvic/florilege/releases/tags/apk';
-const APK = 'https://github.com/PerigGouanvic/florilege/releases/download/apk/florilege.apk';
-function versionApk(release) {
-  for (const a of (release && release.assets) || []) {
-    const m = /^florilege-appli-(\d{4})-(\d{2})-(\d{2})-(\d{2})h(\d{2})\.apk$/.exec(a.name || '');
-    if (m) return `${m[1]}${m[2]}${m[3]}-${m[4]}${m[5]}`;
-  }
-  return null;
-}
 const FREIN_APPLI = 3 * 60000, FREIN_REFUS = 10 * 60000;   // (GitHub : soixante questions par heure, par adresse)
+nouvelleAppli.retenir(captures.dansLAppli ? captures.versionAppli() : null);
 let appliProchaine = -Infinity, appliAnnoncee = null;
-async function lireReleaseAppli() {   // { v } ou { raison }
-  try {
-    const r = await fetch(RELEASE_APK, { cache: 'no-store' });
-    if (!r.ok) return { raison: `GitHub répond ${r.status}`, refus: r.status === 403 || r.status === 429 };
-    const v = versionApk(await r.json());
-    return v ? { v } : { raison: 'aucune application datée dans Releases' };
-  } catch (_) { return { raison: 'pas de réseau, ou GitHub ne répond pas' }; }
-}
 const CHOIX_APPLI = [['telecharger', 'Télécharger'], ['plus-tard', 'Plus tard']];
 const texteAppli = (v, ici) => `**Une nouvelle version de l'application** est dans Releases (du ${dateVersion(v)} ; tu as celle du ${dateVersion(ici) || '?'}). Veux-tu la télécharger ? Ouvre-la une fois téléchargée : elle s'installe par-dessus l'ancienne, rien n'est perdu.`;
 async function verifierAppli({ toujours = false } = {}) {
   const ici = captures.dansLAppli ? captures.versionAppli() : null;   // (« dev » : construite à la main)
   if (!/^\d{8}-\d{4}$/.test(ici || '') || (!toujours && performance.now() < appliProchaine)) return null;
   if (!toujours) appliProchaine = performance.now() + FREIN_APPLI;
-  const { v, refus } = await lireReleaseAppli();
+  const { v, refus } = await nouvelleAppli.lireRelease();
   if (!v && !toujours) appliProchaine = refus ? performance.now() + FREIN_REFUS : -Infinity;
   if (!v || v <= ici || v === appliAnnoncee) return v;
   appliAnnoncee = v;
@@ -6488,24 +6470,29 @@ async function verifierAppli({ toujours = false } = {}) {
 }
 // Demandé (Outils › Nouvelle application, ou « y a-t-il une nouvelle version ? ») : tout de suite,
 // sans frein, et la réponse dans le fil, quelle qu'elle soit ; sans réponse, Télécharger quand même.
-const DEMANDE_APPLI = /^(?:flora )?(?:(?:est ce qu ?)?(?:il )?y a (?:t il )?(?:une )?|cherche (?:une |la )?|verifie s il y a une )?(?:nouvelle|derniere) (?:version|appli|application)(?: de l appli(?:cation)?)?$|^(?:flora )?(?:telecharge|mets a jour) (?:la nouvelle |la derniere |l )?(?:version|appli|application)(?: de l appli(?:cation)?)?$/;
-const demandeAppli = texte => DEMANDE_APPLI.test(String(texte).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim());
 async function chercherAppli() {
   const ici = captures.dansLAppli ? captures.versionAppli() : null;
-  const { v, raison } = await lireReleaseAppli();
+  const { v, raison } = await nouvelleAppli.lireRelease();
   flora.retirerNouvelles('appli');   // dite ici : pas une seconde fois dans les nouvelles
   if (v) appliAnnoncee = v;
-  if (v && ici && v <= ici) { flora.direChoix({ source: 'appli', texte: `Tu as la dernière application (celle du ${dateVersion(ici)}).` }); return v; }
+  // « à jour », c'est aussi la page : une plus récente se dit dans la même réponse, avec Recharger
+  const page = await versionPubliee(), neuve = page && page > VERSION_ICI;
+  if (v && ici && v <= ici) {
+    if (neuve) { versionAnnoncee = page; flora.retirerNouvelles('version'); }
+    flora.direChoix({ source: neuve ? 'version' : 'appli', choix: neuve ? [['recharger', 'Recharger'], ['plus-tard', 'Plus tard']] : [],
+      texte: `Tu as la dernière application (celle du ${dateVersion(ici)}).` + (neuve ? ` La page, elle, a une version plus récente (du ${dateVersion(page)} ; tu as celle du ${datePage}) : **Recharger** la prend.` : page ? ` La page aussi est la dernière (${datePage}).` : '') });
+    return v;
+  }
   flora.direChoix({ source: 'appli', choix: CHOIX_APPLI, texte: v ? (ici ? texteAppli(v, ici) : `La dernière application est celle du ${dateVersion(v)}. Veux-tu la télécharger ?`)
     : `Je n'ai pas pu savoir s'il y en a une plus récente (${raison}). Tu as celle du ${dateVersion(ici) || '?'}. Veux-tu télécharger la dernière quand même ?` });
   return v;
 }
-flora.intercepter(texte => { if (!demandeAppli(texte)) return false; chercherAppli(); return true; });
+flora.intercepter(texte => { if (!nouvelleAppli.demande(texte)) return false; chercherAppli(); return true; });
 document.getElementById('nouvelle-appli').addEventListener('click', () => { flora.fermerCommandes(); chercherAppli(); });
 ecouterFlora('flora:choix', ({ source, cle } = {}) => {
   if (source !== 'appli' || cle !== 'telecharger') return;
   const a = document.createElement('a');   // (l'application confie le lien au navigateur)
-  a.href = APK; a.target = '_blank'; a.rel = 'noopener';
+  a.href = nouvelleAppli.APK; a.target = '_blank'; a.rel = 'noopener';
   document.body.append(a); a.click(); a.remove();
 });
 function verifierMisesAJour() { verifierVersion(); verifierAppli(); }

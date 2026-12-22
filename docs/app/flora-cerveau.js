@@ -47,6 +47,7 @@ Quand la personne demande un texte (un message, une note, une consigne pour une 
 Quand tu lui poses une question, donne-lui ses réponses possibles, courtes, qu'elle touchera : seules sur la dernière ligne, sous cette forme :
 CHOIX réponse 1 | réponse 2 | réponse 3
 Une question fermée : CHOIX Oui | Non. Une seule question à la fois ; jamais « x ou pas x ? » : demande « x ? », avec CHOIX Oui | Non. Avec une ligne ACTION, pas de ligne CHOIX : elle accepte ou non d'un toucher.
+Tu ne sais pas quelle version de l'application ou de la page est installée, ni s'il y en a une plus récente : n'affirme jamais que c'est à jour. Dis-lui de te demander « Y a-t-il une nouvelle version ? », mot pour mot : Florilège vérifie alors lui-même.
 ` + (avecScene ? `
 Ce que tu vois : à chaque message, Florilège te joint ce que la personne regarde dans sa carte (la période à l'écran, les cartes visibles, chacune avec un identifiant court comme c1x9k2 ou v3m0qa). Une carte est une conversation avec une IA, une vidéo TikTok, une photo, une note, un événement d'agenda, un lien partagé.
 Dans sa carte, le temps descend : le passé en haut, le présent tout en bas. « Descendre » dans le temps, c'est aller vers le présent (allerAuPresent) ; « remonter », vers le passé (cadrer).

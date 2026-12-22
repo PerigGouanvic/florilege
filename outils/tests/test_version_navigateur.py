@@ -157,19 +157,42 @@ async def essai(port):
         texte = await pa.evaluate(DERNIERE + ".textContent")
         assert "GitHub répond 403" in texte and "Télécharger" in texte, texte
 
+        # « es-tu à jour ? » : vérifié, jamais laissé à l'IA ; la page aussi
+        panne["code"] = 0
+        await pa.fill("#bulle textarea", "Est-ce que tu es à jour ?")
+        await pa.keyboard.press("Enter")
+        await pa.wait_for_timeout(700)
+        texte = await pa.evaluate(DERNIERE + ".textContent")
+        assert "Tu as la dernière application (celle du 10 déc. 12 h 00). La page aussi est la dernière" in texte, texte
+        await app.route(re.compile(r".*/app/index\.html\?verifier=.*"), nouvelle)
+        await pa.fill("#bulle textarea", "As-tu la dernière version ?")
+        await pa.keyboard.press("Enter")
+        await pa.wait_for_timeout(700)
+        texte = await pa.evaluate(DERNIERE + ".textContent")
+        assert "La page, elle, a une version plus récente (du 31 déc. 23 h 59" in texte and "Recharger" in texte, texte
+        await app.unroute(re.compile(r".*/app/index\.html\?verifier=.*"))
+
         # dans le fil de la pastille (la bulle seule), Télécharger télécharge aussi
         avant = len(telechargee)
         pb = await app.new_page()
         pb.on("pageerror", lambda e: erreurs.append(str(e)))
         await pb.goto(f"http://127.0.0.1:{port}/app/bulle.html?pardessus=1")
         await pb.wait_for_timeout(1500)
+        # la même question y est vérifiée, d'après la version que l'espace a retenue
+        for nom, attendu in (("2026-12-10-12h00", "Tu as la dernière application (celle du 10 déc. 12 h 00)."), ("2026-12-13-01h30", "La dernière application est celle du 13 déc. 01 h 30. La dernière fois que Florilège s'est ouvert, il avait celle du 10 déc. 12 h 00.")):
+            publiee["nom"] = f"florilege-appli-{nom}.apk"
+            await pb.fill("textarea", "Es-tu à jour ?")
+            await pb.keyboard.press("Enter")
+            await pb.wait_for_timeout(700)
+            texte = await pb.evaluate(DERNIERE + ".textContent")
+            assert attendu in texte, texte
         await pb.click(".flora-bulle-fil button[data-choix=telecharger] >> nth=-1")
         await pb.wait_for_timeout(1200)
         assert len(telechargee) == avant + 1, "Télécharger, dans la bulle seule"
         assert not erreurs, erreurs
         await b.close()
     print("nouvelle version : rien si c'est la même, une nouvelle au retour (pas le « 1 »), une fois, Recharger ; "
-          "l'application : la version de Releases, Télécharger ; quatre minutes après, une question sans réponse, demandé (bouton, mots), un refus, la bulle seule : ok")
+          "l'application : la version de Releases, Télécharger ; quatre minutes après, une question sans réponse, demandé (bouton, mots), un refus, « es-tu à jour ? » (l'application et la page), la bulle seule : ok")
 
 
 if __name__ == "__main__":

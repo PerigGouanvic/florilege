@@ -33,6 +33,7 @@
 // Florilège compte aussi ce qu'on touche dans la bulle, pour ranger plus tard
 // les commandes selon l'usage (plan après les épreuves, lot 2).
 
+import * as nouvelleAppli from './nouvelle-appli.js?v=20261222-1';
 import { emettre, ecouter, laScene, CLES, MODELE_PAR_DEFAUT } from './flora-contrat.js';
 import { demande as demandePresent } from './present.js?v=1';
 import { initMenu } from './flora-menu.js?v=20261209-1828';
@@ -1369,7 +1370,7 @@ ecouter('flora:choix', ({ id, source, cle } = {}) => {
   // Télécharger et Recharger ne faisaient rien (22 déc.)
   if (seule && source === 'appli' && cle === 'telecharger') {
     const a = document.createElement('a'); a.rel = 'noopener';   // (l'application confie le lien au navigateur)
-    a.href = 'https://github.com/PerigGouanvic/florilege/releases/download/apk/florilege.apk';
+    a.href = nouvelleAppli.APK;
     document.body.append(a); a.click(); a.remove();
     return;
   }
@@ -2160,6 +2161,12 @@ export function initFlora({ appuiLong = () => {}, lasso = null, pied = '', seule
   if (seule) intercepter(texte => {
     if (!demandePresent(texte)) return false;
     ajouter({ de: 'flora', texte: 'Ta carte n\'est pas ouverte ici : je ne peux pas y descendre. Ouvre Florilège (**↗**, en haut) et redemande-le-moi.' });
+    return true;
+  });
+  // « es-tu à jour ? » : l'espace répond (florilege.js) ; ici, la bulle, d'après ce qu'il a retenu
+  if (seule) intercepter(texte => {
+    if (!nouvelleAppli.demande(texte)) return false;
+    nouvelleAppli.repondreSeule().then(direChoix);
     return true;
   });
   if (seule) {
