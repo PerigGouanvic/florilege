@@ -199,13 +199,11 @@ async def essai(port):
         decal = {apres[i] - avant[i] for i in sel}
         assert decal == {g["couloirs"]}, (avant, apres, g)   # toutes du même nombre de couloirs
         await pg.screenshot(path=str(SORTIE / "4-deplace.png"))
-        # toucher le vide (relâcher la carte saisie, puis finir la sélection)
+        # la carte lâchée n'est plus saisie ; toucher le vide finit la sélection
+        assert await pg.evaluate("__essai.saisie()") == -1
         vide = await pg.evaluate("""sel => { const rs = sel.map(i => __essai.rect(i)).filter(Boolean);
           for (const x of [400, 12, 200, 300, 100]) for (const y of [700, 250, 500, 820]) if (!rs.some(r => x > r.x - 20 && x < r.x + r.w + 20 && y > r.y - 20 && y < r.y + r.h + 20)) return [x, y];
           return [400, 700]; }""", sel)
-        await pg.touchscreen.tap(*vide)
-        await pg.wait_for_timeout(250)
-        assert await pg.evaluate("__essai.saisie()") == -1
         await pg.touchscreen.tap(*vide)
         await pg.wait_for_timeout(300)
         assert (await pg.evaluate("__essai.rangement()"))["selection"] is None, vide
@@ -240,8 +238,6 @@ async def essai(port):
         autres = [el[i] - recharge[i] for i in sel if i != tenue]
         assert all(0 <= d <= d_tenue for d in autres) and any(d > 0 for d in autres), (d_tenue, autres)
         await pg.screenshot(path=str(SORTIE / "4b-elastique.png"))
-        await pg.touchscreen.tap(*vide)   # relâcher
-        await pg.wait_for_timeout(250)
         await pg.reload()
         await pg.wait_for_timeout(3000)
         assert {i: (await pg.evaluate(f"__essai.xDe({i})"))["couloir"] for i in sel} == el, "gardé d'une ouverture à l'autre"

@@ -68,20 +68,22 @@ async def deplacer_a_la_main(pg, port):
     assert s0["x"] == s0["xMaison"], s0
     cx, cy, pc = await cadrer()
     # un appui long la saisit ; deux couloirs de côté : elle suit le doigt, exactement (plus d'aimant)
-    pendant = await glisser(cx, cy, 2 * pc, appui=650)
-    assert await pg.evaluate("__essai.saisie()") == i
+    async def saisie_pendant():
+        assert await pg.evaluate("__essai.saisie()") == i
+    pendant = await glisser(cx, cy, 2 * pc, appui=650, tenir=saisie_pendant)
+    assert await pg.evaluate("__essai.saisie()") == -1, "déplacée puis lâchée : plus saisie (22 déc.)"
     assert 1.7 * PAS < pendant["x"] - s0["x"] < 2.3 * PAS, (pendant["x"] - s0["x"]) / PAS
     assert pendant["y"] == s0["y"], "son heure ne bouge pas"
     s1 = await pg.evaluate("i => __essai.spica(i)", i)
     m = await pg.evaluate("__essai.mainsX()")
     assert len(m) == 1 and abs(list(m.values())[0]["c"] - 2) <= 0.5, ("lâchée à deux couloirs : elle y reste", m)
     assert abs((s1["x"] - s0["x"]) / PAS - 2) <= 0.5, (s1["x"] - s0["x"]) / PAS
-    # reprise sous le doigt (encore saisie), huit couloirs à gauche en deux fois (loin du bord,
+    # reprise d'un nouvel appui long, huit couloirs à gauche en deux fois (loin du bord,
     # qui ferait défiler) : six couloirs à gauche de sa place
     for _ in range(2):
         cx, cy, pc = await cadrer()
         await pg.wait_for_timeout(200)
-        await glisser(cx, cy, -4 * pc)
+        await glisser(cx, cy, -4 * pc, appui=650)
     g = await pg.evaluate("__essai.glisseX()")
     assert g and not g["attachee"] and abs(g["couloirs"] + 6) < 1, g
     m = await pg.evaluate("__essai.mainsX()")
@@ -120,7 +122,7 @@ async def deplacer_a_la_main(pg, port):
     s6 = await pg.evaluate("i => __essai.spica(i)", i)
     hx, hy = f["x"] + f["width"] / 2, f["y"] + 25 * f["height"] / 640
     await glisser(hx, hy, 400 - hx, appui=650, tenir=lambda: pg.wait_for_timeout(2500))
-    assert await pg.evaluate("__essai.saisie()") == i
+    assert await pg.evaluate("__essai.saisie()") == -1
     assert await pg.evaluate("document.querySelectorAll('.fenetre.lecture').length") == 0
     g2 = await pg.evaluate("__essai.glisseX()")
     assert g2 and not g2["attachee"] and g2["couloirs"] > 3, g2

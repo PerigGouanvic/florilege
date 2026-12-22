@@ -173,7 +173,7 @@ Une fois tes conversations vectorisées, je te propose les grands groupes de ta 
 Chaque conversation se pose près des groupes qui lui ressemblent : deux sujets proches sont proches dans l'espace. Le curseur **Densité en X** (dans Voir) les resserre ou les écarte.
 
 ### Déplacer une carte à la main
-Appuie longtemps sur une carte, puis glisse de côté sans lever le doigt : elle te suit, son heure ne bouge pas. Elle reste où tu la lâches ; lâchée dans le couloir de sa place, elle la reprend. Une fenêtre se prend par son en-tête.
+Appuie longtemps sur une carte, puis glisse de côté sans lever le doigt : elle te suit, son heure ne bouge pas. Elle reste où tu la lâches, et tu peux en prendre une autre aussitôt ; lâchée dans le couloir de sa place, elle la reprend. Une fenêtre se prend par son en-tête.
 
 ### Porter une carte avec Flora
 Ce geste n'est pas encore comme il faut ; on y reviendra. Une fois que j'ai plongé vers une carte, bouge-moi un peu puis arrête-moi sur elle : l'anneau d'or se remplit, et je la prends. Je porte son image en grand au-dessus de ma tête ; la vraie carte, elle, reste dans l'espace à sa vraie taille. Elle garde son heure et me suit de côté. Au milieu de l'écran, je l'ajuste finement ; emmène-moi plus loin sur le côté, et la vue file de ce côté, de plus en plus vite, en montant pour voir loin. Arrête-moi : la vue redescend et te montre où elle irait. Lâche-moi : elle se pose là. Lâchée dans le couloir de sa place, elle la reprend.

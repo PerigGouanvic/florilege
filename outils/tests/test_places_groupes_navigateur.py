@@ -127,9 +127,14 @@ async def essai(port):
         cx, cy, pc = await cadrer()
         avant = {n["i"]: n["x"] for n in (await positions(pg))[0] if n["i"] != i}
         avant_i = next(n["x"] for n in (await positions(pg))[0] if n["i"] == i)
-        await glisser(cx, cy, 6 * pc, appui=650)
-        assert await pg.evaluate("__essai.saisie()") == i
-        bouton = await pg.evaluate("document.getElementById('mode-groupe').textContent")
+        vu = {}
+
+        async def voir():
+            vu["saisie"] = await pg.evaluate("__essai.saisie()")
+            vu["bouton"] = await pg.evaluate("document.getElementById('mode-groupe').textContent")
+        await glisser(cx, cy, 6 * pc, appui=650, pendant=voir)
+        assert vu["saisie"] == i and await pg.evaluate("__essai.saisie()") == -1, vu
+        bouton = vu["bouton"]
         assert "Cette carte" in bouton and "le jardin" in bouton, bouton
         assert (await pg.evaluate("__essai.glisseX()")).get("groupe") is None
         j2, _, _ = await positions(pg)

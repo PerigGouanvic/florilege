@@ -2344,11 +2344,15 @@ function zoomerAutour(px, py, facteur) {
 // Un appui long la saisit. Tant qu'elle est saisie, écarter deux doigts la
 // fait avancer (Z+), les rapprocher la fait reculer (Z−) : le même geste que
 // pour approcher la caméra, mais c'est l'objet qui se déplace en profondeur.
-// Toucher l'écran une fois la relâche.
+// Glissée de côté puis lâchée, elle est relâchée aussitôt (Perig, 22 déc. 2026 : « elle reste en
+// mode sélectionnée alors je ne peux pas faire plusieurs déplacements de plusieurs cartes ») ;
+// lâchée sans avoir glissé, elle reste saisie (la profondeur, le bouton des modes) : toucher
+// l'écran la relâche, et un appui long sur une autre carte prend celle-là à sa place.
+const GLISSE_VRAI = 12;   // px : en deçà, le doigt n'a fait que trembler
 let saisie = -1, appuiLong = null;
 const elSaisie = document.getElementById('saisie');
 const elConsigne = document.getElementById('consigne');
-const CONSIGNE_SAISIE = 'Glisse de côté pour la déplacer (son heure ne bouge pas). Pose un second doigt : sa distance fixe le cercle des voisines. Écarte pour avancer, rapproche pour reculer. Touche l\'écran pour relâcher.';
+const CONSIGNE_SAISIE = 'Glisse de côté pour la déplacer, puis lâche (son heure ne bouge pas). Pose un second doigt : sa distance fixe le cercle des voisines. Écarte pour avancer, rapproche pour reculer. Touche l\'écran pour relâcher.';
 function saisir(i) {
   saisie = i;
   modesDe(i);
@@ -2955,18 +2959,19 @@ function poserDoigt(e) {
       if (!geste || geste.bouge > 10 || doigts.size !== 1 || geste.fenetre !== f) return;
       // par son en-tête, comme une sœur en visite (pratique de l'éphémère) : chez elle,
       // on la saisit pour la déplacer en X (son heure ne bouge pas)
-      if (saisie < 0 && !ballet.bouge(f.i) && f.teteSous(geste.x, geste.y)) {
+      if (saisie !== f.i && !ballet.bouge(f.i) && f.teteSous(geste.x, geste.y)) {
         f.finGlisse(); geste.fenetre = null;
+        if (saisie >= 0) relacher();
         saisir(f.i); geste.glisseX = debutGlisseX(f.i);
         return;
       }
       f.finGlisse(); f.lire(true); geste = null;
       montrerMessage('Lecture : appui long sur le texte pour le sélectionner. Toucher hors de la fenêtre pour revenir.', 3500);
     }, 450);
-    if (saisie < 0 && N && !f && !tireCarte) appuiLong = setTimeout(() => {
+    if (N && !f && !tireCarte) appuiLong = setTimeout(() => {
       if (!geste || geste.bouge > 10 || doigts.size !== 1) return;
       const i = sousLeDoigt(geste.x, geste.y);
-      if (i >= 0) { saisir(i); geste.glisseX = debutGlisseX(i); }   // sans lever le doigt : glisser de côté
+      if (i >= 0 && i !== saisie) { if (saisie >= 0) relacher(); saisir(i); geste.glisseX = debutGlisseX(i); }   // sans lever le doigt : glisser de côté
     }, 450);
     // la carte déjà saisie, reprise sous le doigt : elle glisse de nouveau
     if (saisie >= 0 && (f ? f.i === saisie && f.teteSous(e.clientX, e.clientY) : sousLeDoigt(e.clientX, e.clientY) === saisie)) {
@@ -3034,6 +3039,7 @@ el.addEventListener('pointermove', e => {
   }
   if (doigts.size === 1 && geste && geste.glisseX) {
     suivreGlisseX(geste.glisseX, e.clientX - d.x, e.clientY - d.y);
+    if (Math.abs(e.clientX - geste.x) > GLISSE_VRAI) geste.deplacee = true;
     geste.bouge += Math.hypot(e.clientX - d.x, e.clientY - d.y); geste.dernier = maintenant;
     d.x = e.clientX; d.y = e.clientY;
     return;
@@ -3123,6 +3129,7 @@ function finDoigt(e) {
     finirGlisseX(g.glisseX);
     // un toucher bref sur la carte saisie la relâche, comme ailleurs
     if (g.bouge < 10 && performance.now() - g.debut < 350) { relacher(); return; }
+    if (g.deplacee) { relacher(); return; }   // déplacée : c'est fini, on peut en prendre une autre
     elConsigne.textContent = CONSIGNE_SAISIE;
     if (doigts.size === 0 && saisie >= 0) garderProfondeurs();
     return;
