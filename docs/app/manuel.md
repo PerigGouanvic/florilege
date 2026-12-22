@@ -54,7 +54,7 @@ Flora montre elle-même ce qu'elle sait faire, une chose à la fois : **Flora �
 ### 🟢 Glisser et pincer
 Le temps descend : le passé en haut, le présent en bas. Un doigt fait glisser l'espace ; deux doigts qui s'écartent ou se rapprochent approchent ou éloignent la vue. Les dates apparaissent pendant qu'on bouge et s'effacent à l'arrêt.
 
-*État : en usage.*
+*État : en usage. Le 22 déc. (Perig : des cartes en double, d'autres qui disparaissent selon le zoom) : les petites images restaient à une ancienne place après un déplacement ; corrigé, pas encore réessayé.*
 
 ### 🟠 Voir à travers
 Une carte se lit jusqu'au plein écran. Plus près, elle devient transparente, et l'on voit ce qu'il y a derrière sans passer dessous ; le doigt passe à travers. Sur un téléphone, c'est la largeur de l'écran qui compte d'abord : une carte commence à s'effacer quand elle touche les deux bords. Les conversations aussi : leur fenêtre se lit en plein écran, et s'efface au-delà.
@@ -566,7 +566,7 @@ Tirer une carte reliée de côté : tout son maillage suit, de moins en moins lo
 - Chaque lien a sa raideur (0,7 pour l'instant, gardée sur le lien lui-même) ; un réglage viendra après l'essai.
 - Flora qui porte une carte la porte seule.
 
-*État : fait le 21 déc. (Perig, 20 déc. : « Les lignes doivent servir à ranger. […] une certaine rigidité, mais tout en étant quelque peu élastiques » ; entrevue : la main seule, pouvoir déplacer seule, gardé, la sélection raide gardée, un petit rebond ; « c'est le florilien qui va contenir des données d'élasticité et de rigidité »). Essayé le 21 déc. : « tout cela semble fonctionner à peu près parfaitement, on reviendra là-dessus » (réglages à reprendre plus tard).*
+*État : fait le 21 déc. (Perig, 20 déc. : « Les lignes doivent servir à ranger. […] une certaine rigidité, mais tout en étant quelque peu élastiques » ; entrevue : la main seule, pouvoir déplacer seule, gardé, la sélection raide gardée, un petit rebond ; « c'est le florilien qui va contenir des données d'élasticité et de rigidité »). Essayé le 21 déc. : « tout cela semble fonctionner à peu près parfaitement, on reviendra là-dessus » (réglages à reprendre plus tard). Le 22 déc. : lâcher la carte laissait toutes les petites images à leur ancienne place (cartes en double) ; corrigé, pas encore réessayé.*
 
 ## Flora
 
