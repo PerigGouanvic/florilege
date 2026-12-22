@@ -35,7 +35,7 @@
 
 import * as nouvelleAppli from './nouvelle-appli.js?v=20261222-1';
 import { emettre, ecouter, laScene, CLES, MODELE_PAR_DEFAUT } from './flora-contrat.js';
-import { demande as demandePresent } from './present.js?v=1';
+import { demande as demandePresent } from './present.js?v=2';
 import { initMenu } from './flora-menu.js?v=20261209-1828';
 import * as iaLocale from './flora-ia-locale.js?v=20261217-1305';
 import { rendre, reglerImages } from './texte-riche.js?v=20261203-0400';

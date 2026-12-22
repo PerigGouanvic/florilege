@@ -309,6 +309,11 @@ export function brancherScene(m) {
         return { ok: true, message: n === is.length ? '' : n ? `${is.length - n} étai${is.length - n > 1 ? 'ent' : 't'} déjà au bout.`
           : (action === 'avancer' ? 'Déjà tout devant.' : 'Déjà tout au fond.') };
       }
+      case 'effacer': {
+        const is = [...new Set(indices(args.ids))];
+        if (!is.length) return { ok: false, message: 'aucune de ces cartes n\'est dans l\'espace' };
+        return m.effacer ? m.effacer(is) : { ok: false, message: 'effacer n\'est pas prêt dans cet espace' };
+      }
       case 'plier': {
         const is = [...new Set(indices(args.ids))];
         if (is.length !== 2) return { ok: false, message: 'il faut deux cartes, ni plus ni moins' };

@@ -532,3 +532,14 @@ enregistrerScene(scene);
 }
 
 console.log('flora-cerveau : tout passe');
+
+// ── supprimer une carte (22 déc.) : l'action effacer nomme ce qu'elle jettera ──
+{
+  const { verifier } = await import('../../docs/app/flora-cerveau-actions.js');
+  const cartes = { n1: { type: 'note', t: new Date(2026, 11, 3, 9).getTime(), titre: 'Courges inventées' }, n2: { type: 'photo', t: new Date(2026, 10, 1, 9).getTime(), titre: 'Zinnias' } };
+  const scene = { spica: id => cartes[id] || null };
+  assert.deepEqual(verifier('effacer', { ids: ['n1'] }, scene), { action: 'effacer', args: { ids: ['n1'] }, resume: 'Mettre à la corbeille « Courges inventées » (note, 2026-12-03)' });
+  assert.equal(verifier('effacer', { ids: ['n1', 'n2', 'n1', 'zz'] }, scene).resume, 'Mettre ces 2 cartes à la corbeille : « Courges inventées » (note, 2026-12-03), « Zinnias » (photo, 2026-11-01)');
+  assert.match(verifier('effacer', { id: 'zz' }, scene).erreur, /aucun de ces identifiants/);
+  assert.match(verifier('effacer', { ids: Array.from({ length: 21 }, (_, k) => 'x' + k) }, { spica: () => cartes.n1 }).erreur, /20 cartes au plus/);
+}

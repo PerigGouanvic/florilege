@@ -37,7 +37,7 @@ export const yPresent = demi => 0.4 * demi;
 // L'IA dit qu'elle bouge, ou qu'on est arrivé (« Je descends dans le présent. », « J'y vais. »,
 // « Te voilà au présent. »). Ni une question, ni une longue explication, ni « Je descends si… ».
 const DEBUT = '^(?:(?:ok|d accord|bien|tres bien|bien sur|parfait|oui|voila|entendu|alors|et|maintenant|tout de suite|avec plaisir|c est parti) )*';
-const GESTE = '(?:(?:re)?descends|remonte|vole|plonge|(?:r)?emmene|ramene|amene|deplace|rassemble|entoure|disperse|renvoie|deplie|plie|avance la|recule la|fais (?:venir|descendre|defiler|voler)|vais (?:au|a|vers|dans|jusqu|te|t|les|la|le|nous|descendre))';
+const GESTE = '(?:(?:re)?descends|remonte|vole|plonge|(?:r)?emmene|ramene|amene|deplace|rassemble|entoure|disperse|renvoie|deplie|plie|avance la|recule la|supprime|efface|jette|fais (?:venir|descendre|defiler|voler)|vais (?:au|a|vers|dans|jusqu|te|t|les|la|le|nous|descendre))';
 const ANNONCE = new RegExp(`${DEBUT}(?:je (?:(?:te|t|nous|les|la|le|l|y) )*${GESTE}\\b|j y (?:vais|vole|descends)\\b|on (?:y va|descend|y descend|remonte)\\b|allons y\\b|c est parti$`
   + '|(?:te|nous) (?:voici|voila) (?:au|a|dans|en|arrive)|(?:tu es|nous sommes|on est) (?:maintenant |arrives? |de retour )*(?:au|dans le) (?:moment )?present|je (?:t ai|nous ai) (?:emmene|ramene|amene|deplace)|je suis descendue?\\b)');
 const ANNONCE_MAX = 240;
