@@ -323,6 +323,10 @@ public final class Pastille extends Service {
     static final float PLANCHER = 0.65f;   // son opacité, de tranche
     static final int PRISE = 28;           // en dp : de tranche, la largeur où on la saisit
     static final float BORD_TRANCHE = 3f;  // en dp : du bord de l'écran à la tranche
+    // à droite, sur un Samsung, la poignée du panneau Edge (un trait, elle aussi) se dessine par-dessus
+    // tout et prend le toucher : la tranche s'y cachait (Perig, 22 déc.). Elle se tient à côté.
+    static final float BORD_EDGE = 16f;
+    final boolean samsung = "samsung".equalsIgnoreCase(Build.MANUFACTURER);
     float tranche;                         // 0 : de face ; 1 : de tranche
     float versBord;                        // 0 : à sa place ; 1 : la tranche contre le bord
     boolean versTranche;                   // elle est en train de se tourner
@@ -370,7 +374,8 @@ public final class Pastille extends Service {
         float marge = px(6), fondu = px(60), e = rond.epaisseur;
         float gauche = Math.max(0f, Math.min(1f, 1f - (lpRond.x - marge) / fondu));
         float droite = Math.max(0f, Math.min(1f, 1f - (largeurEcran - taille - marge - lpRond.x) / fondu));
-        float axe = lpRond.x + taille / 2f + (droite - gauche) * versBord * (marge + taille / 2f - px(BORD_TRANCHE) - e / 2f);
+        float course = marge + taille / 2f - e / 2f;   // du centre de sa place au bord, à la tranche près
+        float axe = lpRond.x + taille / 2f + versBord * (droite * (course - px(samsung ? BORD_EDGE : BORD_TRANCHE)) - gauche * (course - px(BORD_TRANCHE)));
         int l = fine ? px(PRISE) : taille;
         int x = Math.round(axe - l / 2f);
         if (fine) x = Math.max(0, Math.min(largeurEcran - l, x));
