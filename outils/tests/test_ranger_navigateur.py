@@ -254,25 +254,34 @@ async def essai(port):
         await pg.click("#poser")
         await pg.wait_for_timeout(2500)
         c = await pg.evaluate("__essai.constellation()")
-        guide = len(await pg.evaluate("__essai.liensGeneres()"))   # les liens du guide dans l'espace aussi
+        guide = len({frozenset((l["a"], l["b"])) for l in await pg.evaluate("__essai.liensGeneres()")})   # les liens du guide aussi (deux liens inverses : une ligne)
         assert c["tracees"] == len(ls) + guide and c["vues"] >= 1, (c, len(ls), guide)
         await pg.screenshot(path=str(SORTIE / "5-tous-les-liens.png"))
         await pg.evaluate("__essai.effacerLignes ? __essai.effacerLignes() : null")
 
-        # ── lier avec Flora : lâchée sur une carte, puis sur une autre (le flora:lachee de la pastille) ──
-        cartes = (await pg.evaluate("__essai.liensVus()"))["cartes"]
-        dans = [c for c in cartes if 0 < c[2] < 400 and 80 < c[3] < 760]
+        # ── lier : toucher deux cartes de deux doigts ──
         deja = {frozenset((x["a"], x["b"])) for x in await pg.evaluate("__essai.liens()")}
-        deux = next(([p, q] for k, p in enumerate(dans) for q in dans[k + 1:] if p[0] != q[0] and frozenset((p[0], q[0])) not in deja), [])
+        deux, cartes = [], []
+        # assez près pour voir ce qu'on lie, sans rien par-dessus
+        for part in (0.35, 0.25, 0.18, 0.12, 0.08):
+            await pg.evaluate("([i, p]) => { __essai.cadrer(i, p); }", [sel[0], part])
+            await pg.wait_for_timeout(900)
+            cartes = await pg.evaluate("""() => __essai.liensVus().cartes.filter(c => c[1] >= 40 && c[2] > 10 && c[2] < 400 && c[3] > 130 && c[3] < 760
+              && document.elementFromPoint(c[2], c[3])?.closest('#scene, #page'))""")
+            deux = next(([p, q] for k, p in enumerate(cartes) for q in cartes[k + 1:] if p[0] != q[0] and frozenset((p[0], q[0])) not in deja
+                         and max(abs(p[2] - q[2]), abs(p[3] - q[3])) > max(p[1], q[1])), [])
+            if deux:
+                break
         assert len(deux) == 2, (cartes, deja)
-        for (_, _, x, y) in deux:
-            await pg.evaluate("async ([x, y]) => { const c = await import('./flora-contrat.js'); c.emettre('flora:lachee', { px: x, py: y }); }", [x, y])
-            await pg.wait_for_timeout(300)
+        await cdp.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": x, "y": y, "id": 11 + k} for k, (_, _, x, y) in enumerate(deux)]})
+        await pg.wait_for_timeout(90)
+        await cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+        await pg.wait_for_timeout(300)
         apres_l = await pg.evaluate("__essai.liens()")
         a_, b_ = deux[0][0], deux[1][0]
         assert any({x["a"], x["b"]} == {a_, b_} for x in apres_l), (a_, b_, apres_l[-3:])
-        # le lien fait à la main est mesuré et noté au journal ; faible (ou sans vecteur), Flora demande ce qui les relie
-        await pg.wait_for_timeout(600)
+        # passé le temps de le défaire, le lien fait à la main est mesuré et noté au journal ; faible (ou sans vecteur), Flora demande ce qui les relie
+        await pg.wait_for_timeout(6800)
         journal = json.loads(await pg.evaluate("localStorage.getItem('florilege-journal-liens-v1') || '[]'"))
         assert any({e["a"], e["b"]} == {a_, b_} for e in journal), journal
         e = next(e for e in journal if {e["a"], e["b"]} == {a_, b_})

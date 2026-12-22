@@ -56,6 +56,12 @@ async def essai(port):
             await pg.click("#poser")
             await pg.wait_for_timeout(1500)
 
+        # en pause : il ne se pose pas de lui-même
+        assert not await guide() and not await pg.evaluate("__essai.liensGeneres()"), "posé d'office"
+        await dire("Retire le guide")
+        assert "n'est pas dans ton espace" in await derniere(), await derniere()
+        await dire("Remets le guide")
+        await pg.wait_for_timeout(1500)
         g = await guide()
         sortes = {s: sum(1 for x in g if x["sorte"] == s) for s in ("fonction", "groupe", "geste", "exemple")}
         assert sortes["fonction"] == 99 and sortes["groupe"] == 8 and sortes["geste"] > 100 and sortes["exemple"] == NB_EXEMPLES, sortes

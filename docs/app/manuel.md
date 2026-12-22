@@ -41,7 +41,7 @@ Flora montre elle-même ce qu'elle sait faire, une chose à la fois : **Flora �
 
 - Flora se souvient où la visite s'est arrêtée : **Reprendre** en tête du guide, ou lui dire « reprends la visite », « on continue la visite » (« recommence la visite », « la visite depuis le début » repartent du début ; à « on refait la visite », elle demande : reprendre ou repartir du début). Ces phrases sont comprises sans l'IA, avant elle ; l'IA sait aussi que « la visite » est le guide, pas une note. Interrompue sans **Arrêter la visite** (bulle fermée, page rechargée), elle propose de reprendre, une fois, à l'ouverture suivante.
 - **☆ Mettre en favori**, sous chaque fiche, garde une fonction qu'on aime et qu'on veut essayer (le bouton devient **★ En favori** ; le toucher de nouveau l'enlève). **★ Favoris** en tête du guide, ou « mes favoris » dit à Flora, ne montre qu'elles.
-- **La visite se fait dans un espace inventé** (Perig : « toute la visite là-bas ») : commencer la visite (Par le début, un groupe, Reprendre, ★ Favoris, Ce qui est neuf) emmène dans un espace fictif, à part. Rien de ce qu'on y fait ne touche l'espace de la personne ; tout y est oublié en sortant ; la sauvegarde, les partages reçus, l'agenda et les importations n'y passent pas. En haut, **Espace inventé · Rentrer chez moi** ramène, comme **Arrêter la visite** ; Flora dit alors où la visite reprendra. L'espace inventé : la vie inventée « Une vie riche » (TikTok), sept conversations avec leurs échanges (un balcon de tomates, une guitare, un voyage à vélo, une soupe…), des notes et une fleur, un agenda autour d'aujourd'hui et sept photos dessinées, tout inventé et daté depuis l'entrée (`donnees/visite.js`, `outils/fabriquer_visite.py`). En arrivant, la bulle se range et Flora fait le tour de l'espace (le temps qui descend, une conversation, une photo, une fleur ; **Passer le tour**), puis le laisse : **Continuer la visite ›** rouvre la bulle sur la fiche. **👁 Voir l'espace**, sous chaque fiche, range la bulle pour regarder l'espace seul. La largeur des couloirs y est prise sans demander. **▶ Montre-moi**, sous quatre fiches (Glisser et pincer, Plier le temps à la main, Écrire au présent, Les fenêtres à roulette) : la bulle se range, Flora fait le geste en le disant dans un bandeau en haut, puis « À toi » ; elle reconnaît le geste réussi (« ✓ C'est ça ! ») et la visite continue. **Revoir** rejoue, **Passer** continue sans le geste (`visite-scenes.js`). Le groupe « Se déplacer dans l'espace » ne se visite plus là, mais dans le bloc posé chez la personne (voir **Le guide dans l'espace**). Les florilinks n'existent pas encore dans l'application : la fleur inventée est seule. Restent sur place : la bulle seule, le mode essais, une question posée à Flora.
+- **La visite se fait dans un espace inventé** (Perig : « toute la visite là-bas ») : commencer la visite (Par le début, un groupe, Reprendre, ★ Favoris, Ce qui est neuf) emmène dans un espace fictif, à part. Rien de ce qu'on y fait ne touche l'espace de la personne ; tout y est oublié en sortant ; la sauvegarde, les partages reçus, l'agenda et les importations n'y passent pas. En haut, **Espace inventé · Rentrer chez moi** ramène, comme **Arrêter la visite** ; Flora dit alors où la visite reprendra. L'espace inventé : la vie inventée « Une vie riche » (TikTok), sept conversations avec leurs échanges (un balcon de tomates, une guitare, un voyage à vélo, une soupe…), des notes et une fleur, un agenda autour d'aujourd'hui et sept photos dessinées, tout inventé et daté depuis l'entrée (`donnees/visite.js`, `outils/fabriquer_visite.py`). En arrivant, la bulle se range et Flora fait le tour de l'espace (le temps qui descend, une conversation, une photo, une fleur ; **Passer le tour**), puis le laisse : **Continuer la visite ›** rouvre la bulle sur la fiche. **👁 Voir l'espace**, sous chaque fiche, range la bulle pour regarder l'espace seul. La largeur des couloirs y est prise sans demander. **▶ Montre-moi**, sous quatre fiches (Glisser et pincer, Plier le temps à la main, Écrire au présent, Les fenêtres à roulette) : la bulle se range, Flora fait le geste en le disant dans un bandeau en haut, puis « À toi » ; elle reconnaît le geste réussi (« ✓ C'est ça ! ») et la visite continue. **Revoir** rejoue, **Passer** continue sans le geste (`visite-scenes.js`). Les florilinks n'existent pas encore dans l'application : la fleur inventée est seule. Restent sur place : la bulle seule, le mode essais, une question posée à Flora.
 - Une fiche nouvelle ou changée : Flora la met dans ses nouvelles, une fois (voir **Les nouvelles de Flora**) ; la toute première fois, elle se présente, dans le fil.
 - Sans clé, une question comme « comment je plie le temps ? » reçoit la fiche qui en parle ; avec la clé, Flora relit son guide et répond dans ses mots.
 - La bulle seule a le guide aussi.
@@ -122,10 +122,14 @@ Chaque carte a un verso. **Flora › tout › Voir › De dos**, ou le coin pli�
 
 *État : fait le 30 nov.*
 
-### 🟠 Plier le temps à la main
-Deux doigts posés ensemble sur deux moments, immobiles jusqu'à la vibration, puis rapprochés : le temps entre eux se plie. **Flora › tout › Voir › Déplier** défait tous les plis.
+### 🟠 Plier le temps avec Flora
+Rapprocher deux moments éloignés : le temps entre eux se plie, et la vue les montre ensemble. C'est Flora qui plie ; il n'y a plus de geste.
 
-*État : fait ; peu essayé.*
+- Dis à Flora entre quoi et quoi (« plie le temps entre mes notes sur le jardin et la recette d'hier ») : elle propose, tu acceptes d'un toucher. Il faut son IA.
+- Sans IA, avec le lasso : **Plier jusqu'à « … »** (voir **Avancer, reculer, plier jusqu'au lasso d'avant**).
+- **Flora › tout › Voir › Déplier** défait tous les plis, ceux faits autrefois à la main compris.
+
+*État : le geste à deux doigts, fait le 1er déc., est retiré le 22 déc. (Perig : « quand on fait manuellement c'est assez laid et mal fait […] C'est un geste ayant trop de conséquences » ; « on conserve la fonctionnalité mais pas le geste »). Partis avec lui : étirer le temps, et plier l'espace des sujets, qui n'existaient qu'à la main. Plier par Flora : pas encore essayé.*
 
 ### 🟠 Les curseurs de Voir
 Dans **Flora › tout › Voir**, gardés dans le téléphone :
@@ -365,19 +369,19 @@ Flora sait aussi le faire : « avance-la », « rapproche ces deux moments », �
 
 *État : fait le 1er déc.*
 
-### 🟠 Le guide dans l'espace
-Le guide de Flora vit aussi dans ton espace, comme un bloc à part : juste avant ta plus ancienne carte (il remonte si tu importes plus ancien), au milieu en X, loin derrière en Z. Il est fabriqué à partir de ce manuel, du guide (`guide.md`) et de ses liens (`guide-liens.md`), et refait à chaque nouvelle version : on ne l'écrit jamais à la main.
+### 🔴 Le guide dans l'espace
+En pause : il ne se pose plus de lui-même. Dis à Flora « remets le guide » pour le voir. Le guide de Flora vient alors dans ton espace, comme un bloc à part : juste avant ta plus ancienne carte (il remonte si tu importes plus ancien), au milieu en X, loin derrière en Z. Il est fabriqué à partir de ce manuel, du guide (`guide.md`) et de ses liens (`guide-liens.md`), et refait à chaque nouvelle version : on ne l'écrit jamais à la main.
 
 - **Les groupes** de ce manuel sont des fleurs (texte blanc), devant, qui couvrent leurs fonctions : on les lit d'en haut, sur un voile sombre qui éteint les cartes derrière le texte ; de près, la fleur s'ouvre et le voile avec elle. Les groupes se suivent de haut en bas, dans l'ordre du manuel ; les fonctions d'un groupe, en rangées de quatre, avec de l'espace entre les cartes. Chaque groupe a au moins la hauteur de sa fleur : elles ne se recouvrent pas.
-- **Une carte par fonction**, au plan du bloc : au recto la fiche du guide, dite par Flora ; au dos, les instructions de ce manuel (sans la couleur), puis le pourquoi de ses liens. Sur les quatre fonctions qui ont leur mise en scène, **▶ Montre-moi**, au dos, joue la scène : sur les cartes du guide pour Glisser et pincer et Plier le temps à la main, dans l'espace inventé pour les deux autres.
+- **Une carte par fonction**, au plan du bloc : au recto la fiche du guide, dite par Flora ; au dos, les instructions de ce manuel (sans la couleur), puis le pourquoi de ses liens. Sur les quatre fonctions qui ont leur mise en scène, **▶ Montre-moi**, au dos, joue la scène dans l'espace inventé.
 - **Derrière chaque fonction**, ses gestes : une carte par point de liste de ses instructions ; sans liste, une par phrase qui nomme un bouton ou une commande. **Plus loin derrière**, ses exemples d'usage.
 - **Les liens du guide** relient des fonctions qui vont ensemble ; ils se voient et s'étirent comme les tiens (billes, « montre-moi tous les liens », liens élastiques), mais ne sont pas gardés avec eux : ni dans la sauvegarde, ni dans Ranger avec Flora.
-- **La visite s'y fait**, pour l'instant pour un seul groupe, « Se déplacer dans l'espace » (les autres restent dans l'espace inventé) : **Flora › tout › Guide**, puis ce groupe. La bulle se range, un bandeau en haut porte les boutons. La vue monte au-dessus de la fleur du groupe (**Plonger ›** n'attend pas), puis Flora va de fiche en fiche, à côté de chaque carte : **‹ Précédent**, **Suivant ›**, **☆**, **▶ Montre-moi**. **Les gestes** (ou **Les exemples**, avec leur nombre) descend derrière la carte, de l'un à l'autre ; **Remonter** revient. Le lien d'une fiche s'allume et le bandeau dit son pourquoi ; **Y aller** le suit, **‹ Revenir à…** en revient. **Arrêter la visite** rend la vue d'où l'on est parti ; rien de ce que la visite plie n'est gardé. Si le guide a été retiré, Flora propose de le remettre (`visite-bloc.js`).
-- **Retirer, remettre** : dis à Flora « retire le guide » ; il ne reviendra pas de lui-même. « Remets le guide » le ramène, et la vue y vole. Le lasso ne l'efface pas carte par carte, et il ne va jamais dans la corbeille.
+- **La visite ne s'y fait plus** : elle se fait tout entière dans l'espace inventé (voir **Le guide de Flora**). Le code de la visite dans le bloc est gardé, endormi (`visite-bloc.js`).
+- **Remettre, retirer** : « remets le guide » le pose, et la vue y vole ; « retire le guide » l'enlève, et il ne revient pas de lui-même. Le lasso ne l'efface pas carte par carte, et il ne va jamais dans la corbeille.
 - Il n'est pas dans l'espace inventé de la visite, qui reste à part.
 - Les profondeurs sont des valeurs de départ (bloc à −4, fleurs 3,5 devant, gestes 1,5 et exemples 3 derrière), à régler à l'œil.
 
-*État : fait le 21 déc. (Perig : le guide comme un bloc de sa carte, au début du temps, loin en Z−) ; les liens et les exemples, puis la visite dans le bloc, un premier groupe, le 22 déc. Vu par Perig le 22 déc. : textes des fleurs superposés, illisibles sur les cartes pâles, et cartes collées ; corrigé le même jour (voile, espacement). La correction n'est pas encore essayée.*
+*État : fait le 21 déc. (Perig : le guide comme un bloc de sa carte, au début du temps, loin en Z−) ; les liens et les exemples, puis la visite dans le bloc, un premier groupe, le 22 déc. Vu par Perig le 22 déc. : textes des fleurs superposés, illisibles sur les cartes pâles, et cartes collées ; corrigé le même jour (voile, espacement), sans nouvel essai. En pause depuis le 22 déc. (Perig : « un échec pour le moment ») : un guide rangé en lignes et en niveaux fixes ne va pas avec l'espace ; à repenser avant de reprendre. Depuis, il ne se pose que si on le demande, et toute la visite est revenue dans l'espace inventé.*
 
 ## Placer
 
@@ -487,23 +491,23 @@ Chaque groupe gardé (**La revue des amas**, **Les centres d'intérêt**) a sa p
 *État : fait le 13 déc. (Perig : « L'amas compact n'a pas à être large. On repousse en z » ; l'ordre proposé par Flora et corrigé, « 4c » ; une carte de deux groupes au plus proche, « 5a » ; les cartes glissent à chaque page gardée, « 6a »). Le même soir, déplacer un groupe à la main (Perig : « 3a mais par défaut juste la carte »). Pas encore essayé. Les terriers (reculer un groupe entier) viendront après. En pause depuis le 20 déc. : les groupes de la revue ne sont qu'un débroussaillage (Perig, 15 et 17 déc.) ; c'est « Ranger avec Flora » qui fait les groupes, en liens, sans nom.*
 
 ### 🟠 Lier deux cartes
-Relier deux cartes, même très éloignées, vite et sans rien écrire : un lien brut, le bouton d'un florilink (deux cartes, son moment, des fragments encore vides).
+Toucher les deux cartes avec deux doigts, un sur chacune, en même temps : un toucher bref, sans glisser. Un éclat doré, une ligne entre elles, elles sont liées. Rien à écrire : un lien brut, le bouton d'un florilink (deux cartes, son moment, des fragments encore vides).
 
-- Appui long sur la première carte, lâche sans glisser : **Lier…** apparaît à droite, sous la consigne. Touche-le.
-- Va où tu veux (glisser, pincer, Flora), puis touche la seconde carte : un éclat doré, elles sont liées.
-- Touche-en une autre : elle se lie à la précédente (en chaîne : A–B, B–C…). Touche le vide pour finir.
-- **Avec Flora** : emporte-la sur une carte et lâche-la (« Emporte-moi sur une autre carte pour les lier »), puis emporte-la sur une autre : le mot « ✿ Lier » s'affiche au-dessus d'elle ; lâche, elles sont liées. Emportée ensuite sur une troisième, celle-ci se lie à la deuxième (en chaîne). Lâchée dans le vide : fini. Trois minutes au plus entre deux.
+- Les deux doigts doivent être vraiment sur deux cartes différentes, assez grandes pour qu'on voie ce qu'on fait (sinon Flora dit de s'approcher). Glisser les doigts pince ou incline, comme toujours, et ne lie rien.
+- **Défaire** : le bouton paraît en haut pendant six secondes après chaque lien.
+- **Délier** : refaire le geste sur deux cartes déjà liées ; **Délier** paraît, puis **Remettre** si c'était une erreur. Cela vaut pour tous les liens, ceux de Ranger avec Flora et de TikTok aussi.
+- **Deux cartes éloignées** ne se lient pas à distance : Flora les rapproche d'abord (les sœurs qu'elle fait venir, Ranger avec Flora, un pli du temps), puis on touche les deux.
 - Les liens sont gardés dans le téléphone et dans la sauvegarde. On les voit avec **Voir les liens**.
 
-*État : fait le 15 déc. (Perig : « la capacité de faire un lien entre deux choses distantes dès maintenant est la priorité »). Pas encore essayé. Le mode pinceau attendra (Perig : « au fond c'est juste que l'on fait tap tap tap au lieu de glisser »). Lier avec Flora ajouté le 20 déc. (Perig : « une manière simple de lier avec Flora après coup »), pas encore essayé.*
+*État : refait le 22 déc. après l'essai de Perig : l'ancienne façon (le bouton « Lier… » après un appui long, et Flora lâchée d'une carte à l'autre) n'était « pas ergonomique », avec « trop de déclenchements involontaires » ; elle est retirée. Le geste est le sien : « toucher les deux cartes avec les deux doigts ». Pas encore essayé.*
 
 ### 🟠 Flora apprend des liens
-Chaque lien que tu fais à la main (**Lier…**, ou avec Flora) lui apprend quelque chose, et sert à vérifier son sens des choses.
+Chaque lien que tu fais à la main (deux cartes touchées de deux doigts) lui apprend quelque chose, et sert à vérifier son sens des choses.
 
-- Flora mesure le lien : l'autre carte est-elle parmi les plus proches de celle-ci, par le sens ? Si oui, rien ne se passe.
+- Passé le temps de le défaire, Flora mesure le lien : l'autre carte est-elle parmi les plus proches de celle-ci, par le sens ? Si oui, rien ne se passe.
 - Sinon (hors des 5 % les plus proches, ou une carte sans vecteur), elle a un « 1 » : « Ce lien, je ne l'aurais pas vu. Qu'est-ce qui les relie ? », avec les deux cartes A et B, une case, **Au dos de A**, **Au dos de B**, **Laisser**.
 - Ton mot va au dos de la carte choisie (il compte alors pour son sens), et le lien s'y accroche. Le lien lui-même ne garde aucun texte : seulement l'endroit du verso où il s'accroche.
-- **« journal des liens »** à Flora : chaque lien fait à la main, sa mesure (« 412ᵉ plus proche sur 9 000 ») et les deux textes comparés, les plus faibles d'abord, à copier (⧉) pour la séance. C'est là qu'on verra ce qu'il faut encore retirer de la vectorisation.
+- **« journal des liens »** à Flora : chaque lien fait à la main, sa mesure (« 412ᵉ plus proche sur 9 000 ») et les deux textes comparés, les plus faibles d'abord, à copier (⧉) pour la séance. Un lien défait en sort. C'est là qu'on verra ce qu'il faut encore retirer de la vectorisation.
 
 *État : fait le 21 déc. (Perig : un lien fait à la main « doit enseigner à Flora des similarités qu'elle n'a pas vues » ; le florilien reste « un lien pur », le commentaire au verso d'un bout) ; pas encore essayé. Pas encore : la fleur en exposant et en indice dans le verso, à l'endroit de l'ancre ; les règles (même son, mot-clic rare…) choisies d'après le journal.*
 

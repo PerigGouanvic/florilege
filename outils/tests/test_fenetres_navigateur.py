@@ -227,6 +227,31 @@ async def essai(port, captures):
         assert await pg.evaluate("document.querySelectorAll('.fenetre .tour.vise').length") >= 1
         assert await pg.evaluate("document.querySelectorAll('.fenetre .tour.appel').length") == 1
 
+        # deux sœurs venues, côte à côte : un doigt sur chacune, elles sont liées (22 déc.)
+        pts = await pg.evaluate("""us => { const fs = __essai.fenetres().filter(f => us.includes(f.uuid));
+          return fs.map(f => { const r = f.rect;   // un point de chacune que rien ne recouvre
+            for (const v of [0.5, 0.7, 0.3, 0.85, 0.1]) for (const u of [0.5, 0.2, 0.8]) {
+              const x = r.x + r.width * u, y = r.y + r.height * v;
+              const dessus = __essai.fenetres().filter(g => g.uuid !== f.uuid && x >= g.rect.x && x <= g.rect.x + g.rect.width && y >= g.rect.y && y <= g.rect.y + g.rect.height);
+              if (x > 5 && x < innerWidth - 5 && y > 60 && y < innerHeight - 60 && !dessus.length) return [x, y]; }
+            return null; }); }""", ["pieds", "posture"])
+        assert len(pts) == 2 and all(pts), pts
+        sp = {u: await pg.evaluate("i => __essai.spica(i)", convs[u]["i"]) for u in ("pieds", "posture")}
+        await cdp.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": x, "y": y, "id": 21 + k} for k, (x, y) in enumerate(pts)]})
+        await pg.wait_for_timeout(100)
+        await cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+        await pg.wait_for_timeout(300)
+        lies = await pg.evaluate("__essai.liens()")
+        assert len(lies) == 1 and {lies[0]["a"], lies[0]["b"]} == {"conv:pieds", "conv:posture"}, lies
+        assert await pg.evaluate("__essai.appel()"), "l'appel continue"
+        for u, s0 in sp.items():
+            s1 = await pg.evaluate("i => __essai.spica(i)", convs[u]["i"])
+            assert abs(s1["x"] - s0["x"]) < 0.05 and abs(s1["y"] - s0["y"]) < 0.05, (u, s0, s1)
+        await pg.screenshot(path=f"{captures}/fenetres-3-soeurs-liees.png")
+        # défait : la bille du lien se poserait au milieu de l'en-tête qu'on va tirer
+        await pg.click("#barre-lien button")
+        assert not await pg.evaluate("__essai.liens()")
+
         # tirer une sœur par son en-tête : elle suit le doigt
         async def glisser(x0, y0, dx, dy, pas=8, ms=40, ident=3):
             await cdp.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": x0, "y": y0, "id": ident}]})

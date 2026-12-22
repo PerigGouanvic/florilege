@@ -12,17 +12,18 @@
 // Les cartes sont tenues par leur nom stable, jamais par leur indice (l'espace peut être reposé).
 
 import { emettre } from './flora-contrat.js';
-import { peindre, effacer, jouer, arreter as arreterScene } from './visite-scenes.js?v=3';
+import { peindre, effacer, jouer, arreter as arreterScene } from './visite-scenes.js?v=4';
 
-// Les groupes dont la visite se fait dans le bloc ; les autres restent dans l'espace inventé
-// jusqu'à ce que celui-ci ait été essayé (Perig, 22 déc. : un seul groupe d'abord).
-export const GROUPES = new Set(['Se déplacer dans l\'espace']);
+// Les groupes dont la visite se fait dans le bloc. Aucun : le bloc est en pause (Perig, 22 déc.),
+// toute la visite se fait dans l'espace inventé. Pour réveiller ceci, nommer un groupe ici ;
+// l'essai (test_visite_bloc_navigateur.py) y met « Se déplacer dans l'espace ».
+export const GROUPES = new Set();
 const PART = 0.62;             // la part de la hauteur de l'écran que prend une carte lue, au plus
 const TETE = 58;               // la tête de Flora (pixels)
 
 let prises = null;
 export const brancherBloc = p => { prises = p; };
-// 'pret' ; 'retire' (la personne l'a retiré) ; 'absent' (pas d'espace, espace inventé, textes illisibles)
+// 'pret' ; 'retire' (pas demandé, ou retiré) ; 'absent' (pas d'espace, espace inventé, textes illisibles)
 export const etatDuBloc = () => (prises ? prises.etat() : 'absent');
 export const remettreLeBloc = () => !!prises?.remettre();
 export const visiteCeGroupe = titre => GROUPES.has(titre);
@@ -194,7 +195,7 @@ export const SCENES_BLOC = {
         reussi: (o, d) => vueOuverte().dist < 0.8 * d.vue.dist },
     ],
   },
-  'Plier le temps à la main': {
+  'Plier le temps avec Flora': {
     async faire(o) {
       o.dire('Regarde : je plie le temps entre la première carte de mon guide et la dernière. Les deux se voient ensemble.');
       const f = prises.cartes().filter(c => c.sorte === 'fonction');
@@ -204,16 +205,13 @@ export const SCENES_BLOC = {
       if (!o.encore()) return;
       o.dire('Et je le déplie.');
       prises.remettrePlis(V.plis);
-      await voler(lienDe('Plier le temps à la main'), { monter: true });
+      await voler(lienDe('Plier le temps avec Flora'), { monter: true });
       if (!o.encore()) return;
       await prises.reculer(8);
       if (o.encore()) seRanger();
     },
-    etapes: [
-      { texte: 'À toi : pose deux doigts ensemble sur deux cartes, une en haut, une en bas ; garde-les immobiles jusqu\'à la vibration, puis rapproche-les.',
-        reussi: (o, d) => prises.plis().length > d.plis },
-    ],
-    fin: 'Ce pli s\'en va avec la visite. Chez toi, Flora › tout › Voir › Déplier défait les tiens.',
+    etapes: [],   // Flora plie, la personne demande : pas de geste à essayer (Perig, 22 déc.)
+    fin: 'Dans ton espace, dis-moi entre quoi et quoi. Flora › tout › Voir › Déplier défait les plis.',
   },
 };
 async function scene(api, o) {
