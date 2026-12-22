@@ -18,7 +18,7 @@
 import { contenuPret, photosDeLaVisite } from './visite-contenu.js?v=1';
 import * as THREE from './lib/three.module.min.js';
 import { importerExportTikTok, lireFichierExport, GESTES } from './importeur-tiktok.js?v=11';
-import { enVideo, aResoudre } from './partages.js?v=1';
+import { enVideo, aResoudre, sansDoubles } from './partages.js?v=2';
 import * as captures from './captures.js?v=21';
 import * as serie from './serie.js?v=4';   // réparer les images en série (20 déc.)
 import { imageARefaire, dejaLue } from './a-reparer.js?v=20261212-1030';
@@ -5936,10 +5936,10 @@ function heureEnTete(texte) {
 }
 function lireEcrits() {
   try {
-    return (JSON.parse(localStorage.getItem(CLE_ECRITS)) || []).map(e => ({
+    return sansDoubles((JSON.parse(localStorage.getItem(CLE_ECRITS)) || []).map(e => ({
       ...e, ecrit: true, lien: 'ecrit:' + e.t + (e.n ? '-' + e.n : ''), tPlantation: e.recu || e.t, fundus: false,
       adresse: premierLien(e.texte), texte: avecApercu(e, images.urlImage), note: e.texte,   // avec l'aperçu de son lien (apercus.js)
-    })).map(enVideo).map(images.enImage)   // une vidéo TikTok partagée : une carte vidéo ; une image reçue : une photo
+    })).map(enVideo)).map(images.enImage)   // une vidéo TikTok partagée : une carte vidéo ; une image reçue : une photo
       .map(s => s.ecrit && !s.videoPartagee && !s.imageRecue && (estFleur(s.note) || estLemme(s.note)) ? { ...s, fleur: true, lemme: estLemme(s.note) } : s);
   } catch (_) { return []; }
 }
@@ -5964,8 +5964,9 @@ function ajouterEcrits(nouveaux) {
   const incl = vue.incl;
   installer(posees);
   if (S.some(x => x.reelle)) brancherCaptures();
-  const i = dernier.image ? S.findIndex(x => x.lien === 'image:' + dernier.image)
+  let i = dernier.image ? S.findIndex(x => x.lien === 'image:' + dernier.image)
     : S.findIndex(x => (x.ecrit || x.videoPartagee) && x.t === dernier.t && (x.note ?? x.texte) === dernier.texte);
+  if (i < 0 && dernier.idv) i = S.findIndex(x => x.videoPartagee && x.idv === dernier.idv);   // déjà là : on va à sa carte
   vue.incl = incl;
   if (i >= 0) volerVers(cadrerSpica(i), 900);
   return true;

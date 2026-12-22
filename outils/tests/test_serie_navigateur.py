@@ -169,12 +169,14 @@ Florilege.serieTikTok = j => { __tiktok.push(JSON.parse(j)); return __reponse; }
         avant = await pg.evaluate("__essai.videos().length")
         await pg.evaluate(f"""Florilege.partages = () => JSON.stringify([
           {{texte:'https://vm.tiktok.com/ZMabc/', t: Date.now(), pastille: true, idv: '{connue}', auteur: 'quelquun'}},
-          {{texte:'https://vm.tiktok.com/ZMdef/', t: Date.now(), pastille: true, idv: '7400000000000000123', auteur: 'autre'}}]);
+          {{texte:'https://vm.tiktok.com/ZMdef/', t: Date.now(), pastille: true, idv: '7400000000000000123', auteur: 'autre'}},
+          {{texte:'https://vm.tiktok.com/ZMghi/', t: Date.now() + 60000, pastille: true, idv: '7400000000000000123', auteur: 'autre'}}]);   // gardée deux fois avant de revenir
           window.florilegeRecu && window.florilegeRecu(); Florilege.partages = () => '[]';""")
         await pg.wait_for_timeout(1200)
         apres = await pg.evaluate("__essai.videos()")
-        assert len(apres) == avant + 1, (avant, len(apres))
+        assert len(apres) == avant + 1, ("une carte de plus, pas deux", avant, len(apres))
         assert any(v["id"] == "7400000000000000123" for v in apres), "la neuve est une carte vidéo"
+        assert sum(1 for v in apres if v["id"] == "7400000000000000123") == 1, "gardée deux fois : une seule carte"
         assert sum(1 for v in apres if v["id"] == connue) == sum(1 for v in videos if v["id"] == connue), "la connue n'est pas doublée"
 
         # sans la Liseuse : Flora dit quoi activer

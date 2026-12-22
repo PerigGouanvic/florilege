@@ -25,6 +25,15 @@ export function enVideo(e) {
   };
 }
 
+// Une vidéo gardée ou partagée deux fois (Perig, 22 déc. : « une carte inscrite deux fois ») n'a
+// qu'une carte, à l'heure de la première fois. Les deux porteraient le même lien : relier, déplacer
+// ou effacer l'une toucherait l'autre. Rien n'est retiré du téléphone, la seconde n'est pas posée.
+export function sansDoubles(spicae) {
+  const premiere = new Map();
+  for (const s of spicae) if (s.videoPartagee && !(premiere.get(s.idv)?.t <= s.t)) premiere.set(s.idv, s);
+  return spicae.filter(s => !s.videoPartagee || premiere.get(s.idv) === s);
+}
+
 // Le lien court d'un partage dont on ne connaît pas encore le numéro, ou rien.
 export function aResoudre(e) {
   if (!e.partage || e.idv) return undefined;

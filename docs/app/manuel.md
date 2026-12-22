@@ -54,7 +54,7 @@ Flora montre elle-même ce qu'elle sait faire, une chose à la fois : **Flora �
 ### 🟢 Glisser et pincer
 Le temps descend : le passé en haut, le présent en bas. Un doigt fait glisser l'espace ; deux doigts qui s'écartent ou se rapprochent approchent ou éloignent la vue. Les dates apparaissent pendant qu'on bouge et s'effacent à l'arrêt.
 
-*État : en usage. Le 22 déc. (Perig : des cartes en double, d'autres qui disparaissent selon le zoom) : les petites images restaient à une ancienne place après un déplacement ; corrigé, pas encore réessayé.*
+*État : en usage. Le 22 déc. (Perig : des cartes en double, d'autres qui disparaissent selon le zoom) : les petites images restaient à une ancienne place après un déplacement ; corrigé et réessayé le même jour (« je ne vois plus de dédoublement »).*
 
 ### 🟠 Voir à travers
 Une carte se lit jusqu'au plein écran. Plus près, elle devient transparente, et l'on voit ce qu'il y a derrière sans passer dessous ; le doigt passe à travers. Sur un téléphone, c'est la largeur de l'écran qui compte d'abord : une carte commence à s'effacer quand elle touche les deux bords. Les conversations aussi : leur fenêtre se lit en plein écran, et s'efface au-delà.
@@ -196,11 +196,11 @@ Dans l'application seulement, avec la pastille par-dessus l'écran et « Flora (
 - Dans TikTok, sur la vidéo qu'on veut garder, **glisser Flora sur le bouton Partager** : il s'entoure d'or, « ✿ Garder dans Florilège ». La lâcher là.
 - Flora lit le texte autour de la vidéo, photographie l'image (la part 9:16 du milieu), puis touche **Partager › Copier le lien** (le menu passe une seconde). On reste sur TikTok. (L'image propre faite par Flora elle-même, appui long › Effacer l'affichage, est en pause : on vérifie d'abord le geste simple.)
 - Affichage déjà effacé (pas de bouton) : lâcher Flora **n'importe où sur la vidéo**, qui s'entoure d'or.
-- Flora dit « Gardée : @auteur » dans une petite bulle à côté d'elle. La vidéo entre dans Florilège à l'heure présente, avec son image ; si elle y est déjà (une ❤️ de l'export), seule son image est réparée.
+- Flora dit « Gardée : @auteur » dans une petite bulle à côté d'elle. La vidéo entre dans Florilège à l'heure présente, avec son image ; si elle y est déjà (une ❤️ de l'export), seule son image est réparée. Gardée ou partagée deux fois, elle n'a qu'une carte, à l'heure de la première.
 - Toucher Flora, dans TikTok comme ailleurs, ouvre son fil : ce n'est pas garder.
 - Si Flora ne trouve pas un bouton, ou ne fait pas revenir les boutons, elle dit ce qu'elle voit à l'écran, et entre parenthèses ses étapes, l'appli devant et les fenêtres qu'elle voit : le recopier dans la séance. Si elle dit qu'Android ne la laisse pas faire l'appui long : éteindre puis rallumer « Flora (lasso) » dans Réglages › Accessibilité (elle a besoin d'une permission de plus).
 
-*État : fait le 20 déc. ; refait le même jour après l'essai de Perig (« je perds l'usage du bouton Flora », « si je glisse Flora sur le bouton partager, c'est là qu'il comprend » ; l'image propre faite par Flora, 2a et 2b) ; essayé : « Je ne trouve pas le bouton Partager. Je vois : » sans rien, alors que le cadre doré était autour de Partager ; l'effacement par Flora mis en pause, un diagnostic ajouté. Puis, le geste simple (Flora lâchée sur Partager, boutons visibles) : « Ça a marché » (Perig, 20 déc.). Restent : l'image propre par Flora, et l'affichage déjà effacé. Inconnus : si Flora trouve « Effacer l'affichage » dans le menu de l'appui long ; si un toucher fait revenir les boutons (ou met la vidéo en pause).*
+*État : fait le 20 déc. ; refait le même jour après l'essai de Perig (« je perds l'usage du bouton Flora », « si je glisse Flora sur le bouton partager, c'est là qu'il comprend » ; l'image propre faite par Flora, 2a et 2b) ; essayé : « Je ne trouve pas le bouton Partager. Je vois : » sans rien, alors que le cadre doré était autour de Partager ; l'effacement par Flora mis en pause, un diagnostic ajouté. Puis, le geste simple (Flora lâchée sur Partager, boutons visibles) : « Ça a marché » (Perig, 20 déc.). Restent : l'image propre par Flora, et l'affichage déjà effacé. Inconnus : si Flora trouve « Effacer l'affichage » dans le menu de l'appui long ; si un toucher fait revenir les boutons (ou met la vidéo en pause). Le 22 déc., une vidéo gardée deux fois avant de revenir dans Florilège donnait deux cartes : corrigé, pas encore réessayé.*
 
 ### 🟠 Lier dès la capture
 Quand on garde une vidéo dans TikTok avec la pastille (voir l'entrée précédente). Il faut la clé OpenRouter et les conversations déjà vectorisées (**⋯ › Outils**).
@@ -520,7 +520,7 @@ Une carte liée porte un **bouton** par lien : une petite bille d'or luisante, p
 
 - **Elle a la taille de la fleur qu'elle deviendra** : plus petite qu'un caractère (la moitié du texte, comme la fleur d'un lemme). Elle fait partie de la carte et grandit ou rapetisse avec elle. De loin, on ne la voit pas : ce sont les lignes qui montreront les liens de loin. Dès qu'on la voit, on peut la toucher (un rond invisible autour d'elle).
 - **Le toucher** : un bouton touché emmène la caméra à l'autre bout, qui s'éclaire. Il porte son bouton tourné vers toi, pour revenir.
-- **La ligne de constellation** : à chaque bouton touché, une ligne dorée relie les deux cartes, et **elle reste**. En allant de lien en lien, les lignes s'ajoutent les unes aux autres.
+- **La ligne de constellation** : à chaque bouton touché, une ligne dorée relie les deux cartes, et **elle reste**. En allant de lien en lien, les lignes s'ajoutent les unes aux autres. Recharger la page les efface aussi ; les liens, eux, sont gardés : « montre-moi tous les liens » les retrace.
 - **Flora qui passe** : emportée sur une carte, Flora montre les lignes de ses liens, et des liens de ses liens, le temps qu'elle y reste ; lâchée, elles s'effacent (sauf celles tracées pour de bon).
 - **Les effacer** : un double toucher dans le vide.
 
@@ -566,7 +566,7 @@ Tirer une carte reliée de côté : tout son maillage suit, de moins en moins lo
 - Chaque lien a sa raideur (0,7 pour l'instant, gardée sur le lien lui-même) ; un réglage viendra après l'essai.
 - Flora qui porte une carte la porte seule.
 
-*État : fait le 21 déc. (Perig, 20 déc. : « Les lignes doivent servir à ranger. […] une certaine rigidité, mais tout en étant quelque peu élastiques » ; entrevue : la main seule, pouvoir déplacer seule, gardé, la sélection raide gardée, un petit rebond ; « c'est le florilien qui va contenir des données d'élasticité et de rigidité »). Essayé le 21 déc. : « tout cela semble fonctionner à peu près parfaitement, on reviendra là-dessus » (réglages à reprendre plus tard). Le 22 déc. : lâcher la carte laissait toutes les petites images à leur ancienne place (cartes en double) ; corrigé, pas encore réessayé.*
+*État : fait le 21 déc. (Perig, 20 déc. : « Les lignes doivent servir à ranger. […] une certaine rigidité, mais tout en étant quelque peu élastiques » ; entrevue : la main seule, pouvoir déplacer seule, gardé, la sélection raide gardée, un petit rebond ; « c'est le florilien qui va contenir des données d'élasticité et de rigidité »). Essayé le 21 déc. : « tout cela semble fonctionner à peu près parfaitement, on reviendra là-dessus » (réglages à reprendre plus tard). Le 22 déc. : lâcher la carte laissait toutes les petites images à leur ancienne place (cartes en double) ; corrigé et réessayé le même jour (« je ne vois plus de dédoublement »).*
 
 ## Flora
 
