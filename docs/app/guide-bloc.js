@@ -18,13 +18,13 @@
 // personne (liens.js, generes) ; leur pourquoi est un lemme au dos de la fonction de départ, où
 // le lien s'accroche par une ancre ({ face: 'verso', debut, fin }), comme « Flora apprend des liens ».
 //
-// Retirable : « retire le guide » / « remets le guide » à Flora, sans l'IA ; retiré, il ne revient
-// pas de lui-même. Pas dans l'espace inventé de la visite, qui reste à part.
+// En pause (Perig, 22 déc. 2026) : il ne se pose plus de lui-même. « Remets le guide » à Flora le
+// pose, « retire le guide » l'enlève, sans l'IA ; retiré, il ne revient pas. Pas dans l'espace inventé de la visite, qui reste à part.
 // Logique seule : essai outils/tests/test_guide_bloc.mjs.
 
 import { lireManuel } from './manuel.js?v=2';
 
-export const CLE = 'florilege-guide-bloc-v1';   // { retire: true } quand la personne l'a retiré
+export const CLE = 'florilege-guide-bloc-v1';   // { retire: false } quand la personne l'a demandé
 export const PREFIXE = 'guide:';
 // les fonctions qui ont leur mise en scène (visite-scenes.js) : ▶ Montre-moi, aussi sur leur carte
 export const TITRES_SCENES = new Set(['Glisser et pincer', 'Plier le temps à la main', 'Les fenêtres à roulette', 'Écrire au présent']);
@@ -156,9 +156,9 @@ export function fabriquer({ manuel = '', guide = '', liensMd = '', tFin = Date.n
   return { spicae, liens, versos, fonctions: spicae.filter(s => s.sorteGuide === 'fonction').length };
 }
 
-// ── retirer, remettre ──
+// ── retirer, remettre ── absent tant qu'on ne l'a pas demandé
 export function retire(stock = globalThis.localStorage) {
-  try { return !!(JSON.parse(stock.getItem(CLE) || '{}') || {}).retire; } catch (_) { return false; }
+  try { return JSON.parse(stock.getItem(CLE) || '{}')?.retire !== false; } catch (_) { return true; }
 }
 export function retirer(oui, stock = globalThis.localStorage) {
   try { stock.setItem(CLE, JSON.stringify({ retire: !!oui, quand: Date.now() })); return true; } catch (_) { return false; }

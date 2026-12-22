@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """La visite de Flora dans le bloc du guide (visite-bloc.js), au format téléphone.
 
+En pause (22 déc.) : le bloc ne se pose plus d'office et aucun groupe ne s'y visite. D'abord,
+sans rien réveiller : le groupe mène à l'espace inventé. Puis l'essai réveille le code endormi.
+
 Dans l'espace de la personne : le groupe « Se déplacer dans l'espace » se visite dans la
 vraie carte (la fleur, puis une fiche, Flora à côté, la bulle rangée) ; Suivant ; un lien,
 sa ligne et son pourquoi, y aller, revenir ; les gestes et l'exemple derrière, remonter ;
@@ -12,6 +15,7 @@ Usage : python3 outils/tests/test_visite_bloc_navigateur.py [chrome]
 """
 
 import asyncio
+import re
 import sys
 from pathlib import Path
 
@@ -21,6 +25,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 from test_epreuve_navigateur import servir, CHROME  # noqa: E402
 
 SORTIE = Path("/tmp/visite-bloc")
+APP = Path(__file__).resolve().parents[2] / "docs" / "app"
 
 
 async def essai(port):
@@ -29,10 +34,30 @@ async def essai(port):
         b = await p.chromium.launch(executable_path=CHROME, args=[
             "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
         ctx = await b.new_context(viewport={"width": 412, "height": 860}, device_scale_factor=1, has_touch=True)
+        # endormi : « Se déplacer dans l'espace » se visite dans l'espace inventé, comme les autres
+        neuf = await b.new_context(viewport={"width": 412, "height": 860}, device_scale_factor=1, has_touch=True)
+        pg = await neuf.new_page()
+        await pg.goto(f"http://127.0.0.1:{port}/app/?jeu=petit")
+        await pg.wait_for_function("window.__essai && __essai.n() > 0", timeout=20000)
+        await pg.wait_for_timeout(1500)
+        assert not await pg.evaluate("__essai.guide().length"), "le bloc se pose d'office"
+        await pg.click("#flora")
+        await pg.wait_for_timeout(250)
+        await pg.fill("#texte", "le guide")
+        await pg.click("#poser")
+        await pg.wait_for_timeout(900)
+        await pg.evaluate("[...document.querySelectorAll('.flora-bulle-fil button')].filter(x => x.textContent.startsWith('Se déplacer')).at(-1).click()")
+        await pg.wait_for_url("**visite=1**", timeout=8000)
+        await neuf.close()
+
+        # réveillé, pour l'essai : le bloc demandé, le groupe nommé
+        await ctx.add_init_script("if (!localStorage.getItem('florilege-guide-bloc-v1')) localStorage.setItem('florilege-guide-bloc-v1', '{\"retire\":false}')")
         pg = await ctx.new_page()
         erreurs = []
         pg.on("pageerror", lambda e: erreurs.append(str(e)))
         await pg.goto(f"http://127.0.0.1:{port}/app/?jeu=petit")
+        version = re.search(r"visite-bloc\.js\?v=\w+", (APP / "florilege.js").read_text()).group()
+        await pg.evaluate("v => import('./' + v).then(m => { m.GROUPES.add('Se déplacer dans l\\'espace'); })", version)
         await pg.wait_for_function("window.__essai && __essai.guide().length > 300", timeout=20000)
         await pg.wait_for_timeout(1500)
 

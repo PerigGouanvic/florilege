@@ -14,15 +14,16 @@
 import { emettre } from './flora-contrat.js';
 import { peindre, effacer, jouer, arreter as arreterScene } from './visite-scenes.js?v=3';
 
-// Les groupes dont la visite se fait dans le bloc ; les autres restent dans l'espace inventé
-// jusqu'à ce que celui-ci ait été essayé (Perig, 22 déc. : un seul groupe d'abord).
-export const GROUPES = new Set(['Se déplacer dans l\'espace']);
+// Les groupes dont la visite se fait dans le bloc. Aucun : le bloc est en pause (Perig, 22 déc.),
+// toute la visite se fait dans l'espace inventé. Pour réveiller ceci, nommer un groupe ici ;
+// l'essai (test_visite_bloc_navigateur.py) y met « Se déplacer dans l'espace ».
+export const GROUPES = new Set();
 const PART = 0.62;             // la part de la hauteur de l'écran que prend une carte lue, au plus
 const TETE = 58;               // la tête de Flora (pixels)
 
 let prises = null;
 export const brancherBloc = p => { prises = p; };
-// 'pret' ; 'retire' (la personne l'a retiré) ; 'absent' (pas d'espace, espace inventé, textes illisibles)
+// 'pret' ; 'retire' (pas demandé, ou retiré) ; 'absent' (pas d'espace, espace inventé, textes illisibles)
 export const etatDuBloc = () => (prises ? prises.etat() : 'absent');
 export const remettreLeBloc = () => !!prises?.remettre();
 export const visiteCeGroupe = titre => GROUPES.has(titre);

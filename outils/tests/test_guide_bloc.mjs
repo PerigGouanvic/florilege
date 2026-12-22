@@ -2,7 +2,7 @@
 // Le guide dans l'espace : le bloc fabriqué depuis manuel.md, guide.md et guide-liens.md.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { fabriquer, gestes, lireLiens, nom, demande, estGuide, Z, PREFIXE } from '../../docs/app/guide-bloc.js';
+import { fabriquer, gestes, lireLiens, nom, demande, estGuide, retire, retirer, CLE, Z, PREFIXE } from '../../docs/app/guide-bloc.js';
 import * as liens from '../../docs/app/liens.js';
 
 const lire = f => readFileSync(new URL('../../docs/app/' + f, import.meta.url), 'utf8');
@@ -70,6 +70,14 @@ assert.ok(ex.every(s => s.prof === Z.bloc + Z.exemple));
 const b2 = fabriquer({ manuel: manuel.replace('Relier deux cartes', 'Relier deux cartes, autrement'), guide, liensMd, tFin: tFin - 5e9 });
 assert.deepEqual(b2.spicae.map(s => s.lien), b.spicae.map(s => s.lien));
 
+// en pause : absent tant qu'on ne l'a pas demandé
+{
+  const m = new Map(), stock = { getItem: c => m.get(c) ?? null, setItem: (c, v) => m.set(c, v) };
+  assert.equal(retire(stock), true, 'jamais demandé');
+  retirer(false, stock); assert.equal(retire(stock), false, 'remis');
+  retirer(true, stock); assert.equal(retire(stock), true, 'retiré');
+  m.set(CLE, 'abîmé'); assert.equal(retire(stock), true, 'illisible');
+}
 // retirer, remettre
 for (const t of ['retire le guide', 'Enlève le guide de mon espace', 'cache le guide']) assert.equal(demande(t), 'retirer', t);
 for (const t of ['remets le guide', 'Ramène le guide', 'remettre le guide']) assert.equal(demande(t), 'remettre', t);

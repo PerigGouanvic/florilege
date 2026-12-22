@@ -27,7 +27,7 @@ import { lireLegendes, garderLegende, aDemander, depuisOembed, depuisPage, enVer
 import { reprendreExport, reprendre, garder } from './garde-export.js?v=11';
 import { infos, dessiner, THEMES, hacher } from './vignettes.js?v=11';
 import * as photos from './photos.js?v=12';
-import * as flora from './flora.js?v=20261222-2';
+import * as flora from './flora.js?v=20261222-3';
 import './flora-cerveau.js?v=20261220-1900';   // le cerveau de Flora (sans clé, il se tait)
 import { brancherScene, sorteDe } from './flora-scene.js?v=20261217-1';   // l'espace prêté à Flora
 import * as sauvegarde from './sauvegarde.js?v=20261210-0052';
@@ -55,8 +55,8 @@ import * as captureLiens from './capture-liens.js?v=4';
 import * as apprendre from './apprendre-liens.js?v=1';   // Flora apprend des liens faits à la main   // lier dès la capture : liens et versos en attente
 import * as ranger from './ranger.js?v=20261217-1';
 import * as elastique from './elastique.js?v=1';
-import { brancherBloc } from './visite-bloc.js?v=1';   // la visite de Flora dans le bloc du guide (22 déc.)
-import * as guideBloc from './guide-bloc.js?v=2';   // le guide dans l'espace (21 déc.)   // les liens élastiques (21 déc.)   // Ranger avec Flora (17 déc.)
+import { brancherBloc } from './visite-bloc.js?v=2';   // la visite de Flora dans le bloc du guide (22 déc.)
+import * as guideBloc from './guide-bloc.js?v=3';   // le guide dans l'espace (21 déc.)   // les liens élastiques (21 déc.)   // Ranger avec Flora (17 déc.)
 import * as correction from './correction.js?v=20261217-1305';   // la correction de ce qui est dicté
 import { estLemme, peindreFleur, fleurSVG, FLEUR_DEDANS } from './lemmes-dehors.js?v=2';   // les lemmes posés dehors
 import { creerBallet, placesOrganiques } from './ballet.js?v=20261207-0100';
@@ -5779,7 +5779,8 @@ boutons.detail.addEventListener('click', () => {
 // (« 🌸 Fleur · 2026-12-01 13:40 ») : elle se pose à cette heure-là.
 // ─── Le guide dans l'espace (guide-bloc.js ; Perig, 21 déc.) ─────────────────
 // Fabriqué depuis manuel.md, guide.md et guide-liens.md, posé avant la plus ancienne carte,
-// hors de la sauvegarde et de la corbeille ; « retire le guide », « remets le guide ».
+// hors de la sauvegarde et de la corbeille, seulement si on l'a demandé (en pause, 22 déc.) :
+// « remets le guide », « retire le guide ».
 // Pas dans l'espace inventé de la visite.
 function spicaeDuGuide(autres) {
   versosGuide = new Map();
@@ -5817,7 +5818,7 @@ flora.intercepter(texte => {
   flora.fermerCommandes();
   if (window.florilegeVisite) { direFlora('Ici, c\'est l\'espace inventé de la visite : le guide est dans ton espace à toi.'); flora.ouvrir(true); return true; }
   if (d === 'retirer') {
-    if (guideBloc.retire()) direFlora('Le guide n\'est déjà plus dans ton espace. « Remets le guide » le ramène.');
+    if (guideBloc.retire()) direFlora('Le guide n\'est pas dans ton espace. « Remets le guide » l\'y pose.');
     else { guideBloc.retirer(true); reposerGuide(); direFlora('J\'ai retiré le guide de ton espace. Il ne reviendra pas de lui-même ; dis-moi « remets le guide » quand tu voudras.'); }
   } else {
     if (!guideBloc.retire() && S.some(s => s.guide)) direFlora('Le guide est déjà là, juste avant ta plus ancienne carte.');

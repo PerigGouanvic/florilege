@@ -11,6 +11,7 @@ const cartes = b.spicae.map(s => ({ lien: s.lien, sorte: s.sorteGuide, titre: s.
 
 // les groupes et les scènes nommés ici existent dans le guide
 for (const g of GROUPES) assert(cartes.some(c => c.sorte === 'groupe' && c.titre === g), g);
+assert.equal(GROUPES.size, 0, 'en pause : la visite reste dans l\'espace inventé');
 for (const t of Object.keys(SCENES_BLOC)) assert(TITRES_SCENES.has(t) && cartes.some(c => c.sorte === 'fonction' && c.titre === t), t);
 
 // derrière une fonction : les gestes dans l'ordre, puis les exemples
