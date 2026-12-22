@@ -361,7 +361,7 @@ Flora sait aussi le faire : « avance-la », « rapproche ces deux moments », �
 
 *État : fait le 1er déc.*
 
-### 🟠 Le guide dans l'espace
+### 🔴 Le guide dans l'espace
 Le guide de Flora vit aussi dans ton espace, comme un bloc à part : juste avant ta plus ancienne carte (il remonte si tu importes plus ancien), au milieu en X, loin derrière en Z. Il est fabriqué à partir de ce manuel, du guide (`guide.md`) et de ses liens (`guide-liens.md`), et refait à chaque nouvelle version : on ne l'écrit jamais à la main.
 
 - **Les groupes** de ce manuel sont des fleurs (texte blanc), devant, qui couvrent leurs fonctions : on les lit d'en haut, sur un voile sombre qui éteint les cartes derrière le texte ; de près, la fleur s'ouvre et le voile avec elle. Les groupes se suivent de haut en bas, dans l'ordre du manuel ; les fonctions d'un groupe, en rangées de quatre, avec de l'espace entre les cartes. Chaque groupe a au moins la hauteur de sa fleur : elles ne se recouvrent pas.
@@ -373,7 +373,7 @@ Le guide de Flora vit aussi dans ton espace, comme un bloc à part : juste avant
 - Il n'est pas dans l'espace inventé de la visite, qui reste à part.
 - Les profondeurs sont des valeurs de départ (bloc à −4, fleurs 3,5 devant, gestes 1,5 et exemples 3 derrière), à régler à l'œil.
 
-*État : fait le 21 déc. (Perig : le guide comme un bloc de sa carte, au début du temps, loin en Z−) ; les liens et les exemples, puis la visite dans le bloc, un premier groupe, le 22 déc. Vu par Perig le 22 déc. : textes des fleurs superposés, illisibles sur les cartes pâles, et cartes collées ; corrigé le même jour (voile, espacement). La correction n'est pas encore essayée.*
+*État : fait le 21 déc. (Perig : le guide comme un bloc de sa carte, au début du temps, loin en Z−) ; les liens et les exemples, puis la visite dans le bloc, un premier groupe, le 22 déc. Vu par Perig le 22 déc. : textes des fleurs superposés, illisibles sur les cartes pâles, et cartes collées ; corrigé le même jour (voile, espacement), sans nouvel essai. En pause depuis le 22 déc. (Perig : « un échec pour le moment ») : un guide rangé en lignes et en niveaux fixes ne va pas avec l'espace ; à repenser avant de reprendre.*
 
 ## Placer
 
