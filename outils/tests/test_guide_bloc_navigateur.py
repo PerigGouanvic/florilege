@@ -58,7 +58,7 @@ async def essai(port):
 
         g = await guide()
         sortes = {s: sum(1 for x in g if x["sorte"] == s) for s in ("fonction", "groupe", "geste", "exemple")}
-        assert sortes["fonction"] == 98 and sortes["groupe"] == 8 and sortes["geste"] > 100 and sortes["exemple"] == NB_EXEMPLES, sortes
+        assert sortes["fonction"] == 99 and sortes["groupe"] == 8 and sortes["geste"] > 100 and sortes["exemple"] == NB_EXEMPLES, sortes
         t_min = await pg.evaluate("__essai.plusAncienne()")
         assert all(x["t"] < t_min for x in g)
         fonctions = [x for x in g if x["sorte"] == "fonction"]

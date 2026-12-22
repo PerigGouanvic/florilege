@@ -87,11 +87,11 @@ async def essai(port):
         await choisir("Se déplacer")
 
         # la fleur du groupe, puis la première fiche
-        await attendre("Ses 12 fonctions")
+        await attendre("Ses 13 fonctions")
         assert not await pg.evaluate("document.getElementById('bulle').classList.contains('visible')"), "la bulle reste devant"
         await pg.wait_for_timeout(5200)
         await pg.screenshot(path=str(SORTIE / "1-fleur.png"))
-        await attendre("Glisser et pincer · 1 sur 12")
+        await attendre("Glisser et pincer · 1 sur 13")
         await pose()
         await pg.screenshot(path=str(SORTIE / "2-fiche.png"))
         assert "visite=1" not in pg.url
@@ -107,7 +107,7 @@ async def essai(port):
         sorte = "geste" if "geste 1" in await bandeau() else "exemple"
         await lisible("Glisser et pincer", sorte)
         await bouton("Remonter")
-        await attendre("Glisser et pincer · 1 sur 12")
+        await attendre("Glisser et pincer · 1 sur 13")
         await pose()
 
         # le lien : y aller, revenir au fil
@@ -118,7 +118,7 @@ async def essai(port):
         await pose()
         await lisible("Incliner la vue")
         await bouton("‹ Revenir")
-        await attendre("Glisser et pincer · 1 sur 12")
+        await attendre("Glisser et pincer · 1 sur 13")
         await bouton("☆")
         assert "★ En favori" in await bandeau()
 
@@ -130,7 +130,7 @@ async def essai(port):
         assert not await pg.evaluate("document.getElementById('flora').classList.contains('accrochee')"), "Flora sous les doigts"
         assert await pg.evaluate(ou_flora) == tete, "Flora n'a pas regagné sa place"
         await bouton("Passer")
-        await attendre("Glisser et pincer · 1 sur 12")
+        await attendre("Glisser et pincer · 1 sur 13")
         assert await pg.evaluate("__essai.n()") == n
 
         # Suivant, jusqu'au pli : la scène plie puis tout est défait
@@ -139,9 +139,9 @@ async def essai(port):
             await attendre(t + " ·")
         await pose()
         await lisible("Incliner la vue")
-        for _ in range(7):
+        for _ in range(8):
             await bouton("Suivant")
-        await attendre("Plier le temps à la main · 10 sur 12")
+        await attendre("Plier le temps à la main · 11 sur 13")
         await pose()
         await bouton("▶")
         await pg.wait_for_function("__essai.plis().length === 1", timeout=8000)
@@ -154,7 +154,7 @@ async def essai(port):
 
         # arrêter pendant la scène n'est pas offert : passer, puis arrêter ; tout est rendu
         await bouton("Passer")
-        await attendre("10 sur 12")
+        await attendre("11 sur 13")
         await bouton("Arrêter")
         await pose()
         ici = await pg.evaluate("__essai.vue()")
@@ -165,7 +165,7 @@ async def essai(port):
 
         # reprendre : la fiche d'après, dans le bloc
         await dire("reprends la visite")
-        await attendre("11 sur 12")
+        await attendre("12 sur 13")
         # retirer en pleine visite : elle s'arrête ; y revenir : Flora propose de le remettre
         await pose()
         await dire("retire le guide")
@@ -174,7 +174,7 @@ async def essai(port):
         await dire("reprends la visite")
         assert "Je le remets" in await pg.evaluate("document.querySelector('.flora-bulle-fil').innerText")
         await choisir("Remets-le")
-        await attendre("sur 12")
+        await attendre("sur 13")
         await pose()
         await bouton("Arrêter")
         await pose()

@@ -34,6 +34,7 @@
 // les commandes selon l'usage (plan après les épreuves, lot 2).
 
 import { emettre, ecouter, laScene, CLES, MODELE_PAR_DEFAUT } from './flora-contrat.js';
+import { demande as demandePresent } from './present.js?v=1';
 import { initMenu } from './flora-menu.js?v=20261209-1828';
 import * as iaLocale from './flora-ia-locale.js?v=20261217-1305';
 import { rendre, reglerImages } from './texte-riche.js?v=20261203-0400';
@@ -570,7 +571,7 @@ function repondre(id, quoi) {
   // une action sur la vue (voler, cadrer, montrer, rassembler, disperser) : on regarde l'espace
   if (quoi === 'accepte' && !seule && VUE.has(m?.action)) ouvrir(false);
 }
-const VUE = new Set(['voler', 'cadrer', 'montrer', 'rassembler', 'disperser', 'avancer', 'reculer', 'plier', 'deplier']);
+const VUE = new Set(['voler', 'cadrer', 'allerAuPresent', 'montrer', 'rassembler', 'disperser', 'avancer', 'reculer', 'plier', 'deplier']);
 
 // ── La saisie ────────────────────────────────────────────────────────────────
 function changerMode(m) {
@@ -2142,6 +2143,12 @@ export function initFlora({ appuiLong = () => {}, lasso = null, pied = '', seule
   // la note dictée est relue à la prochaine ouverture de Florilège ou de la bulle)
   dictees.brancher({ direChoix, ecouter, intercepter, retirerNouvelles, iaLocale, seule,
     verrou: seule && /[?&]verrou=1/.test(location.search), relire: !/[?&]assistant=1/.test(location.search) });
+  // « descends dans le présent » : la carte y va elle-même (florilege.js) ; ici, il n'y a pas de carte
+  if (seule) intercepter(texte => {
+    if (!demandePresent(texte)) return false;
+    ajouter({ de: 'flora', texte: 'Ta carte n\'est pas ouverte ici : je ne peux pas y descendre. Ouvre Florilège (**↗**, en haut) et redemande-le-moi.' });
+    return true;
+  });
   if (seule) {
     initSaisie(); bulle.classList.add('seule', 'visible');
     // ouverte, la bulle seule a tout lu

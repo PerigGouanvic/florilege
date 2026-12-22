@@ -181,6 +181,19 @@ const pause = (ms = 0) => new Promise(r => setTimeout(r, ms));
   fini(); c.arreter(); j.arreter();
 }
 
+// ── sans scène, un geste annoncé : la carte n'est pas ouverte, elle le dit, sans redemander à l'IA ──
+{
+  const st = stockage(); st.setItem(CLES.cleIA, 'sk-or-v1-essai');
+  const { f, appels } = fausseIA(['Je descends dans le présent.\nACTION cadrer {"debut": "2026", "fin": "2026"}']);
+  const j = journal();
+  const c = demarrerCerveau({ stockage: st, fetch: f });
+  emettre('flora:dire', { texte: 'Vers aujourd\'hui' });
+  await c.attendre();
+  assert.equal(appels.length, 1);
+  assert.match(j.de('flora:message')[0].texte, /rien n'a bougé : ta carte n'est pas ouverte ici/);
+  c.arreter(); j.arreter();
+}
+
 enregistrerScene(scene);
 
 // ── une bonne réponse : proposition, accord, exécution, fait ──
@@ -259,8 +272,41 @@ enregistrerScene(scene);
   await c.attendre();
   assert.equal(appels.length, 2);
   assert.equal(j.de('flora:proposition').length, 0);
-  assert.deepEqual(j.de('flora:message').map(m => m.texte), ['Allons-y.']);
+  assert.deepEqual(j.de('flora:message').map(m => m.texte), ['Allons-y.\n\nEn fait, rien n\'a bougé : je n\'ai pas su le faire.'], 'elle annonce, rien ne part : elle le dit');
   assert.equal(c.etat(), 'repos');
+  c.arreter(); j.arreter();
+}
+
+// ── un geste annoncé sans être lancé (22 déc.) : repris une fois ; sinon, Flora dit que rien n'a bougé ──
+{
+  const st = stockage(); st.setItem(CLES.cleIA, 'sk-or-v1-essai');
+  const { f, appels } = fausseIA(['Je descends dans le présent.', 'Je t\'emmène au présent ?\nACTION allerAuPresent {}',
+    'J\'y vais.', 'Voilà, j\'y vais.', 'Je descends.', new Error('coupé'), 'Voici ce que j\'en pense.']);
+  const j = journal();
+  const c = demarrerCerveau({ stockage: st, fetch: f });
+  emettre('flora:dire', { texte: 'Le temps d\'aujourd\'hui, amène-nous-y' });
+  await c.attendre();
+  assert.match(appels[0].corps.messages[0].content, /- allerAuPresent :/);
+  assert.match(appels[0].corps.messages[0].content, /le présent tout en bas/);
+  assert.equal(appels.length, 2);
+  assert.match(appels[1].corps.messages.at(-1).content, /Rien n'a bougé/);
+  const [p] = j.de('flora:proposition');
+  assert.deepEqual([p.action, p.resume], ['allerAuPresent', 'Aller au présent']);
+  assert.deepEqual(j.de('flora:message').map(m => m.texte), ['Je t\'emmène au présent ?'], 'la fausse annonce n\'est pas dite');
+  emettre('flora:reponse', { id: p.id, choix: 'accepte' });
+  assert.equal(j.de('flora:executer')[0].action, 'allerAuPresent');
+  emettre('flora:fait', { id: p.id, ok: true });
+  emettre('flora:dire', { texte: 'Encore' });
+  await c.attendre();
+  assert.equal(appels.length, 4, 'une seule reprise');
+  assert.match(j.de('flora:message').at(-1).texte, /^Voilà, j'y vais\.\n\nEn fait, rien n'a bougé/);
+  assert.match(c.memoire().tours.at(-1).content, /rien n'a bougé/, 'et la mémoire le garde');
+  emettre('flora:dire', { texte: 'Encore' });
+  await c.attendre();
+  assert.match(j.de('flora:message').at(-1).texte, /^Je descends\.\n\nEn fait, rien n'a bougé/, 'reprise coupée par le réseau');
+  emettre('flora:dire', { texte: 'Et toi ?' });
+  await c.attendre();
+  assert.equal(appels.length, 7, 'une réponse ordinaire n\'est pas reprise');
   c.arreter(); j.arreter();
 }
 

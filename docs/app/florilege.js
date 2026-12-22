@@ -27,9 +27,9 @@ import { lireLegendes, garderLegende, aDemander, depuisOembed, depuisPage, enVer
 import { reprendreExport, reprendre, garder } from './garde-export.js?v=11';
 import { infos, dessiner, THEMES, hacher } from './vignettes.js?v=11';
 import * as photos from './photos.js?v=12';
-import * as flora from './flora.js?v=20261222-2';
-import './flora-cerveau.js?v=20261220-1900';   // le cerveau de Flora (sans clé, il se tait)
-import { brancherScene, sorteDe } from './flora-scene.js?v=20261217-1';   // l'espace prêté à Flora
+import * as flora from './flora.js?v=20261222-3';
+import './flora-cerveau.js?v=20261222-1';   // le cerveau de Flora (sans clé, il se tait)
+import { brancherScene, sorteDe } from './flora-scene.js?v=20261222-1';   // l'espace prêté à Flora
 import * as sauvegarde from './sauvegarde.js?v=20261210-0052';
 import { initPastille } from './pastille.js?v=20261212-1330';
 import * as lentille from './loupe.js?v=20261213-0250';
@@ -54,6 +54,7 @@ import * as liens from './liens.js?v=20261221-2';   // les liens bruts (Lier…)
 import * as captureLiens from './capture-liens.js?v=4';
 import * as apprendre from './apprendre-liens.js?v=1';   // Flora apprend des liens faits à la main   // lier dès la capture : liens et versos en attente
 import * as ranger from './ranger.js?v=20261217-1';
+import * as present from './present.js?v=1';   // aller au présent
 import * as elastique from './elastique.js?v=1';
 import { brancherBloc } from './visite-bloc.js?v=1';   // la visite de Flora dans le bloc du guide (22 déc.)
 import * as guideBloc from './guide-bloc.js?v=2';   // le guide dans l'espace (21 déc.)   // les liens élastiques (21 déc.)   // Ranger avec Flora (17 déc.)
@@ -6539,8 +6540,29 @@ const sceneFlora = brancherScene({
     accourir(i0, venues.map(i => ({ i, score: 1 })));
   },
   disperser: () => finirAppel(),
+  allerAuPresent: () => allerAuPresent(),
   ranger: args => rangerAvecFlora(args),
   selectionner: i => selectionnerRelie(i),
+});
+// « Descends dans le présent » (Perig, 22 déc. ; choix 6b) : la vue va à la ligne du maintenant,
+// tout en bas, à la même hauteur, sans l'IA et sans demander. Rend ce que la scène attend.
+async function allerAuPresent() {
+  avancerLePresent();
+  const y = present.yPresent(vue.dist * TAN);
+  flora.ouvrir(false);
+  if (!vol && Math.abs(vue.y - y) < vue.dist * TAN * 0.05) { montrerMessage('Tu es déjà au présent.', 2500); return { ok: true, message: 'Tu y étais déjà.' }; }
+  const v = { x: vue.x, y, dist: vue.dist };
+  await volerVers(v);
+  if (Math.abs(vue.y - y) > 1e-6) return { ok: true };   // un doigt a repris la vue en chemin
+  placerCamera();
+  const vide = !S.some(s => { const r = Math.abs(s.y - y) < vue.dist * 4 && rectEcran(s.i); return r && r.x < innerWidth && r.x + r.w > 0 && r.y < innerHeight && r.y + r.h > 0; });
+  montrerMessage(vide ? 'Te voici au présent. Rien n\'est posé juste ici : rapproche deux doigts pour voir plus large.' : 'Te voici au présent.', vide ? 5000 : 2000);
+  return { ok: true };
+}
+flora.intercepter(texte => {
+  if (!present.demande(texte)) return false;
+  allerAuPresent().catch(e => direFlora('Je n\'ai pas pu aller au présent : ' + (e?.message || e)));
+  return true;
 });
 // Hors des conversations, par le sens d'un texte : les vecteurs des vidéos, de l'agenda et
 // des notes (vecteurs-elements.js), comparés au vecteur du texte (même modèle) ; une

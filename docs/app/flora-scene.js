@@ -278,6 +278,8 @@ export function brancherScene(m) {
         await m.volerVers(m.cadrerPeriode(args.debut, args.fin));
         return { ok: true };
       }
+      case 'allerAuPresent':
+        return m.allerAuPresent ? m.allerAuPresent() : { ok: false, message: 'aller au présent n\'est pas prêt dans cet espace' };
       case 'montrer': {
         const is = indices(args.ids);
         if (!is.length) return { ok: false, message: 'aucune de ces cartes n\'est dans l\'espace' };

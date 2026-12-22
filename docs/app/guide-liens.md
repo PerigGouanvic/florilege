@@ -17,6 +17,7 @@ Chaque exemple devient une carte, derrière les gestes de sa fonction. -->
 - Le lasso hors de Florilège → Les lemmes dehors : parce qu'un passage entouré dehors est souvent le début d'un lemme ; c'est le même geste qui continue.
 - Lier deux cartes → Les liens élastiques : parce qu'un lien ne sert pas qu'à se souvenir ; une fois fait, il tient tes cartes ensemble quand tu en tires une.
 - Le vol de Flora → Aller à un temps précis : parce que c'est le même vol ; seulement, tu me donnes une date au lieu d'une carte.
+- Revenir au présent → Aller à un temps précis : parce que l'un va d'un mot à maintenant ; l'autre, à la date que tu choisis.
 - Le temps resserré → Aller à un temps précis : parce que le temps resserré met les moments proches sous les yeux ; la date t'y emmène d'un mot.
 - Plier le temps à la main → Le temps resserré : parce que les deux touchent à la hauteur du temps ; l'un le replie à la main, l'autre le serre tout seul.
 - Glisser et pincer → Incliner la vue : parce que la pente se règle de la même main que l'écartement.

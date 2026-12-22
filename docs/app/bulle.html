@@ -41,12 +41,12 @@
   </form>
 </div>
 <script type="module">
-  import { initFlora, noterDictee } from './flora.js?v=20261222-2';
+  import { initFlora, noterDictee } from './flora.js?v=20261222-3';
   import { brancherDictee } from './dictee.js?v=20261217-1305';
   import { motsFavorises } from './correction.js?v=20261217-1305';
   import { initResonance } from './resonance-vue.js?v=20261212-1654';
   if (document.documentElement.classList.contains('pardessus')) initResonance();
-  import './flora-cerveau.js?v=20261217-1305';
+  import './flora-cerveau.js?v=20261222-1';
   // la fenêtre de l'assistant (?dictee=1, AssistantSession.java) : la case ouverte, le clavier, la
   // dictée ; avant initFlora, pour que la note seule (?verrou=1) prenne l'envoi avant elle
   if (/[?&]dictee=1/.test(location.search))

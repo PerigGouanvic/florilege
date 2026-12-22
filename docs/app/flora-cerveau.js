@@ -19,12 +19,13 @@
 import * as contrat from './flora-contrat.js';
 import { priseOpenRouter } from './flora-cerveau-prise.js?v=20261203-0400';
 import * as iaLocale from './flora-ia-locale.js?v=20261217-1305';
-import { lireReponse, ligneAction, extraire, lireJson, reponses } from './flora-cerveau-actions.js?v=20261217-1';
+import { lireReponse, ligneAction, extraire, lireJson, reponses } from './flora-cerveau-actions.js?v=20261222-1';
 import { lireGroupes as lireGroupesTel, ecrireGroupes as ecrireGroupesTel } from './vecteurs.js?v=20261205-2000';
 import { verifierOrdre } from './groupes.js?v=20261205-1800';
 import { ACTIONS_RANGER } from './ranger.js?v=20261217-1';
+import { ACTIONS_PRESENT, annonceGeste } from './present.js?v=1';
 const { emettre, ecouter, laScene, CLES, MODELE_PAR_DEFAUT } = contrat;
-const ACTIONS = { ...contrat.ACTIONS, ...ACTIONS_RANGER };
+const ACTIONS = { ...contrat.ACTIONS, ...ACTIONS_RANGER, ...ACTIONS_PRESENT };
 // un contrat encore en cache (d'avant le 10 déc.) n'a pas les lectures : sans elles, pas de panne
 const LECTURES = contrat.LECTURES || {};
 
@@ -48,6 +49,7 @@ CHOIX réponse 1 | réponse 2 | réponse 3
 Une question fermée : CHOIX Oui | Non. Une seule question à la fois ; jamais « x ou pas x ? » : demande « x ? », avec CHOIX Oui | Non. Avec une ligne ACTION, pas de ligne CHOIX : elle accepte ou non d'un toucher.
 ` + (avecScene ? `
 Ce que tu vois : à chaque message, Florilège te joint ce que la personne regarde dans sa carte (la période à l'écran, les cartes visibles, chacune avec un identifiant court comme c1x9k2 ou v3m0qa). Une carte est une conversation avec une IA, une vidéo TikTok, une photo, une note, un événement d'agenda, un lien partagé.
+Dans sa carte, le temps descend : le passé en haut, le présent tout en bas. « Descendre » dans le temps, c'est aller vers le présent (allerAuPresent) ; « remonter », vers le passé (cadrer).
 
 Tu peux regarder toi-même dans sa carte, sans rien lui demander. Écris pour cela, seule sur la dernière ligne :
 ACTION chercher {"mots": "potager"}
@@ -63,6 +65,7 @@ ACTION nom {"argument": valeur}
 Actions possibles :
 ${liste(ACTIONS)}
 Les dates s'écrivent "AAAA-MM-JJ", ou une année seule ("1987").
+Seule la ligne ACTION fait bouger quelque chose, et seulement une fois acceptée. N'écris donc jamais « je descends », « j'y vais » ou « c'est fait » : propose (« Je t'emmène au présent ? »), avec la ligne ACTION. Si aucune action ne fait ce qu'elle demande, dis-le simplement.
 Exemple :
 J'ai trouvé deux conversations sur ton potager : « Semis de tomates » (2026-03-02) et « Compost » (2026-04-11). Je les fais venir près de toi ?
 ACTION rassembler {"ids": ["c1x9k2", "c7p0aa"]}
@@ -336,8 +339,9 @@ export function demarrerCerveau({
       if (!scene && l.action) { const a = { ...l.action.args }; delete a.pres; return { texte: l.texte, action: { ...l.action, args: a } }; }
       return !scene && l.erreur ? { texte: l.texte } : l;
     };
-    let lu = lire(rep);
+    let lu = lire(rep), repris = false;
     if (lu.erreur) {
+      repris = true;
       // une seule seconde chance, en disant l'erreur à l'IA
       try {
         const rep2 = await p.envoyer([...messages, { role: 'assistant', content: rep },
@@ -362,6 +366,24 @@ export function demarrerCerveau({
       } catch (e) { changer('erreur'); dire(e?.message || 'Je n\'arrive pas à joindre l\'IA.'); lu = { texte: '' }; break; }
       lu = lire(repN);
       if (lu.erreur) lu = { texte: lu.texte };
+    }
+
+    // Flora dit vrai : un geste annoncé sans avoir été lancé (Perig, 22 déc. : « elle a dit qu'elle
+    // le faisait mais elle ne l'a pas fait »). Reprise une fois ; sinon, elle dit que rien n'a bougé.
+    // (Son guide dit « je descends vers elle » pour expliquer : après l'avoir lu, on ne juge pas.)
+    const enLair = l => !l.action && annonceGeste(l.texte);
+    if (!enEntrevue() && !lectures.some(x => /^ACTION guide\b/m.test(x.ligne)) && enLair(lu)) {
+      if (scene && !repris) {
+        try {
+          const rep3 = await p.envoyer([...messages, ...lectures.flatMap(x => [{ role: 'assistant', content: x.ligne }, { role: 'user', content: '(Florilège) ' + x.pourIA }]),
+            { role: 'assistant', content: lu.texte },
+            { role: 'user', content: '(Florilège) Rien n\'a bougé : tu annonces un geste, sans ligne ACTION. Redonne ta réponse avec la ligne ACTION qui le fait, ou dis simplement que tu ne sais pas le faire.' }]);
+          const lu3 = lire(rep3);
+          if (!lu3.erreur && !lu3.action?.lecture && (lu3.action || lu3.texte)) lu = lu3;
+        } catch (_) { /* la première réponse, corrigée ci-dessous */ }
+      }
+      if (enLair(lu)) lu = { texte: lu.texte + '\n\n' + (scene ? 'En fait, rien n\'a bougé : je n\'ai pas su le faire.'
+        : 'En fait, rien n\'a bougé : ta carte n\'est pas ouverte ici. Ouvre Florilège et redemande-le-moi.') };
     }
 
     garder('user', memo);

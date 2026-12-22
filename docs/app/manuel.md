@@ -94,6 +94,14 @@ Quand on s'est perdu dans le temps : emporte Flora jusqu'au coin en bas à gauch
 
 *État : fait le 13 déc. (Perig : « avec tous ces déplacements on peut parfois se sentir perdu », le coin en bas à gauche ; choix 3c et 4c). Essayé le même jour (Perig : il ne fallait pas une règle à part mais celle qui est déjà là ; le voyage partait dès qu'on passait sur une date ; la vue reculait et changeait d'angle, alors qu'il s'agit de reproduire le vol, « par bonds temporels plutôt que par carte ») : refait le même jour (choix 2a, l'immobilité ; 3b, la hauteur du vol). De près, les dates de l'échelle tombent maintenant en face de leurs cartes pendant qu'elles sont allumées. À essayer.*
 
+### 🟠 Revenir au présent
+Dire à Flora « descends dans le présent », « va au présent », « ramène-moi à maintenant » ou « tout en bas » : la bulle se referme et la vue va tout de suite à la ligne du maintenant, sans rien demander. La hauteur, l'inclinaison et la place de gauche à droite restent les mêmes : la vue est seulement déplacée en bas, ce qui vient d'arriver au-dessus de la ligne. S'il n'y a aucune carte à cet endroit, un mot le dit : rapprocher deux doigts pour voir plus large.
+
+- Dit autrement, c'est l'IA qui comprend, et Flora le propose : toucher **Oui**.
+- Dans la bulle seule, par-dessus une autre application, la carte n'est pas ouverte : Flora le dit, et **↗** ouvre Florilège.
+
+*État : fait le 22 déc. (Perig : « j'ai demandé à Flora de descendre dans le présent et elle a dit qu'elle le faisait mais elle ne l'a pas fait » ; choix 6b, la même hauteur). Flora n'avait aucune action pour cela. Pas encore essayé.*
+
 ### 🟠 Vue normale et Tout voir
 **Flora › tout › Voir › Vue normale** revient à la vue habituelle d'un seul geste : de face, à plat, temps resserré, profondeur à zéro. Les plis faits à la main et la largeur choisie restent. **Tout voir** recule jusqu'à voir tout ce qui est chargé.
 
@@ -590,9 +598,12 @@ Ce qu'elle propose, elle le fait quand on touche **Oui**, et la bulle se referme
 - **montrer une période** (« montre-moi juillet 2023 ») ;
 - **entourer** des cartes à l'écran (« lesquelles parlent de jardin ? »), sans bouger la vue ;
 - **rassembler** : jusqu'à douze cartes accourent près de celle du milieu, comme les sœurs ; toucher deux fois le vide, ou lui dire « range », les renvoie ;
-- **avancer** ou **reculer** des cartes, **plier** le temps entre deux cartes, **déplier**.
+- **avancer** ou **reculer** des cartes, **plier** le temps entre deux cartes, **déplier** ;
+- **aller au présent** : voir **Revenir au présent**.
 
-*État : fait le 10 déc.*
+Si elle annonce un geste sans l'avoir lancé, Florilège le lui fait reprendre une fois ; si elle n'y arrive pas, elle dit que rien n'a bougé.
+
+*État : fait le 10 déc. ; dire quand rien n'a bougé, le 22 déc. (Perig : « elle a dit qu'elle le faisait mais elle ne l'a pas fait »). Pas encore essayé.*
 
 ### 🟠 Planter un message de Flora
 Toucher un message de Flora fait paraître ⧉ (copier) et ✿ (le planter dans l'espace, maintenant). Après un résumé, Flora propose elle-même de le planter ; à propos d'une carte (« note ça à côté »), elle le plante juste dessous.

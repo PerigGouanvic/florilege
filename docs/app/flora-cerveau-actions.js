@@ -10,7 +10,8 @@
 
 import * as contrat from './flora-contrat.js';
 import { sorteDuMot, SORTES, ACTIONS_RANGER } from './ranger.js?v=20261217-1';
-const ACTIONS = { ...contrat.ACTIONS, ...ACTIONS_RANGER }, LECTURES = contrat.LECTURES || {};   // un contrat en cache n'a pas encore les lectures
+import { ACTIONS_PRESENT } from './present.js?v=1';
+const ACTIONS = { ...contrat.ACTIONS, ...ACTIONS_RANGER, ...ACTIONS_PRESENT }, LECTURES = contrat.LECTURES || {};   // un contrat en cache n'a pas encore les lectures
 
 const LIGNE = /^[\s>*_`-]*ACTION\b\s*:?\s*([A-Za-z_]+)\s*(.*)$/i;
 
@@ -110,6 +111,8 @@ export function verifier(nomBrut, args, scene, defauts = {}) {
       const j = t => new Date(t).toISOString().slice(0, 10);
       return { action, args: { debut, fin }, resume: `Montrer la période du ${j(debut)} au ${j(fin)}` };
     }
+    case 'allerAuPresent':
+      return { action, args: {}, resume: 'Aller au présent' };
     case 'montrer':
     case 'rassembler': {
       const demandes = ids(args.ids ?? args.id);

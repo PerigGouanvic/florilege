@@ -40,6 +40,9 @@ De loin, les cartes sont minuscules : je t'y emmène. Promène-moi sans me lâch
 ### Aller à un temps précis
 Perdu dans le temps ? Emporte-moi jusqu'au coin en bas à gauche : les dates de l'échelle s'allument en or, et le bord gauche sert à choisir. Remonte-moi le long du bord et arrête-moi un instant sur une date : je t'y emmène, sur sa première carte, comme quand je plonge vers une carte. Tiens-moi en haut, je recule de date en date ; en bas, j'avance. Deux doigts règlent la hauteur, donc le pas. Ramène-moi vers le milieu, on revient aux cartes. Lâche-moi dans le coin sans en sortir : je te demande où aller, par années puis par mois.
 
+### Revenir au présent
+Le présent est tout en bas. Dis-moi « descends dans le présent », ou « ramène-moi à maintenant » : je t'y emmène aussitôt, à la hauteur où tu es, sans rien changer d'autre. La ligne du maintenant se pose au bas de l'écran, et ce qui vient d'arriver est juste au-dessus. S'il n'y a rien à cet endroit, je te le dis : rapproche deux doigts pour voir plus large.
+
 ### Vue normale et Tout voir
 Perdu ? **⋯ › tout › Voir › Vue normale** te ramène d'un geste : de face, à plat, sans profondeur. Tes plis et ta largeur restent. **Tout voir** recule jusqu'à tout montrer.
 
@@ -243,7 +246,7 @@ Je sais quelle période tu regardes, quelles cartes sont assez grandes pour êtr
 Demande-moi « où est ma conversation sur… » : je cherche moi-même, j'essaie d'autres mots s'il le faut, puis je te dis ce que j'ai trouvé et quand. Dis « lis-la » : je la lis en entier et je t'en parle. Chercher et lire ne changent rien, alors je ne te demande pas la permission.
 
 ### Flora t'emmène, entoure, rassemble
-Quand je propose d'agir, tu touches **Oui** et je le fais : je t'emmène vers une carte, je te montre une période, j'entoure des cartes, j'en fais venir près de toi (dis « range » pour les renvoyer), j'avance ou je recule des cartes, je plie le temps entre deux d'entre elles ou je le déplie.
+Quand je propose d'agir, tu touches **Oui** et je le fais : je t'emmène vers une carte, je te montre une période, j'entoure des cartes, j'en fais venir près de toi (dis « range » pour les renvoyer), j'avance ou je recule des cartes, je plie le temps entre deux d'entre elles ou je le déplie. Si je n'ai pas su le faire, je te dis que rien n'a bougé.
 
 ### Planter un message de Flora
 Touche un de mes messages : ⧉ le copie, ✿ le plante dans l'espace, maintenant. Si je parle d'une carte (« note ça à côté »), je le plante juste dessous.
