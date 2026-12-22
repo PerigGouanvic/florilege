@@ -56,18 +56,17 @@ export function relierTous(paires, quand = Date.now(), stock = globalThis.localS
 export const de = (cle, stock = globalThis.localStorage) =>
   lire(stock).filter(l => l.a === cle || l.b === cle).map(l => ({ ...l, autre: l.a === cle ? l.b : l.a }));
 
-// Lier… en série (« 3a », en chaîne) : chaque carte touchée se lie à la précédente
-export function chaine(depart) {
-  let dernier = depart;
-  return {
-    get dernier() { return dernier; },
-    toucher(cle, quand, stock) {
-      if (cle === dernier) return null;
-      const l = relier(dernier, cle, quand, stock);
-      dernier = cle;
-      return l;
-    },
-  };
+// Délier (Perig, 22 déc. 2026) : retire le lien entre a et b ; le rend tel qu'il était (ancres,
+// raideur), pour pouvoir le remettre, ou null (pas de lien gardé, ou pas écrit).
+export function delier(a, b, stock = globalThis.localStorage) {
+  const liste = lireGardes(stock), l = liste.find(x => relies(x, a, b));
+  return l && ecrire(liste.filter(x => x !== l), stock) ? l : null;
+}
+export function remettre(l, stock = globalThis.localStorage) {
+  const liste = lireGardes(stock);
+  if (liste.some(x => relies(x, l.a, l.b))) return null;
+  liste.push(l);
+  return ecrire(liste, stock) ? l : null;
 }
 
 // L'ancre d'un bout du lien (Perig, 21 déc. : le florilien reste un lien pur ; il s'accroche à un

@@ -166,19 +166,19 @@ async def essai(port):
         await lisible("Incliner la vue")
         for _ in range(7):
             await bouton("Suivant")
-        await attendre("Plier le temps à la main · 10 sur 12")
+        await attendre("Plier le temps avec Flora · 10 sur 12")
         await pose()
         await bouton("▶")
         await pg.wait_for_function("__essai.plis().length === 1", timeout=8000)
         await pg.wait_for_timeout(3300)
         await pg.screenshot(path=str(SORTIE / "6-pli.png"))
         assert not await pg.evaluate("localStorage.getItem('florilege-plis-v1')"), "le pli de la visite est gardé"
-        await attendre("À toi : pose deux doigts", 30000)
+        # plus de geste (22 déc.) : Flora montre, et revient à la fiche d'elle-même
+        await attendre("dis-moi entre quoi et quoi", 30000)
         assert not await pg.evaluate("__essai.plis().length")
-        await pg.screenshot(path=str(SORTIE / "7-a-toi-plier.png"))
+        await pg.screenshot(path=str(SORTIE / "7-pli-montre.png"))
 
-        # arrêter pendant la scène n'est pas offert : passer, puis arrêter ; tout est rendu
-        await bouton("Passer")
+        # puis arrêter ; tout est rendu
         await attendre("10 sur 12")
         await bouton("Arrêter")
         await pose()

@@ -114,10 +114,14 @@ Chaque carte a un verso. **Flora › tout › Voir › De dos**, ou le coin pli�
 
 *État : fait le 30 nov.*
 
-### 🟠 Plier le temps à la main
-Deux doigts posés ensemble sur deux moments, immobiles jusqu'à la vibration, puis rapprochés : le temps entre eux se plie. **Flora › tout › Voir › Déplier** défait tous les plis.
+### 🟠 Plier le temps avec Flora
+Rapprocher deux moments éloignés : le temps entre eux se plie, et la vue les montre ensemble. C'est Flora qui plie ; il n'y a plus de geste.
 
-*État : fait ; peu essayé.*
+- Dis à Flora entre quoi et quoi (« plie le temps entre mes notes sur le jardin et la recette d'hier ») : elle propose, tu acceptes d'un toucher. Il faut son IA.
+- Sans IA, avec le lasso : **Plier jusqu'à « … »** (voir **Avancer, reculer, plier jusqu'au lasso d'avant**).
+- **Flora › tout › Voir › Déplier** défait tous les plis, ceux faits autrefois à la main compris.
+
+*État : le geste à deux doigts, fait le 1er déc., est retiré le 22 déc. (Perig : « quand on fait manuellement c'est assez laid et mal fait […] C'est un geste ayant trop de conséquences » ; « on conserve la fonctionnalité mais pas le geste »). Partis avec lui : étirer le temps, et plier l'espace des sujets, qui n'existaient qu'à la main. Plier par Flora : pas encore essayé.*
 
 ### 🟠 Les curseurs de Voir
 Dans **Flora › tout › Voir**, gardés dans le téléphone :
@@ -479,23 +483,23 @@ Chaque groupe gardé (**La revue des amas**, **Les centres d'intérêt**) a sa p
 *État : fait le 13 déc. (Perig : « L'amas compact n'a pas à être large. On repousse en z » ; l'ordre proposé par Flora et corrigé, « 4c » ; une carte de deux groupes au plus proche, « 5a » ; les cartes glissent à chaque page gardée, « 6a »). Le même soir, déplacer un groupe à la main (Perig : « 3a mais par défaut juste la carte »). Pas encore essayé. Les terriers (reculer un groupe entier) viendront après. En pause depuis le 20 déc. : les groupes de la revue ne sont qu'un débroussaillage (Perig, 15 et 17 déc.) ; c'est « Ranger avec Flora » qui fait les groupes, en liens, sans nom.*
 
 ### 🟠 Lier deux cartes
-Relier deux cartes, même très éloignées, vite et sans rien écrire : un lien brut, le bouton d'un florilink (deux cartes, son moment, des fragments encore vides).
+Toucher les deux cartes avec deux doigts, un sur chacune, en même temps : un toucher bref, sans glisser. Un éclat doré, une ligne entre elles, elles sont liées. Rien à écrire : un lien brut, le bouton d'un florilink (deux cartes, son moment, des fragments encore vides).
 
-- Appui long sur la première carte, lâche sans glisser : **Lier…** apparaît à droite, sous la consigne. Touche-le.
-- Va où tu veux (glisser, pincer, Flora), puis touche la seconde carte : un éclat doré, elles sont liées.
-- Touche-en une autre : elle se lie à la précédente (en chaîne : A–B, B–C…). Touche le vide pour finir.
-- **Avec Flora** : emporte-la sur une carte et lâche-la (« Emporte-moi sur une autre carte pour les lier »), puis emporte-la sur une autre : le mot « ✿ Lier » s'affiche au-dessus d'elle ; lâche, elles sont liées. Emportée ensuite sur une troisième, celle-ci se lie à la deuxième (en chaîne). Lâchée dans le vide : fini. Trois minutes au plus entre deux.
+- Les deux doigts doivent être vraiment sur deux cartes différentes, assez grandes pour qu'on voie ce qu'on fait (sinon Flora dit de s'approcher). Glisser les doigts pince ou incline, comme toujours, et ne lie rien.
+- **Défaire** : le bouton paraît en haut pendant six secondes après chaque lien.
+- **Délier** : refaire le geste sur deux cartes déjà liées ; **Délier** paraît, puis **Remettre** si c'était une erreur. Cela vaut pour tous les liens, ceux de Ranger avec Flora et de TikTok aussi.
+- **Deux cartes éloignées** ne se lient pas à distance : Flora les rapproche d'abord (les sœurs qu'elle fait venir, Ranger avec Flora, un pli du temps), puis on touche les deux.
 - Les liens sont gardés dans le téléphone et dans la sauvegarde. On les voit avec **Voir les liens**.
 
-*État : fait le 15 déc. (Perig : « la capacité de faire un lien entre deux choses distantes dès maintenant est la priorité »). Pas encore essayé. Le mode pinceau attendra (Perig : « au fond c'est juste que l'on fait tap tap tap au lieu de glisser »). Lier avec Flora ajouté le 20 déc. (Perig : « une manière simple de lier avec Flora après coup »), pas encore essayé.*
+*État : refait le 22 déc. après l'essai de Perig : l'ancienne façon (le bouton « Lier… » après un appui long, et Flora lâchée d'une carte à l'autre) n'était « pas ergonomique », avec « trop de déclenchements involontaires » ; elle est retirée. Le geste est le sien : « toucher les deux cartes avec les deux doigts ». Pas encore essayé.*
 
 ### 🟠 Flora apprend des liens
-Chaque lien que tu fais à la main (**Lier…**, ou avec Flora) lui apprend quelque chose, et sert à vérifier son sens des choses.
+Chaque lien que tu fais à la main (deux cartes touchées de deux doigts) lui apprend quelque chose, et sert à vérifier son sens des choses.
 
-- Flora mesure le lien : l'autre carte est-elle parmi les plus proches de celle-ci, par le sens ? Si oui, rien ne se passe.
+- Passé le temps de le défaire, Flora mesure le lien : l'autre carte est-elle parmi les plus proches de celle-ci, par le sens ? Si oui, rien ne se passe.
 - Sinon (hors des 5 % les plus proches, ou une carte sans vecteur), elle a un « 1 » : « Ce lien, je ne l'aurais pas vu. Qu'est-ce qui les relie ? », avec les deux cartes A et B, une case, **Au dos de A**, **Au dos de B**, **Laisser**.
 - Ton mot va au dos de la carte choisie (il compte alors pour son sens), et le lien s'y accroche. Le lien lui-même ne garde aucun texte : seulement l'endroit du verso où il s'accroche.
-- **« journal des liens »** à Flora : chaque lien fait à la main, sa mesure (« 412ᵉ plus proche sur 9 000 ») et les deux textes comparés, les plus faibles d'abord, à copier (⧉) pour la séance. C'est là qu'on verra ce qu'il faut encore retirer de la vectorisation.
+- **« journal des liens »** à Flora : chaque lien fait à la main, sa mesure (« 412ᵉ plus proche sur 9 000 ») et les deux textes comparés, les plus faibles d'abord, à copier (⧉) pour la séance. Un lien défait en sort. C'est là qu'on verra ce qu'il faut encore retirer de la vectorisation.
 
 *État : fait le 21 déc. (Perig : un lien fait à la main « doit enseigner à Flora des similarités qu'elle n'a pas vues » ; le florilien reste « un lien pur », le commentaire au verso d'un bout) ; pas encore essayé. Pas encore : la fleur en exposant et en indice dans le verso, à l'endroit de l'ancre ; les règles (même son, mot-clic rare…) choisies d'après le journal.*
 

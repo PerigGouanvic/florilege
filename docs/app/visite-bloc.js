@@ -12,7 +12,7 @@
 // Les cartes sont tenues par leur nom stable, jamais par leur indice (l'espace peut être reposé).
 
 import { emettre } from './flora-contrat.js';
-import { peindre, effacer, jouer, arreter as arreterScene } from './visite-scenes.js?v=3';
+import { peindre, effacer, jouer, arreter as arreterScene } from './visite-scenes.js?v=4';
 
 // Les groupes dont la visite se fait dans le bloc. Aucun : le bloc est en pause (Perig, 22 déc.),
 // toute la visite se fait dans l'espace inventé. Pour réveiller ceci, nommer un groupe ici ;
@@ -195,7 +195,7 @@ export const SCENES_BLOC = {
         reussi: (o, d) => vueOuverte().dist < 0.8 * d.vue.dist },
     ],
   },
-  'Plier le temps à la main': {
+  'Plier le temps avec Flora': {
     async faire(o) {
       o.dire('Regarde : je plie le temps entre la première carte de mon guide et la dernière. Les deux se voient ensemble.');
       const f = prises.cartes().filter(c => c.sorte === 'fonction');
@@ -205,16 +205,13 @@ export const SCENES_BLOC = {
       if (!o.encore()) return;
       o.dire('Et je le déplie.');
       prises.remettrePlis(V.plis);
-      await voler(lienDe('Plier le temps à la main'), { monter: true });
+      await voler(lienDe('Plier le temps avec Flora'), { monter: true });
       if (!o.encore()) return;
       await prises.reculer(8);
       if (o.encore()) seRanger();
     },
-    etapes: [
-      { texte: 'À toi : pose deux doigts ensemble sur deux cartes, une en haut, une en bas ; garde-les immobiles jusqu\'à la vibration, puis rapproche-les.',
-        reussi: (o, d) => prises.plis().length > d.plis },
-    ],
-    fin: 'Ce pli s\'en va avec la visite. Chez toi, Flora › tout › Voir › Déplier défait les tiens.',
+    etapes: [],   // Flora plie, la personne demande : pas de geste à essayer (Perig, 22 déc.)
+    fin: 'Dans ton espace, dis-moi entre quoi et quoi. Flora › tout › Voir › Déplier défait les plis.',
   },
 };
 async function scene(api, o) {

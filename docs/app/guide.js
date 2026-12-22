@@ -19,8 +19,8 @@
 
 import { lireManuel, texte as texteDuManuel } from './manuel.js?v=2';
 import { ecouter } from './flora-contrat.js';
-import { demande as demandeDuBloc, TITRES_SCENES } from './guide-bloc.js?v=3';
-import * as bloc from './visite-bloc.js?v=2';   // la visite dans le bloc du guide, chez la personne (22 déc.)
+import { demande as demandeDuBloc, TITRES_SCENES } from './guide-bloc.js?v=4';
+import * as bloc from './visite-bloc.js?v=3';   // la visite dans le bloc du guide, chez la personne (22 déc.)
 
 const CLE_TEXTE = 'florilege-guide';           // la dernière copie de guide.md (hors ligne)
 const CLE_ETAT = 'florilege-guide-etat';       // { vus, annonces : { titre: empreinte }, reprise, favoris: { titre: true } }
@@ -249,16 +249,17 @@ function boutonScene(g, f, nom, i) {
 }
 // l'espace inventé, sans la bulle : avec le tour de Flora (à l'arrivée), ou seul (👁 Voir l'espace)
 function voirEspace(tour) {
-  scenes ??= import('./visite-scenes.js?v=3');
+  scenes ??= import('./visite-scenes.js?v=4');
   return scenes.then(m => m.accueillir({ tour, fermerBulle: () => api.fermer?.(), ouvrirBulle: () => api.ouvrir?.() }))
     .catch(() => 'impossible');
 }
 function jouerScene(g, nom, i) {
   const f = listeDe(g, nom)[PAR_TETE.has(nom) ? 0 : i];
   if (!f) return;
-  scenes ??= import('./visite-scenes.js?v=3');
+  scenes ??= import('./visite-scenes.js?v=4');
   scenes.then(m => m.jouer(f.titre, { fermerBulle: () => api.fermer?.(), ouvrirBulle: () => api.ouvrir?.() }))
     .then(r => r === 'arrete' ? null : dire(r === 'reussi' ? `✓ Réussi : « ${f.titre} ». On continue ?`
+      : r === 'montre' ? 'Voilà. On continue ?'
       : r === 'passe' ? 'D\'accord, on passe.' : 'Je n\'arrive pas à le montrer ici.', navigation(g, nom, i)))
     .catch(() => dire('Je n\'arrive pas à le montrer ici.', navigation(g, nom, i)));
 }
