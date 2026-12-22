@@ -597,6 +597,18 @@ Demander « où est ma conversation sur… » ou « retrouve… » : Flora cherc
 
 *État : fait le 10 déc.*
 
+### 🟠 Approcher les cartes d'un sujet
+Pour lier deux cartes éloignées : dire à Flora « approche-moi toutes les cartes qui parlent de… ». Elle les fait venir aussitôt, sans demander « Oui ». Rien n'est déplacé pour de bon.
+- **autour de quoi** : de la carte au milieu de l'écran, si elle est assez grande ; sinon, de la plus proche du sujet.
+- **combien** : six à la fois, entières, de la plus ancienne à la plus récente ; **Les suivantes ›** montre les autres (trente au plus par sujet).
+- **lier** : toucher deux d'entre elles avec deux doigts ; elles restent là pour en lier d'autres.
+- **Renvoyer** : chacune rentre chez elle.
+- **préciser** : « mes notes qui parlent de… » (ou conversations, vidéos, photos) ; « de X, Y et Z », avec une virgule, cherche les trois sujets.
+
+La recherche se fait par le sens, avec la clé et les cartes vectorisées ; sinon par les mots, et la barre le dit.
+
+*État : fait le 22 déc.*
+
 ### 🟠 Flora t'emmène, entoure, rassemble
 Ce qu'elle propose, elle le fait quand on touche **Oui**, et la bulle se referme pour laisser voir :
 - **aller voir** une carte : la vue y vole, la carte entourée d'or ;

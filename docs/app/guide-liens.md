@@ -68,6 +68,7 @@ Chaque exemple devient une carte, derrière les gestes de sa fonction. -->
 - Les nouvelles de Flora → Les cartes qui se replient : parce que ce qui arrive au fil se replie quand c'est répondu.
 - Flora voit ce que tu regardes → Flora cherche et lit dans ta carte : parce qu'elle voit d'abord, puis elle cherche.
 - Flora cherche et lit dans ta carte → Flora t'emmène, entoure, rassemble : parce qu'elle t'emmène là où elle a trouvé.
+- Approcher les cartes d'un sujet → Lier deux cartes : parce que je t'amène de près ce qui est loin, et que tu n'as plus qu'à toucher les deux.
 - Flora t'emmène, entoure, rassemble → Le vol de Flora : parce que c'est le même vol, guidé par elle.
 - Planter un message de Flora → Écrire au présent : parce qu'un message planté se pose à son heure, comme ce que tu écris.
 - Flora, la pastille et sa bulle → Parler à Flora : parce que la pastille ouvre la conversation.
@@ -173,3 +174,6 @@ Chaque exemple devient une carte, derrière les gestes de sa fonction. -->
 
 ### Déplacer ce qui est relié
 - Tu tires un maillage vers la droite : tout ce qui est relié vient avec, à la même distance.
+
+### Approcher les cartes d'un sujet
+- Tu dis « approche-moi toutes les cartes qui parlent de sommeil » : une note de mars et une conversation d'octobre se retrouvent côte à côte, et tu les lies.

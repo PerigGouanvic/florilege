@@ -162,6 +162,7 @@
   #page.ecrit.conv .lien { background: rgba(47,95,86,0.85); }
   #page.ecrit .lien { top: auto; bottom: 2.5%; right: 5%; background: rgba(42,93,143,0.85); }
   #erreur { position: fixed; inset: 20% 8% auto; background: #4a1f1f; padding: 14px; border-radius: 10px; display: none; }
+  body.approche #proposition { visibility: hidden; }
 </style>
 <!-- l'espace qui parle, par-dessus l'écran (EspaceActivity) : la pastille de l'application tient lieu de Flora -->
 <script>if (/[?&]pardessus=1/.test(location.search)) document.documentElement.classList.add('pardessus');</script>
@@ -333,6 +334,6 @@
     d.textContent = 'Erreur : ' + (e.reason && e.reason.message || e.reason);
   });
 </script>
-<script type="module" src="florilege.js?v=20261222-1300"></script>
+<script type="module" src="florilege.js?v=20261222-1500"></script>
 </body>
 </html>

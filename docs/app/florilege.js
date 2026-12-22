@@ -54,6 +54,7 @@ import * as liens from './liens.js?v=20261222-1';   // les liens bruts (deux doi
 import * as captureLiens from './capture-liens.js?v=4';
 import * as apprendre from './apprendre-liens.js?v=2';   // Flora apprend des liens faits à la main   // lier dès la capture : liens et versos en attente
 import * as ranger from './ranger.js?v=20261217-1';
+import * as approcher from './approcher.js?v=1';   // « approche-moi les cartes qui parlent de… »
 import * as present from './present.js?v=1';   // aller au présent
 import * as elastique from './elastique.js?v=1';
 import { brancherBloc } from './visite-bloc.js?v=3';   // la visite de Flora dans le bloc du guide (22 déc.)
@@ -3719,10 +3720,15 @@ async function lancerAppel(i0, k, choix = null) {
 // sa ressemblance se dit par la profondeur (aucune taille ne change), et la caméra
 // tourne la tête vers chaque côté d'où elles arrivent, l'un après l'autre : celles
 // qui viennent du même côté arrivent ensemble, le côté le plus parent d'abord.
-const DUREE_MIN = 7, DUREE_MAX = 12;
-function accourir(i0, presents) {
+const DUREE_MIN = 7, DUREE_MAX = 12, DUREE_DIRECTE = 2.6;
+// direct : elles viennent tout de suite à nous, sans que le regard aille les chercher une à une
+// (« approche-moi les cartes qui parlent de… » : on les veut ici, pour les lier). direct est alors
+// { dist, places: [{ x, y, a }] } : la distance de l'œil, et pour chacune sa place sur l'écran
+// depuis l'appelante (en hauteurs de l'appelante, y vers le haut ; axeY : où passe l'axe de
+// l'œil) et sa taille apparente (1 : comme l'appelante).
+function accourir(i0, presents, { direct = null } = {}) {
   const s0 = S[i0], hauteur = H * s0.echelle;
-  const dCam = hauteur / PART_APPEL / (2 * TAN);
+  const dCam = direct ? direct.dist : hauteur / PART_APPEL / (2 * TAN);
   const chez = i => ballet.bouge(i) ? null : { x: S[i].x, y: S[i].y, z: S[i].z, echelle: S[i].echelle };
   const origines = presents.map(p => { const c = chez(p.i) || { x: S[p.i].x, y: S[p.i].y, z: S[p.i].z, echelle: S[p.i].echelle }; return { ...p, c, dx: (c.x - s0.x) * ex, dy: c.y - s0.y }; });
   // l'espace se distord en Z (ETAT, concept 10) : une sœur qui recule prend la taille
@@ -3733,7 +3739,10 @@ function accourir(i0, presents) {
     for (let k = 0; k < 50; k++) { const m = (lo + hi) / 2; if (distorsion(m) * dCam / (dCam + m) > a) lo = m; else hi = m; }
     return (lo + hi) / 2;
   };
-  const places = placesOrganiques(origines.map(o => ({ dx: o.dx, dy: o.dy, score: o.score })),
+  const places = direct ? direct.places.map(q => {
+    const d = recul(q.a), k = (dCam + d) / dCam;   // plus loin, l'écart à l'axe grandit d'autant
+    return { dx: q.x * hauteur * k, dy: (direct.axeY + (q.y - direct.axeY) * k) * hauteur, dz: -d, a: q.a };
+  }) : placesOrganiques(origines.map(o => ({ dx: o.dx, dy: o.dy, score: o.score })),
     { hauteur, dCam, aspect: camera.aspect, part: PART_APPEL, rapport: L / H, recul });
   // les côtés : directions d'origine voisines (moins de 50°) regroupées
   const angle = o => Math.atan2(o.dy, o.dx);
@@ -3755,21 +3764,21 @@ function accourir(i0, presents) {
   const venues = [], phases = [];
   for (const g of groupes) {
     const membres = g.m.slice().sort((a, b) => (origines[b].score ?? 0) - (origines[a].score ?? 0));
-    const depart = T + (REGARD_TOUR + REGARD_ATTENTE) * lenteur;
+    const depart = direct ? maintenant : T + (REGARD_TOUR + REGARD_ATTENTE) * lenteur;
     let dureeTete = 0;
     membres.forEach((r, k) => {
       const o = origines[r], pl = places[r];
       const L0 = Math.hypot(o.dx, o.dy);
-      const duree = Math.min(DUREE_MAX, Math.max(DUREE_MIN, DUREE_MIN + 1.1 * Math.log10(1 + L0 / hauteur))) * lenteur;
+      const duree = (direct ? DUREE_DIRECTE : Math.min(DUREE_MAX, Math.max(DUREE_MIN, DUREE_MIN + 1.1 * Math.log10(1 + L0 / hauteur)))) * lenteur;
       if (!k) dureeTete = duree;
       venues.push({
         i: o.i, chez: o.c,
         vers: { x: s0.x + pl.dx / ex, y: s0.y + pl.dy, z: s0.z + pl.dz - 0.01 * venues.length, echelle: s0.echelle * distorsion(-pl.dz) },
-        delai: depart - maintenant + k * 0.6 * lenteur, duree,
+        delai: direct ? venues.length * 0.15 * lenteur : depart - maintenant + k * 0.6 * lenteur, duree,
         courbe: (venues.length % 2 ? 1 : -1) * (0.25 + 0.05 * k), rvis: dCam * 1.2,
       });
     });
-    phases.push({ i: origines[membres[0]].i, tIn: T, tDepart: depart, tFin: depart + dureeTete });
+    if (!direct) phases.push({ i: origines[membres[0]].i, tIn: T, tDepart: depart, tFin: depart + dureeTete });
     T = depart + dureeTete;   // la tête arrivée, le regard passe au côté suivant
   }
   regard.retour = null;
@@ -6535,6 +6544,85 @@ flora.intercepter(texte => {
   allerAuPresent().catch(e => direFlora('Je n\'ai pas pu aller au présent : ' + (e?.message || e)));
   return true;
 });
+// « Approche-moi toutes les cartes qui parlent de X » (Perig, 22 déc. 2026 ; approcher.js) : pour
+// lier ce qui est loin, Flora le rapproche d'abord. Sans l'IA qui converse et sans « Oui » : on
+// l'a demandé en toutes lettres, et rien n'est déplacé pour de bon. Elles viennent autour de la
+// carte qu'on regarde, si l'on en regarde une ; sinon autour de la plus proche du sujet. Par
+// pages ; Les suivantes, Renvoyer. Deux doigts sur deux d'entre elles les lient, comme partout.
+let approche = null;   // { sujet, i0, liste: [{ i, score }], page, appel }
+const elApproche = document.createElement('div');
+elApproche.id = 'approche';
+elApproche.style.cssText = 'position:fixed;left:10px;bottom:calc(14px + env(safe-area-inset-bottom));max-width:calc(100vw - 96px);box-sizing:border-box;z-index:30;display:none;'
+  + 'flex-direction:column;gap:8px;padding:10px 12px;border-radius:16px;border:1px solid rgba(245,210,122,.5);background:rgba(20,20,28,.92);color:#eee;font:14px/1.35 system-ui,sans-serif;touch-action:none';
+elApproche.innerHTML = '<div class="mot"></div><div style="display:flex;gap:8px"><button data-quoi="suite">Les suivantes ›</button><button data-quoi="fin">Renvoyer</button></div>';
+for (const b of elApproche.querySelectorAll('button')) b.style.cssText = 'min-height:40px;padding:0 14px;border-radius:20px;border:1px solid #f5d27a;background:transparent;color:#f5d27a;font:inherit';
+document.body.appendChild(elApproche);
+function peindreApproche() {
+  if (approche && appel !== approche.appel) approche = null;   // renvoyées, ou un autre appel
+  elApproche.style.display = approche ? 'flex' : 'none';
+  document.body.classList.toggle('approche', !!approche);   // l'encart des couloirs attend (style de la page)
+  if (!approche) return;
+  const p = approcher.page(approche.liste, approche.page), n = approche.liste.length;
+  elApproche.querySelector('.mot').textContent = `« ${approche.sujet} » : ${p.suite ? `${p.de} à ${p.a} sur ${n}` : n > 1 ? `${n} cartes` : 'une carte'} autour${approche.parLeSens ? '' : ' (par les mots)'}. Deux doigts sur deux cartes les lient.`;
+  elApproche.querySelector('[data-quoi=suite]').style.display = p.suite ? '' : 'none';
+}
+function approcherPage(k) {
+  const a = approche, p = approcher.page(a.liste, k);
+  a.page = p.k;
+  appel = a.appel = { i: a.i0, uuid: S[a.i0].uuid, tour: -1, flora: true, reliefs: new Map(),
+    reponses: new Map(p.ici.filter(x => S[x.i].conv).map(x => [S[x.i].uuid, x.tour ?? -1])) };
+  peindreApproche();   // (d'abord : sa hauteur est prise sur l'écran)
+  // toutes entières à l'écran, sans se recouvrir, de la plus ancienne à la plus récente
+  const ici = p.ici.slice().sort((x, y) => S[x.i].t - S[y.i].t);
+  const { milieu, places } = approcher.placer(ici.length, { w: innerWidth, h: innerHeight, bas: elApproche.offsetHeight + 20, haut: 8, rapport: L / H });
+  const v = cadrerSpica(a.i0, milieu.h / innerHeight), axeY = (milieu.y - innerHeight / 2) / milieu.h;
+  volerVers({ ...v, y: v.y + axeY * H * S[a.i0].echelle }, 900);
+  accourir(a.i0, ici.map(x => ({ i: x.i, score: x.score })), { direct: { dist: v.dist, axeY,
+    places: places.map(q => ({ x: (q.x - milieu.x) / milieu.h, y: (milieu.y - q.y) / milieu.h, a: q.h / milieu.h })) } });
+}
+elApproche.addEventListener('click', e => {
+  const quoi = e.target.closest('button')?.dataset.quoi;
+  if (!quoi || !approche) return;
+  if (quoi === 'fin') { finirAppel(); peindreApproche(); } else approcherPage(approche.page + 1);
+});
+setInterval(() => { if (approche && appel !== approche.appel) peindreApproche(); }, 300);
+const DE_SORTE = { note: estNote, conv: s => !!s.conv, video: s => !!s.tiktok, photo: s => !!s.photo };
+async function approcherLesCartes({ sujet, sorte }) {
+  const r0 = sceneFlora.regard(), fixe = r0.fixee != null ? sceneFlora.indiceDe(r0.fixee) : -1;
+  const lien0 = fixe >= 0 ? S[fixe].lien : null;
+  const listes = [];
+  let parLeSens = true;
+  for (const un of approcher.sujets(sujet)) {
+    const r = await sceneFlora.echosDe(un, { exclure: fixe });
+    parLeSens = parLeSens && r.parLeSens;
+    // sans le sens et sans mot assez long : la recherche ordinaire
+    listes.push(r.parLeSens || r.echos.length ? r.echos : chercherMots(un).slice(0, 30).map((x, k) => ({ i: x.i, score: 1 / (1 + k) })));
+  }
+  const echos = approcher.reunir(listes);
+  // l'espace a pu se refaire pendant la recherche : la carte regardée se retrouve par son lien
+  let i0 = lien0 ? indiceDuLien(lien0) : -1;
+  let liste = echos.filter(e => S[e.i] && e.i !== i0 && !S[e.i].guide && (!sorte || DE_SORTE[sorte](S[e.i])));
+  if (!liste.length) {
+    direFlora(`Je ne trouve ${sorte ? 'rien de cette sorte' : 'aucune carte'} qui parle de « ${sujet} »${parLeSens ? '' : ' (j\'ai cherché par les mots : le sens demande la clé et les cartes vectorisées)'}.`);
+    flora.ouvrir(true);
+    return;
+  }
+  const n = liste.length;
+  if (i0 < 0) { i0 = liste[0].i; liste = liste.slice(1); }
+  direFlora(`${n > 1 ? `${n} cartes parlent` : 'Une carte parle'} de « ${sujet} »${parLeSens ? '' : ' (par les mots)'}${lien0 ? `. Je ${n > 1 ? 'les' : 'l\''} approche de « ${courtTitre(nomCarte(i0), 50)} »` : ''}.`);
+  flora.ouvrir(false);
+  if (appel) finirAppel();
+  if (!liste.length) { volerVers(cadrerSpica(i0, 0.55)).then(() => eclat(i0)); return; }
+  approche = { sujet: courtTitre(sujet, 40), i0, liste, page: 0, parLeSens, appel: null };
+  approcherPage(0);
+}
+flora.intercepter(texte => {
+  const d = approcher.demande(texte);
+  if (!d) return false;
+  montrerMessage(`Je cherche « ${courtTitre(d.sujet, 40)} »…`, 2500);
+  approcherLesCartes(d).catch(e => direFlora('Je n\'ai pas pu les approcher : ' + (e?.message || e)));
+  return true;
+});
 // Hors des conversations, par le sens d'un texte : les vecteurs des vidéos, de l'agenda et
 // des notes (vecteurs-elements.js), comparés au vecteur du texte (même modèle) ; une
 // carte par vecteur (un événement qui se répète : la fois la plus proche de t).
@@ -7792,6 +7880,7 @@ initPastille();
 // pour les essais automatiques : aller à une spica, changer son importance
 window.__essai = {
   // Ranger avec Flora : ce qui a été trouvé et accroché, la sélection, les liens, les places
+  approche: () => approche && { sujet: approche.sujet, i0: approche.i0, total: approche.liste.length, page: approche.page, ici: approcher.page(approche.liste, approche.page).ici.map(x => x.i), parLeSens: approche.parLeSens },
   rangement: () => ({ dernier: dernierRangement, enCours: !!rangement, k: rangement ? rangement.k : null, selection: selection ? [...selection].sort((a, b) => a - b) : null }),
   liens: () => liens.lireGardes(),
   xDe: i => ({ x: S[i].x, xDroit: S[i].xDroit, couloir: couloirDe(i), y: S[i].yDroit, t: S[i].t }),

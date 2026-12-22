@@ -246,6 +246,9 @@ Je sais quelle période tu regardes, quelles cartes sont assez grandes pour êtr
 ### Flora cherche et lit dans ta carte
 Demande-moi « où est ma conversation sur… » : je cherche moi-même, j'essaie d'autres mots s'il le faut, puis je te dis ce que j'ai trouvé et quand. Dis « lis-la » : je la lis en entier et je t'en parle. Chercher et lire ne changent rien, alors je ne te demande pas la permission.
 
+### Approcher les cartes d'un sujet
+Deux cartes sont trop loin l'une de l'autre pour que tu les lies ? Dis-moi « approche-moi toutes les cartes qui parlent de… ». Je les fais venir autour de la carte que tu regardes, ou de la plus proche du sujet, six à la fois ; **Les suivantes ›** montre les autres. Touche deux cartes avec deux doigts pour les lier. **Renvoyer**, et chacune rentre chez elle : rien n'a été déplacé.
+
 ### Flora t'emmène, entoure, rassemble
 Quand je propose d'agir, tu touches **Oui** et je le fais : je t'emmène vers une carte, je te montre une période, j'entoure des cartes, j'en fais venir près de toi (dis « range » pour les renvoyer), j'avance ou je recule des cartes, je plie le temps entre deux d'entre elles ou je le déplie. Si je n'ai pas su le faire, je te dis que rien n'a bougé.
 
