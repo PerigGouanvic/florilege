@@ -1198,6 +1198,15 @@ function poserTuile(pl, i, c, maintenant, s) {
 }
 
 let geo, aPos, aCouleur, aEchelle, aIncl, aInclX, maille, halo;
+// Envoyer un tampon à la carte graphique : seulement par ces deux fonctions. three.js n'envoie que
+// les tranches notées dès qu'il y en a une ; « tout » est donc une tranche comme les autres, et rien
+// n'efface ce qui attend (three.js le fait, une fois envoyé). Avant (Perig, 22 déc. : « presque toutes
+// les images étaient dupliquées »), une tranche notée après « tout » le remplaçait : les petites
+// images restaient à leur ancienne place. Essai : outils/tests/test_tampons_navigateur.py.
+function envoyerTout(...tampons) {
+  for (const at of tampons) { at.clearUpdateRanges(); at.addUpdateRange(0, at.array.length); at.needsUpdate = true; }
+}
+function envoyerPart(at, debut, combien) { at.addUpdateRange(debut, combien); at.needsUpdate = true; }
 
 // Une photo, recadrée pour remplir le rectangle ; en grand, la date en bas.
 function peindrePhoto(ctx, w, h, s, v, { date = '' } = {}) {
@@ -1420,26 +1429,16 @@ function remplirPositions() {
     aIncl.array[i] = S[i].incl || 0;
     aInclX.array[i] = S[i].inclX || 0;
   }
-  aPos.clearUpdateRanges(); aEchelle.clearUpdateRanges(); aIncl.clearUpdateRanges(); aInclX.clearUpdateRanges();   // tout le tampon, pas une tranche
-  aInclX.needsUpdate = true;
-  aPos.needsUpdate = true;
-  aEchelle.needsUpdate = true;
-  aIncl.needsUpdate = true;
+  envoyerTout(aPos, aEchelle, aIncl, aInclX);
 }
 
 function envoyerModifs() {
   if (coulMax >= 0) {
-    aCouleur.clearUpdateRanges();
-    aCouleur.addUpdateRange(coulMin * 3, (coulMax - coulMin + 1) * 3);
-    aCouleur.needsUpdate = true;
+    envoyerPart(aCouleur, coulMin * 3, (coulMax - coulMin + 1) * 3);
     coulMin = Infinity; coulMax = -1;
   }
   if (modifMax < 0) return;
-  for (const pl of planches) for (const at of [pl.aCase, pl.aPret]) {
-    at.clearUpdateRanges();
-    at.addUpdateRange(modifMin, modifMax - modifMin + 1);
-    at.needsUpdate = true;
-  }
+  for (const pl of planches) for (const at of [pl.aCase, pl.aPret]) envoyerPart(at, modifMin, modifMax - modifMin + 1);
   modifMin = Infinity; modifMax = -1;
 }
 
@@ -1778,7 +1777,7 @@ function changerCote(force = false) {
   for (const pl of planches) {
     pl.occupant.fill(-1); pl.vueA.fill(0); pl.libres.length = 0;
     for (let c = pl.cases - 1; c >= 0; c--) pl.libres.push(c);
-    if (pl.caseDe) { pl.caseDe.fill(-1); pl.aCase.array.fill(-1); pl.aCase.clearUpdateRanges(); pl.aCase.needsUpdate = true; }
+    if (pl.caseDe) { pl.caseDe.fill(-1); pl.aCase.array.fill(-1); envoyerTout(pl.aCase); }
   }
   for (const nt of nettes) { nt.i = -1; nt.maille.visible = false; }
   derniereVue = '';
@@ -2807,7 +2806,7 @@ function placerX(i, xd) {   // la carte à cet x (avant les plis), sur son heure
   poserMobile(i, s.x, s.y, s.z, s.echelle);
   X_GAUCHE = Math.min(X_GAUCHE, s.x - 2); X_DROITE = Math.max(X_DROITE, s.x + 2);
   aIncl.array[i] = s.incl || 0; aInclX.array[i] = s.inclX || 0;
-  aIncl.addUpdateRange(i, 1); aInclX.addUpdateRange(i, 1); aIncl.needsUpdate = aInclX.needsUpdate = true;
+  envoyerPart(aIncl, i, 1); envoyerPart(aInclX, i, 1);
   derniereVue = '';
 }
 function suivreGlisseX(g, dxp, dyp) {
@@ -3247,9 +3246,9 @@ function reglerProfondeur(i, prof, garder = true) {
   if (sp.prof > 0 && !estImportante) importantes.push(i);
   if (sp.prof <= 0 && estImportante) importantes = importantes.filter(k => k !== i);
   aEchelle.array[i] = sp.echelle;
-  aEchelle.clearUpdateRanges(); aEchelle.addUpdateRange(i, 1); aEchelle.needsUpdate = true;
+  envoyerPart(aEchelle, i, 1);
   aPos.array[i * 3 + 2] = sp.z;
-  aPos.clearUpdateRanges(); aPos.addUpdateRange(i * 3, 3); aPos.needsUpdate = true;
+  envoyerPart(aPos, i * 3, 3);
   if (garder) { sp.reglee = true; aGarder = true; }
   derniereVue = '';
 }
@@ -3955,8 +3954,7 @@ function poserMobile(i, x, y, z, e) {
   if (!aPos) return;
   aPos.array[i * 3] = x; aPos.array[i * 3 + 1] = y - origine; aPos.array[i * 3 + 2] = z;
   aEchelle.array[i] = e;
-  aPos.addUpdateRange(i * 3, 3); aEchelle.addUpdateRange(i, 1);
-  aPos.needsUpdate = true; aEchelle.needsUpdate = true;
+  envoyerPart(aPos, i * 3, 3); envoyerPart(aEchelle, i, 1);
 }
 function oublierFenetres() {
   fermerFiche();
@@ -8240,7 +8238,7 @@ function avancerGlisse(maintenant) {
     sp.z = de[i * 2 + 1] + (vers[i * 2 + 1] - de[i * 2 + 1]) * f;
     a[i * 3] = sp.x; a[i * 3 + 2] = sp.z;
   }
-  aPos.clearUpdateRanges(); aPos.needsUpdate = true;
+  envoyerTout(aPos);
   derniereVue = '';
   if (u >= 1) glisse = null;
 }
