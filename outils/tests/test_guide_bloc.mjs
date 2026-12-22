@@ -47,14 +47,17 @@ assert.ok(lasso && lasso.texte.startsWith('Le lasso hors de Florilège'));
 const dos = b.versos.get(lasso.lien);
 assert.ok(dos.startsWith('Instructions') && !/État\s*:/.test(dos) && !/🟡|🟢|🟠|🔴/.test(dos));
 // les floriliens : purs, le pourquoi au dos du départ, l'ancre dessus
-assert.equal(b.liens.length, 3);
+const LIENS_MD = readFileSync(new URL('../../docs/app/guide-liens.md', import.meta.url), 'utf8');
+const NB_LIENS = LIENS_MD.split('\n').filter(l => /^- .*→/.test(l)).length;
+const NB_EXEMPLES = LIENS_MD.split('\n').filter(l => /^- /.test(l) && !/→/.test(l)).length;
+assert.equal(b.liens.length, NB_LIENS);
 const ll = b.liens.find(x => x.a === lasso.lien);
 assert.equal(ll.b, PREFIXE + 'les-lemmes-dehors');
 assert.ok(ll.guide && ll.vers === '' && ll.de.face === 'verso');
 assert.ok(dos.slice(ll.de.debut, ll.de.fin).startsWith('→ Les lemmes dehors : parce qu'));
 // les exemples, plus loin
 const ex = b.spicae.filter(s => s.sorteGuide === 'exemple');
-assert.equal(ex.length, 2);
+assert.equal(ex.length, NB_EXEMPLES);
 assert.ok(ex.every(s => s.prof === Z.bloc + Z.exemple));
 // les mêmes noms d'une version à l'autre (seul le texte change)
 const b2 = fabriquer({ manuel: manuel.replace('Relier deux cartes', 'Relier deux cartes, autrement'), guide, liensMd, tFin: tFin - 5e9 });
@@ -70,11 +73,11 @@ const stock = new Map();
 globalThis.localStorage = { getItem: k => stock.get(k) ?? null, setItem: (k, v) => stock.set(k, String(v)), removeItem: k => stock.delete(k) };
 liens.relier('ecrit:1', 'ecrit:2', 1);
 liens.poserGeneres(b.liens);
-assert.equal(liens.lire().length, 4);
+assert.equal(liens.lire().length, 1 + NB_LIENS);
 assert.equal(liens.lireGardes().length, 1);
 liens.relier('ecrit:2', 'ecrit:3', 2);
 assert.equal(JSON.parse(stock.get(liens.CLE)).length, 2, 'les liens du guide ne sont pas gardés');
-assert.equal(liens.de(lasso.lien).length, 1);
+assert.equal(liens.de(lasso.lien).length, 2, "le lasso part vers les lemmes dehors et reçoit Chercher");
 liens.poserGeneres([]);
 assert.equal(liens.lire().length, 2);
 

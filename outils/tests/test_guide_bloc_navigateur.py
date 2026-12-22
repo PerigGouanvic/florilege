@@ -22,6 +22,11 @@ from playwright.async_api import async_playwright
 sys.path.insert(0, str(Path(__file__).parent))
 from test_epreuve_navigateur import servir, CHROME  # noqa: E402
 
+import pathlib as _pl
+_MD = (_pl.Path(__file__).resolve().parents[2] / "docs/app/guide-liens.md").read_text(encoding="utf-8").splitlines()
+NB_LIENS = sum(1 for l in _MD if l.startswith("- ") and "→" in l)
+NB_EXEMPLES = sum(1 for l in _MD if l.startswith("- ") and "→" not in l)
+
 SORTIE = Path("/tmp/guide-bloc")
 
 
@@ -53,7 +58,7 @@ async def essai(port):
 
         g = await guide()
         sortes = {s: sum(1 for x in g if x["sorte"] == s) for s in ("fonction", "groupe", "geste", "exemple")}
-        assert sortes["fonction"] == 98 and sortes["groupe"] == 8 and sortes["geste"] > 100 and sortes["exemple"] == 2, sortes
+        assert sortes["fonction"] == 98 and sortes["groupe"] == 8 and sortes["geste"] > 100 and sortes["exemple"] == NB_EXEMPLES, sortes
         t_min = await pg.evaluate("__essai.plusAncienne()")
         assert all(x["t"] < t_min for x in g)
         fonctions = [x for x in g if x["sorte"] == "fonction"]
@@ -64,7 +69,7 @@ async def essai(port):
         assert all(x["echelle"] > y["echelle"] for x in fleurs for y in fonctions), "les fleurs couvrent"
 
         # ses liens : lus avec les autres, jamais gardés
-        assert len(await pg.evaluate("__essai.liensGeneres()")) == 3
+        assert len(await pg.evaluate("__essai.liensGeneres()")) == NB_LIENS
         assert not await pg.evaluate("__essai.liens()"), "le guide ne fait pas de liens à la personne"
         assert "guide:" not in (await pg.evaluate("localStorage.getItem('florilege-liens-v1') || ''"))
 
