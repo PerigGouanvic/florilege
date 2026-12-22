@@ -41,6 +41,13 @@ assert.equal(new Set(b.spicae.map(s => s.lien)).size, b.spicae.length, 'des noms
 const tGroupe = groupes.map(g => g.t);
 assert.deepEqual([...tGroupe].sort((x, y) => x - y), tGroupe);
 assert.ok(fonctions.every(f => Math.abs(f.gx) < 4), 'en x0, au milieu');
+// de l'air (Perig, 22 déc.) : les fleurs ne se recouvrent pas, les fiches non plus (une carte : 12 min de haut, 1 de large)
+const ech = p => Math.exp(0.45 * p), HAUT = 12 * 60e3;
+for (let k = 1; k < groupes.length; k++) assert.ok(groupes[k].t - groupes[k - 1].t >= 1.1 * ech(groupes[k].prof) * HAUT, `la fleur ${groupes[k].titreGuide} sous la précédente`);
+for (const [i, f] of fonctions.entries()) for (const g of fonctions.slice(i + 1)) {
+  const e = ech(Z.bloc);
+  assert.ok(Math.abs(f.gx - g.gx) >= 1.5 * e || Math.abs(f.t - g.t) >= 1.5 * e * HAUT, `${f.titreGuide} et ${g.titreGuide} : trop près`);
+}
 // recto : la fiche du guide ; verso : les instructions, sans couleur ni état
 const lasso = b.spicae.find(s => s.lien === PREFIXE + 'le-lasso-hors-de-florilege');
 assert.ok(lasso && lasso.texte.startsWith('Le lasso hors de Florilège'));

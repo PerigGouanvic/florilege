@@ -31,7 +31,7 @@ export const TITRES_SCENES = new Set(['Glisser et pincer', 'Plier le temps à la
 
 // Les profondeurs de départ (crans de Z, la distorsion d'echelleDe s'y applique), à régler à l'œil
 export const Z = { bloc: -4, fleur: 3.5, geste: -1.5, exemple: -3 };   // fleur, geste, exemple : par rapport au bloc
-export const PAR_RANG = 6;                  // fonctions par rangée
+export const PAR_RANG = 4;                  // fonctions par rangée
 export const MARGE = 864e5;                 // le bloc finit un jour avant la plus ancienne carte
 const K_PROF = 0.45;                        // celui de florilege.js (echelleDe)
 const ech = p => Math.exp(K_PROF * p);
@@ -99,17 +99,21 @@ export function fabriquer({ manuel = '', guide = '', liensMd = '', tFin = Date.n
   }
 
   const zF = Z.bloc, eF = ech(zF);
-  const pasX = 1.15 * eF;                    // en largeurs de carte : les fonctions côte à côte, à leur échelle
-  const pasRang = Math.max(MIN, Math.round(1.25 * eF * CARTE / MIN) * MIN);
-  const pasGroupe = pasRang * 3;
+  // De l'air entre les cartes (Perig, 22 déc. : « sans le moindre espace entre elles »), assez pour que
+  // les gestes d'une fonction, derrière elle, n'aillent pas sous ses voisines.
+  const pasX = 1.7 * eF;                     // en largeurs de carte : les fonctions côte à côte, à leur échelle
+  const pasRang = Math.round(1.6 * eF * CARTE);
+  const ecartGroupe = pasRang;
+  // les fleurs, à leur échelle, ne se recouvrent pas : chaque groupe a au moins la hauteur de la sienne
+  const place = n => Math.max(n * pasRang + ecartGroupe, Math.round(1.15 * ech(zF + Z.fleur) * CARTE));
   // de haut (le plus ancien) en bas : d'abord les durées, pour finir à tFin
   const sections = m.sections.filter(s => s.entrees.length);
   const rangs = sections.map(s => Math.ceil(s.entrees.length / PAR_RANG));
-  const duree = rangs.reduce((a, n) => a + n * pasRang, 0) + (sections.length - 1) * pasGroupe;
+  const duree = rangs.reduce((a, n) => a + place(n), 0);
   let t = tFin - duree;
   const spicae = [], versos = new Map(), ancres = new Map();
   sections.forEach((s, gi) => {
-    const tGroupe = t;
+    const tGroupe = t + Math.round((place(rangs[gi]) - rangs[gi] * pasRang) / 2);   // au milieu de sa place
     s.entrees.forEach((e, k) => {
       const rang = Math.floor(k / PAR_RANG), col = k % PAR_RANG;
       const nRang = Math.min(PAR_RANG, s.entrees.length - rang * PAR_RANG);
@@ -129,10 +133,10 @@ export function fabriquer({ manuel = '', guide = '', liensMd = '', tFin = Date.n
       versos.set(lien, v);
       // ses gestes, juste derrière ; ses exemples, plus loin (en petite grille, à leur échelle)
       const derriere = (liste, sorte, dz) => {
-        const e2 = ech(zF + dz), n = liste.length, cols = Math.min(3, n);
+        const e2 = ech(zF + dz), n = liste.length, cols = n > 6 ? 3 : Math.min(2, n), rangees = Math.ceil(n / cols);
         liste.forEach((x, j) => {
           const c = j % cols, r = Math.floor(j / cols);
-          spicae.push({ lien: `${lien}#${sorte}-${j + 1}`, t: tf + Math.round(r * 1.1 * e2 * CARTE), gx: gx + (c - (cols - 1) / 2) * 1.1 * e2,
+          spicae.push({ lien: `${lien}#${sorte}-${j + 1}`, t: tf + Math.round((r - (rangees - 1) / 2) * 1.04 * e2 * CARTE), gx: gx + (c - (cols - 1) / 2) * 1.04 * e2,
             prof: zF + dz, sorteGuide: sorte, titreGuide: e.titre, groupeGuide: s.titre,
             texte: `${e.titre} · ${sorte === 'geste' ? 'geste' : 'exemple'} ${j + 1}\n\n${x}` });
         });
@@ -140,13 +144,12 @@ export function fabriquer({ manuel = '', guide = '', liensMd = '', tFin = Date.n
       derriere(gestes(e.corps), 'geste', Z.geste);
       derriere(exemples.get(e.titre) || [], 'exemple', Z.exemple);
     });
-    t += rangs[gi] * pasRang;
+    t += place(rangs[gi]);
     // la fleur du groupe, au milieu de ses rangées, devant
     const tMilieu = tGroupe + Math.round((rangs[gi] - 1) * pasRang / 2);
     spicae.push({ lien: PREFIXE + 'groupe:' + nom(s.titre), t: tMilieu, gx: 0, prof: zF + Z.fleur, fleur: true, sorteGuide: 'groupe',
       titreGuide: s.titre, groupeGuide: s.titre,
       texte: `✿ Le guide de Flora\n${s.titre}\n${s.entrees.map(e => e.titre).join(' · ')}` });
-    t += pasGroupe;
   });
   for (const sp of spicae) { sp.ecrit = true; sp.guide = true; sp.note = sp.texte; sp.fundus = false; sp.tPlantation = sp.t; }
   const liens = liensOk.map(l => ({ a: lienDe(l.de), b: lienDe(l.vers), quand: tFin, de: ancres.get(l.de + '→' + l.vers) || '', vers: '', guide: true }));

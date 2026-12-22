@@ -27,7 +27,7 @@ import { lireLegendes, garderLegende, aDemander, depuisOembed, depuisPage, enVer
 import { reprendreExport, reprendre, garder } from './garde-export.js?v=11';
 import { infos, dessiner, THEMES, hacher } from './vignettes.js?v=11';
 import * as photos from './photos.js?v=12';
-import * as flora from './flora.js?v=20261222-1';
+import * as flora from './flora.js?v=20261222-2';
 import './flora-cerveau.js?v=20261220-1900';   // le cerveau de Flora (sans clé, il se tait)
 import { brancherScene, sorteDe } from './flora-scene.js?v=20261217-1';   // l'espace prêté à Flora
 import * as sauvegarde from './sauvegarde.js?v=20261210-0052';
@@ -56,7 +56,7 @@ import * as apprendre from './apprendre-liens.js?v=1';   // Flora apprend des li
 import * as ranger from './ranger.js?v=20261217-1';
 import * as elastique from './elastique.js?v=1';
 import { brancherBloc } from './visite-bloc.js?v=1';   // la visite de Flora dans le bloc du guide (22 déc.)
-import * as guideBloc from './guide-bloc.js?v=1';   // le guide dans l'espace (21 déc.)   // les liens élastiques (21 déc.)   // Ranger avec Flora (17 déc.)
+import * as guideBloc from './guide-bloc.js?v=2';   // le guide dans l'espace (21 déc.)   // les liens élastiques (21 déc.)   // Ranger avec Flora (17 déc.)
 import * as correction from './correction.js?v=20261217-1305';   // la correction de ce qui est dicté
 import { estLemme, peindreFleur, fleurSVG, FLEUR_DEDANS } from './lemmes-dehors.js?v=2';   // les lemmes posés dehors
 import { creerBallet, placesOrganiques } from './ballet.js?v=20261207-0100';
@@ -346,6 +346,15 @@ function dessinerFleur(ctx, w, h, s, { papier = false } = {}) {
     }
     if (fs * 1.2 + lignes.length * fs * 1.4 < h * 0.95 || fs < w * 0.03) break;
     fs *= 0.9;
+  }
+  // la fleur d'un groupe du guide couvre des cartes pâles : un voile de nuit aux bords fondus derrière son
+  // texte (Perig, 22 déc. : le texte n'était lisible que sur le noir) ; de près elle s'ouvre avec lui
+  if (s.guide && w >= 200) {
+    const m = w * 0.09;
+    ctx.save();
+    ctx.shadowColor = ctx.fillStyle = 'rgb(11,13,18)'; ctx.shadowBlur = w * 0.08; ctx.globalAlpha = 0.93;
+    ctx.fillRect(m * 0.55, m * 0.55, w - 1.1 * m, h - 1.1 * m);
+    ctx.restore();
   }
   const ombre = w >= 200;   // net (de près) : l'ombre douce de la maquette ; dans les planches, sans
   if (ombre) { ctx.shadowColor = 'rgba(0,0,0,0.9)'; ctx.shadowBlur = fs * 0.35; }
@@ -1535,6 +1544,7 @@ function remplirPage(i) {
   elPage.classList.toggle('fundus', !!s.fundus);
   elPage.classList.toggle('ecrit', !!s.ecrit || !!s.conv);   // une conversation se lit comme un texte
   elPage.classList.toggle('conv', !!s.conv);
+  elPage.classList.toggle('voile', !!s.fleur && !!s.guide);   // (le même voile que dessinerFleur)
   elPage.classList.toggle('nuit', !!s.fleur);   // une fleur : sur la nuit, sans papier
   elPage.classList.remove('avec-photo');
   if (s.conv) {   // le titre, la question ; l'original s'ouvre par son adresse

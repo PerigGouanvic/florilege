@@ -19,7 +19,7 @@
 
 import { lireManuel, texte as texteDuManuel } from './manuel.js?v=2';
 import { ecouter } from './flora-contrat.js';
-import { demande as demandeDuBloc, TITRES_SCENES } from './guide-bloc.js?v=1';
+import { demande as demandeDuBloc, TITRES_SCENES } from './guide-bloc.js?v=2';
 import * as bloc from './visite-bloc.js?v=1';   // la visite dans le bloc du guide, chez la personne (22 déc.)
 
 const CLE_TEXTE = 'florilege-guide';           // la dernière copie de guide.md (hors ligne)

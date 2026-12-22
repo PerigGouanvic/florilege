@@ -360,7 +360,7 @@ Flora sait aussi le faire : « avance-la », « rapproche ces deux moments », �
 ### 🟠 Le guide dans l'espace
 Le guide de Flora vit aussi dans ton espace, comme un bloc à part : juste avant ta plus ancienne carte (il remonte si tu importes plus ancien), au milieu en X, loin derrière en Z. Il est fabriqué à partir de ce manuel, du guide (`guide.md`) et de ses liens (`guide-liens.md`), et refait à chaque nouvelle version : on ne l'écrit jamais à la main.
 
-- **Les groupes** de ce manuel sont des fleurs (texte blanc sur la nuit), devant, qui couvrent leurs fonctions : on les lit d'en haut. Les groupes se suivent de haut en bas, dans l'ordre du manuel ; les fonctions d'un groupe, en rangées de six.
+- **Les groupes** de ce manuel sont des fleurs (texte blanc), devant, qui couvrent leurs fonctions : on les lit d'en haut, sur un voile sombre qui éteint les cartes derrière le texte ; de près, la fleur s'ouvre et le voile avec elle. Les groupes se suivent de haut en bas, dans l'ordre du manuel ; les fonctions d'un groupe, en rangées de quatre, avec de l'espace entre les cartes. Chaque groupe a au moins la hauteur de sa fleur : elles ne se recouvrent pas.
 - **Une carte par fonction**, au plan du bloc : au recto la fiche du guide, dite par Flora ; au dos, les instructions de ce manuel (sans la couleur), puis le pourquoi de ses liens. Sur les quatre fonctions qui ont leur mise en scène, **▶ Montre-moi**, au dos, joue la scène : sur les cartes du guide pour Glisser et pincer et Plier le temps à la main, dans l'espace inventé pour les deux autres.
 - **Derrière chaque fonction**, ses gestes : une carte par point de liste de ses instructions ; sans liste, une par phrase qui nomme un bouton ou une commande. **Plus loin derrière**, ses exemples d'usage.
 - **Les liens du guide** relient des fonctions qui vont ensemble ; ils se voient et s'étirent comme les tiens (billes, « montre-moi tous les liens », liens élastiques), mais ne sont pas gardés avec eux : ni dans la sauvegarde, ni dans Ranger avec Flora.
@@ -369,7 +369,7 @@ Le guide de Flora vit aussi dans ton espace, comme un bloc à part : juste avant
 - Il n'est pas dans l'espace inventé de la visite, qui reste à part.
 - Les profondeurs sont des valeurs de départ (bloc à −4, fleurs 3,5 devant, gestes 1,5 et exemples 3 derrière), à régler à l'œil.
 
-*État : fait le 21 déc. (Perig : le guide comme un bloc de sa carte, au début du temps, loin en Z−) ; les liens et les exemples, puis la visite dans le bloc, un premier groupe, le 22 déc. Pas encore essayé.*
+*État : fait le 21 déc. (Perig : le guide comme un bloc de sa carte, au début du temps, loin en Z−) ; les liens et les exemples, puis la visite dans le bloc, un premier groupe, le 22 déc. Vu par Perig le 22 déc. : textes des fleurs superposés, illisibles sur les cartes pâles, et cartes collées ; corrigé le même jour (voile, espacement). La correction n'est pas encore essayée.*
 
 ## Placer
 
