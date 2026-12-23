@@ -59,6 +59,7 @@ Chaque exemple devient une carte, derrière les gestes de sa fonction. -->
 - Les notes par le sens → Écrire au présent : parce qu'une note écrite se place par son texte.
 - Lire le passé récent → Ranger avec Flora : parce que lire montre les amas, et ranger les met en place.
 - Les aires de Flora → Lier deux cartes : parce qu'une aire naît de cartes que tu as reliées, et grandit avec tes liens.
+- Les jardins → Les aires de Flora : parce que les deux parlent de tes grands thèmes, l'un en les dessinant, l'autre avec tes cartes.
 - Flora apprend des liens → Lier deux cartes : parce que Flora propose les liens que tu fais à la main.
 - Voir les liens → Voir tous les liens : parce que l'un montre les liens d'une carte, l'autre tous.
 - Voir tous les liens → Ranger avec Flora : parce que voir les liens rend le rangement possible.

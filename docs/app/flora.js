@@ -61,6 +61,8 @@ import * as bouquet from './bouquet.js?v=20261214-1600';
 import { initBouquetVue } from './bouquet-vue.js?v=20261214-1600';
 import * as dictees from './correction.js?v=20261217-1305';   // la correction de ce qui est dicté
 import * as airesFlora from './aires-flora.js?v=1';   // la phrase et les aires (l'espace les branche dans florilege.js)
+import * as jardinsPorte from './jardins-porte.js?v=1';   // l'axe X d'une vie, dessiné à part
+import { demande as demandeJardins } from './jardins.js?v=1';
 reglerImages(images.adresseLisible);
 
 const CLE_POS = 'florilege-flora-pos';
@@ -2170,6 +2172,13 @@ export function initFlora({ appuiLong = () => {}, lasso = null, pied = '', seule
   });
   // la phrase collée à Flora se garde aussi d'ici ; ses aires demandent la carte (florilege.js)
   if (seule) airesFlora.brancher({ intercepter, direChoix, remplacerChoix, dire: texte => ajouter({ de: 'flora', texte }) });
+  // « mes jardins » : la page à part, par-dessus la carte ou la bulle ; rien n'en part à l'IA
+  intercepter(texte => {
+    if (!demandeJardins(texte)) return false;
+    ajouter({ de: 'flora', texte: 'Voici tes jardins.' });
+    jardinsPorte.ouvrir();
+    return true;
+  }, { premier: true });
   // « es-tu à jour ? » : l'espace répond (florilege.js) ; ici, la bulle, d'après ce qu'il a retenu
   if (seule) intercepter(texte => {
     if (!nouvelleAppli.demande(texte)) return false;

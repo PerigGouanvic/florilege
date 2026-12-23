@@ -213,6 +213,9 @@ Quand tu lies deux cartes à la main, je regarde si je les aurais rapprochées m
 ### Les aires de Flora
 Colle-moi tes grands thèmes, une ligne chacun : `Jardinage | 10 | la terre où je tiens`, de 0 (ce qui te fonde) à 100 (ce vers quoi tu vas). L'ordre te lasse ? « Mets le violon à gauche du jardinage. » Puis regarde des cartes que tu as reliées et dis « c'est mon violon » : elles deviennent une aire, dans ma tête, pas dans l'espace. Demande-moi alors « qu'est-ce que tu attirerais ? » : je te dis lesquels de tes derniers dépôts elle réclame, et pourquoi. Réponds oui ou non : j'apprends de toi, jamais de moi. Je ne déplace rien. « Mes aires » te les montre toutes.
 
+### Les jardins
+Dis-moi « mes jardins » : je te montre un horizon, de « je » à « quelque chose », et je te demande ce qui occupe ta vie. Chaque chose que tu nommes devient un jardin. Glisse-le vers la gauche si c'est ce qui te fonde, vers la droite si c'est ce vers quoi tu vas. Quelque chose mérite plus de place ? Écarte deux doigts dessus : ta vie s'élargit, et les autres se poussent. Quelque chose en prend trop ? Touche son voisin et tire sa poignée dorée : il lui reprend sa place. Tu peux aussi toucher l'horizon et garder une place vide, pour ce qui n'est pas encore là. Aucune carte ne bouge, et tu pourras tout changer demain.
+
 ### Voir les liens
 Une carte liée porte une petite bille dorée par lien, au bord de la carte, du côté de l'autre bout, comme une boussole. Elle est plus petite qu'une lettre : de loin, tu ne la vois pas. Touche-la : je t'emmène à l'autre bout, et une ligne dorée relie les deux cartes. Elle reste, et les suivantes s'y ajoutent. Pour les effacer, touche deux fois le vide. Recharger la page les efface aussi, jamais tes liens : dis « montre-moi tous les liens » pour les revoir.
 
