@@ -60,6 +60,7 @@ import * as lemmes from './lemmes-dehors.js?v=2';
 import * as bouquet from './bouquet.js?v=20261214-1600';
 import { initBouquetVue } from './bouquet-vue.js?v=20261214-1600';
 import * as dictees from './correction.js?v=20261217-1305';   // la correction de ce qui est dicté
+import * as airesFlora from './aires-flora.js?v=1';   // la phrase et les aires (l'espace les branche dans florilege.js)
 reglerImages(images.adresseLisible);
 
 const CLE_POS = 'florilege-flora-pos';
@@ -594,8 +595,9 @@ function ajusterChamp() {
 }
 // Ce qu'on dit à Flora peut se régler ici même, sans l'IA (le guide, guide.js) :
 // chaque intercepteur reçoit le texte et dit s'il s'en est chargé.
+// premier : avant tous les autres (ce qui ne doit jamais partir à l'IA, aires-flora.js).
 const intercepteurs = [];
-export const intercepter = f => { intercepteurs.push(f); };
+export const intercepter = (f, { premier = false } = {}) => { if (premier) intercepteurs.unshift(f); else intercepteurs.push(f); };
 function dire() {
   const texte = champ.value.trim();
   if (!texte) { champ.focus(); return; }
@@ -1348,8 +1350,9 @@ function traiterLasso(id, quoi) {
 // de mot sans clore la carte, et part en 'flora:choix' { cle, mot : le mot montré, bascule }.
 // refermer le menu des commandes (⋯), pour que la carte qu'on vient de dire se voie
 export function fermerCommandes() { const d = bulle?.querySelector('.flora-bulle-commandes'); for (let k = 0; k < 2 && d?.open; k++) d.querySelector('summary').click(); }
-// Une carte de choix repeinte (les filtres d'une liste) : de nouveau en attente.
-export function remplacerChoix(id, changement = {}) {
+// Une carte de choix repeinte (les filtres d'une liste) : de nouveau en attente. suivre : si elle est
+// au bout du fil, on la garde sous les yeux (tout entière, ou depuis son début si elle est trop haute).
+export function remplacerChoix(id, changement = {}, { suivre = false } = {}) {
   const m = messages.find(x => x.de === 'choix' && x.id === id);
   if (!m) return false;
   if (changement.texte != null && changement.texte !== m.texte) nouveauDeFlora(premiereLigne(changement.texte), id);
@@ -1360,6 +1363,8 @@ export function remplacerChoix(id, changement = {}) {
   ecrire(CLE_FIL, messages);
   const li = [...fil.children].find(x => x.dataset.id === id);
   if (li) peindreChoix(li, m);
+  if (li && suivre && li === fil.lastElementChild)
+    fil.scrollTop += Math.min(li.getBoundingClientRect().top - fil.getBoundingClientRect().top - 6, fil.scrollHeight - fil.clientHeight - fil.scrollTop);
   return true;
 }
 // La liste des sessions dans la bulle par-dessus l'écran (sans l'espace) : ✕ et Copier se font
@@ -2163,6 +2168,8 @@ export function initFlora({ appuiLong = () => {}, lasso = null, pied = '', seule
     ajouter({ de: 'flora', texte: 'Ta carte n\'est pas ouverte ici : je ne peux pas y descendre. Ouvre Florilège (**↗**, en haut) et redemande-le-moi.' });
     return true;
   });
+  // la phrase collée à Flora se garde aussi d'ici ; ses aires demandent la carte (florilege.js)
+  if (seule) airesFlora.brancher({ intercepter, direChoix, remplacerChoix, dire: texte => ajouter({ de: 'flora', texte }) });
   // « es-tu à jour ? » : l'espace répond (florilege.js) ; ici, la bulle, d'après ce qu'il a retenu
   if (seule) intercepter(texte => {
     if (!nouvelleAppli.demande(texte)) return false;

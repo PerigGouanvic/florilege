@@ -515,6 +515,20 @@ Chaque lien que tu fais à la main (deux cartes touchées de deux doigts) lui ap
 
 *État : fait le 21 déc. (Perig : un lien fait à la main « doit enseigner à Flora des similarités qu'elle n'a pas vues » ; le florilien reste « un lien pur », le commentaire au verso d'un bout) ; pas encore essayé. Pas encore : la fleur en exposant et en indice dans le verso, à l'endroit de l'ancre ; les règles (même son, mot-clic rare…) choisies d'après le journal.*
 
+### 🟠 Les aires de Flora
+Dans la tête de Flora, chaque grand thème de ta vie a une aire : les cartes que tu lui as montrées. Elle flaire tes derniers dépôts et dit lesquels chaque aire attirerait, et pourquoi. Elle le dit seulement : aucune carte n'est déplacée, liée ni changée, et rien ne se voit dans l'espace.
+
+- **La phrase** : colle à Flora la liste de tes thèmes, une ligne par thème, `thème | place de 0 à 100 | raison`, du début (ce qui te fonde) à la fin (ce vers quoi tu vas) ; un `?` après la place quand tu hésites. Par exemple `Jardinage | 10 | la terre où je tiens`, puis `Violon | 50 | ce que je travaille`. La réponse d'une autre IA passe telle quelle, avec ses puces, son gras, son introduction. Flora redit l'ordre, de gauche à droite.
+- **Changer l'ordre**, quand tu veux : « mets le violon à gauche du jardinage », « mets le violon à la fin », ou recolle une phrase. Les anciennes sont gardées, avec leur date ; les aires suivent leur thème, les cartes ne bougent pas.
+- **Une aire naît** de cartes que tu as déjà reliées : mets-en une au milieu de l'écran (ou pose Flora dessus) et dis « c'est mon violon ». Toute sa zone s'entoure d'or ; **Oui**, et l'aire est née. Si une partie ne tient que par des liens proposés par Flora, elle le dit et te laisse choisir. Un nom qui désigne plusieurs thèmes, ou aucun : elle te donne les tiens à toucher. **Défaire** est sous sa réponse.
+- Elle dit aussitôt ce que vaut l'aire : elle lui cache ses propres cartes une à une, et compte celles qu'elle reconnaît. Moins de la moitié, elle se tait pour cette aire.
+- **« Qu'est-ce que tu attirerais ? »** : tes vingt derniers dépôts qui ne sont dans aucune aire (l'agenda n'en est pas). Pour chacun, une aire le réclame, deux se le disputent, ou aucune n'en veut. **Voir les 3, une par une** : la raison (« proche de telle carte, que tu y as mise »), **Regarder la carte**, **Oui**, **Non**, **‹ La précédente**. Une carte dont le sens n'est pas encore calculé : elle le dit, sans deviner.
+- **Elle apprend de tes gestes**, jamais de ses propositions : tes oui, tes non, et les liens que tu fais à la main vers une carte d'une aire.
+- **« Mes aires »** : l'ordre, chaque aire avec ses cartes et tes oui ; toucher une ligne montre ses cartes, ✕ la vide.
+- Tout cela se dit sans l'IA, et n'en sort pas : la phrase et les aires restent dans le téléphone et dans la sauvegarde. Depuis la pastille, hors de Florilège, on peut coller la phrase ; le reste demande la carte.
+
+*État : fait le 23 déc. (Perig : « des aires de pensée », avides des nouveaux contenus, « imaginées, pas visibles » ; l'ordre reste « flexible, toujours discutables avec flora »). Pas encore essayé. Le frein : une aire ne réclame jamais plus de 2 % de l'espace, si large soit-elle. Ensuite, après l'essai : attirer pour de vrai, à la demande ; une aire née d'orphelines qui se ressemblent ; voir ces aires pour les déplacer et les redimensionner.*
+
 ### 🟠 Voir les liens
 Une carte liée porte un **bouton** par lien : une petite bille d'or luisante, posée sur le bord de la carte, du côté de l'autre bout (la boussole : il tourne autour de la carte quand on se déplace).
 

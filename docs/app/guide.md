@@ -210,6 +210,9 @@ Si elles sont loin l'une de l'autre, demande-moi d'abord de les rapprocher : on 
 ### Flora apprend des liens
 Quand tu lies deux cartes à la main, je regarde si je les aurais rapprochées moi-même. Si non, je te demande ce qui les relie : écris-le, et choisis au dos de laquelle le mettre. Ton mot m'aide à comprendre la prochaine fois, et le lien s'y accroche. Dis-moi « journal des liens » pour voir ce que j'ai mesuré, et le copier.
 
+### Les aires de Flora
+Colle-moi tes grands thèmes, une ligne chacun : `Jardinage | 10 | la terre où je tiens`, de 0 (ce qui te fonde) à 100 (ce vers quoi tu vas). L'ordre te lasse ? « Mets le violon à gauche du jardinage. » Puis regarde des cartes que tu as reliées et dis « c'est mon violon » : elles deviennent une aire, dans ma tête, pas dans l'espace. Demande-moi alors « qu'est-ce que tu attirerais ? » : je te dis lesquels de tes derniers dépôts elle réclame, et pourquoi. Réponds oui ou non : j'apprends de toi, jamais de moi. Je ne déplace rien. « Mes aires » te les montre toutes.
+
 ### Voir les liens
 Une carte liée porte une petite bille dorée par lien, au bord de la carte, du côté de l'autre bout, comme une boussole. Elle est plus petite qu'une lettre : de loin, tu ne la vois pas. Touche-la : je t'emmène à l'autre bout, et une ligne dorée relie les deux cartes. Elle reste, et les suivantes s'y ajoutent. Pour les effacer, touche deux fois le vide. Recharger la page les efface aussi, jamais tes liens : dis « montre-moi tous les liens » pour les revoir.
 

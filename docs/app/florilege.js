@@ -27,7 +27,7 @@ import { lireLegendes, garderLegende, aDemander, depuisOembed, depuisPage, enVer
 import { reprendreExport, reprendre, garder } from './garde-export.js?v=11';
 import { infos, dessiner, THEMES, hacher } from './vignettes.js?v=11';
 import * as photos from './photos.js?v=12';
-import * as flora from './flora.js?v=20261222-8';
+import * as flora from './flora.js?v=20261223-1';
 import * as nouvelleAppli from './nouvelle-appli.js?v=20261222-1';   // une application plus récente dans Releases
 import { dateVersion } from './nouvelle-appli.js?v=20261222-1';
 import './flora-cerveau.js?v=20261222-3';   // le cerveau de Flora (sans clé, il se tait)
@@ -57,6 +57,7 @@ import * as captureLiens from './capture-liens.js?v=4';
 import * as apprendre from './apprendre-liens.js?v=2';   // Flora apprend des liens faits à la main   // lier dès la capture : liens et versos en attente
 import * as ranger from './ranger.js?v=20261217-1';
 import * as approcher from './approcher.js?v=1';   // « approche-moi les cartes qui parlent de… »
+import * as airesFlora from './aires-flora.js?v=1';   // la phrase, les aires et leur flair
 import * as effacer from './effacer.js?v=1';   // supprimer une carte en le disant
 import * as present from './present.js?v=2';   // aller au présent
 import * as elastique from './elastique.js?v=2';
@@ -7894,6 +7895,66 @@ flora.intercepter(texte => {
   direFlora('Voici le journal des liens faits à la main, les plus faibles d\'abord. Touche ⧉ pour le copier dans la séance.\n\n```\n' + apprendre.enTexte(l) + '\n```');
   return true;
 });
+
+// ─── Les aires de Flora (aires.js, aires-flora.js) : ce que l'espace leur prête ───
+// Perig, 23 déc. : « des aires de pensée », avides des nouveaux contenus, « imaginées, pas
+// visibles ». Étape 1 : elles disent ce qu'elles attireraient. Rien n'est déplacé, lié ni écrit.
+// Les cartes reliées qu'on regarde : celles de la sélection, de la carte tenue, de celle où Flora
+// vient d'être lâchée (trois minutes, si on la voit encore), de la page ouverte, du milieu de
+// l'écran ; sinon, la seule zone reliée qu'on voie. Toute la zone, par tous les liens de la personne.
+function zoneRegardee() {
+  const { de, membres } = ranger.maillages(liens.lireGardes().filter(l => indiceDuLien(l.a) >= 0 && indiceDuLien(l.b) >= 0));
+  const zone = i => ({ centre: S[i].lien, cartes: membres[de.get(S[i].lien)] });
+  const aLEcran = r => !!r && r.x + r.w > 0 && r.x < innerWidth && r.y + r.h > 0 && r.y < innerHeight;
+  const fixee = sceneFlora.regard().fixee;
+  const ix = [selection ? [...selection][0] : -1, saisie, Date.now() - dernierePosee.t < 180000 && S[dernierePosee.i] && aLEcran(rectEcran(dernierePosee.i)) ? dernierePosee.i : -1, pageI,
+    fixee == null ? -1 : sceneFlora.indiceDe(fixee)].filter(i => i >= 0 && S[i]);
+  const i = ix.find(k => de.has(S[k].lien));
+  if (i !== undefined) return zone(i);
+  const vues = new Map();   // zone → sa plus grande carte à l'écran
+  for (let k = 0; k < visibles.n; k++) {
+    const s = S[visibles.i[k]], r = visibles.rects[k], z = s && de.get(s.lien);
+    if (z === undefined || r.h < 16 || !aLEcran(r)) continue;
+    if (!vues.has(z) || r.h > vues.get(z).h) vues.set(z, { i: s.i, h: r.h });
+  }
+  if (vues.size === 1) return zone([...vues.values()][0].i);
+  return { erreur: vues.size ? 'plusieurs' : ix.length ? 'seule' : 'rien' };
+}
+// Toutes les cartes avec leur sens ; celles du guide n'en sont pas. Une vidéo de l'export et une
+// vidéo partagée sont de la même sorte. L'agenda n'est pas un dépôt : il se remplit seul. Un genre
+// vectorisé par un autre modèle que les conversations ne se compare pas : comme sans vecteur.
+async function cartesPourAires() {
+  vecteursPourLiens = null;   // des vecteurs ont pu arriver depuis
+  const tous = await tousLesVecteurs(), modele = (await magasinTelephone().meta().catch(() => null))?.modele, autreModele = new Set();
+  for (const [genre] of GENRES_SENS) {
+    const m = (await magasinElements(genre).meta().catch(() => null))?.modele;
+    if (modele && m && m !== modele) autreModele.add(genre);
+  }
+  return S.filter(s => !s.guide).map(s => {
+    const k = cleSens(s), genre = sorteDe(s)[0];
+    return { id: s.lien, sorte: s.tiktok ? 'vidéo' : genre, genre, v: k && !autreModele.has(k.split(':')[0]) ? tous.get(k) : undefined,
+      depose: s.agenda ? null : s.recu || s.t, ...(s.agenda && k ? { sens: k } : {}) };
+  });
+}
+const cartesDesAires = ids => ids.map(indiceDuLien).filter(i => i >= 0);
+airesFlora.brancher({ intercepter: flora.intercepter, direChoix: flora.direChoix, remplacerChoix: flora.remplacerChoix, dire: direFlora, espace: {
+  zone: zoneRegardee, cartes: cartesPourAires, liens: () => liens.lireGardes(), pluriel: g => pluriel(g),
+  nom: id => { const i = indiceDuLien(id); return i < 0 ? 'une carte partie' : nomCarte(i); },
+  titre: id => { const i = indiceDuLien(id); return i < 0 ? 'une carte partie' : courtTitre(sceneFlora.decrire(i).titre || nomCarte(i), 60); },
+  // aller : la vue y va aussi (« mes aires »)
+  montrer: (ids, aller = false) => {
+    const is = cartesDesAires(ids);
+    if (!is.length) { direFlora('Ces cartes ne sont plus dans l\'espace.'); return; }
+    if (aller) { flora.ouvrir(false); volerVers(cadrerCartes(is), 900); }
+    sceneFlora.montrerIndices(is, 20000, 400);
+  },
+  aller: id => {
+    const i = indiceDuLien(id);
+    if (i < 0) { direFlora('Cette carte n\'est plus dans l\'espace.'); return; }
+    flora.ouvrir(false);
+    volerVers(cadrerSpica(i, 0.55)).then(() => sceneFlora.montrerIndices([i], 6000));
+  },
+} });
 
 const aReparer = new Map();   // carte de Flora → la vidéo { id, auteur }
 let dernierePosee = { i: -1, t: 0 };   // la carte où Flora a été lâchée (« répare son image »)

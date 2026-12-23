@@ -25,6 +25,7 @@ from test_epreuve_navigateur import servir, CHROME  # noqa: E402
 import pathlib as _pl
 _MD = (_pl.Path(__file__).resolve().parents[2] / "docs/app/guide-liens.md").read_text(encoding="utf-8").splitlines()
 NB_LIENS = sum(1 for l in _MD if l.startswith("- ") and "→" in l)
+NB_FONCTIONS = (Path(__file__).resolve().parents[2] / "docs/app/manuel.md").read_text(encoding="utf-8").count("\n### ")   # une carte par fonction du manuel
 NB_EXEMPLES = sum(1 for l in _MD if l.startswith("- ") and "→" not in l)
 
 SORTIE = Path("/tmp/guide-bloc")
@@ -64,7 +65,7 @@ async def essai(port):
         await pg.wait_for_timeout(1500)
         g = await guide()
         sortes = {s: sum(1 for x in g if x["sorte"] == s) for s in ("fonction", "groupe", "geste", "exemple")}
-        assert sortes["fonction"] == 99 and sortes["groupe"] == 8 and sortes["geste"] > 100 and sortes["exemple"] == NB_EXEMPLES, sortes
+        assert sortes["fonction"] == NB_FONCTIONS and sortes["groupe"] == 8 and sortes["geste"] > 100 and sortes["exemple"] == NB_EXEMPLES, sortes
         t_min = await pg.evaluate("__essai.plusAncienne()")
         assert all(x["t"] < t_min for x in g)
         fonctions = [x for x in g if x["sorte"] == "fonction"]
