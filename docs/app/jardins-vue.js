@@ -1,14 +1,14 @@
 // Les jardins, à l'écran et sous les doigts (jardins.html). La logique est dans jardins.js.
 //
-// Glisser un jardin     il migre vers « je » ou vers « quelque chose », les autres font place ;
+// Glisser un jardin     il migre vers la gauche ou vers la droite, les autres font place ;
 // deux doigts dessus    il grandit ou rapetisse, les autres se poussent, la vie change de largeur ;
-// le toucher            deux poignées dorées ; en tirer une écrase le voisin ;
+// le toucher            + et − l'agrandissent aussi ; deux poignées dorées, en tirer une écrase le voisin ;
 // toucher le vide       un jardin naît là ; répondre à Flora en fait naître aussi.
 //
 // Pendant un geste, l'échelle ne bouge pas : on voit les voisins se pousser, jusque hors de l'écran.
 // Le doigt levé, la vue recule pour tout montrer, et le semis du fond recule avec elle : c'est ce
 // qui distingue une vie qui s'élargit de jardins qu'on écrase.
-import * as J from './jardins.js?v=1';
+import * as J from './jardins.js?v=2';
 
 const params = new URLSearchParams(location.search);
 const PREFIXE = params.get('visite') === '1' ? 'visite:' : '';   // l'espace inventé (visite-isolement.js)
@@ -16,7 +16,6 @@ const $ = (id) => document.getElementById(id);
 const svg = $('horizon'), dit = $('dit'), choix = $('choix'), champ = $('texte');
 const calme = matchMedia('(prefers-reduced-motion: reduce)');
 const TEINTES = ['#86ad55', '#d97f92', '#9a8fe0', '#dcab4c', '#55aca2', '#cc83bb', '#76a3da', '#d0915f'];
-const MOTS = ['je', 'fais', 'quelque chose'];
 const NS = 'http://www.w3.org/2000/svg';
 const el = (parent, nom, attr = {}, texte) => {
   const e = document.createElementNS(NS, nom);
@@ -54,25 +53,26 @@ function valider(depart) {
 const net = (s) => s.replace(/« /g, '«\u00a0').replace(/ »/g, '\u00a0»').replace(/ ([?!:;])/g, '\u00a0$1');
 function dire(texte, boutons = []) {
   dit.textContent = net(texte);
-  choix.replaceChildren(...boutons.map(([nom, faire]) => {
+  choix.replaceChildren(...boutons.map(([nom, faire, lu]) => {
     const b = document.createElement('button');
     b.type = 'button'; b.textContent = nom; b.onclick = faire;
+    if (lu) { b.setAttribute('aria-label', lu); b.className = 'signe'; }
     return b;
   }));
 }
 function attendre(m, texte = '') {
   mode = m;
   champ.value = texte;
-  champ.placeholder = m.quoi === 'dire' ? (js.length ? 'Et quoi d\'autre ?' : 'Mon travail, les enfants, dormir…') : 'Son nom';
-  champ.setAttribute('aria-label', m.quoi === 'dire' ? 'Ce qui occupe ta vie' : 'Le nom du jardin');
+  champ.placeholder = m.quoi === 'dire' ? 'Nommer un jardin' : 'Son nom';
+  champ.setAttribute('aria-label', m.quoi === 'dire' ? 'Les régions de ta vie' : 'Le nom du jardin');
   ajusterChamp();
 }
 const ajusterChamp = () => { champ.style.height = 'auto'; champ.style.height = champ.scrollHeight + 2 + 'px'; };
 
 // Un geste s'apprend quand le précédent a servi.
 const conseil = () => (!js.length ? ''
-  : !etat.appris.glisse ? 'Glisse-les : à gauche ce qui te fonde, au milieu ce que tu fais, à droite ce vers quoi tu vas.'
-  : !etat.appris.ampleur ? 'Pour donner de l\'ampleur à un jardin, écarte deux doigts dessus : les autres se poussent.'
+  : !etat.appris.ampleur ? 'Touche un jardin pour l\'agrandir ou le rapetisser. Glisse-le pour le déplacer.'
+  : !etat.appris.glisse && js.length > 1 ? 'Glisse un jardin pour le déplacer, comme tu le sens.'
   : !etat.appris.bord && js.length > 1 ? 'Pour qu\'un jardin prenne la place d\'un autre, touche-le, puis tire une de ses poignées dorées.' : '');
 const apprendre = (quoi) => { etat = { ...etat, appris: { ...etat.appris, [quoi]: 1 } }; };
 const suite = (texte, boutons) => dire([texte, conseil()].filter(Boolean).join(' '), boutons);
@@ -82,7 +82,7 @@ function accueil() {
   if (js.length) { suite('Voici tes jardins.'); return; }
   let themes = [];
   try { themes = (JSON.parse(stock.lire('florilege-aires-v1'))?.phrases || []).at(-1)?.themes || []; } catch (_) { /* pas de phrase */ }
-  dire('Qu\'est-ce qui occupe ta vie ces temps‑ci ? Réponds comme ça vient, ou touche l\'horizon là où tu sens quelque chose.',
+  dire('Quelles sont les grandes régions de ta vie ? Quelques‑unes suffisent. Tu peux aussi toucher l\'horizon, là où tu en sens une.',
     themes.length > 1 ? [['Partir de ma phrase', () => {
       const d = js; js = J.depuisPhrase(themes);
       valider(d); suite('Tes thèmes, dans l\'ordre de ta phrase, tous de la même taille.'); attendre({ quoi: 'dire' });
@@ -99,7 +99,17 @@ function choisir(id) {
 }
 function boutonsDe(id) {
   const j = js.find((x) => x.id === id);
+  // l'agrandir sans connaître le geste à deux doigts : la vie s'élargit, comme avec lui
+  const taille = (f) => () => {
+    const dep = js, l = js.find((x) => x.id === id).l;
+    js = J.agrandir(js, id, l * f);
+    if (js.find((x) => x.id === id).l === l) return;
+    apprendre('ampleur');
+    if (valider(dep)) dire(f > 1 ? `${nomDe(id)} prend de l'ampleur, la vie s'élargit.` : `${nomDe(id)} se retire un peu, la vie se resserre.`, boutonsDe(id));
+  };
   return [
+    ['+', taille(1.35), 'Agrandir'],
+    ['−', taille(1 / 1.35), 'Rapetisser'],
     [j.nom ? 'Renommer' : 'Nommer', () => { attendre({ quoi: 'nommer', id }, j.nom); dire(j.nom ? `Quel nom à la place de « ${j.nom} » ?` : 'Comment s\'appelle-t-il ?', [['Annuler', () => choisir(id)]]); champ.focus(); }],
     ['Retirer', () => { const dep = js; js = J.retirer(js, id); const nom = nomDe(id, dep); sel = null; valider(dep); attendre({ quoi: 'dire' }); dire(`${nom} n'est plus là. Défaire le remet.`); }],
   ];
@@ -155,7 +165,6 @@ TEINTES.forEach((t, i) => {
 });
 const semis = el(svg, 'g', { fill: '#8b90a0' }), ligne = el(svg, 'line', { stroke: '#4a5060', 'stroke-width': 1 });
 const brumes = el(svg, 'g'), couche = el(svg, 'g'), noms = el(svg, 'g'), bouture = el(svg, 'circle', { r: 17, fill: 'none', stroke: '#ffd678', 'stroke-width': 1.5, 'stroke-dasharray': '3 4' });
-const mots = MOTS.map((m, i) => el(svg, 'text', { class: 'mot', 'text-anchor': ['start', 'middle', 'end'][i] }, m));
 const poignees = ['gauche', 'droite'].map((cote) => {
   const g = el(svg, 'g', { style: 'pointer-events:none' });
   el(g, 'circle', { r: 13, fill: '#ffd678' });
@@ -260,7 +269,6 @@ function peindre() {
 
   const demi = Math.max(J.HORIZON, J.largeur(js)) / 2, g = Math.max(-999, ex(-demi)), d = Math.min(9999, ex(demi));
   ligne.setAttribute('x1', g); ligne.setAttribute('x2', d); ligne.setAttribute('y1', sol); ligne.setAttribute('y2', sol);
-  [g, ex(0), d].forEach((x, i) => { mots[i].setAttribute('x', x.toFixed(1)); mots[i].setAttribute('y', sol + 26); });
   for (const q of grains) { q.e.setAttribute('cx', ex(q.x).toFixed(1)); q.e.setAttribute('cy', (HAUT / 2 + q.y * (sol - HAUT / 2 - 8)).toFixed(1)); }
   bouture.style.display = pousse ? '' : 'none';
   if (pousse) { bouture.setAttribute('cx', ex(pousse.x)); bouture.setAttribute('cy', ey(0.5)); }
@@ -332,7 +340,7 @@ svg.addEventListener('pointermove', (e) => {
     if (Math.hypot(p.x - geste.x0, p.y - geste.y0) < 7) return;
     if (geste.id === null) { geste.quoi = 'rien'; return; }
     const v = vus.get(geste.id);
-    Object.assign(geste, { quoi: 'glisser', dx: ex(v.x) - geste.x0, dy: ey(v.y) - geste.y0, mot: J.mot(js, geste.id) });
+    Object.assign(geste, { quoi: 'glisser', dx: ex(v.x) - geste.x0, dy: ey(v.y) - geste.y0 });
     pousse = null;
     if (sel !== geste.id) sel = null;
   }
@@ -380,12 +388,11 @@ function finir(g) {
   if (g.quoi === 'rien' || js === g.dep) { viser(); return; }
   const ordre = (l) => l.map((j) => j.id).join();
   if (g.quoi === 'glisser') {
-    const migre = ordre(js) !== ordre(g.dep), m = J.mot(js, g.id);
-    if (migre) apprendre('glisse');
+    if (ordre(js) !== ordre(g.dep)) apprendre('glisse');
     attendre({ quoi: 'dire' });
     if (valider(g.dep)) {
       if (sel === g.id) choisir(g.id);
-      else suite(migre && m !== g.mot ? `${nomDe(g.id)} est maintenant du côté de « ${MOTS[m]} ».` : '');
+      else suite('');
     }
     return;
   }
@@ -426,7 +433,7 @@ if (params.get('dedans') === '1' && parent !== window) {
 }
 new ResizeObserver(() => {
   const r = svg.getBoundingClientRect(), premier = !L;
-  L = r.width; H = r.height; sol = H - 38;
+  L = r.width; H = r.height; sol = H - 12;
   svg.setAttribute('viewBox', `0 0 ${L} ${H}`);
   but.x = 0; but.e = echelle();
   if (premier) { cam.e = but.e; separer(); }

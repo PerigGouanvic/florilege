@@ -11,7 +11,6 @@
   body { display: flex; flex-direction: column; }
   #horizon { flex: 1; min-height: 0; width: 100%; display: block; touch-action: none; outline: none; }
   #horizon .nom { font-size: 14px; font-weight: 600; fill: #f4f1e8; text-anchor: middle; paint-order: stroke; stroke: #0d0f14; stroke-width: 3.5px; stroke-linejoin: round; pointer-events: none; }
-  #horizon .mot { font-family: Georgia, 'Noto Serif', serif; font-size: 21px; fill: #d8d3c4; pointer-events: none; }
   #horizon [role=button]:focus { outline: none; }
   #horizon [role=button]:focus-visible .corps { stroke: #ffd678; stroke-width: 2.5; }
   .haut { position: fixed; top: calc(6px + env(safe-area-inset-top)); height: 44px; min-width: 44px; padding: 0 14px; box-sizing: border-box;
@@ -25,6 +24,7 @@
   #choix { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 0; }
   #choix:empty { display: none; }
   #choix button { min-height: 44px; padding: 0 16px; border: 1px solid #3a4050; border-radius: 22px; background: #232733; color: #ffd678; font: 600 14px system-ui, sans-serif; }
+  #choix .signe { min-width: 48px; padding: 0; font-size: 22px; line-height: 1; }
   form { display: flex; gap: 8px; align-items: flex-end; margin: 8px 0 0; }
   #texte { flex: 1; min-width: 0; box-sizing: border-box; min-height: 44px; max-height: 30vh; padding: 11px 14px; resize: none; border: 1px solid #3a4050; border-radius: 22px;
     background: #171a22; color: #e8e6df; font: 16px/1.3 system-ui, sans-serif; -webkit-user-select: text; user-select: text; }
@@ -35,7 +35,7 @@
 </style>
 </head>
 <body>
-<svg id="horizon" role="group" aria-label="Tes jardins, de « je » à « quelque chose »"></svg>
+<svg id="horizon" role="group" aria-label="Tes jardins, de gauche à droite"></svg>
 <button type="button" id="defaire" class="haut" hidden>Défaire</button>
 <button type="button" id="fermer" class="haut" aria-label="Refermer les jardins" hidden>✕</button>
 <div id="bas">
@@ -48,6 +48,6 @@
     <button id="envoyer" aria-label="Envoyer">➤</button>
   </form>
 </div>
-<script type="module" src="jardins-vue.js?v=1"></script>
+<script type="module" src="jardins-vue.js?v=2"></script>
 </body>
 </html>

@@ -1,5 +1,5 @@
 // node outils/tests/test_jardins.mjs
-// Les jardins (jardins.js) : la vie en X, de « je » à « quelque chose ». Des noms inventés.
+// Les jardins (jardins.js) : la vie en X, de gauche à droite. Des noms inventés.
 import assert from 'node:assert/strict';
 import * as J from '../../docs/app/jardins.js';
 
@@ -36,8 +36,6 @@ const [S, V, P, C] = js.map((j) => j.id);
 const pl = J.places(js);
 presque(pl[0].g, -2); presque(pl[3].d, 2); for (let k = 1; k < 4; k++) presque(pl[k].g, pl[k - 1].d);
 assert.deepEqual([J.rangA(js, -9), J.rangA(js, 0), J.rangA(js, 9)], [0, 2, 4]);
-const six = J.naitre([], ['a', 'b', 'c', 'd', 'e', 'f']);
-assert.deepEqual(six.map((j) => J.mot(six, j.id)), [0, 0, 1, 1, 2, 2]);
 
 // ── donner de l'ampleur : la vie s'élargit, les autres gardent leur taille ──
 const ample = J.agrandir(js, V, 3);

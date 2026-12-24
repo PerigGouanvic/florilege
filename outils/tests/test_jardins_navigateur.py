@@ -77,11 +77,11 @@ async def essai(port):
         url = f"http://127.0.0.1:{port}/app/jardins.html"
         await pg.goto(url)
         e = await repos()
-        assert e["noms"] == [] and "Qu'est-ce qui occupe ta vie" in await dit()
+        assert e["noms"] == [] and "les grandes régions de ta vie" in await dit() and not await pg.locator("#horizon text").count()
         await pg.screenshot(path=str(SORTIE / "1-vide.png"))
         e = await dire("le sommeil, mon violon et les enfants")
         assert e["noms"] == ["Le sommeil", "Mon violon", "Les enfants"], e["noms"]
-        assert "Glisse-les" in await dit()
+        assert "Touche un jardin pour l'agrandir" in await dit()
         await pg.screenshot(path=str(SORTIE / "2-trois.png"))
 
         # ── toucher le vide : nommé, puis laissé vide ──
@@ -103,7 +103,6 @@ async def essai(port):
         assert pendant["geste"] == "glisser"
         e = await etat()
         assert e["noms"] == ["Mon violon", "Les enfants", "Chorale", "Le sommeil"] and e["l"] == avant["l"], e["noms"]
-        assert "du côté de « quelque chose »" in await dit(), await dit()
 
         # ── l'ampleur : la vie s'élargit, les autres gardent leur taille et se poussent ──
         v, avant = e["ou"]["Les enfants"], e
@@ -114,6 +113,19 @@ async def essai(port):
         e = await etat()
         assert e["l"]["Les enfants"] > 3 and all(e["l"][n] == 1 for n in ("Mon violon", "Chorale", "Le sommeil")), e["l"]
         assert "la vie s'élargit" in await dit() and e["e"] < avant["e"]
+
+        # ── les mêmes tailles, sans connaître le geste : toucher, puis + ou − ──
+        v, avant = e["ou"]["Chorale"], e
+        await pg.touchscreen.tap(v["x"], v["y"])
+        await pg.get_by_role("button", name="Agrandir").click()
+        await pg.get_by_role("button", name="Agrandir").click()
+        e = await repos()
+        assert e["l"]["Chorale"] > 1.8 and e["l"]["Mon violon"] == 1 and "la vie s'élargit" in await dit(), e["l"]
+        await pg.screenshot(path=str(SORTIE / "4b-agrandir.png"))
+        for _ in range(2):
+            await pg.get_by_role("button", name="Rapetisser").click()
+        e = await repos()
+        assert abs(e["l"]["Chorale"] - 1) < 1e-6
 
         # ── écraser : la vie garde sa largeur ──
         v = e["ou"]["Mon violon"]

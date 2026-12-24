@@ -1,9 +1,11 @@
 // Les jardins (Perig, 23 déc. 2026) : l'axe X d'une vie, dessiné dans l'abstrait, sans aucune
 // carte. « C'est la carte qui va venir ensuite poser ses éléments à l'intérieur. »
 //
-// Une vie est une suite de jardins, de « je » à « quelque chose », chacun avec sa largeur. Ils se
+// Une vie est une suite de jardins, de gauche à droite, chacun avec sa largeur. Ils se
 // touchent : pas de trou entre deux. Un vide, c'est un jardin plus grand que ce qui y pousse, ou
-// un jardin encore sans nom. Le milieu de la vie est à 0 : c'est là qu'est le verbe.
+// un jardin encore sans nom. Le milieu de la vie est à 0.
+// Aucun repère n'est écrit sous l'horizon : ce que veulent dire la gauche et la droite appartient à
+// la personne.
 //
 // Deux façons de donner de la place, et ce n'est pas la même chose (Perig : « Les deux sont possibles ») :
 //   agrandir    la vie s'élargit, les autres gardent leur taille et se poussent ;
@@ -39,11 +41,6 @@ export const largeur = (js) => js.reduce((s, j) => s + j.l, 0);
 export function places(js) {
   let x = -largeur(js) / 2;
   return js.map((j) => { const g = x; x += j.l; return { id: j.id, g, d: x, x: g + j.l / 2 }; });
-}
-// De quel mot de la phrase il est le plus près : 0 je, 1 fais, 2 quelque chose.
-export function mot(js, id) {
-  const p = places(js).find((q) => q.id === id), h = Math.max(HORIZON, largeur(js));
-  return Math.max(0, Math.min(2, Math.floor((p.x / h + 0.5) * 3)));
 }
 // Entre quels jardins une place de l'horizon tombe : le rang qu'y prendrait un nouveau.
 export const rangA = (js, x) => places(js).filter((p) => p.x < x).length;
