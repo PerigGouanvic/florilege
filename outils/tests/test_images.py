@@ -131,7 +131,8 @@ async def essai(port):
         await bulle.reload()
         await bulle.wait_for_timeout(800)
         await bulle.click(".flora-nouvelles")   # l'image copiée est une nouvelle, pas un mot dans le fil (14 déc.)
-        assert await bulle.is_visible("li.adresse img.flora-image-recue")
+        await bulle.wait_for_selector("li.adresse img.flora-image-recue", state="visible", timeout=5000)   # le temps qu'elle se charge
+        assert await bulle.evaluate("document.querySelector('li.adresse img.flora-image-recue').naturalWidth") == 40, "image copiée non chargée"
         await bulle.screenshot(path="/tmp/florilege-images-bulle.png")
         await bulle.eval_on_selector_all("li.adresse button[data-choix=poser]", "l => l.at(-1).click()")
         await bulle.wait_for_timeout(800)

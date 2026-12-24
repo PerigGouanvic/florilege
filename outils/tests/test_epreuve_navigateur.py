@@ -36,6 +36,18 @@ def servir():
     return serveur
 
 
+async def commandes(pg):
+    """Ouvre la bulle de Flora (si elle est fermée), puis toutes ses commandes, repliées derrière ⋯."""
+    if not await pg.evaluate("document.getElementById('bulle').classList.contains('visible')"):
+        await pg.click("#flora")
+    for _ in range(3):   # ⋯ : les plus utilisées, puis tout
+        if await pg.evaluate("(d => d.open && !d.classList.contains('frequents'))(document.querySelector('.flora-bulle-commandes'))"):
+            return
+        await pg.click(".flora-bulle-commandes summary")
+        await pg.wait_for_timeout(100)
+    raise AssertionError("les commandes de Flora ne s'ouvrent pas en entier")
+
+
 async def essai(port):
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path=CHROME, args=[
@@ -54,7 +66,7 @@ async def essai(port):
                     break
         # la profondeur : Z au hasard, puis une spica réglée et gardée dans le téléphone
         await pg.evaluate("localStorage.clear()")
-        await pg.click("#flora")   # Flora ouvre sa bulle, où sont les commandes
+        await commandes(pg)
         await pg.click("#hasard")
         await pg.wait_for_timeout(1500)
         await pg.evaluate("(() => { const i = __essai.procheDe(Date.UTC(1986, 5, 1)); __essai.reglerProfondeur(i, 5.5); __essai.garderProfondeurs(); __essai.allerA(i); })()")
@@ -62,14 +74,15 @@ async def essai(port):
         garde = await pg.evaluate("JSON.stringify(__essai.gardees())")
         # écrire dans Flora : le texte devient une spica au présent, gardée dans le téléphone
         avant = await pg.evaluate("__essai.n()")
-        await pg.click("#flora")
+        await commandes(pg)
+        await pg.click("#flora-bulle-mode")   # de 💬 (dire à Flora) à ✎ (poser au présent)
         await pg.fill("#texte", "Une idée inventée pour l'essai, posée au présent.")
         await pg.click("#poser")
         await pg.wait_for_timeout(2500)
         apres = await pg.evaluate("__essai.n()")
         ecrits = await pg.evaluate("localStorage.getItem('florilege-ecrits-v1')")
         # chercher dans Flora : le texte écrit se retrouve, accents et majuscules ignorés
-        await pg.click("#flora")
+        await commandes(pg)
         await pg.fill("#cherche", "IDEE inventee")
         await pg.wait_for_timeout(700)
         trouves = await pg.evaluate("document.querySelectorAll('#trouves li:not(.rien)').length")
@@ -133,10 +146,12 @@ async def essai_photos(port):
                     m = await pg.evaluate("window.__mesures")
                     if m["photos"]["n"] == 65:
                         break
-            await pg.click("#flora")
+            await commandes(pg)
             await pg.click("#parcours")
             await pg.wait_for_timeout(16000)
             m = await pg.evaluate("window.__mesures")
+            await pg.evaluate("document.getElementById('detail').click()")   # fermées, les mesures ne donnent que leur première ligne
+            await pg.wait_for_timeout(800)
             decodees = await pg.evaluate("document.getElementById('mesures').textContent")
             await b.close()
     assert not erreurs, erreurs

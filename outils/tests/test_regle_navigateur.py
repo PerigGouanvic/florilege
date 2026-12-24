@@ -95,6 +95,15 @@ async def essai(port):
             "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
         ctx = await b.new_context(viewport={"width": W, "height": HS}, device_scale_factor=1,
                                   has_touch=True, timezone_id="America/Toronto")
+        # l'horloge de la page est ramenée au 13 déc. 2026 : le petit jeu s'arrête au 29 nov., et l'échelle
+        # n'écrit pas les périodes vides ; à la vraie date, les dates à l'écran se raréfiaient avec le temps
+        await ctx.add_init_script("""(() => {
+            const Vraie = Date, ecart = Vraie.UTC(2026, 11, 13, 17) - Vraie.now();
+            window.Date = class extends Vraie {
+                constructor(...a) { a.length ? super(...a) : super(Vraie.now() + ecart); }
+                static now() { return Vraie.now() + ecart; }
+            };
+        })()""")
         pg = await ctx.new_page()
         erreurs = []
         pg.on("pageerror", lambda e: erreurs.append(str(e)))
