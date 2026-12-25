@@ -27,11 +27,11 @@ import { lireLegendes, garderLegende, aDemander, depuisOembed, depuisPage, enVer
 import { reprendreExport, reprendre, garder } from './garde-export.js?v=11';
 import { infos, dessiner, THEMES, hacher } from './vignettes.js?v=11';
 import * as photos from './photos.js?v=12';
-import * as flora from './flora.js?v=20261224-1';
+import * as flora from './flora.js?v=20261225-1';
 import * as nouvelleAppli from './nouvelle-appli.js?v=20261222-1';   // une application plus récente dans Releases
 import { dateVersion } from './nouvelle-appli.js?v=20261222-1';
-import './flora-cerveau.js?v=20261222-3';   // le cerveau de Flora (sans clé, il se tait)
-import { brancherScene, sorteDe } from './flora-scene.js?v=20261222-2';   // l'espace prêté à Flora
+import './flora-cerveau.js?v=20261225-1';   // le cerveau de Flora (sans clé, il se tait)
+import { brancherScene, sorteDe } from './flora-scene.js?v=20261225-1';   // l'espace prêté à Flora
 import * as sauvegarde from './sauvegarde.js?v=20261210-0052';
 import { initPastille } from './pastille.js?v=20261212-1330';
 import * as lentille from './loupe.js?v=20261213-0250';
@@ -6663,6 +6663,7 @@ const sceneFlora = brancherScene({
     if (neufs.length) montrerBarreLien(neufs.length > 1 ? `${neufs.length} liens.` : 'Liées.', 'Défaire', () => { for (const l of neufs) delierPaire(l.a, l.b); });
     return neufs.length;
   },
+  relierLiens: paires => { const n = liens.relierTous(paires); carteLiens = null; return !!n; },
   delier: (i, j) => { const a = S[i].lien, b = S[j].lien; if (!liens.lireGardes().some(l => liens.relies(l, a, b))) return false; delierPaire(a, b); return true; },
   ouvrir: i => { const u = S[i].adresse || S[i].lien; if (!/^https?:/.test(u || '')) return false; ouvrirLien(u); return true; },
   laVue: () => ({ x: vue.x, y: vue.y, dist: vue.dist, incl: vue.incl, z: vue.z, tour: vue.tour }),

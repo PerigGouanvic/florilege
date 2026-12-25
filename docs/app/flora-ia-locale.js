@@ -9,7 +9,7 @@
 // comprises) : on garde la consigne, la question, et ce qui tient de la
 // conversation et de la page jointe, en coupant ce qui dépasse.
 
-import { ErreurPrise } from './flora-cerveau-prise.js?v=20261203-0400';
+import { ErreurPrise } from './flora-cerveau-prise.js?v=20261225-1';
 
 const pont = () => (typeof window === 'undefined' ? null
   : window.Florilege?.iaDemander ? window.Florilege : window.FloraBulle?.iaDemander ? window.FloraBulle : null);
@@ -24,24 +24,29 @@ export const effacer = () => pont()?.iaEffacer?.();
 const BUDGET = 20000;   // caractères envoyés au modèle, à peu près 6 000 jetons en français
 const MARQUE = '[Message de la personne]';
 
-// Les messages ramenés au budget : d'abord les vieux tours, puis la pièce jointe de la question.
+// Les messages ramenés au budget : d'abord les vieux tours, puis ce qui est joint à la question
+// (la page vue), puis une longue lecture. La question elle-même reste toujours entière.
 export function reduire(messages, budget = BUDGET) {
   const ms = messages.map(m => ({ ...m, content: String(m.content ?? '') }));
   const total = () => ms.reduce((n, m) => n + m.content.length, 0);
-  // les tours du milieu, du plus ancien au plus récent
+  const question = () => { for (let i = ms.length - 1; i >= 0; i--) if (ms[i].role === 'user' && ms[i].content.includes(MARQUE)) return i; return ms.length - 1; };
+  // les tours du milieu, du plus ancien au plus récent ; ni la question, ni ce qui la suit (les lectures)
   while (total() > budget) {
-    const k = ms.findIndex((m, i) => i > 0 && i < ms.length - 1 && m.role !== 'system');
+    const q = question(), k = ms.findIndex((m, i) => i > 0 && i < q && m.role !== 'system');
     if (k < 0) break;
     ms.splice(k, 1);
   }
+  const couper = '\n[… la suite est coupée : trop longue pour le modèle du téléphone]\n\n';
   if (total() > budget) {
-    const q = ms[ms.length - 1];
+    const q = ms[question()], i = q.content.lastIndexOf(MARQUE);
     const reste = Math.max(2000, budget - (total() - q.content.length));
-    const i = q.content.lastIndexOf(MARQUE);
-    const queue = i >= 0 ? q.content.slice(i) : q.content.slice(-1500);
-    const tete = i >= 0 ? q.content.slice(0, i) : q.content.slice(0, -1500);
+    const queue = i >= 0 ? q.content.slice(i) : q.content.slice(-1500), tete = i >= 0 ? q.content.slice(0, i) : q.content.slice(0, -1500);
     const place = Math.max(0, reste - queue.length - 40);
-    q.content = tete.slice(0, place) + (tete.length > place ? '\n[… la suite est coupée : trop longue pour le modèle du téléphone]\n\n' : '') + queue;
+    if (tete.length > place) q.content = tete.slice(0, place) + couper + queue;
+  }
+  if (total() > budget) {
+    const l = ms.slice(question() + 1).sort((a, b) => b.content.length - a.content.length)[0];
+    if (l) { const place = Math.max(1500, l.content.length - (total() - budget) - couper.length); if (l.content.length > place) l.content = l.content.slice(0, place) + couper.trimEnd(); }
   }
   return ms;
 }
@@ -72,7 +77,7 @@ if (typeof window !== 'undefined') {
 let n = 0;
 export function priseLocale({ delai = 10 * 60000, surMorceau, temperature = 0.4 } = {}) {
   return {
-    nom: 'local:gemma-4-e2b',
+    nom: 'local:gemma-4-e2b', local: true,   // le harnais lui mâche davantage le travail (flora-pieces.js)
     envoyer(messages) {
       const p = pont();
       if (!p) return Promise.reject(new ErreurPrise('Cette page n\'est pas dans l\'application : pas de modèle sur le téléphone ici.'));

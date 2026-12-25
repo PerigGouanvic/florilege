@@ -47,7 +47,8 @@ export function lirePages(md, { maison = true } = {}) {
       if (c === 'quand') { if (plat(v) === 'toujours') p.toujours = true; else p.quand = lireQuand(v); }
       else if (c === 'gestes' || c === 'lectures' || c === 'voir') p[c] = enListe(v);
       else if (c === 'etat') p.etat = /^endorm/.test(plat(v)) ? 'endormie' : 'éveillée';
-      else if (c === 'repli' || c === 'avance') p[c] = plat(v) === 'oui';
+      else if (c === 'avance') p.avance = plat(v) === 'oui';
+      else if (c === 'repli') p.repli = plat(v) === 'oui' || (/^\{/.test(v) ? { drapeau: DRAPEAUX[plat(v)] || plat(v) } : false);   // toujours, ou dans une circonstance
       else if (c === 'exemple') { const [d, ...rep] = v.split(' → '); if (rep.length) p.exemples.push({ dit: d.trim(), repond: rep.join(' → ').replace(/⏎/g, '\n').trim() }); }
     }
     p.texte = lignes.slice(k).join('\n').trim();
@@ -136,7 +137,12 @@ export function choisir(pages, { message = '', avant = '', drapeaux = new Set(),
   const meilleur = notes.find(x => !x.page.toujours)?.score || 0;
   // loin derrière la meilleure, une page n'apporte que du bruit
   for (const x of notes) if (x.page.toujours || x.score >= meilleur * 0.35) prendre(x);
-  if (!notes.some(x => !x.page.toujours)) for (const page of pages) if (page.repli && eveillee(page) && !(drapeaux.has('bulle') && page.gestes.some(g => g !== 'poserFleur'))) prendre({ page, score: 0, repli: true });
+  // rien ne convient : les pages de repli, celles de la circonstance d'abord
+  if (!notes.some(x => !x.page.toujours)) {
+    const replis = pages.filter(p => p.repli && eveillee(p) && !(drapeaux.has('bulle') && p.gestes.some(g => g !== 'poserFleur')));
+    const juste = replis.filter(p => p.repli.drapeau && drapeaux.has(p.repli.drapeau));
+    for (const page of juste.length ? juste : replis.filter(p => p.repli === true)) prendre({ page, score: 0, repli: true });
+  }
   return pris;
 }
 

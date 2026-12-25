@@ -43,6 +43,7 @@ export const sansLigne = () => [...Object.keys(GESTES).filter(n => !EN_COURT[n])
 //   pages : les pages ouvertes ; sommaire : les noms des autres ; pieces(nom) → allumée ?
 export function consigne({ carte = true, pages = [], sommaire = [], pieces = () => true, sans = new Set(), resume = '', plus = '' } = {}) {
   const l = [NOYAU, LIGNES];
+  if (!carte) l.push('La carte n\'est pas ouverte ici : tu ne peux ni la voir, ni y chercher, ni y bouger quoi que ce soit. Tu peux y garder un texte (poserFleur), posé au présent ; pour le reste, dis-lui d\'ouvrir Florilège et de te le redemander là.');
   if (pieces('enchainer') && carte) l.push('Si elle demande plusieurs gestes, écris une ligne ACTION pour chacun, dans l\'ordre.');
   if (pieces('gestes')) l.push(lesGestes({ carte, sans }));
   if (pages.length) l.push('Ce qui peut servir à ce qu\'elle vient de dire :\n\n' + pages.map(p => direPage(p)).join('\n\n'));

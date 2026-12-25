@@ -449,6 +449,11 @@ export function brancherScene(m) {
         if (r == null) return { ok: false, message: 'le lien n\'a pas pu être gardé (plus de place ?)' };
         return { ok: true, message: r ? `${r} lien${r > 1 ? 's' : ''} de plus.` : 'Elles étaient déjà liées.' };
       }
+      // la fleur qu'on vient de planter (à l'heure t), reliée aux cartes d'où elle vient
+      case 'relierFleur': {
+        const is = indices(args.ids);
+        return is.length && m.relierLiens?.(is.map(i => ['ecrit:' + args.t, S[i].lien])) ? { ok: true } : { ok: false };
+      }
       case 'delier': {
         const is = [...new Set(indices(args.ids))];
         if (is.length !== 2) return { ok: false, message: 'il faut deux cartes, ni plus ni moins' };

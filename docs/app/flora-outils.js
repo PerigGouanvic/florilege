@@ -88,8 +88,8 @@ const TOURNURES = new Set(('retrouve retrouver cherche chercher trouve trouver m
   + 'carte cartes note notes conversation conversations video videos photo photos espace florilege flora truc trucs chose choses moment moments jour jours fois idee idees sujet question questions reponse '
   + 'premiere premier derniere dernier depuis quand combien comment pourquoi temps souviens rappelle rappelles amene emmene ramene viens venir mets mettre fais faire faisait garde garder gardee garde ecrit ecrire ecrivais ecris '
   + 'resume resumer explique supprime supprimer efface effacer jette jeter rassemble rassembler reunis approche range ranger bouquet dossier bilan chronologie mission aide aimerais voudrais pourrais peux possible besoin '
-  + 'autre autres celle celui ceux celles deux trois quatre plusieurs quelque quelques vraiment encore toujours jamais aussi tres trop bien mieux beaucoup peut-etre avant apres pendant ensemble pres loin ici la').split(' '));
+  + 'autre autres celle celui ceux celles deux trois quatre plusieurs quelque quelques vraiment encore toujours jamais aussi tres trop bien mieux beaucoup peut-etre avant apres pendant ensemble pres loin ici la commence commencer debute arrete arreter parti partie autres lesquelles laquelle premier note noter appelle signifie rapproche avance recule ouvre lie relie entoure enleve retire pose poser compte compter calcule guette').split(' ').map(racine));
 export function motsDAvance(message, { ignorer = '' } = {}) {
   const hors = new Set(plat(ignorer).split(' '));
-  return [...new Set(contenu(message).filter(w => w.length >= 3 && !TOURNURES.has(w) && !hors.has(w) && !/^\d{1,2}$/.test(w)))].slice(0, 4);
+  return [...new Set(contenu(message).filter(w => w.length >= 3 && !TOURNURES.has(racine(w)) && !hors.has(w) && !/^\d{1,2}$/.test(w)))].slice(0, 4);
 }

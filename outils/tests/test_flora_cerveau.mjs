@@ -135,8 +135,8 @@ const pause = (ms = 0) => new Promise(r => setTimeout(r, ms));
   assert.equal(appels.length, 1);
   assert.equal(appels[0].corps.models[0], MODELE_PAR_DEFAUT);
   assert.equal(appels[0].entetes.Authorization, 'Bearer sk-or-v1-essai');
-  assert.match(appels[0].corps.messages[0].content, /Une seule action est possible/);
-  assert.doesNotMatch(appels[0].corps.messages[0].content, /- voler :/);
+  assert.match(appels[0].corps.messages[0].content, /La carte n'est pas ouverte ici/);
+  assert.doesNotMatch(appels[0].corps.messages[0].content, /- voler\b/);
   assert.deepEqual(j.de('flora:message').map(m => m.texte), ['Bonjour, je t\'écoute.']);
   assert.equal(j.de('flora:proposition').length, 0);   // voler retiré : pas d'espace
   assert.deepEqual(j.de('flora:etat').map(e => e.etat), ['repos', 'ecoute', 'reflechit', 'repos']);
@@ -177,6 +177,7 @@ const pause = (ms = 0) => new Promise(r => setTimeout(r, ms));
   assert.deepEqual(p[0].args, { texte: 'Résumé de la page.' });   // pas de voisin sans scène
   emettre('flora:reponse', { id: p[0].id, choix: 'accepte' });
   assert.equal(j.de('flora:executer').length, 1);
+  await pause();
   assert.equal(c.etat(), 'repos');
   fini(); c.arreter(); j.arreter();
 }
@@ -219,7 +220,7 @@ enregistrerScene(scene);
   const [x] = j.de('flora:executer');
   assert.equal(x.id, p.id); assert.equal(x.args.texte, 'Des courges, le long du mur sud.');
   assert.equal(c.etat(), 'agit');
-  emettre('flora:fait', { id: p.id, ok: true });
+  emettre('flora:fait', { id: p.id, ok: true }); await pause();
   assert.equal(c.etat(), 'repos');
   // au tour suivant, l'IA sait que c'est fait
   emettre('flora:dire', { texte: 'Merci' });
@@ -286,7 +287,7 @@ enregistrerScene(scene);
   const c = demarrerCerveau({ stockage: st, fetch: f });
   emettre('flora:dire', { texte: 'Le temps d\'aujourd\'hui, amène-nous-y' });
   await c.attendre();
-  assert.match(appels[0].corps.messages[0].content, /- allerAuPresent :/);
+  assert.match(appels[0].corps.messages[0].content, /- allerAuPresent \{\}/);
   assert.match(appels[0].corps.messages[0].content, /le présent tout en bas/);
   assert.equal(appels.length, 2);
   assert.match(appels[1].corps.messages.at(-1).content, /Rien n'a bougé/);
@@ -295,7 +296,7 @@ enregistrerScene(scene);
   assert.deepEqual(j.de('flora:message').map(m => m.texte), ['Je t\'emmène au présent ?'], 'la fausse annonce n\'est pas dite');
   emettre('flora:reponse', { id: p.id, choix: 'accepte' });
   assert.equal(j.de('flora:executer')[0].action, 'allerAuPresent');
-  emettre('flora:fait', { id: p.id, ok: true });
+  emettre('flora:fait', { id: p.id, ok: true }); await pause();
   emettre('flora:dire', { texte: 'Encore' });
   await c.attendre();
   assert.equal(appels.length, 4, 'une seule reprise');
@@ -514,7 +515,7 @@ enregistrerScene(scene);
     await c7.attendre();
     assert.equal(appels7.length, 2, 'la demande, puis la réponse après lecture');
     assert.match(appels7[1].corps.messages.at(-1).content, /^\(Florilège\) guide « plier » :\n### Plier le temps à la main/);
-    assert.match(appels7[0].corps.messages[0].content, avecScene ? /- guide : ton propre guide/ : /ACTION guide \{"mots": "plier le temps"\}/);
+    assert.match(appels7[0].corps.messages[0].content, /- guide \{"mots"\} ton mode d'emploi/);
     assert.ok(j.de('flora:message').some(x => x.de === 'flora' && /rapproche-les/.test(x.texte)));
     c7.arreter();
   }
@@ -525,10 +526,10 @@ enregistrerScene(scene);
   assert.deepEqual(verifier('echos', { texte: 'les courges' }, scene), { action: 'echos', args: { texte: 'les courges' }, resume: 'Suivre l\'idée « les courges »', lecture: true });
   assert.match(verifier('echos', { id: 'zz' }, scene).erreur, /« zz » n'existe pas/);
   j.arreter();
-  assert.match(appels5[0].corps.messages[0].content, /- ailleurs : hors des conversations/);
+  assert.match(appels5[0].corps.messages[0].content, /- ailleurs \{"id"\} hors des conversations/);
   // les consignes disent les lectures et les actions
-  assert.match(appels[0]?.corps?.messages?.[0]?.content || appels2[0].corps.messages[0].content, /ACTION chercher \{"mots"/);
-  assert.match(appels2[0].corps.messages[0].content, /rassembler : faire venir des cartes/);
+  assert.match(appels[0]?.corps?.messages?.[0]?.content || appels2[0].corps.messages[0].content, /- chercher \{"mots"\}/);
+  assert.match(appels2[0].corps.messages[0].content, /- rassembler \{"ids"\} faire venir des cartes/);
 }
 
 console.log('flora-cerveau : tout passe');

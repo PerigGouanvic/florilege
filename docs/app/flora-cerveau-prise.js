@@ -32,36 +32,51 @@ export const nettoyerCle = c => String(c || '').replace(/[^\x21-\x7E]/g, '');
 // liste des points d'accès sans rétention d'OpenRouter, 2 déc. 2026.
 export const REPLIS = ['deepseek/deepseek-v3.2', 'google/gemma-4-31b-it', 'meta-llama/llama-3.3-70b-instruct'];
 
-export function priseOpenRouter({ cle, modele, confidentialite = 'stricte', fetch: f = globalThis.fetch?.bind(globalThis), delai = 60000 }) {
+// Ce qui passe tout seul en attendant un peu : trop de demandes, ou une panne du fournisseur.
+const PASSAGER = new Set([408, 425, 429, 500, 502, 503, 504, 520, 522, 524, 529]);
+const attendre = ms => new Promise(r => setTimeout(r, ms));
+
+// trace : un objet du cerveau, où noter ce qui s'est passé (le modèle qui a vraiment répondu, les jetons)
+export function priseOpenRouter({ cle, modele, confidentialite = 'stricte', fetch: f = globalThis.fetch?.bind(globalThis), delai = 60000, pause = 1500, essais = 2 }) {
+  async function une(messages, trace) {
+    const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+    const minuteur = ctl && setTimeout(() => ctl.abort(), delai);
+    let r, d = null;
+    try {
+      r = await f(ADRESSE_OPENROUTER, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + nettoyerCle(cle) },
+        body: JSON.stringify({
+          models: [modele, ...REPLIS.filter(m => m !== modele)].slice(0, 3), messages, temperature: 0.4, max_tokens: 2000,
+          // jamais de fournisseur qui entraîne ; sans aucune rétention, sauf si la personne
+          // a permis la conservation de sécurité (Gemini par Google)
+          provider: confidentialite === 'securite' ? { data_collection: 'deny' } : { data_collection: 'deny', zdr: true },
+        }),
+        signal: ctl?.signal,
+      });
+      // le délai vaut aussi pour la réponse : elle peut commencer, puis ne jamais finir
+      try { d = await r.json(); } catch (e) { if (e?.name === 'AbortError') throw e; }
+    } catch (e) {
+      // la raison exacte, pour comprendre sur le téléphone sans console
+      throw new ErreurPrise(e?.name === 'AbortError' ? 'L\'IA met trop de temps à répondre.'
+        : `Pas de réseau, ou l'IA est injoignable (${String(e?.message || e).slice(0, 120)}).`);
+    } finally { clearTimeout(minuteur); }
+    // OpenRouter rend parfois l'erreur du fournisseur dans une réponse 200
+    const statut = r.ok && d?.error ? Number(d.error.code) || 502 : r.status;
+    if (!r.ok || d?.error) throw Object.assign(new ErreurPrise(messageErreur(statut, d)), { statut });
+    const c = d?.choices?.[0], texte = c?.message?.content;
+    if (typeof texte !== 'string' || !texte.trim()) throw Object.assign(new ErreurPrise('L\'IA n\'a rien répondu.'), { statut: 502 });
+    if (trace) { trace.modele = d.model || modele; trace.jetons = (trace.jetons || 0) + (d.usage?.total_tokens || 0); if (c.finish_reason === 'length') trace.coupee = true; }
+    return texte;
+  }
   return {
     nom: 'openrouter:' + modele,
-    async envoyer(messages) {
-      const ctl = typeof AbortController === 'function' ? new AbortController() : null;
-      const minuteur = ctl && setTimeout(() => ctl.abort(), delai);
-      let r;
-      try {
-        r = await f(ADRESSE_OPENROUTER, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + nettoyerCle(cle) },
-          body: JSON.stringify({
-            models: [modele, ...REPLIS.filter(m => m !== modele)].slice(0, 3), messages, temperature: 0.4, max_tokens: 2000,
-            // jamais de fournisseur qui entraîne ; sans aucune rétention, sauf si la personne
-            // a permis la conservation de sécurité (Gemini par Google)
-            provider: confidentialite === 'securite' ? { data_collection: 'deny' } : { data_collection: 'deny', zdr: true },
-          }),
-          signal: ctl?.signal,
-        });
-      } catch (e) {
-        // la raison exacte, pour comprendre sur le téléphone sans console
-        throw new ErreurPrise(e?.name === 'AbortError' ? 'L\'IA met trop de temps à répondre.'
-          : `Pas de réseau, ou l'IA est injoignable (${String(e?.message || e).slice(0, 120)}).`);
-      } finally { clearTimeout(minuteur); }
-      let d = null;
-      try { d = await r.json(); } catch (_) { /* rien */ }
-      if (!r.ok) throw new ErreurPrise(messageErreur(r.status, d));
-      const texte = d?.choices?.[0]?.message?.content;
-      if (typeof texte !== 'string' || !texte.trim()) throw new ErreurPrise('L\'IA n\'a rien répondu.');
-      return texte;
+    // une panne passagère : on attend un peu, on réessaie une fois, sans le dire
+    async envoyer(messages, trace) {
+      for (let k = 1; ; k++) {
+        try { return await une(messages, trace); }
+        catch (e) { if (k >= essais || !PASSAGER.has(e?.statut)) throw e; await attendre(pause * k); }
+      }
     },
   };
 }

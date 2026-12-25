@@ -37,7 +37,8 @@ import * as nouvelleAppli from './nouvelle-appli.js?v=20261222-1';
 import { emettre, ecouter, laScene, CLES, MODELE_PAR_DEFAUT } from './flora-contrat.js';
 import { demande as demandePresent } from './present.js?v=2';
 import { initMenu } from './flora-menu.js?v=20261209-1828';
-import * as iaLocale from './flora-ia-locale.js?v=20261217-1305';
+import * as iaLocale from './flora-ia-locale.js?v=20261225-1';
+import * as floraSavoir from './flora-savoir.js?v=1';
 import { rendre, reglerImages } from './texte-riche.js?v=20261203-0400';
 import * as images from './images.js?v=20261212-2350';
 import * as conversations from './conversations.js?v=20261203-0500';
@@ -573,9 +574,9 @@ function repondre(id, quoi) {
   const m = changerProposition(id, { etat: quoi === 'accepte' ? 'acceptee' : 'refusee' });
   emettre('flora:reponse', { id, choix: quoi === 'accepte' ? 'accepte' : 'refuse' });
   // une action sur la vue (voler, cadrer, montrer, rassembler, disperser) : on regarde l'espace
-  if (quoi === 'accepte' && !seule && VUE.has(m?.action)) ouvrir(false);
+  if (quoi === 'accepte' && !seule && (m?.vue || VUE.has(m?.action))) ouvrir(false);
 }
-const VUE = new Set(['voler', 'cadrer', 'allerAuPresent', 'montrer', 'rassembler', 'disperser', 'avancer', 'reculer', 'plier', 'deplier']);
+const VUE = new Set(['voler', 'cadrer', 'allerAuPresent', 'revenir', 'montrer', 'rassembler', 'disperser', 'avancer', 'reculer', 'plier', 'deplier', 'relier', 'delier']);
 
 // ── La saisie ────────────────────────────────────────────────────────────────
 function changerMode(m) {
@@ -924,8 +925,15 @@ function initSaisie() {
       mettreDeCote({ id: p.id, de: 'proposition', texte: p.resume || p.action || 'Une proposition', etat: 'attente', action: p.action || '' }, p.id);
       return;
     }
-    ajouter({ id: p.id, de: 'proposition', texte: p.resume || p.action || 'Une proposition', etat: 'attente', action: p.action || '' });
+    // libre : la personne a dit de ne plus demander pour ce geste (flora-confiance.js) ; il est déjà en route
+    ajouter({ id: p.id, de: 'proposition', texte: p.resume || p.action || 'Une proposition', etat: p.libre ? 'acceptee' : 'attente', action: p.action || '', ...(p.vue ? { vue: true } : {}) });
     nouveauDeFlora(p.resume || 'Une proposition');
+    if (p.libre && !seule && (p.vue || VUE.has(p.action))) ouvrir(false);
+  });
+  // « oui », « non », écrits plutôt que touchés (flora-cerveau.js)
+  ecouter('flora:repondue', ({ id, choix } = {}) => {
+    const m = changerProposition(id, { etat: choix === 'accepte' ? 'acceptee' : 'refusee' });
+    if (choix === 'accepte' && !seule && m && (m.vue || VUE.has(m.action))) ouvrir(false);
   });
   ecouter('flora:extraits-partis', ({ ids = [] } = {}) => {
     let change = false;
@@ -1354,10 +1362,11 @@ function traiterLasso(id, quoi) {
 export function fermerCommandes() { const d = bulle?.querySelector('.flora-bulle-commandes'); for (let k = 0; k < 2 && d?.open; k++) d.querySelector('summary').click(); }
 // Une carte de choix repeinte (les filtres d'une liste) : de nouveau en attente. suivre : si elle est
 // au bout du fil, on la garde sous les yeux (tout entière, ou depuis son début si elle est trop haute).
-export function remplacerChoix(id, changement = {}, { suivre = false } = {}) {
+// discret : une étape de plus d'un travail en cours, sans non-lu ni aperçu (flora-savoir.js)
+export function remplacerChoix(id, changement = {}, { suivre = false, discret = false } = {}) {
   const m = messages.find(x => x.de === 'choix' && x.id === id);
   if (!m) return false;
-  if (changement.texte != null && changement.texte !== m.texte) nouveauDeFlora(premiereLigne(changement.texte), id);
+  if (!discret && changement.texte != null && changement.texte !== m.texte) nouveauDeFlora(premiereLigne(changement.texte), id);
   // une nouvelle liste repart de zéro ; la même, rouverte, garde ses lignes effacées
   Object.assign(m, changement, { etat: 'attente', faits: changement.choix ? [] : (m.faits || []) });
   delete m.plie;   // refaite : on la voit
@@ -2172,6 +2181,8 @@ export function initFlora({ appuiLong = () => {}, lasso = null, pied = '', seule
   });
   // la phrase collée à Flora se garde aussi d'ici ; ses aires demandent la carte (florilege.js)
   if (seule) airesFlora.brancher({ intercepter, direChoix, remplacerChoix, dire: texte => ajouter({ de: 'flora', texte }) });
+  // ce que Flora sait, fait et guette (flora-savoir.js) : sa mémoire, son wiki, ses missions, ses veilles
+  floraSavoir.brancher({ intercepter, direChoix, remplacerChoix, dire: texte => { const m = ajouter({ de: 'flora', texte }); nouveauDeFlora(premiereLigne(texte), m?.id); }, planter, ouvrirVue: () => { if (!seule) ouvrir(false); }, seule });
   // « mes jardins » : la page à part, par-dessus la carte ou la bulle ; rien n'en part à l'IA
   intercepter(texte => {
     if (!demandeJardins(texte)) return false;
