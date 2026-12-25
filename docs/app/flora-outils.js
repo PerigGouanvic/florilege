@@ -85,7 +85,7 @@ export function chercherMieux(scene, mots, { autres = [], propres = [], max = 12
 
 // Les mots d'une demande qui valent d'être cherchés d'avance : ce dont elle parle, sans la
 // tournure. ignorer : les mots de la page ouverte (« retrouve », « rassemble »…), une période.
-const TOURNURES = new Set(('retrouve retrouver cherche chercher trouve trouver montre montrer dis dire disais dit parle parler parlais parlait pense penser pensais pensait sais savoir voir vois revoir veux vouloir '
+const TOURNURES = new Set(('ajoute ajouter prends prend prennent prendre place vivais vivait retrouve retrouver cherche chercher trouve trouver montre montrer dis dire disais dit parle parler parlais parlait pense penser pensais pensait sais savoir voir vois revoir veux vouloir '
   + 'carte cartes note notes conversation conversations video videos photo photos espace florilege flora truc trucs chose choses moment moments jour jours fois idee idees sujet question questions reponse '
   + 'premiere premier derniere dernier depuis quand combien comment pourquoi temps souviens rappelle rappelles amene emmene ramene viens venir mets mettre fais faire faisait garde garder gardee garde ecrit ecrire ecrivais ecris '
   + 'resume resumer explique supprime supprimer efface effacer jette jeter rassemble rassembler reunis approche range ranger bouquet dossier bilan chronologie mission aide aimerais voudrais pourrais peux possible besoin '

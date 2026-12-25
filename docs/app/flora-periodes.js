@@ -100,6 +100,14 @@ function une(s, ici) {
     return jours(A, M, D - e);
   }
   if ((m = s.match(/^annees (\d{2,4})$/))) { const d = m[1].length === 4 ? +m[1] : 1900 + +m[1]; return [debutJour(d, 0, 1), debutJour(d + 10, 0, 1) - 1]; }
+  // « le début de l'année », « la fin de l'été passé », « début 2025 » : le premier ou le dernier tiers
+  if ((m = s.match(/^(debut|commencement|milieu|fin)(?: (?:du|de la|de l|des|de|d))? (.+)$/))) {
+    if (m[1] === 'fin' && /^semaine(?: ci)?$/.test(m[2])) return une('cette fin de semaine', ici);   // au Québec, samedi et dimanche
+    const q = { annee: 'cette annee', an: 'cette annee', mois: 'ce mois', 'mois ci': 'ce mois', semaine: 'cette semaine', 'semaine ci': 'cette semaine', ete: 'cet ete', hiver: 'cet hiver', automne: 'cet automne', printemps: 'ce printemps' }[m[2]] || m[2], a = une(q, ici), k = m[1] === 'fin' ? 2 : m[1] === 'milieu' ? 1 : 0;
+    if (!a) return null;
+    const tiers = (a[1] - a[0]) / 3, d = new Date(a[0] + k * tiers), f = new Date(a[0] + (k + 1) * tiers);
+    return [k ? new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() : a[0], k === 2 ? a[1] : new Date(f.getFullYear(), f.getMonth(), f.getDate()).getTime() - 1];
+  }
   if (/^(?:toujours|debut|tout|toute ma vie|toute la vie|toute une vie)$/.test(s)) return null;
   return null;
 }
@@ -132,7 +140,7 @@ export function periodeDans(phrase, maintenant = Date.now()) {
     const bout = mots.slice(i, i + n).join(' ');
     if (n === 1 && !/^(?:\d{4}|hier|demain|aujourd|printemps|ete|automne|hiver|noel|paques|halloween)$/.test(bout) && moisDe(bout) === undefined) continue;
     if (n === 1 && /^(?:mars|ete|mai|dec|sept|may|march)$/.test(bout) && !/\b(?:en|de|d|l|au|cet)$/.test(mots.slice(0, i).join(' '))) continue;   // « j'ai été », « sept cartes »
-    if (/^(?:semaine|mois|week end|journee|jours?|an|annee|un \w+|une \w+)$/.test(bout)) continue;   // trop vague seul
+    if (/^(?:semaine|mois|week end|journee|jours?|an|annee|un \w+|une \w+|(?:debut|fin|milieu)(?: \w+)? (?:journee|soiree|jours?|matinee|repas))$/.test(bout)) continue;   // trop vague seul
     const p = periodeDe(bout, maintenant);
     if (p) return { debut: p[0], fin: p[1], mots: bout };
   }

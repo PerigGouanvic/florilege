@@ -34,11 +34,30 @@ export function lireChoix(rep, n, { plusieurs = false } = {}) {
   return bons.length ? (plusieurs ? bons : bons.slice(0, 1)) : null;
 }
 
+// « violon celle » → « violoncelle », si la carte connaît le mot recollé
+function recolles(dit, scene) {
+  const w = plat(dit).split(' ').filter(Boolean);
+  for (let k = 0; k + 1 < w.length; k++) {
+    const x = w[k] + w[k + 1];
+    if (x.length < 7 || w[k].length < 3 || w[k + 1].length < 3) continue;
+    let r = []; try { r = scene?.chercher?.(x) || []; } catch (_) { /* rien */ }
+    if (r.length) return { cartes: r.slice(0, 10), comment: 'exact', avec: x };
+  }
+  return null;
+}
+
 // scene : chercher(mots), echos({ texte }) ; envoyer : (question) → Promise<string>
 // → { cartes (la ou les choisies d'abord), choisies: [id] | null, comment, avec, appels, autres }
 //   comment : 'exact' | 'racines' | 'appris' (les mots ont suffi) | 'autrement' | 'separes' | 'rien'
-export async function trouver({ dit, mots = '', scene, envoyer, autres = [], propres = [], sorte = '', entre = null, autrement = true, choisir = true, plusieurs = false, max = 8 }) {
-  const t = mots ? chercherMieux(scene, mots, { autres, propres, max: 10 }) : { cartes: [], comment: 'rien', avec: '' };
+export async function trouver({ dit, mots = '', scene, envoyer, autres = [], propres = [], sorte = '', entre = null, parmi = [], autrement = true, choisir = true, plusieurs = false, max = 8 }) {
+  // « la vidéo du compost », « la photo de la neige » : d'abord parmi les vidéos, parmi les photos
+  const estDuGenre = c => plat(c.type).startsWith(plat(sorte)), nette = /^(?:video|photo)$/.test(plat(sorte));
+  let t = { cartes: [], comment: 'rien', avec: '' };
+  if (mots && nette) t = chercherMieux({ chercher: q => (scene?.chercher?.(q) || []).filter(estDuGenre) }, mots, { autres, propres, max: 10 });
+  const duGenreSeul = t.cartes.length > 0;
+  if (mots && !duGenreSeul) t = chercherMieux(scene, mots, { autres, propres, max: 10 });
+  // la dictée coupe un mot en deux (« violon celle ») : recollé, s'il est dans la carte
+  if (!/^(?:exact|racines|appris)$/.test(t.comment)) { const l = recolles(dit, scene); if (l) t = l; }
   const juste = /^(?:exact|racines|appris)$/.test(t.comment), note = new Map(), fiche = new Map();
   const compter = (c, p) => { note.set(c.id, (note.get(c.id) || 0) + p); if (!fiche.has(c.id)) fiche.set(c.id, c); };
   t.cartes.forEach((c, k) => compter(c, juste ? 3 - k * 0.1 : 1 / (1 + k * 0.4)));
@@ -51,8 +70,9 @@ export async function trouver({ dit, mots = '', scene, envoyer, autres = [], pro
   }
   const duGenre = c => sorte && plat(c.type).startsWith(plat(sorte)) ? 0.5 : 0;
   let cartes = [...note].map(([id, p]) => ({ c: fiche.get(id), p: p + duGenre(fiche.get(id)) })).sort((a, b) => b.p - a.p).slice(0, 10).map(x => x.c);
-  // « l'été passé » : celles de ce temps-là, s'il y en a
-  if (entre) { const la = cartes.filter(c => c.t >= entre[0] && c.t <= entre[1]); if (la.length) cartes = la; }
+  if (duGenreSeul) { const l = cartes.filter(estDuGenre); if (l.length) cartes = l; }
+  // « l'été passé » : celles de ce temps-là, s'il y en a (parmi : à défaut, toutes celles de ce temps-là)
+  if (entre) { const la = cartes.filter(c => c.t >= entre[0] && c.t <= entre[1]); if (la.length) cartes = la; else if (parmi.length) cartes = parmi.slice(0, 10); }
   const comment = !cartes.length ? 'rien' : juste ? t.comment : siens.length ? 'autrement' : t.comment, avec = [t.avec, siens.join(', ')].filter(Boolean).join(' ; ');
   if (!cartes.length || !choisir || !envoyer || (juste && cartes.length === 1)) return { cartes: cartes.slice(0, max), choisies: juste && cartes.length === 1 ? [cartes[0].id] : null, comment, avec, appels, autres: siens };
   // « tout ce qui parle de châtaignes » : toutes celles où ces mots sont
@@ -63,5 +83,12 @@ export async function trouver({ dit, mots = '', scene, envoyer, autres = [], pro
   if (k && !k.length) return juste ? { cartes: cartes.slice(0, max), choisies: null, comment, avec, appels, autres: siens } : { cartes: [], choisies: [], comment: 'rien', avec, appels, autres: siens };
   const choisies = k ? k.map(i => cartes[i].id) : null;
   if (choisies) cartes = [...k.map(i => cartes[i]), ...cartes.filter((_, i) => !k.includes(i))];
-  return { cartes: cartes.slice(0, max), choisies, comment, avec, appels, autres: siens };
+  // ses mots n'y sont presque pas : peut-être la bonne, peut-être seulement la plus proche
+  let loin = false;
+  const elue = choisies ? choisies.length === 1 && choisies[0] : cartes[0]?.id;
+  if (!juste && elue) {
+    const w = contenu(mots).filter(x => x.length > 2), la = w.filter(x => { try { return (scene.chercher(x.length > 5 ? x.slice(0, -1) : x) || []).some(c => c.id === elue); } catch (_) { return false; } });
+    loin = w.length > 1 && la.length < w.length / 2;
+  }
+  return { cartes: cartes.slice(0, max), choisies, comment, avec, appels, autres: siens, loin };
 }

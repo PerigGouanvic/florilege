@@ -17,7 +17,7 @@ export const plat = t => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036
 export const cleDe = nom => plat(nom).replace(/ /g, '-');
 
 // ── lire les pages ───────────────────────────────────────────────────────────
-const DRAPEAUX = { periode: 'periode', fixee: 'fixee', page: 'page', bulle: 'bulle', reponse: 'reponse', recit: 'recit' };
+const DRAPEAUX = { periode: 'periode', fixee: 'fixee', page: 'page', bulle: 'bulle', reponse: 'reponse', recit: 'recit', rappel: 'rappel' };
 // « {période} & montre* » → [{ drapeau: 'periode' }, { mot: 'montre', debut: true }]
 export function lireQuand(v) {
   return String(v || '').split(',').map(x => x.split('&').map(p => {
@@ -110,7 +110,7 @@ export function trouver(pages, nom) {
 // Un motif est-il dans la phrase ? Des mots entiers, à la suite ; le dernier peut n'être qu'un début.
 const contient = (phrase, { mot, debut }) => debut ? ` ${phrase}`.includes(` ${mot}`) : ` ${phrase} `.includes(` ${mot} `);
 // le poids d'un motif trouvé : plus il est long, plus il est sûr
-const POIDS = { bulle: 3, recit: 2.4 };
+const POIDS = { bulle: 3, recit: 2.4, rappel: 1.9 };
 const poids = l => l.reduce((s, c) => s + (c.drapeau ? (POIDS[c.drapeau] || 1.2) : 0.6 + 0.6 * c.mot.split(' ').length), 0);
 export function note(page, phrase, drapeaux = new Set()) {
   const trouves = page.quand.filter(l => l.every(c => c.drapeau ? drapeaux.has(c.drapeau) : contient(phrase, c))).map(poids).sort((a, b) => b - a);
@@ -185,6 +185,14 @@ export function raconte(dit, { passe = false } = {}) {
   if (/\?/.test(dit) || w.length < 6 || /\b(?:c est quoi|c etait quoi|ca donnait quoi|quelque chose sur|lequel|laquelle|lesquel\w*|deja|est ce que|j aimerais|je voudrais|je veux|peux tu|tu peux)\b/.test(p) || /^(?:flora )?(?:retrouve|cherche|montre|emmene|amene|garde|note|pose|plante|fais|dis|resume|range|efface|supprime|rassemble|ecris|raconte|trouve|mets|ajoute|avance|ouvre)\b/.test(p)) return false;
   const n = w.filter(x => /\w{2,}(?:ais|ait|aient|ions)$/.test(x) && !PAS_IMPARFAIT.test(x) && !/tions$|sions$/.test(x)).length;
   return n >= 2 || (n >= 1 && passe);
+}
+
+// Cherche-t-elle à se rappeler ? (« ma prof m'avait dit que j'avais un doigt crispé, c'était lequel déjà »)
+export function seRappelle(dit) {
+  const p = ` ${plat(dit)} `;
+  if (p.trim().split(' ').length < 5 || / (?:garde\w*|note (?:ca|que|le)|retiens|ecris|redige|combien|qu en penses tu|la difference|ton avis|d apres toi|selon toi) /.test(p)) return false;
+  return / (?:j avais|m avait|m avais|m a|on avait|c etait|ca donnait|ca disait|me vient|j ai (?:tu )?deja|j ai pas|j avais pas) /.test(p)
+    && (/ (?:deja|finalement|lequel|laquelle|lesquel\w*|quoi|quelles?|quels?|quelque chose|de quand|c etait qui|me semble) /.test(p) || /\?\s*$/.test(String(dit).trim()));
 }
 
 // ── dire une page à l'IA ─────────────────────────────────────────────────────

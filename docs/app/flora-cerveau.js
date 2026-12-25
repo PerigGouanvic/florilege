@@ -38,6 +38,7 @@ import { allumee, lireChoix as lirePieces } from './flora-pieces.js?v=1';
 import { calculer, chercherMieux, motsDAvance, nomsPropres } from './flora-outils.js?v=1';
 import { trouver } from './flora-trouver.js?v=1';
 import * as voie from './flora-court.js?v=1';
+import * as sures from './flora-reponses.js?v=1';
 import { periodeDans } from './flora-periodes.js?v=1';
 import { creerMissions } from './flora-mission.js?v=1';
 import { creerFilles, JARDIN } from './flora-filles.js?v=1';
@@ -170,6 +171,14 @@ export function accorder(a, { dit = '', page = null, voulue = null, permis = nul
   l = l.map(e => e.action === 'bouquet' && e.args.geste === 'retirer' && !/ (?:retir\w*|enlev\w*|ote\w*|sors|sans) /.test(p) ? refaire('bouquet', { ...e.args, geste: 'mettre' }) || e : e);
   if (permis) l = l.filter(e => permis.has(e.action));
   const fleur = e => e.action === 'poserFleur';
+  // elle cherche à se rappeler : lui poser une note n'est pas une réponse
+  if (wiki.seRappelle(dit)) l = l.filter(e => !fleur(e));
+  // un long travail porte sur ce qu'elle a dit, pas sur ce que l'IA en a rêvé
+  l = l.map(e => {
+    if (!/^(?:mission|fille|veille)$/.test(e.action) || !e.args.sujet) return e;
+    const siens = new Set(apprend.contenu(dit).map(apprend.racine)), m = motsDAvance(dit, { ignorer: page ? wiki.motsDeTournure([page], dit) : '' }).join(' ');
+    return m && !apprend.contenu(e.args.sujet).some(x => siens.has(apprend.racine(x))) ? refaire(e.action, { ...e.args, sujet: m }) || e : e;
+  });
   if (l.some(fleur)) {
     l = l.filter(e => !fleur(e) || !RECOPIE.test(e.args.texte));
     const f = l.filter(fleur);
@@ -203,6 +212,8 @@ function lirePeriode(per, sorte, scene, maintenant) {
   const v = verifier('periode', { debut: jour(per.debut), fin: jour(per.fin), ...(sorte ? { sorte } : {}) }, scene, { maintenant });
   return v.erreur ? null : { action: v.action, args: v.args };
 }
+const enMots = t => new Date(t).toLocaleDateString('fr-CA', { day: 'numeric', month: 'long', year: 'numeric' }).replace(/^1 /, '1er ');
+const NOMS_DES_SORTES = 'photo photos image images video videos note notes fleur fleurs conversation conversations rendez vous agenda';
 const laSorte = dit => SORTES.find(([re]) => re.test(` ${apprend.plat(dit)} `))?.[1] || null;
 export function preferer(cartes, dit) {
   const p = ` ${apprend.plat(dit)} `, s = SORTES.filter(([re]) => re.test(p)).map(x => x[1]), va = c => s.some(x => apprend.plat(c.type).startsWith(x)) ? 0 : 1;
@@ -213,7 +224,7 @@ export function preferer(cartes, dit) {
 
 // L'IA n'a rien dit d'utilisable : Florilège répond lui-même, avec le geste évident de la page
 // ouverte, ou ce qui a été trouvé.
-export function aDefaut(nommees, essais, { page = null, per = null, dit = '', scene = null, maintenant = Date.now() } = {}) {
+export function aDefaut(nommees, essais, { page = null, per = null, dit = '', scene = null, loin = false, maintenant = Date.now() } = {}) {
   // ce que la page, la phrase et une carte trouvée à coup sûr suffisent à dire (flora-court.js)
   const e1 = essais.at(-1), sures = page?.gestes?.[0] !== 'voler' && e1?.comment === 'exact' && e1.n === 1 ? nommees.filter(c => c.id === e1.ids[0]).slice(0, 1) : [];
   const faire = scene && page?.gestes?.[0] !== 'voler' && (page?.gestes?.[0] !== 'rassembler' || sures.length > 1) && voie.geste(page, { dit, per, cartes: sures, sorte: laSorte(dit) || '' });
@@ -224,7 +235,7 @@ export function aDefaut(nommees, essais, { page = null, per = null, dit = '', sc
   const venir = page?.gestes?.[0] === 'rassembler', l = [...new Map(nommees.map(c => [c.id, c])).values()].slice(0, venir ? 12 : 4);
   if (!l.length) return { texte: essais.length ? 'Je n\'ai pas trouvé ce que tu cherches dans ta carte. Dis-le-moi avec un autre mot ?' : 'Je n\'ai pas su répondre. Dis-le-moi autrement ?' };
   const dites = l.slice(0, 4).map(c => `« ${court(c.titre, 60)} »${Number.isFinite(c.t) ? ` (${jour(c.t)})` : ''}`).join(', ');
-  const texte = `Voici ce que j'ai trouvé : ${dites}${l.length > 4 ? `, et ${l.length - 4} de plus` : ''}.`;
+  const texte = `${loin ? 'Je ne trouve pas ça avec tes mots. Le plus proche :' : 'Voici ce que j\'ai trouvé :'} ${dites}${l.length > 4 ? `, et ${l.length - 4} de plus` : ''}.`;
   return { texte, action: l.length === 1 ? { action: 'voler', args: { id: l[0].id }, resume: `Aller voir « ${court(l[0].titre, 40)} »` } : { action: 'rassembler', args: { ids: l.map(c => c.id) }, resume: `Rassembler près de toi ${l.length} éléments` } };
 }
 
@@ -353,6 +364,14 @@ export function demarrerCerveau({
       }
     }
 
+    // un danger, ou ce que Florilège ne voit pas : dit tout de suite, sans l'IA
+    const surLeChamp = dit && !entretien && (sures.urgence(dit) || (piece('sures') && !correction && sures.horsDePortee(dit)));
+    if (surLeChamp) {
+      garder('user', memo); garder('assistant', surLeChamp); mem.pages = []; garderMem();
+      garderTrace({ quand, dit: court(dit, 200), pages: [], lectures: [], cartes: 0, appels: 0, courte: true, taille: 0, ms: Date.now() - debutTour, modele: '' });
+      dire(surLeChamp); changer('repos'); return;
+    }
+
     // ── les pages du wiki, et ce qui sert à cette demande ──
     joindreEcran();
     const pageVue = ecran && quand - ecran.quand < 30 * 60000 ? ecran : null;
@@ -361,7 +380,7 @@ export function demarrerCerveau({
     const per = dit && piece('dates') ? periodeDans(dit, quand) : null;
     const avant = [...mem.tours].reverse().find(t => t.role === 'user' && !/^\(Florilège\)/.test(t.content))?.content || '';
     const enReponse = dit && repondCourt(dit, mem.tours.at(-1)), continuer = !!(dit && avant && wiki.poursuit(dit));
-    const drapeaux = new Set([per && 'periode', regard?.fixee && 'fixee', pageVue?.texte && 'page', !scene && 'bulle', enReponse && 'reponse', dit && wiki.raconte(dit, { passe: per && per.fin < quand - 300 * 864e5 }) && 'recit'].filter(Boolean));
+    const drapeaux = new Set([per && 'periode', regard?.fixee && 'fixee', pageVue?.texte && 'page', !scene && 'bulle', enReponse && 'reponse', dit && wiki.raconte(dit, { passe: per && per.fin < quand - 300 * 864e5 }) && 'recit', dit && !per && wiki.seRappelle(dit) && 'rappel'].filter(Boolean));
     let toutes = [], choisies = [], aiguille = '';
     if (!entretien && piece('pages')) {
       try { toutes = wiki.assembler(await lirePages(), wiki.lireReglages(stockage)); } catch (_) { /* sans le wiki, la liste des gestes suffit */ }
@@ -381,15 +400,17 @@ export function demarrerCerveau({
     const parlees = piece('parlees') ? (mem.parlees?.length ? mem.parlees : dernieresDites(scene)) : [];
     // les cartes dont parle une phrase : celle qu'elle fixe, la dernière d'une sorte, ou celles que ses mots
     // (puis d'autres mots) trouvent, et que l'IA choisit d'un chiffre
-    const trouverPour = async (phrase, page, periode) => {
+    const trouverPour = async (phrase, page, periode, { seule = false, entre = null, parmi = [] } = {}) => {
       const mots = motsDAvance(phrase, { ignorer: `${periode?.mots || ''} ${wiki.motsDeTournure(page ? [page] : [], phrase)}` }), m = mots.join(' '), f = ` ${apprend.plat(phrase)} `, sorte = laSorte(phrase) || '';
       const une = c => { nommees.push(c); essais.push({ mots: m, n: 1, comment: 'exact', ids: [c.id] }); return { cartes: [c], choisies: [c.id], comment: 'exact', avec: m, mots: m }; };
+      // « ma note de ce matin » : la seule de ce temps-là
+      if (!mots.length && periode && sorte && scene.periode) { const x = scene.periode({ debut: periode.debut, fin: periode.fin, sortes: [sorte], max: 3 }); if (x.n === 1) return une(x.cartes[0]); }
       if (regard?.fixee && (CECI.test(f) || !mots.length)) { const c = scene.spica?.(regard.fixee); if (c) return une(c); }
       const source = f.match(/ (chat ?gpt|claude|gemini|perplexity) /)?.[1]?.replace(' ', '') || '';
       if (scene.dernieres && (sorte || source) && / derniere?s? /.test(f) && !mots.filter(x => !/^(?:chat|gpt|chatgpt|claude|gemini|perplexity)$/.test(x)).length) { const [c] = scene.dernieres({ sorte, source, avant: quand }); if (c) return une(c); }
       if (!mots.length) return null;
-      const r = await trouver({ dit: phrase, mots: m, scene, envoyer: demanderCourt, autres: apprend.autresMots(sait, m), propres: nomsPropres(phrase), sorte, entre: periode ? [periode.debut, periode.fin] : null,
-        autrement: piece('autrement'), choisir: piece('choisir'), plusieurs: voie.plusieurs(page, phrase) });
+      const r = await trouver({ dit: phrase, mots: m, scene, envoyer: demanderCourt, autres: apprend.autresMots(sait, m), propres: nomsPropres(phrase), sorte, entre: entre || (periode ? [periode.debut, periode.fin] : null), parmi,
+        autrement: piece('autrement'), choisir: piece('choisir'), plusieurs: !seule && voie.plusieurs(page, phrase) });
       nommees.push(...r.cartes); essais.push({ mots: m, n: r.cartes.length, comment: r.comment, ids: r.cartes.map(c => c.id) });
       emettre('flora:message', { id: nouvelId('fl'), de: 'note', systeme: true, texte: `Je cherche « ${court(m, 40)} » dans ta carte : ${r.cartes.length ? `${r.cartes.length} trouvée${r.cartes.length > 1 ? 's' : ''}` : 'rien'}.`, quand: maintenant() });
       return { ...r, mots: m };
@@ -399,19 +420,74 @@ export function demarrerCerveau({
 
     // ── la voie courte : la page et les cartes suffisent, le geste se prépare sans la grande question ──
     if (dit && local && piece('court') && !entretien && !enReponse && !correction && !pageVue) {
-      const finir = (texte, v) => {
+      const finir = (texte, v, choix = []) => {
         garder('user', memo); garder('assistant', [texte, v && ligneAction(v)].filter(Boolean).join('\n')); mem.pages = cles; retenirParlees(texte, nommees);
         mem.depuis = [...(mem.depuis || []), court(dit, 600)].slice(-20); garderMem();
         garderTrace({ quand, dit: court(dit, 200), pages: pages.map(x => x.nom), aiguille, lectures: essais.map(e => ({ action: 'chercher', args: { mots: e.mots }, avance: true })), cartes: regard?.visibles?.length || 0, appels: mini.n, courte: true, taille: 0, ms: Date.now() - debutTour, modele: p.nom });
         const libre = v && scene && piece('confiance') && confiance.libre(confiance.lire(stockage), v);
         const t = libre ? texte.replace(/(?:^|(?<=[.!?…»]\s|\n))[^.!?\n]*\?\s*$/, '').trim() : texte;
-        if (t) dire(t);
+        if (t) dire(t, choix);
         if (v) proposer(v, { dit, correction, pages: cles, lectures: [], essais, libre }); else changer('repos');
       };
       const sur = (g, s = scene) => { if (!g) return null; const v = verifier(g[1], g[2], s, { maintenant: quand }); return v.erreur ? null : v; };
       const aRetenir = voie.memoire(dit), vr = aRetenir && sur(['', 'retenir', { texte: aRetenir }]);
       if (vr) { finir('Je le retiens ?', vr); return; }
+      if (scene && piece('sures')) {
+        const aelle = sures.aGarder(dit), ancien = per && per.fin < quand - 864e5;
+        if (aelle) { const v = sur(['', 'poserFleur', { texte: aelle, ...(ancien ? { t: jour(per.debut) } : {}) }]); if (v) { finir(ancien ? 'Je garde ça à cette époque, avec tes mots ?' : 'Je garde ça, avec tes mots ?', v); return; } }
+        const la = sures.decalage(dit, regard), vl = la && sur(['', 'cadrer', { debut: jour(la.debut), fin: jour(la.fin) }]);
+        if (vl) { finir(`Du ${enMots(la.debut)} au ${enMots(la.fin)} : je t'y emmène ?`, vl); return; }
+        if (regard?.fixee && sures.demandeLecture(dit)) {
+          let c = null;
+          try { c = await scene.lire(regard.fixee); } catch (_) { /* l'IA essaiera */ }
+          const t = String(c?.texte || '').trim();
+          if (t && c.type !== 'conversation' && t.length <= 1500) { nommees.push(c); finir(`${enMots(c.t)} :\n${t}`, null); return; }
+        }
+        if (scene.periode && sures.demandeAgenda(dit, per, quand)) {
+          const debut = Math.max(per.debut, quand), x = scene.periode({ debut, fin: per.fin, max: 8 });
+          nommees.push(...x.cartes);
+          finir(sures.agenda(x.cartes, { debut, fin: per.fin }) + (x.cartes.length === 1 ? ' Je t\'y emmène ?' : ''), x.cartes.length === 1 ? sur(['', 'voler', { id: x.cartes[0].id }]) : null); return;
+        }
+        const s0 = laSorte(dit);
+        // « supprime une des vidéos de la semaine » : laquelle ? jamais au hasard
+        if (premiere?.gestes[0] === 'effacer' && / une? (?:des|de (?:mes|ces|tes)) /.test(` ${apprend.plat(dit)} `) && scene.periode && (per || regard?.visibles?.length)) {
+          const l = (per ? scene.periode({ debut: per.debut, fin: per.fin, sortes: s0 ? [s0] : [], max: 6 }).cartes : regard.visibles.filter(c => !s0 || apprend.plat(c.type).startsWith(s0))).slice(0, 6);
+          if (l.length > 1) { nommees.push(...l); finir(`Laquelle ?\n${l.map(c => `- « ${court(c.titre, 60)} » (${enMots(c.t)})`).join('\n')}`, null); return; }
+        }
+        // rien à l'écran : le dire, au lieu de décrire ce qui n'y est pas
+        if (/^ce qu.elle regarde$/i.test(premiere?.nom || '') && regard && !regard.visibles?.length) { finir(`Rien : aucune carte à l'écran.${Number.isFinite(regard.debut) ? ` Tu regardes autour du ${enMots((regard.debut + regard.fin) / 2)}.` : ''}`, null); return; }
+        if (scene.periode && s0 && sures.demandeCombien(dit) && !motsDAvance(dit, { ignorer: `${per?.mots || ''} ${NOMS_DES_SORTES} mis mise mets ai as` }).length) {
+          const x = scene.periode({ debut: per?.debut ?? 0, fin: per?.fin ?? 9e12, sortes: [s0], max: 6 });
+          nommees.push(...x.cartes);
+          finir(sures.combienDe(s0, x.n, x.cartes, per ? `du ${enMots(per.debut)} au ${enMots(Math.min(per.fin, Math.max(quand, per.debut)))}` : 'dans ta carte'), null); return;
+        }
+        // deux cartes nommées l'une après l'autre : chacune se cherche à part
+        const deux = sures.deuxCartes(dit), gd = deux && sures.gesteDeLaPaire(dit) || (premiere?.lectures[0] === 'calculer' ? 'calculer' : premiere?.gestes[0]);
+        if (deux && !per?.mots?.includes(' et ') && !(gd === 'calculer' && per) && /^(?:relier|plier|rassembler|calculer)$/.test(gd || '')) {
+          const l = [];
+          for (const x of deux) { const r = await trouverPour(x, premiere, piece('dates') ? periodeDans(x, quand) : null, { seule: true }), c = r?.choisies?.length ? r.cartes.find(c => c.id === r.choisies[0]) : r?.comment === 'exact' ? r.cartes[0] : null; if (c && !l.some(y => y.id === c.id)) l.push(c); }
+          if (l.length === 2) {
+            const [a, b] = l.slice().sort((x, y) => x.t - y.t), g = gd === 'calculer' ? null : voie.geste({ gestes: [gd] }, { dit, cartes: [a, b] }), v = sur(g);
+            if (gd === 'calculer') { finir(`Entre « ${court(a.titre, 60)} » et « ${court(b.titre, 60)} » : ${calculer({ de: jour(a.t), a: jour(b.t) }, quand).replace(/^calculer : (?:.*?, c'est )?/, '')}`, null); return; }
+            if (v) { finir(g[0], v); return; }
+          }
+          nommees.length = 0; essais.length = 0;
+        }
+        // « juste avant que je déménage » : ce moment-là, et le mois d'à côté
+        const rp = !per && sures.repere(dit);
+        if (rp) {
+          const r = await trouverPour(rp.phrase, null, null, { seule: true }), c = r?.choisies?.length ? r.cartes.find(c => c.id === r.choisies[0]) : r?.comment === 'exact' ? r.cartes[0] : null;
+          if (c) { const e = sures.autourDe(c.t, rp.sens), v = sur(['', 'cadrer', { debut: jour(e.debut), fin: jour(e.fin) }]); if (v) { finir(`« ${court(c.titre, 60)} », c'est le ${enMots(c.t)}. Je te montre le mois ${rp.sens < 0 ? 'd\'avant' : 'd\'après'} ?`, v); return; } }
+          nommees.length = 0; essais.length = 0;
+        }
+      }
       if (scene) {
+        // « la deuxième », dans ce que Flora vient d'énumérer
+        if (piece('sures') && !parlees.length) {
+          const l = sures.items([...mem.tours].reverse().find(t => t.role === 'assistant')?.content), k = voie.rang(dit, l.length);
+          const r = k >= 0 && await trouverPour(l[k], null, null, { seule: true }), c = r && (r.choisies?.length ? r.cartes.find(c => c.id === r.choisies[0]) : r.comment === 'exact' ? r.cartes[0] : null);
+          if (c) { const g = voie.geste({ gestes: ['voler'] }, { cartes: [c] }), v = sur(g); if (v) { finir(g[0], v); return; } }
+        }
         // « la deuxième »
         const k = voie.rang(dit, parlees.length), c0 = k >= 0 && scene.spica?.(parlees[k].id);
         if (c0) { nommees.push(c0); const g = voie.geste(premiere?.gestes.length ? premiere : { gestes: ['voler'] }, { dit, cartes: [c0] }) || voie.geste({ gestes: ['voler'] }, { dit, cartes: [c0] }), v = sur(g); if (v) { finir(g[0], v); return; } }
@@ -419,12 +495,16 @@ export function demarrerCerveau({
         const l = piece('enchainer') && !voie.estQuestion(dit) ? voie.morceaux(dit) : null;
         if (l) {
           const faits = [];
-          let avantCartes = [], page = null;
+          let avantCartes = [], avantMots = '', page = null;
           for (const m of l) {
             const pm = piece('dates') ? periodeDans(m, quand) : null, x = wiki.choisir(toutes, { message: m, drapeaux: new Set(pm ? ['periode'] : []), max: 1, budget: 5000 }).find(y => !y.page.toujours && !y.repli);
             page = x && x.score >= 1.2 ? x.page : page;
             if (!page?.gestes.length || page.lectures[0] === 'periode') break;
-            const memes = voie.parleDesMemes(m) && avantCartes.length, r = memes ? null : /^(?:cadrer|ranger|retenir)$/.test(page.gestes[0]) ? null : await trouverPour(m, page, pm);
+            const memes = voie.parleDesMemes(m) && avantCartes.length, sansCarte = memes || /^(?:cadrer|ranger|retenir)$/.test(page.gestes[0]);
+            let r = sansCarte ? null : await trouverPour(m, page, pm);
+            // « … pis la manquée en arrière » : la manquée de quoi ? de ce que disait l'ordre d'avant
+            if (!sansCarte && avantMots && (!r?.cartes.length || (r.comment !== 'exact' && r.loin))) r = await trouverPour(`${m} ${avantMots}`, page, pm) || r;
+            avantMots = motsDAvance(m, { ignorer: wiki.motsDeTournure([page], m) }).slice(-1).join(' ');
             const cartes = memes ? avantCartes : r?.choisies?.length ? r.cartes.filter(c => r.choisies.includes(c.id)) : r?.comment === 'exact' ? r.cartes : [];
             const v = sur(voie.geste(page, { dit: m, per: pm, cartes, sorte: laSorte(m) || '' }));
             if (!v) break;
@@ -434,20 +514,42 @@ export function demarrerCerveau({
           nommees.length = 0; essais.length = 0;
         }
         const g0 = premiere?.gestes[0];
-        if (g0 && premiere.lectures[0] !== 'guide' && premiere.lectures[0] !== 'periode' && premiere.lectures[0] !== 'echos' && !(premiere.gestes.includes('poserFleur') && !per)) {
+        if (g0 && premiere.lectures[0] !== 'guide' && premiere.lectures[0] !== 'periode' && !/^(?:echos|ailleurs|relies)$/.test(premiere.lectures[0] || '') && !(premiere.gestes.includes('poserFleur') && !per)) {
           const sans = voie.geste(premiere, { dit, per, sorte: laSorte(dit) || '' });
           if (sans && !voie.estQuestion(dit)) { const v = sur(sans); if (v) { finir(sans[0], v); return; } }
           // à l'écran, « lesquelles… ? » : elle choisit parmi celles qu'on voit (plus bas)
           if (!sans && /^(?:voler|rassembler|relier|bouquet|avancer|reculer|effacer|ouvrir|plier)$/.test(g0)) {
             trouvaille = await trouverPour(dit, premiere, per);
+            // « pis c'était quoi la solution » : de ce dont on parlait à l'instant
+            if (avant && dit.split(/\s+/).length <= 9 && trouvaille && (!trouvaille.cartes.length || trouvaille.loin)) {
+              const flora = [...mem.tours].reverse().find(t => t.role === 'assistant')?.content || '', r = await trouverPour(avant, premiere, piece('dates') ? periodeDans(flora, quand) : null, { seule: true });
+              if (r?.choisies?.length) trouvaille = { ...r, mots: trouvaille.mots };
+            }
             if (trouvaille && !trouvaille.cartes.length) { finir('Je ne trouve rien là-dessus dans ta carte. Tu te souviens d\'un autre mot, ou d\'à peu près quand c\'était ?', null); return; }
             const cartes = trouvaille?.choisies?.length ? trouvaille.cartes.filter(c => trouvaille.choisies.includes(c.id)) : trouvaille && voie.plusieurs(premiere, dit) && trouvaille.comment === 'exact' ? trouvaille.cartes : [];
-            if (cartes.length && !(g0 === 'voler' && voie.estQuestion(dit))) { const g = voie.geste(premiere, { dit, per, cartes }), v = sur(g); if (v) { finir(g[0], v); return; } }
+            const cherchee = cartes.length === 1 && g0 === 'voler' && piece('sures') ? cartes[0] : null, elle = cherchee && voie.geste(premiere, { dit, per, cartes, loin: trouvaille.loin });
+            // « où est… ? » : c'est la carte qu'elle veut
+            if (cherchee && sures.demandeLaCarte(dit)) { const v = sur(elle); if (v) { finir(elle[0], v); return; } }
+            // « ça me vient de quand ? » : la date, puis le chemin
+            if (cartes.length === 1 && g0 === 'voler' && piece('sures') && sures.demandeQuand(dit)) { const c = cartes[0]; finir(`« ${court(c.titre, 60)} », c'est ${calculer({ jour: jour(c.t) }, quand).replace(/^calculer : (?:.*?, c'est )?/, '')}`, sur(['', 'voler', { id: c.id }])); return; }
+            // « c'était quoi le truc qu'on m'avait donné ? » : la réponse est dans la carte, et une question courte suffit
+            if (cherchee && (voie.estQuestion(dit) || drapeaux.has('rappel'))) {
+              const l = await lecture(scene, { action: 'lire', args: { id: cherchee.id, ...(trouvaille.comment === 'exact' ? { mots: trouvaille.mots } : {}) } }, { maintenant: quand }), tient = String(l.pourIA || '').slice(0, 3600);
+              let rep = '';
+              try { rep = tient && nettoyer(extraire(await demanderCourt(sures.questionLecture(tient, dit))).texte, new Set([String(cherchee.id)])); } catch (_) { rep = ''; }
+              const bonne = sures.reponseLue(rep, dit), v = sur(['', 'voler', { id: cherchee.id }]);
+              if (bonne) { finir(`${bonne}\nC'est dans « ${court(cherchee.titre, 60)} » (${enMots(cherchee.t)}).`, v); return; }
+              let dedans = ''; try { dedans = sures.citation(await scene.lire(cherchee.id)); } catch (_) { /* le titre suffira */ }
+              if (rep && v) { finir(dedans && !trouvaille.loin ? `Dans « ${court(cherchee.titre, 60)} » (${enMots(cherchee.t)}) : « ${dedans} » Je t'y emmène ?` : elle[0].replace(/^C'est/, 'La réponse n\'y est pas telle quelle, mais regarde'), v); return; }
+            }
+            if (cartes.length && !(g0 === 'voler' && voie.estQuestion(dit))) { const g = voie.geste(premiere, { dit, per, cartes, loin: trouvaille.loin }), v = sur(g); if (v) { finir(g[0], v); return; } }
           }
         }
         // « reste combien de jours avant… », « combien de temps entre… » : la carte donne la date, Florilège compte
         if (premiere?.lectures[0] === 'calculer' && !per && !/\d/.test(dit)) {
-          trouvaille = await trouverPour(dit, premiere, null);
+          // « avant la piqûre du chien » : une chose qui s'en vient, si la phrase attend
+          const attend = / (?:reste|dodos|dans combien|d ici|avant) /.test(` ${apprend.plat(dit)} `) && scene.periode?.({ debut: quand, fin: 9e12, max: 12 });
+          trouvaille = await trouverPour(dit, premiere, null, attend?.n ? { entre: [quand, 9e12], parmi: attend.cartes } : {});
           const l2 = trouvaille?.choisies?.length ? trouvaille.cartes.filter(c => trouvaille.choisies.includes(c.id)).sort((a, b) => a.t - b.t) : [];
           const nom = c => `« ${court(c.titre, 60)} »`, ditCalcul = a => calculer(a, quand).replace(/^calculer : (?:.*?, c'est )?/, '');
           if (l2.length === 2) { finir(`Entre ${nom(l2[0])} et ${nom(l2[1])} : ${ditCalcul({ de: jour(l2[0].t), a: jour(l2[1].t) })}`, null); return; }
@@ -525,7 +627,7 @@ export function demarrerCerveau({
           const b = { action: 'lire', args: { id: x.id, ...(elue && trouvaille.comment !== 'exact' ? {} : { mots: m }) } }, l = await lireLa(b), n = local ? 1500 : 4000;
           const y = elue && davance.r.cartes.find(c => c.id !== x.id && c.type === 'conversation'), l2 = y && x.type !== 'conversation' ? await lireLa({ action: 'lire', args: { id: y.id } }) : null;
           lectures.push({ action: a.action, args: a.args, avance: true });
-          if (l.cartes?.length) davance = { a: b, r: { ...l, pourIA: `${davance.r.pourIA}\n\n${elue ? 'Celle dont elle parle sûrement' : 'Dans la première qui convient'} :\n${l.pourIA.slice(0, n)}${l2 ? `\n\nPeut-être aussi :\n${l2.pourIA.slice(0, 1100)}` : ''}`, memoire: davance.r.memoire + ' ' + l.memoire, cartes: davance.r.cartes } };
+          if (l.cartes?.length) davance = { a: b, r: { ...l, pourIA: `${davance.r.pourIA}\n\n${elue ? trouvaille.loin ? 'La plus proche, sans tous ses mots (si ce n\'est pas de cela qu\'elle parle, dis que tu ne trouves pas)' : 'Celle dont elle parle sûrement' : 'Dans la première qui convient'} :\n${l.pourIA.slice(0, n)}${l2 ? `\n\nPeut-être aussi :\n${l2.pourIA.slice(0, 1100)}` : ''}`, memoire: davance.r.memoire + ' ' + l.memoire, cartes: davance.r.cartes } };
         }
       }
       if (davance) lectures.push({ action: davance.a.action, args: davance.a.args, avance: true });
@@ -688,6 +790,9 @@ export function demarrerCerveau({
     }
     const ids = new Set(connues().map(c => String(c.id)));
     let texte = nettoyer(lu.texte, ids);
+    if (sures.autreEcriture(texte, dit)) texte = '';   // une petite IA qui part en japonais n'a rien dit
+    // dire « l'espace est maintenant vert » sans rien pouvoir y faire serait mentir
+    if (dit && !entretien && !lu.action && piece('vrai') && texte && !NE_PEUT.test(texte) && /^ce que tu ne sais pas faire$/i.test(premiere?.nom || '')) texte = local ? 'Ça, je ne peux pas le faire : je ne sors pas de ta carte, et je ne change pas ses couleurs.' : texte;
     // un texte à copier tel quel : l'annonce qui le précède (« Voici la consigne : ») n'en fait pas partie
     if (premiere?.nu) texte = texte.replace(/^(?:voici|voilà|bien sûr|d'accord|avec plaisir|bonjour[ .!]+je peux)\b[^\n.:!]{0,160}[:.!]\s+(?=\S)/i, '').trim();
     // une page qui n'attend que des mots, et rien n'est venu : la demande seule, sans rien autour
@@ -696,12 +801,12 @@ export function demarrerCerveau({
       try { trace.appels++; texte = nettoyer(extraire(await p.envoyer([{ role: 'user', content: `${su ? `Ce qu'on sait déjà :\n${su}\n\n` : ''}${dit}\n\n(Réponds en français, directement, sans annonce.)` }], trace)).texte, ids); } catch (_) { /* la réponse par défaut */ }
       if (recopie(texte, dit)) texte = '';
     }
-    if (!reponses(texte).texte && !lu.action && etat !== 'erreur') ({ texte, action: lu.action } = aDefaut(nommees, essais, { page: premiere, per, dit, scene, maintenant: quand }));
+    if (!reponses(texte).texte && !lu.action && etat !== 'erreur') ({ texte, action: lu.action } = aDefaut(nommees, essais, { page: premiere, per, dit, scene, loin: !!trouvaille?.loin, maintenant: quand }));
     // l'IA l'emmène ailleurs que sur la carte choisie : la choisie l'emporte
     if (trouvaille?.choisies?.length === 1 && lu.action?.action === 'voler' && lu.action.args.id !== trouvaille.choisies[0]) { const v = verifier('voler', { id: trouvaille.choisies[0] }, scene, { maintenant: quand }); if (!v.erreur) lu = { ...lu, action: v }; }
     // la page ouverte sert à faire quelque chose, et l'IA ne l'a pas proposé : c'est cela qu'elle attend
     if (!NE_PEUT.test(texte) && scene && dit && !entretien && !enReponse && !lu.action && etat !== 'erreur' && piece('tenir') && premiere?.gestes.length && premiere.gestes[0] !== 'voler' && !texte.trim().endsWith('?')) {
-      const d = aDefaut(nommees, essais, { page: premiere, per, dit, scene, maintenant: quand });
+      const d = aDefaut(nommees, essais, { page: premiere, per, dit, scene, loin: !!trouvaille?.loin, maintenant: quand });
       if (d.action && (d.action.action === premiere.gestes[0] || !nommeesDans(texte, nommees).length)) { texte = d.texte; lu = { ...lu, action: d.action }; }
     }
     // la réponse nomme ce qu'elle a trouvé sans offrir d'y aller : le geste de la page l'accompagne

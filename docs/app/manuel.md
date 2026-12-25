@@ -664,6 +664,23 @@ Si elle annonce un geste sans l'avoir lancé, Florilège le lui fait reprendre u
 
 *État : fait le 10 déc. ; dire quand rien n'a bougé, le 22 déc. (Perig : « elle a dit qu'elle le faisait mais elle ne l'a pas fait ») ; rassembler avec les places d'un sujet, le 22 déc. ; revenir, relier, ouvrir, plusieurs gestes d'un coup, le 25 déc. Pas encore essayé.*
 
+### 🟠 Les réponses sûres de Flora
+Quand Flora pense avec le téléphone, ce que la carte et le calendrier savent déjà ne passe plus par l'IA, qui pourrait se tromper :
+- **un compte** : « combien de photos depuis le début de l'année ? » ;
+- **ce qui s'en vient** : « j'ai quoi de prévu la semaine prochaine ? » ;
+- **une date** : « ça me vient de quand, l'idée de sortir le matin ? », « combien de jours avant le vaccin ? », « combien de temps entre la première miche et la belle ? » ;
+- **se déplacer** : « recule d'un mois », « deux semaines plus tard », « montre-moi juste avant le déménagement » (le mois d'à côté) ;
+- **deux cartes** : « attache ma note de ce matin avec l'idée de cadeau », « la gavotte et le concert côte à côte » ;
+- **lire** : « lis-moi ça », devant une note ou une photo annotée ;
+- **garder tes mots** : « …, garde-moi ça », à l'époque que la phrase nomme ;
+- **« la deuxième »** : dans ce que Flora vient d'énumérer.
+
+« C'était quoi, déjà, le truc qu'on m'avait donné ? » : Flora trouve la carte, la lit, répond en une phrase et dit d'où ça vient. Si elle n'est pas sûre, elle cite la carte mot pour mot. Si les mots n'y sont pas, elle dit « je ne trouve pas ça avec tes mots » et montre la plus proche.
+
+Un danger (un chien qui a mangé du chocolat, un produit avalé, mal à la poitrine, envie de mourir) : Flora dit tout de suite qui appeler, quelle que soit l'IA choisie ; les numéros sont ceux du Québec et du Canada. La météo : elle dit qu'elle ne l'a pas. C'est la pièce **Les réponses sûres** (sauf le danger, toujours allumé).
+
+*État : fait le 25 déc., mesuré avec le modèle du téléphone sur une carte inventée ; pas encore essayé sur le téléphone.*
+
 ### 🟠 Les missions de Flora
 Un travail plus long qu'une réponse : Flora cherche les cartes, les lit une à une, prend des notes, puis écrit le résultat. Le lui demander :
 - **un dossier** : « fais-moi un dossier sur le jardin » ;

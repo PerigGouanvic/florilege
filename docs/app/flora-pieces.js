@@ -14,6 +14,7 @@ export const PIECES = [
   { nom: 'aiguiller', titre: 'L\'aiguillage', local: true, ligne: false, quoi: 'Quand tes mots ne suffisent pas, Flora demande d\'abord à l\'IA, d\'un chiffre, ce que tu veux ; elle ouvre ensuite la bonne page.' },
   { nom: 'fiches', titre: 'Le guide tel quel', local: true, ligne: false, quoi: 'À « comment je fais… », Flora répond avec la fiche de son guide, sans la faire redire par l\'IA.' },
   { nom: 'tenir', titre: 'S\'en tenir à ta demande', local: true, ligne: false, quoi: 'Un geste que rien dans ta demande n\'appelle n\'est pas proposé.' },
+  { nom: 'sures', titre: 'Les réponses sûres', local: true, ligne: false, quoi: 'Un compte, une date, un rendez-vous à venir, une note à lire, la vue reculée d\'un mois : Flora répond avec ta carte et le calendrier, sans que l\'IA ait à l\'inventer.' },
   { nom: 'court', titre: 'La voie courte', local: true, ligne: false, quoi: 'Quand ta demande est claire, Flora prépare le geste elle-même, sans attendre la grande réponse de l\'IA. Deux ordres dans une phrase font deux gestes.' },
   { nom: 'autrement', titre: 'Chercher avec d\'autres mots', local: true, ligne: false, quoi: 'Quand tes mots ne sont pas dans la carte, l\'IA en propose d\'autres, et Florilège les cherche.' },
   { nom: 'choisir', titre: 'Choisir la bonne carte', local: true, ligne: false, quoi: 'Entre plusieurs cartes trouvées, l\'IA dit d\'un chiffre celle dont tu parles.' },

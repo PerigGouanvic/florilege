@@ -55,7 +55,7 @@ export function rang(dit, n) {
 const SEULS = { disperser: 'Je les renvoie à leur place ?', allerAuPresent: 'Je t\'emmène au présent ?', revenir: 'Je te ramène où tu étais ?', deplier: 'Je déplie le temps ?' };
 const RECUL = / (?:recul\w*|arriere|fond|loin|derriere|pousse\w*|tasse\w*|moins (?:visible|present\w*)) /, AVANCE = / (?:avanc\w*|avant|devant|pres|proche|important\w*|ressort\w*) /;
 // cartes : celles qui ont été choisies (ou trouvées à coup sûr) ; sorte : « mes photos »
-export function geste(page, { dit = '', per = null, cartes = [], sorte = '' } = {}) {
+export function geste(page, { dit = '', per = null, cartes = [], sorte = '', loin = false } = {}) {
   const G = page?.gestes || [], p = ` ${plat(dit)} `, n = cartes.length, ids = cartes.map(c => c.id), dates = per && { debut: jourDe(per.debut), fin: jourDe(per.fin) };
   const g = G[0];
   if (!g) return null;
@@ -80,8 +80,8 @@ export function geste(page, { dit = '', per = null, cartes = [], sorte = '' } = 
   if (g === 'plier') return n === 2 ? [`Je plie le temps entre ${nommees(cartes)} ?`, g, { ids }] : null;
   if (g === 'rassembler') return n > 1 ? [`Je rassemble près de toi ${nommees(cartes)} ?`, g, { ids: ids.slice(0, 40) }] : n ? [`Il n'y en a qu'une : ${nomme(cartes[0])}. Je t'y emmène ?`, 'voler', { id: ids[0] }] : null;
   if (g === 'montrer') return n ? [`Je les entoure : ${nommees(cartes)} ?`, g, { ids: ids.slice(0, 12) }] : null;
-  if (g === 'voler') return n === 1 ? [`C'est ${nomme(cartes[0])}. Je t'y emmène ?`, g, { id: ids[0] }] : null;
+  if (g === 'voler') return n === 1 ? [`${loin ? 'Je ne trouve pas ça avec tes mots. Le plus proche :' : 'C\'est'} ${nomme(cartes[0])}. Je t'y emmène ?`, g, { id: ids[0] }] : null;
   return null;
 }
 // les gestes qui demandent plusieurs cartes à la fois
-export const plusieurs = (page, dit = '') => ['rassembler', 'relier', 'bouquet', 'montrer', 'plier'].includes(page?.gestes?.[0]) || (/ entre /.test(` ${plat(dit)} `) && page?.lectures?.[0] === 'calculer');
+export const plusieurs = (page, dit = '') => / (?:les|mes|ces|tes) (?:deux|trois|quatre|cinq|six) /.test(` ${plat(dit)} `) || ['rassembler', 'relier', 'bouquet', 'montrer', 'plier'].includes(page?.gestes?.[0]) || (/ entre /.test(` ${plat(dit)} `) && page?.lectures?.[0] === 'calculer');

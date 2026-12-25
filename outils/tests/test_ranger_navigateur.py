@@ -17,6 +17,7 @@ Usage : python3 outils/tests/test_ranger_navigateur.py [chemin de Chrome]
 
 import asyncio
 import json
+import re
 import sys
 import time
 from pathlib import Path
@@ -110,7 +111,7 @@ async def essai(port):
         # ── la demande : Flora propose ranger ──
         pid = await dire("range mes notes du mois")
         texte = await pg.text_content(f"li.proposition[data-id='{pid}']")
-        assert "Ranger les notes depuis le" in texte, texte
+        assert re.search(r"Ranger les notes (?:depuis le|du) ", texte), texte
         await accepter(pid)
         await pg.wait_for_function("__essai.revue() && __essai.revue().sorte === 'ranger'", timeout=8000)
         rg = await pg.evaluate("__essai.rangement()")

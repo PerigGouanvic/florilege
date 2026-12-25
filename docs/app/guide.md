@@ -258,6 +258,9 @@ Deux cartes sont trop loin l'une de l'autre pour que tu les lies ? Dis-moi « ap
 ### Flora t'emmène, entoure, rassemble
 Quand je propose d'agir, tu touches **Oui** et je le fais : je t'emmène vers une carte, je te montre une période, j'entoure des cartes, j'en fais venir près de toi (dis « range » pour les renvoyer), j'avance ou je recule des cartes, je plie le temps entre deux d'entre elles ou je le déplie, je relie des cartes, j'ouvre une vidéo, je te ramène où tu étais. Demande-moi deux ou trois gestes d'un coup (« fais-les venir, puis relie-les ») : un seul **Oui** suffit. Si je n'ai pas su le faire, je te dis que rien n'a bougé.
 
+### Les réponses sûres de Flora
+Certaines questions, ta carte y répond mieux que n'importe quelle IA. « J'ai quoi de prévu la semaine prochaine ? », « combien de photos depuis janvier ? », « ça me vient de quand ? », « recule d'un mois », « attache ma note de ce matin avec l'idée de cadeau » : je compte, je date, je lis, sans rien inventer. Si je ne suis pas sûre, je te cite la carte mot pour mot. Et devant un danger, je te dis tout de suite qui appeler.
+
 ### Les missions de Flora
 Pour un travail plus long, confie-moi une mission : « fais-moi un dossier sur le jardin », « fais le bilan de la semaine », « prépare-moi pour mon rendez-vous ». Je cherche les cartes, je les lis une à une, je prends des notes, puis je t'écris le résultat. Tu vois où j'en suis, tu peux m'arrêter, ou me parler d'autre chose. À la fin, garde-le en fleur : je la relie aux cartes d'où ça vient. « Mes missions » te les remontre.
 

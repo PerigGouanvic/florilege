@@ -2,7 +2,7 @@
 // (flora-scene.js), une carte inventée (monde.mjs) et une vraie IA. Il dit combien
 // de demandes réussissent, et montre celles qui ratent.
 //
-//   node banc.mjs --modele=chemin.gguf [--lot=a|b|c|d] [--fois=2] [--seul=id,id] [--part=1/2] [--fils=2] [--sortie=fichier.json]
+//   node banc.mjs --modele=chemin.gguf [--lot=a,b,c,d] [--fois=2] [--seul=id,id] [--part=1/2] [--fils=2] [--sortie=fichier.json]
 //                 [--sans=piece,piece] [--avec=piece] [--consigne] [--mission=dossier:levain] [--fille=relieuse:sujet]
 //
 // --sans et --avec éteignent ou allument des pièces du harnais (flora-pieces.js) : c'est
@@ -146,7 +146,7 @@ if (opt.mission) {
   console.log(JSON.stringify(lire(st)[0], null, 1)); process.exit(0);
 }
 const seuls = opt.seul ? String(opt.seul).split(',') : null;
-const liste = [...SCENARIOS, ...SCENARIOS_C, ...SCENARIOS_D].filter(s => (!opt.lot || s.lot === opt.lot) && (!seuls || seuls.includes(s.id)));
+const liste = [...SCENARIOS, ...SCENARIOS_C, ...SCENARIOS_D].filter(s => (!opt.lot || String(opt.lot).split(",").includes(s.lot)) && (!seuls || seuls.includes(s.id)));
 const [part1, parts] = String(opt.part || '1/1').split('/').map(Number);   // pour jouer des moitiés en parallèle
 const fois = Number(opt.fois || 2), res = [];
 // --fille=metier:sujet : une fille de Flora, sa marche et sa récolte

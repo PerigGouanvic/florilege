@@ -22,7 +22,7 @@ Le texte tient en quelques phrases. `outils/tests/test_flora_wiki.mjs` vérifie 
 
 ## Retrouver une carte
 - pour : retrouver une chose vécue ou gardée ; savoir quand c'était, où, ce qu'on lui avait dit ou conseillé
-- quand : ou est, ou sont, c est quand, c etait quand, quand est le, quand est la, quand sont, il y a quoi sur, qu est ce que j ai sur, qu est ce que j avais dit, ou se trouve, ou ai je, retrouve*, trouve*, cherch*, je cherche, quand est ce que, quand ai je, quand est, quand etait, a quelle date, qu est ce que je disais, qu est ce que j ai dit, qu est ce que j avais, j ai dit quoi, je disais quoi, j avais note, j avais ecrit, j ai garde, as tu, est ce que j ai, y a t il, l adresse de, le nom de, comment s appelle, montre moi, amene moi, emmene moi
+- quand : {rappel}, ou est, ou sont, c est quand, c etait quand, quand est le, quand est la, quand sont, il y a quoi sur, qu est ce que j ai sur, qu est ce que j avais dit, ou se trouve, ou ai je, retrouve*, trouve*, cherch*, je cherche, quand est ce que, quand ai je, quand est, quand etait, a quelle date, qu est ce que je disais, qu est ce que j ai dit, qu est ce que j avais, j ai dit quoi, je disais quoi, j avais note, j avais ecrit, j ai garde, as tu, est ce que j ai, y a t il, l adresse de, le nom de, comment s appelle, montre moi, amene moi, emmene moi
 - lectures : chercher, lire
 - gestes : voler, montrer, rassembler
 - avance : oui
@@ -177,7 +177,7 @@ Un lien dit que deux cartes tiennent ensemble. Il te faut leurs identifiants : c
 
 ## Ouvrir l'original
 - pour : ouvrir la vraie vidéo, la vraie page, la conversation d'origine
-- quand : ouvre*, ouvrir, lance la video, lance le lien, l original, la page d origine, le site, regarder la video, relire la conversation en entier, en ligne, pars moi la video, fais jouer, joue moi la video
+- quand : ouvre*, ouvrir, pars* & video*, mets* & video* & en marche, joue* & video*, fais jouer*, lance la video, lance le lien, l original, la page d origine, le site, regarder la video, relire la conversation en entier, en ligne, pars moi la video, fais jouer, joue moi la video
 - lectures : chercher
 - gestes : ouvrir
 - avance : oui
@@ -271,7 +271,7 @@ Un bouquet, ce sont des extraits de sa carte, à coller dans une autre IA. Cherc
 
 ## Mener une mission
 - pour : demander un long travail : dossier, bilan, chronologie, préparation
-- quand : dossier*, mission*, bilan*, chronologie*, ligne de temps, synthese, fais le tour, fais le point, enquete*, tout lire, lis tout, a fond, retrace*, questions ouvertes, questions restees, laissees ouvertes, prepare moi, m aider a preparer, pour mon rendez vous, tout ce que j ai dit sur, tout ce que j ai ecrit sur, creuse*, croise*
+- quand : dossier*, resume* & du debut, resume* & tout mon, resume* & toute mon, resume* & toute ma, resume* & tous mes, raconte* & du debut, mission*, bilan*, chronologie*, ligne de temps, synthese, fais le tour, fais le point, enquete*, tout lire, lis tout, a fond, retrace*, questions ouvertes, questions restees, laissees ouvertes, prepare moi, m aider a preparer, pour mon rendez vous, tout ce que j ai dit sur, tout ce que j ai ecrit sur, creuse*, croise*
 - gestes : mission
 - voir : Raconter une période, Une idée dans le temps
 - exemple : Fais-moi un dossier sur les abeilles → Je lis tes cartes là-dessus une à une et je t'écris un dossier ?⏎ACTION mission {"recette": "dossier", "sujet": "abeilles"}
