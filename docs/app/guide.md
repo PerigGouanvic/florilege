@@ -280,7 +280,7 @@ Ma tête est faite de pièces que tu peux allumer ou éteindre : dis « tes piè
 Touche un de mes messages : ⧉ le copie, ✿ le plante dans l'espace, maintenant. Si je parle d'une carte (« note ça à côté »), je le plante juste dessous.
 
 ### Flora sur le téléphone
-Je peux aussi penser sans réseau : **⋯ › tout › Outils › Cerveau : sur le téléphone**, puis télécharge le modèle (2,6 Go, en Wi-Fi).
+Je peux aussi penser sans réseau : **⋯ › tout › Outils › Cerveau : sur le téléphone**, puis télécharge le modèle (2,6 Go, en Wi-Fi). Cette tête-là est petite : pose-moi une chose à la fois, avec un mot qui est dans ta carte. Si tu me demandes comment faire quelque chose, je te lis la page de mon guide, telle quelle.
 
 ### Flora regarde une vidéo
 J'apprends à regarder une vidéo TikTok. Pour l'instant, c'est un essai, dans **⋯ › tout › Outils**.

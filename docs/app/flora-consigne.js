@@ -110,7 +110,7 @@ export async function lecture(scene, a, { lireGuide, lireWiki, elargir = false, 
       const r = trouvees || (elargir ? chercherMieux(scene, mots, { autres: autresMots(mots), propres }) : { cartes: scene.chercher?.(mots) || [], comment: 'exact', avec: mots });
       const res = r.cartes;
       if (!res.length) return { pourIA: `chercher « ${mots} » : aucune carte ne contient ${elargir ? 'ces mots, même un seul' : 'tous ces mots'}. Essaie un synonyme, ou echos {"texte"} pour chercher par le sens.`, memoire: `chercher « ${mots} » : rien.`, note: `Je cherche « ${court(mots, 40)} » dans ta carte : rien.`, cartes: [], rien: true };
-      const comment = r.comment === 'separes' ? ` Aucune ne contient tous ces mots ; celles-ci en contiennent au moins un (${r.avec})` : r.comment === 'appris' ? ` Avec l'autre mot « ${r.avec} »` : '';
+      const comment = r.comment === 'separes' ? ` Aucune ne contient tous ces mots ; celles-ci en contiennent au moins un (${r.avec})` : r.comment === 'appris' ? ` Avec l'autre mot « ${r.avec} »` : r.comment === 'autrement' ? ' Aucune ne contient ses mots exacts ; celles-ci s\'en approchent' : '';
       return {
         pourIA: `chercher « ${mots} » : ${res.length} carte${res.length > 1 ? 's' : ''}, les plus parlantes d'abord (id | type | date | titre | où le mot est | extrait).${comment}\n`
           + res.map(c => `- ${ligneCarte(c)} | ${c.ou || ''} | ${court(c.extrait, 220)}`).join('\n'),
@@ -193,6 +193,7 @@ export function nettoyer(texte, connues = new Set()) {
   return String(texte || '')
     .replace(/^.*"…".*$/gm, '')   // une ligne de la liste, recopiée telle quelle
     .replace(LIGNE_JOINTE, '')
+    .replace(/^\s*(?:-\s*)?(?:(?:lire|chercher|echos|periode|ailleurs|relies)\s*[:«].*|[a-z][a-z0-9]{3,9} \| .*)$/gm, '')   // une lecture recopiée
     .replace(/^\s*\[(?:Ce que Florilège te joint|Message de la personne)[^\]]*\]\s*$/gm, '')
     .replace(/^\s*(?:Contexte \(ce que la personne voit maintenant\)|Cartes visibles \(id[^)]*\)) ?:.*$/gm, '')
     .replace(/^\s*\(Florilège\).*$/gm, '')

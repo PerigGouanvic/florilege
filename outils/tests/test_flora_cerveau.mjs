@@ -581,10 +581,10 @@ enregistrerScene(scene);
   const wiki = await import('../../docs/app/flora-wiki.js'), guide = await import('../../docs/app/guide.js?v=20261225-1');
   const pages = wiki.lirePages(lu('flora-wiki.md')), G = guide.assembler(lu('guide.md'), lu('manuel.md'));
   const cartes = { c1: { id: 'c1', type: 'conversation', t: new Date(2026, 4, 2).getTime(), titre: 'La cuisson des châtaignes', texte: 'Vingt minutes à 200 degrés.' }, v1: { id: 'v1', type: 'vidéo TikTok', t: new Date(2026, 4, 3).getTime(), titre: 'Châtaignes sur le feu' } };
-  const jouer = async (dit, reponses, { page = '1', fiche = '0', avecCarte = true } = {}) => {
+  const jouer = async (dit, reponses, { page = '1', fiche = '0', carte = '1', autres = '', avecCarte = true } = {}) => {
     const st = stockage(), demandes = [], rep = [...reponses];
     enregistrerScene(avecCarte ? { regard: () => ({ n: 2, visibles: [], fixee: null }), chercher: q => /chataigne|cuisson/.test(q.normalize('NFD').replace(/[\u0300-\u036f]/g, '')) ? [cartes.v1, cartes.c1] : [], spica: id => cartes[id] || null, lire: async id => cartes[id] } : null);
-    const c = demarrerCerveau({ stockage: st, lirePages: async () => pages, guideEntier: async () => G, fabriquerPrise: () => ({ nom: 'essai', local: true, envoyer: async ms => { const q = ms.map(m => m.content).join('\n'); demandes.push(q); return /^Une personne parle/.test(q) ? String(page) : /^Voici les fiches/.test(q) ? String(fiche) : rep.shift() ?? 'Bien.'; } }) }), j = journal();
+    const c = demarrerCerveau({ stockage: st, lirePages: async () => pages, guideEntier: async () => G, fabriquerPrise: () => ({ nom: 'essai', local: true, envoyer: async ms => { const q = ms.map(m => m.content).join('\n'); demandes.push(q); return /^Une personne parle/.test(q) ? String(page) : /^Voici les fiches/.test(q) ? String(fiche) : /^Voici des cartes de la vie/.test(q) ? String(carte) : /^Quelqu'un cherche/.test(q) ? autres : rep.shift() ?? 'Bien.'; } }) }), j = journal();
     emettre('flora:dire', { texte: dit }); await c.attendre();
     const r = { demandes, messages: j.de('flora:message').filter(m => !m.systeme), propositions: j.de('flora:proposition'), trace: JSON.parse(st.getItem('florilege-flora-trace') || 'null') };
     c.arreter(); j.arreter(); enregistrerScene(null);
@@ -597,7 +597,7 @@ enregistrerScene(scene);
   assert.match(r.demandes[0], /Réponds seulement par le numéro/); assert.equal(r.trace.aiguille, 'Ranger ce qu\'elle a posé'); assert.equal(r.propositions[0].action, 'ranger');
   // les mots suffisent : une demande de moins
   r = await jouer('Range mes photos de la semaine et trie mes notes', ['On les trie ?\nACTION ranger {"sorte": "photo"}']);
-  assert.doesNotMatch(r.demandes[0], /Réponds seulement par le numéro/);
+  assert.equal(r.demandes.length, 0, 'deux ordres clairs : la voie courte, sans l\'IA'); assert.equal(r.propositions[0].action, 'enchainer'); assert.deepEqual(r.propositions[0].args.etapes.map(e => e.args.sorte ?? e.args.sortes?.[0]), ['photo', 'note']);
   // « comment je… » : la fiche, telle quelle, sans que l'IA la redise
   const fiche = G.fiches.find(f => f.titre === 'La sauvegarde'), qg = guide.aiguillage(G).question('…');
   r = await jouer('Comment je fais une sauvegarde ?', [], { fiche: numero(qg, '. La sauvegarde') });
@@ -607,7 +607,7 @@ enregistrerScene(scene);
   assert.match(r.messages.at(-1).texte, /ne peux pas/);
   // la réponse est dans la carte : elle est lue d'avance, la conversation avant la vidéo
   r = await jouer('C\'est quoi déjà la cuisson des châtaignes que ChatGPT m\'avait donnée ?', ['Vingt minutes à 200 degrés.']);
-  assert.match(r.demandes.at(-1), /Dans la première qui convient :[\s\S]*Vingt minutes/); assert.match(r.messages.at(-1).texte, /Vingt minutes/);
+  assert.match(r.demandes.at(-1), /Celle dont elle parle sûrement :[\s\S]*Vingt minutes/); assert.match(r.messages.at(-1).texte, /Vingt minutes/);
   // un geste que rien n'appelait tombe, avec la phrase qui l'annonçait
   r = await jouer('Je suis vidée ce soir.', ['Grosse journée. Je t\'emmène au présent ?\nACTION allerAuPresent {}']);
   assert.equal(r.propositions.length, 0); assert.equal(r.messages.at(-1).texte, 'Grosse journée.');

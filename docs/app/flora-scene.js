@@ -300,6 +300,13 @@ export function brancherScene(m) {
     return r.sort((a, b) => S[a].t - S[b].t).slice(-max).map(i => ({ ...decrire(i, true) }));
   }
 
+  // les dernières cartes d'une sorte (« ma dernière note », « la dernière chose demandée à ChatGPT »)
+  function dernieres({ sorte = '', source = '', max = 1, avant = Date.now() } = {}) {
+    const S = m.S(), l = [], g = plier(sorte), q = plier(source);
+    for (let i = 0; i < S.length; i++) if (S[i].t <= avant && (!g || plier(sorteDe(S[i])[0]).startsWith(g)) && (!q || plier(S[i].source || S[i].service || '').includes(q))) l.push(i);
+    return l.sort((a, b) => S[b].t - S[a].t).slice(0, max).map(i => decrire(i, true));
+  }
+
   // Une carte pour le bouquet (bouquet.js) : son heure, sa source, son texte court (le sommaire d'une
   // session, la fleur, le lemme, le verso, la note) ; sans texte court, ce que la carte dit d'elle.
   function pourBouquet(i) {
@@ -478,7 +485,7 @@ export function brancherScene(m) {
     }
   }
 
-  const scene = { regard, spica: id => { const i = indiceDe(id); return i < 0 ? null : decrire(i, true); }, lire, chercher, ailleurs, echos, periode, relies, compter, depuis, executer, idDe, indiceDe, image, montrer: ids => montrer(ids.map(indiceDe).filter(i => i >= 0)) };
+  const scene = { regard, spica: id => { const i = indiceDe(id); return i < 0 ? null : decrire(i, true); }, lire, chercher, ailleurs, echos, periode, relies, compter, depuis, dernieres, executer, idDe, indiceDe, image, montrer: ids => montrer(ids.map(indiceDe).filter(i => i >= 0)) };
 
   // l'espace exécute ce que la personne a accepté (poserFleur : flora.js)
   ecouter('flora:executer', ({ id, action, args = {} } = {}) => {

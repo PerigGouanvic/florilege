@@ -728,7 +728,9 @@ Toucher un message de Flora fait paraître ⧉ (copier) et ✿ (le planter dans 
 ### 🟡 Flora sur le téléphone
 **Flora › tout › Outils › Cerveau : sur le téléphone** : télécharger le modèle (2,6 Go, en Wi-Fi), puis Flora répond sans réseau.
 
-*État : essayée ; crédible, à voir à la longue.*
+Ce modèle est petit : le harnais fait une partie du travail à sa place. Il cherche d'abord dans la carte, lui met la bonne page du wiki sous les yeux (les mots de la demande la choisissent, sinon le modèle répond par un numéro), complète le geste qu'il oublie, retire celui que rien n'appelait. « Comment je fais… » est répondu par la fiche du guide, telle quelle. Garder les conseils d'une conversation se fait en deux temps : lire, puis écrire.
+
+*État : essayée avant le 25 déc. ; crédible, à voir à la longue. L'aide du harnais est faite le 25 déc., mesurée avec le même modèle sur une carte inventée ; pas encore essayée sur le téléphone.*
 
 ### 🔴 Flora regarde une vidéo
 **Flora › tout › Outils**, sous Flora sur le téléphone : **Regarder la vidéo (essai)**, avec un numéro ou un lien de vidéo TikTok.

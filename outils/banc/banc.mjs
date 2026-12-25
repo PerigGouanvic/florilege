@@ -2,7 +2,7 @@
 // (flora-scene.js), une carte inventée (monde.mjs) et une vraie IA. Il dit combien
 // de demandes réussissent, et montre celles qui ratent.
 //
-//   node banc.mjs --modele=chemin.gguf [--lot=a|b|c] [--fois=2] [--seul=id,id] [--part=1/2] [--fils=2] [--sortie=fichier.json]
+//   node banc.mjs --modele=chemin.gguf [--lot=a|b|c|d] [--fois=2] [--seul=id,id] [--part=1/2] [--fils=2] [--sortie=fichier.json]
 //                 [--sans=piece,piece] [--avec=piece] [--consigne] [--mission=dossier:levain]
 //
 // --sans et --avec éteignent ou allument des pièces du harnais (flora-pieces.js) : c'est
@@ -16,7 +16,8 @@ import { writeFileSync, readFileSync } from 'node:fs';
 // après le fuseau : un import ordinaire passerait avant lui, et daterait les cartes en UTC
 const { fabriquerMonde, MAINTENANT } = await import('./monde.mjs');
 const { SCENARIOS, vues, ECRANS } = await import('./scenarios.mjs');
-const { SCENARIOS_C } = await import('./scenarios-c.mjs');   // écrit à l'aveugle : pour juger, jamais pour régler
+const { SCENARIOS_C } = await import('./scenarios-c.mjs');   // écrit à l'aveugle, puis ouvert pour en tirer des règles
+const { SCENARIOS_D } = await import('./scenarios-d.mjs');   // écrit à l'aveugle : pour juger, jamais pour régler
 
 const opt = Object.fromEntries(process.argv.slice(2).map(a => { const m = a.match(/^--([\w-]+)(?:=(.*))?$/); return m ? [m[1], m[2] ?? true] : [a, true]; }));
 const APP = new URL(opt.app ? 'file://' + opt.app + '/' : '../../docs/app/', import.meta.url);
@@ -145,9 +146,20 @@ if (opt.mission) {
   console.log(JSON.stringify(lire(st)[0], null, 1)); process.exit(0);
 }
 const seuls = opt.seul ? String(opt.seul).split(',') : null;
-const liste = [...SCENARIOS, ...SCENARIOS_C].filter(s => (!opt.lot || s.lot === opt.lot) && (!seuls || seuls.includes(s.id)));
+const liste = [...SCENARIOS, ...SCENARIOS_C, ...SCENARIOS_D].filter(s => (!opt.lot || s.lot === opt.lot) && (!seuls || seuls.includes(s.id)));
 const [part1, parts] = String(opt.part || '1/1').split('/').map(Number);   // pour jouer des moitiés en parallèle
 const fois = Number(opt.fois || 2), res = [];
+// --trouver : seulement la recherche (flora-trouver.js), pour chaque demande : ce qu'elle choisit
+if (opt.trouver) {
+  const { trouver } = await import(new URL('flora-trouver.js', APP)), { motsDAvance, nomsPropres } = await import(new URL('flora-outils.js', APP));
+  let k = 0;
+  for (const sc of liste) if (sc.dit && k++ % parts === part1 - 1) {
+    const t1 = Date.now(), dits = [], mots = motsDAvance(sc.dit).join(' ');
+    const r = await trouver({ dit: sc.dit, mots, scene: laVraieScene, propres: nomsPropres(sc.dit), envoyer: async q => { const x = await ia.envoyer([{ role: 'user', content: q }]); dits.push(x); return x; } });
+    console.log(`${sc.id} | ${sc.dit.slice(0, 100)}\n   ${mots} → ${r.comment} ; ${dits.map(x => x.replace(/\s+/g, ' ').slice(0, 120)).join(' ¦ ')} (${((Date.now() - t1) / 1000).toFixed(1)} s)\n   ${r.choisies ? '✓' : '·'} ${r.cartes.slice(0, 3).map(c => c.titre.slice(0, 40)).join(' / ') || 'rien'}`);
+  }
+  process.exit(0);
+}
 const t0 = Date.now();
 for (let g = 1; g <= fois; g++) for (const [k, sc] of liste.entries()) {
   if (k % parts !== part1 - 1) continue;

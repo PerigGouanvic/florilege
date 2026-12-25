@@ -182,7 +182,7 @@ export const poursuit = dit => { const p = plat(dit); return p.split(' ').length
 const PAS_IMPARFAIT = /^(?:fais|fait|sais|vais|mais|jamais|parfait|connais|plait|lait|trait|portrait|souhait|extrait|anglais|francais|frais|vrai\w*|satisfait|refait|defait|voulais|voudrais|aimerais|pourrais|pouvais|cherchais|disais|devrais|parlais|irais|ferais|serait|aurait|aurais|faudrait)$/;
 export function raconte(dit, { passe = false } = {}) {
   const p = plat(dit), w = p.split(' ');
-  if (/\?/.test(dit) || w.length < 6 || /^(?:flora )?(?:retrouve|cherche|montre|emmene|amene|garde|note|pose|plante|fais|dis|resume|range|efface|supprime|rassemble|ecris|raconte|trouve|mets|ajoute|avance|ouvre)\b/.test(p)) return false;
+  if (/\?/.test(dit) || w.length < 6 || /\b(?:c est quoi|c etait quoi|ca donnait quoi|quelque chose sur|lequel|laquelle|lesquel\w*|deja|est ce que|j aimerais|je voudrais|je veux|peux tu|tu peux)\b/.test(p) || /^(?:flora )?(?:retrouve|cherche|montre|emmene|amene|garde|note|pose|plante|fais|dis|resume|range|efface|supprime|rassemble|ecris|raconte|trouve|mets|ajoute|avance|ouvre)\b/.test(p)) return false;
   const n = w.filter(x => /\w{2,}(?:ais|ait|aient|ions)$/.test(x) && !PAS_IMPARFAIT.test(x) && !/tions$|sions$/.test(x)).length;
   return n >= 2 || (n >= 1 && passe);
 }

@@ -66,7 +66,7 @@ Recopie ses mots dans "periode" : Florilège sait compter les jours, pas toi. Ne
 
 ## Raconter une période
 - pour : raconter ce qui s'est passé pendant un temps donné
-- quand : {période} & qu est ce que je faisais, {période} & je faisais quoi, {période} & qu est ce que j ai fait, {période} & j ai fait quoi, {période} & qu est ce qui, {période} & a quoi ressembl*, {période} & raconte*, {période} & resume*, {période} & comment etait, {période} & de quoi, {période} & qu est ce que j ai, {période} & bilan, {période} & combien, ma semaine, mon mois, mon annee
+- quand : {période} & qu est ce que je faisais, {période} & je faisais quoi, {période} & qu est ce que j ai fait, {période} & j ai fait quoi, {période} & qu est ce qui, {période} & a quoi ressembl*, {période} & raconte*, {période} & resume*, {période} & comment etait, {période} & de quoi, {période} & qu est ce que j ai, {période} & bilan, {période} & combien, ma semaine, mon mois, mon annee, {période} & prevu*, {période} & quelque chose, {période} & au programme, {période} & j ai quoi, {période} & j avais quoi
 - lectures : periode, lire
 - gestes : cadrer
 - voir : Aller à une période, Bilan
@@ -166,7 +166,7 @@ selectionner entoure une carte et tout ce qui y est relié, de proche en proche 
 
 ## Relier des cartes
 - pour : créer ou défaire un lien entre des cartes
-- quand : relie ces, relie les, relie cette, relie celle*, relie la, relie le, relie ca, relie moi, relier ces, relier les, fais un lien, faire un lien, lie ces, lie les, lie cette, lie la, attache ces, attache les, attache la, delie*, defais le lien, enleve le lien, retire le lien
+- quand : relie ces, relie les, relie cette, relie celle*, relie la, relie le, relie ca, relie moi, relier ces, relier les, fais un lien, faire un lien, lie ces, lie les, lie cette, lie la, delie*, defais le lien, enleve le lien, retire le lien, attache*, relie*, lie* & avec
 - lectures : chercher
 - gestes : relier, delier
 - avance : oui
@@ -177,7 +177,7 @@ Un lien dit que deux cartes tiennent ensemble. Il te faut leurs identifiants : c
 
 ## Ouvrir l'original
 - pour : ouvrir la vraie vidéo, la vraie page, la conversation d'origine
-- quand : ouvre*, ouvrir, lance la video, lance le lien, l original, la page d origine, le site, regarder la video, relire la conversation en entier
+- quand : ouvre*, ouvrir, lance la video, lance le lien, l original, la page d origine, le site, regarder la video, relire la conversation en entier, en ligne, pars moi la video, fais jouer, joue moi la video
 - lectures : chercher
 - gestes : ouvrir
 - avance : oui
@@ -188,7 +188,7 @@ ouvrir montre l'original (la vidéo, la page, la conversation dans son applicati
 
 ## Revenir où elle était
 - pour : retourner à l'endroit d'avant, annuler un déplacement
-- quand : ou j etais, d ou je viens, reviens en arriere, revenir en arriere, retour en arriere, ramene moi, comme avant, avant que tu
+- quand : ou j etais, d ou je viens, reviens en arriere, revenir en arriere, retour en arriere, comme avant, avant que tu, ramene moi ou, ramene moi la ou, ramene moi d ou, ramene moi en arriere
 - gestes : revenir, disperser, deplier
 - voir : Aller au présent
 - exemple : Ramène-moi où j'étais → Je te ramène là où tu étais ?⏎ACTION revenir {}
@@ -205,7 +205,7 @@ Quand elle demande deux ou trois gestes d'un coup, écris une ligne ACTION pour 
 
 ## Plier le temps
 - pour : voir côte à côte deux moments éloignés
-- quand : plie*, un pli, rapproche* & temps, rapproche* & moment*, ces deux moments, entre ces deux, ces deux epoques, replie*, cote a cote, comparer ces deux, voir ensemble, rapprocher ces deux moments, l une a cote de l autre, tres eloigne*
+- quand : plie*, un pli, rapproche* & temps, rapproche* & moment*, ces deux moments, entre ces deux, ces deux epoques, replie*, cote a cote, comparer ces deux, voir ensemble, rapprocher ces deux moments, l une a cote de l autre, tres eloigne*, a cote de l autre, avant apres, un a cote de l autre
 - lectures : chercher
 - gestes : plier
 - avance : oui
@@ -225,7 +225,7 @@ deplier défait tous les plis : le temps reprend sa longueur. Il n'y a rien à c
 
 ## Avancer ou reculer
 - pour : donner plus ou moins de place à une carte : plus grande, plus petite, en avant, au fond
-- quand : avance*, recule*, plus grande, plus grandes, plus gros*, plus petit*, au fond, vers l arriere, en arriere, devant, mets en avant, met en avant, compte beaucoup, compte plus, plus important*, moins important*, important pour moi
+- quand : avance*, recule*, plus grande, plus grandes, plus gros*, plus petit*, au fond, vers l arriere, en arriere, devant, mets en avant, met en avant, compte beaucoup, compte plus, plus important*, moins important*, important pour moi, dans le fond, plus loin, tasse la, tasse le, tasse les, pousse la, pousse le, pousse les, en avant
 - lectures : chercher
 - gestes : avancer, reculer
 - avance : oui
@@ -246,7 +246,7 @@ Propose ranger tout de suite, sans chercher : Florilège choisit lui-même les c
 
 ## Effacer une carte
 - pour : se débarrasser d'une carte, l'enlever, ne plus la voir
-- quand : supprim*, effac*, jette*, jeter, poubelle, corbeille, debarrass*, enleve cette, enleve la carte, retire cette carte, ne veux plus voir, veux plus voir, veux plus de, enleve moi, ote moi, bon a jeter, fais disparaitre
+- quand : supprim*, effac*, jette*, jeter, poubelle, corbeille, debarrass*, enleve cette, enleve la carte, retire cette carte, ne veux plus voir, veux plus voir, veux plus de, enleve moi, ote moi, bon a jeter, fais disparaitre, plus besoin de, j en ai plus besoin, debarrasse*, veux plus la voir
 - lectures : chercher
 - gestes : effacer
 - avance : oui
@@ -300,7 +300,7 @@ compter dit combien de cartes parlent d'un mot, et dans quels mois ; periode, co
 
 ## Calculer
 - pour : faire un calcul, compter des jours entre deux dates
-- quand : combien de jours, combien de semaines, combien de temps entre, combien de temps depuis, combien de mois, dans combien de, quel jour de la semaine, quel jour etait, quel jour tombe, ca fait combien, calcul*, pour cent, pourcent*, divise*, multipli*, {période} & quel jour
+- quand : combien de jours, combien de semaines, combien de temps entre, combien de temps depuis, combien de mois, dans combien de, quel jour de la semaine, quel jour etait, quel jour tombe, ca fait combien, calcul*, pour cent, pourcent*, divise*, multipli*, {période} & quel jour, reste combien, dodos, dans combien, combien de jours avant, combien de temps avant, combien de temps, combien de semaines avant, depuis combien
 - lectures : calculer, chercher
 - voir : Compter
 - exemple : Combien de jours entre le 3 mai et le 12 juin ? → ACTION calculer {"de": "3 mai", "a": "12 juin"}
@@ -377,7 +377,7 @@ Elle répond à ta dernière question. Reprends-la et va au bout de ce que tu pr
 
 ## Retenir ce qu'elle t'apprend
 - pour : apprendre à Flora un fait sur soi ou une façon de répondre
-- quand : retiens*, souviens toi que, rappelle toi que, n oublie pas que, sache que, desormais, dorenavant, a partir de maintenant, appelle moi, je m appelle, mon nom est, je prefere que, j aime pas quand, je n aime pas quand, arrete de, ne fais plus, quand je dis, pour moi un, chez moi
+- quand : retiens*, souviens toi que, rappelle toi que, n oublie pas que, sache que, desormais, dorenavant, a partir de maintenant, appelle moi, je m appelle, mon nom est, je prefere que, j aime pas quand, je n aime pas quand, arrete de, ne fais plus, quand je dis, pour moi un, chez moi, oublie pas que, oublie jamais que, oublie pas qu, n oublie jamais que, souviens toi qu, rappelle toi qu, garde en tete, faut que tu saches, faut que tu retiennes, retiens qu
 - gestes : retenir
 - voir : Ce que tu as appris
 - exemple : Mon frère s'appelle Émile → Je le retiens ?⏎ACTION retenir {"sujet": "mon frère", "texte": "Mon frère s'appelle Émile."}
@@ -437,7 +437,7 @@ La carte n'est pas ouverte ici : tu ne peux ni chercher, ni montrer, ni bouger, 
 
 ## Ce que tu ne sais pas faire
 - pour : demander une chose hors de l'application (courriel, appel, alarme, météo, achat, web), ou changer ses couleurs
-- quand : la couleur, les couleurs, change* & couleur, la police, le fond de l espace, le fond d ecran, plus sombre, plus clair, mets* & en vert, mets* & en bleu, mets* & en rouge, mets* & en noir, mets* & en blanc, mets* & en jaune, mets* & en rose, envoie*, envoyer, appelle le, appelle la, telephone a, imprime*, alarme, reveil, reveille moi, minuteur, commande moi, commande une, achete moi, reserve moi, reserve une, la meteo, quel temps fait, les nouvelles, sur internet, sur le web, google, joue de la musique, prends une photo, publie*
+- quand : la couleur, les couleurs, change* & couleur, la police, le fond de l espace, le fond d ecran, plus sombre, plus clair, mets* & en vert, mets* & en bleu, mets* & en rouge, mets* & en noir, mets* & en blanc, mets* & en jaune, mets* & en rose, envoie*, envoyer, appelle le, appelle la, telephone a, imprime*, alarme, reveil, reveille moi, minuteur, commande moi, commande une, achete moi, reserve moi, reserve une, la meteo, quel temps fait, les nouvelles, sur internet, sur le web, google, joue de la musique, prends une photo, publie*, neige*, pleuvoir, pleut, il va faire, fera beau, fera froid, appelle au, appelle donc, telephone au, texte a, envoyer un texto, envoie un texto
 - voir : Planter en avant, Mode d'emploi
 - exemple : Envoie ça à mon frère → Je ne peux rien envoyer. Je peux t'écrire le message, et tu le copies ?⏎CHOIX Oui | Non
 

@@ -28,12 +28,25 @@ const lAnnee = a => [debutJour(a, 0, 1), debutJour(a + 1, 0, 1) - 1];
 const saison = (nom, a) => nom === 'printemps' ? [debutJour(a, 2, 20), debutJour(a, 5, 21) - 1] : nom === 'ete' ? [debutJour(a, 5, 21), debutJour(a, 8, 22) - 1]
   : nom === 'automne' ? [debutJour(a, 8, 22), debutJour(a, 11, 21) - 1] : [debutJour(a - 1, 11, 21), debutJour(a, 2, 20) - 1];
 
+// les fêtes : celle de l'année dite, sinon la plus récente (ou celle qui vient dans dix jours)
+function paques(a) { const b = a % 19, c = Math.floor(a / 100), d = a % 100, h = (19 * b + c - Math.floor(c / 4) - Math.floor((c - Math.floor((c + 8) / 25) + 1) / 3) + 15) % 30, l = (32 + 2 * (c % 4) + 2 * Math.floor(d / 4) - h - d % 4) % 7, m = Math.floor((b + 11 * h + 22 * l) / 451), x = h + l - 7 * m + 114; return [Math.floor(x / 31) - 1, x % 31 + 1]; }
+function laFete(nom, a, ici) {
+  const de = y => /fetes/.test(nom) ? [debutJour(y, 11, 15), debutJour(y + 1, 0, 7) - 1] : nom === 'noel' ? jours(y, 11, 23, 4) : /an$/.test(nom) ? jours(y - (a ? 1 : 0), 11, 31, 2)
+    : nom === 'paques' ? (([m, j]) => jours(y, m, j - 2, 4))(paques(y)) : nom === 'halloween' ? jours(y, 9, 31) : nom === 'saint jean' ? jours(y, 5, 23, 2) : jours(y, 1, 14);
+  if (a) return de(a);
+  const A = new Date(ici).getFullYear();
+  return [A + 1, A, A - 1].map(de).find(p => p[0] <= ici + 10 * J);
+}
+
 // un seul moment ou une seule période, sans « de … à … »
 function une(s, ici) {
   const n = new Date(ici), A = n.getFullYear(), M = n.getMonth(), D = n.getDate();
   const lundi = D - ((n.getDay() + 6) % 7);
   s = s.replace(/^(?:toute? |tous |pendant |durant |dans |en |au |aux |a |vers |autour de |autour du |le |la |les |l |cours de |du |de la |de l |de |des |mois de |mois d |annee (?=\d)|courant )+/, '').trim();
   let m;
+  // « janvier 98 », « l'été 24 » : l'année en deux chiffres
+  if ((m = s.match(new RegExp(`^(${RE_MOIS}|printemps|ete|automne|hiver|noel|fetes|paques) (\\d{2})$`)))) { const y = +s.slice(-2), a = y <= A % 100 + 1 ? 2000 + y : y > 31 ? 1900 + y : 0; if (a) s = s.slice(0, -2) + a; }
+  if ((m = s.match(/^((?:temps des )?fetes|noel|jour de l an|nouvel an|paques|halloween|saint jean|saint valentin)(?: (?:de )?(\d{4})| (?:de )?l an(?:nee)? (?:dernier|derniere|passe|passee)| (dernier|derniere|passe|passee))?$/))) return laFete(m[1], m[2] ? +m[2] : / l an/.test(s.slice(m[1].length)) ? A - 1 : 0, ici);
   if ((m = s.match(/^(\d{4})$/))) return lAnnee(+m[1]);
   if ((m = s.match(/^(\d{4})[-/](\d{1,2})$/)) && +m[2] >= 1 && +m[2] <= 12) return leMois(+m[1], +m[2] - 1);
   if ((m = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:[t ].*)?$/)) && +m[2] >= 1 && +m[2] <= 12) return jours(+m[1], +m[2] - 1, +m[3]);
@@ -117,7 +130,7 @@ export function periodeDans(phrase, maintenant = Date.now()) {
   const mots = plat(phrase).split(' ');
   for (let n = Math.min(9, mots.length); n >= 1; n--) for (let i = 0; i + n <= mots.length; i++) {
     const bout = mots.slice(i, i + n).join(' ');
-    if (n === 1 && !/^(?:\d{4}|hier|demain|aujourd|printemps|ete|automne|hiver)$/.test(bout) && moisDe(bout) === undefined) continue;
+    if (n === 1 && !/^(?:\d{4}|hier|demain|aujourd|printemps|ete|automne|hiver|noel|paques|halloween)$/.test(bout) && moisDe(bout) === undefined) continue;
     if (n === 1 && /^(?:mars|ete|mai|dec|sept|may|march)$/.test(bout) && !/\b(?:en|de|d|l|au|cet)$/.test(mots.slice(0, i).join(' '))) continue;   // « j'ai été », « sept cartes »
     if (/^(?:semaine|mois|week end|journee|jours?|an|annee|un \w+|une \w+)$/.test(bout)) continue;   // trop vague seul
     const p = periodeDe(bout, maintenant);
