@@ -21,7 +21,7 @@ const QUESTION = /\?\s*$|^(?:flora )?(?:est ce|es tu|as tu|peux tu me dire|quel|
 export const estQuestion = dit => QUESTION.test(String(dit || '').trim()) || QUESTION.test(` ${plat(dit)} `) || QUESTION.test(plat(dit));
 
 // ── plusieurs ordres dans une phrase ─────────────────────────────────────────
-const VERBE = /\b(?:avance\w*|recule\w*|gross\w*|agrandi\w*|rapetiss\w*|pousse\w*|tasse\w*|mets|met|range\w*|relie\w*|attache\w*|lie|lies|rassembl\w*|reunis\w*|fais|emmene\w*|amene\w*|ramene\w*|montre\w*|ouvre\w*|efface\w*|supprime\w*|jette\w*|garde\w*|note\w*|pose\w*|plante\w*|ajoute\w*|plie\w*|deplie\w*|retiens|cherche\w*|trouve\w*|va|vas|reviens|vide\w*|entoure\w*|approche\w*|resume\w*|lis|raconte\w*)\b/;
+const VERBE = /\b(?:avance\w*|recule\w*|gross\w*|agrandi\w*|rapetiss\w*|pousse\w*|tasse\w*|mets|met|range\w*|relie\w*|attache\w*|lie|lies|rassembl\w*|reunis\w*|fais|emmene\w*|amene\w*|ramene\w*|montre\w*|ouvre\w*|efface\w*|supprime\w*|jette\w*|garde\w*|note\w*|ecri[st]?|pose\w*|plante\w*|ajoute\w*|plie\w*|deplie\w*|retiens|cherche\w*|trouve\w*|va|vas|reviens|vide\w*|entoure\w*|approche\w*|resume\w*|lis|raconte\w*)\b/;
 export function morceaux(dit) {
   const l = String(dit || '').split(/\s*(?:[,;.]\s*)?\b(?:et (?:puis|apr[eè]s|ensuite)|puis (?:apr[eè]s|ensuite)|puis|pis (?:apr[eè]s|ensuite)|pis|ensuite|apr[eè]s ça|et)\b\s*,?\s*/i).map(x => x.trim()).filter(Boolean);
   if (l.length < 2 || l.length > 3) return null;

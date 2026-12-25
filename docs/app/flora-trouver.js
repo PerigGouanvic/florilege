@@ -8,6 +8,7 @@
 // Rien n'est demandé quand les mots suffisent. Essai : outils/tests/test_flora_trouver.mjs.
 import { chercherMieux } from './flora-outils.js?v=1';
 import { plat, contenu } from './flora-apprend.js?v=1';
+import { motsDIci } from './flora-mots-dici.js?v=1';
 
 const court = (t, n) => { const s = String(t || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s; };
 const leJour = t => Number.isFinite(t) ? new Date(t).toLocaleDateString('fr-CA', { day: 'numeric', month: 'long', year: 'numeric' }) : '?';
@@ -55,7 +56,7 @@ export async function trouver({ dit, mots = '', scene, envoyer, autres = [], pro
   let t = { cartes: [], comment: 'rien', avec: '' };
   if (mots && nette) t = chercherMieux({ chercher: q => (scene?.chercher?.(q) || []).filter(estDuGenre) }, mots, { autres, propres, max: 10 });
   const duGenreSeul = t.cartes.length > 0;
-  if (mots && !duGenreSeul) t = chercherMieux(scene, mots, { autres, propres, max: 10 });
+  if (mots && !duGenreSeul) t = chercherMieux(scene, mots, { autres, propres, max: 10, voisins: motsDIci });
   // la dictée coupe un mot en deux (« violon celle ») : recollé, s'il est dans la carte
   if (!/^(?:exact|racines|appris)$/.test(t.comment)) { const l = recolles(dit, scene); if (l) t = l; }
   const juste = /^(?:exact|racines|appris)$/.test(t.comment), note = new Map(), fiche = new Map();

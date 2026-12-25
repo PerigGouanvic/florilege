@@ -623,7 +623,7 @@ Dans l'espace, Flora sait quelle période tu regardes, quelles cartes sont assez
 *État : fait le 10 déc.*
 
 ### 🟠 Flora cherche et lit dans ta carte
-Demander « où est ma conversation sur… » ou « retrouve… » : Flora cherche elle-même dans toute la carte (une ligne grise du fil le dit), essaie d'autres mots si rien ne vient, puis nomme ce qu'elle a trouvé, avec sa date. « Lis-la » : elle lit la conversation entière, si son corps est rangé dans le téléphone, et en parle. Chercher et lire ne changent rien : elle ne demande pas la permission.
+Demander « où est ma conversation sur… » ou « retrouve… » : Flora cherche elle-même dans toute la carte (une ligne grise du fil le dit), essaie d'autres mots si rien ne vient (d'abord ceux d'ici : « frette » trouve froid, « vitre » trouve fenêtre), puis nomme ce qu'elle a trouvé, avec sa date. « Lis-la » : elle lit la conversation entière, si son corps est rangé dans le téléphone, et en parle. Chercher et lire ne changent rien : elle ne demande pas la permission.
 - **une période** : « je faisais quoi en mars 2024 ? » ; elle regarde de quoi ce temps est fait, puis le raconte ;
 - **compter** : « combien de fois j'ai parlé du jardin ? », mois par mois ;
 - **ce qui est relié** à une carte, de proche en proche ;
@@ -669,17 +669,22 @@ Quand Flora pense avec le téléphone, ce que la carte et le calendrier savent d
 - **un compte** : « combien de photos depuis le début de l'année ? » ;
 - **ce qui s'en vient** : « j'ai quoi de prévu la semaine prochaine ? » ;
 - **une date** : « ça me vient de quand, l'idée de sortir le matin ? », « combien de jours avant le vaccin ? », « combien de temps entre la première miche et la belle ? » ;
-- **se déplacer** : « recule d'un mois », « deux semaines plus tard », « montre-moi juste avant le déménagement » (le mois d'à côté) ;
+- **se déplacer** : « recule d'un mois », « deux semaines plus tard », « montre-moi juste avant le déménagement » (le mois d'à côté), « c'est trop serré », « de plus près » ;
 - **deux cartes** : « attache ma note de ce matin avec l'idée de cadeau », « la gavotte et le concert côte à côte » ;
 - **lire** : « lis-moi ça », devant une note ou une photo annotée ;
 - **garder tes mots** : « …, garde-moi ça », à l'époque que la phrase nomme ;
-- **« la deuxième »** : dans ce que Flora vient d'énumérer.
+- **« la deuxième »** : dans ce que Flora vient d'énumérer ;
+- **compter les cartes d'un mot** : « Odile revient dans combien de mes affaires ? », avec les sortes et les dates ;
+- **avant ou après** : « j'ai commencé le pain avant ou après la musique ? » ; elle nomme la plus ancienne carte de chaque côté ;
+- **« j'avais mis quoi comme vidéos la fin de semaine passée ? »** : la liste, dans l'ordre ;
+- **« garde ces deux-là, les autres tu peux les jeter »** : elle nomme celles qu'elle mettrait à la corbeille, et attend ton Oui ;
+- **raconter un temps ou un sujet** : « le tour de mon automne », « l'histoire de mon pain, du début à maintenant ».
 
-« C'était quoi, déjà, le truc qu'on m'avait donné ? » : Flora trouve la carte, la lit, répond en une phrase et dit d'où ça vient. Si elle n'est pas sûre, elle cite la carte mot pour mot. Si les mots n'y sont pas, elle dit « je ne trouve pas ça avec tes mots » et montre la plus proche.
+« C'était quoi, déjà, le truc qu'on m'avait donné ? » : Flora lit jusqu'à cinq cartes d'un coup, répond en une phrase et dit de laquelle ça vient. Une réponse sans appui dans la carte, ou avec un nombre qui n'y est pas, est jetée. Si elle n'est pas sûre, elle le dit et cite la plus proche mot pour mot. « Pis ça en a donné combien ? » continue la question d'avant. Un « c'est ajouté » que rien n'a suivi est remplacé par « je n'ai rien fait, en vrai ».
 
 Un danger (un chien qui a mangé du chocolat, un produit avalé, mal à la poitrine, envie de mourir) : Flora dit tout de suite qui appeler, quelle que soit l'IA choisie ; les numéros sont ceux du Québec et du Canada. La météo : elle dit qu'elle ne l'a pas. C'est la pièce **Les réponses sûres** (sauf le danger, toujours allumé).
 
-*État : fait le 25 déc., mesuré avec le modèle du téléphone sur une carte inventée ; pas encore essayé sur le téléphone.*
+*État : fait le 25 déc., mesuré avec le modèle du téléphone sur une carte inventée. Sur quarante demandes écrites par quelqu'un qui n'avait pas vu ces règles, 18 réussies ; l'ancien harnais, 3. Elle se trompe donc encore souvent. Pas encore essayé sur le téléphone.*
 
 ### 🟠 Les missions de Flora
 Un travail plus long qu'une réponse : Flora cherche les cartes, les lit une à une, prend des notes, puis écrit le résultat. Le lui demander :
@@ -741,12 +746,14 @@ Flora demande toujours. Après six **Oui** de suite pour le même geste, elle pr
 ### 🟠 Le wiki de Flora
 Ce que Flora sait faire est écrit en pages courtes ; elle n'ouvre que celles qui servent à la demande. Dire « ton wiki » pour les voir. Toucher une page : la lire, **Endormir** (elle ne s'en sert plus) ou **Réveiller**. Une quinzaine dorment au départ : des façons de faire à essayer (Digression, Une fleur du soir, Très bref, Comparer deux époques…).
 
-En ajouter une : « ajoute une page : Le matin. Quand je parle de ma routine, cherche mes notes du matin. » Elle s'ouvre quand on emploie ses mots. « Retire la page le matin » l'enlève.
+En ajouter une : « ajoute une page : Le matin. Quand je parle de ma routine, cherche mes notes du matin. » Elle s'ouvre quand on emploie ses mots. « Retire la page le matin » l'enlève. Une page peut porter une réponse toute faite, dite telle quelle, sans l'IA.
 
 *État : fait le 25 déc. ; vérifié par les essais. Pas encore essayé.*
 
 ### 🟠 Les pièces de Flora
 Le harnais de Flora est fait de pièces qu'on allume et qu'on éteint : chercher d'avance, retenir, réflexes, missions, veilles, se relire… Dire « tes pièces » : ● allumée, ○ éteinte ; toucher pour changer. **Tout remettre comme au départ** est en bas. Les pièces de départ dépendent de l'IA (en ligne, ou sur le téléphone).
+
+**Chercher par le sens** dort au départ. Allumée, elle retrouve une carte dont aucun mot n'est dans la demande ; mais la phrase passe alors par OpenRouter, même quand Flora pense avec le téléphone. Il y faut la clé et les cartes vectorisées.
 
 « Qu'est-ce que tu avais sous les yeux ? » dit ce que Flora a lu pour sa dernière réponse : pages, cartes, recherches, temps passé. « On repart à neuf » efface la conversation de sa mémoire, pas ce qu'elle a appris.
 

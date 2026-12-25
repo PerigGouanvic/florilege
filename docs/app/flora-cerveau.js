@@ -36,7 +36,7 @@ import * as apprend from './flora-apprend.js?v=1';
 import * as confiance from './flora-confiance.js?v=1';
 import { allumee, lireChoix as lirePieces } from './flora-pieces.js?v=1';
 import { calculer, chercherMieux, motsDAvance, nomsPropres } from './flora-outils.js?v=1';
-import { trouver } from './flora-trouver.js?v=1';
+import { trouver, questionChoix, lireChoix } from './flora-trouver.js?v=1';
 import * as voie from './flora-court.js?v=1';
 import * as sures from './flora-reponses.js?v=1';
 import { voieCourte, questionALaPage, laSorte, lesSortesDites, lesSortes, CECI } from './flora-voie.js?v=1';
@@ -376,7 +376,7 @@ export function demarrerCerveau({
     const per = dit && piece('dates') ? periodeDans(dit, quand) : null;
     const avant = [...mem.tours].reverse().find(t => t.role === 'user' && !/^\(Florilège\)/.test(t.content))?.content || '';
     const enReponse = dit && repondCourt(dit, mem.tours.at(-1)), continuer = !!(dit && avant && wiki.poursuit(dit));
-    const drapeaux = new Set([per && 'periode', regard?.fixee && 'fixee', pageVue?.texte && 'page', !scene && 'bulle', enReponse && 'reponse', dit && wiki.raconte(dit, { passe: per && per.fin < quand - 300 * 864e5 }) && 'recit', dit && !per && wiki.seRappelle(dit) && 'rappel'].filter(Boolean));
+    const drapeaux = new Set([per && 'periode', regard?.fixee && 'fixee', pageVue?.texte && 'page', !scene && 'bulle', enReponse && 'reponse', dit && !sures.questionAuPasse(dit) && wiki.raconte(dit, { passe: per && per.fin < quand - 300 * 864e5 }) && 'recit', dit && !per && wiki.seRappelle(dit) && 'rappel'].filter(Boolean));
     let toutes = [], choisies = [], aiguille = '';
     if (!entretien && piece('pages')) {
       try { toutes = wiki.assembler(await lirePages(), wiki.lireReglages(stockage)); } catch (_) { /* sans le wiki, la liste des gestes suffit */ }
@@ -401,11 +401,19 @@ export function demarrerCerveau({
       const une = c => { nommees.push(c); essais.push({ mots: m, n: 1, comment: 'exact', ids: [c.id] }); return { cartes: [c], choisies: [c.id], comment: 'exact', avec: m, mots: m }; };
       // « ma note de ce matin » : la seule de ce temps-là
       if (!mots.length && periode && sorte && scene.periode) { const x = scene.periode({ debut: periode.debut, fin: periode.fin, sortes: lesSortes(sorte), max: 3 }); if (x.n === 1) return une(x.cartes[0]); }
-      if (!large && regard?.fixee && (CECI.test(f) || !mots.length)) { const c = scene.spica?.(regard.fixee); if (c) return une(c); }
+      if (!large && regard?.fixee && (CECI.test(f) || !mots.length)) { const c = scene.spica?.(regard.fixee); if (c && (!sorte || CECI.test(f) || apprend.plat(c.type).startsWith(sorte))) return une(c); }
       const source = f.match(/ (chat ?gpt|claude|gemini|perplexity) /)?.[1]?.replace(' ', '') || '';
       if (scene.dernieres && (sorte || source) && / derniere?s? /.test(f) && !mots.filter(x => !/^(?:chat|gpt|chatgpt|claude|gemini|perplexity)$/.test(x)).length) { const [c] = scene.dernieres({ sorte, source, avant: quand }); if (c) return une(c); }
       // « le rendez-vous du chien » : parmi ce qui s'en vient, d'abord
       if (sorte === 'agenda' && !entre && !periode && scene.periode && mots.length) { const v = scene.periode({ debut: quand, fin: 9e12, sortes: ['agenda'], max: 10 }).cartes; if (v.length) { entre = [quand, 9e12]; parmi = v; } }
+      // « enlève la note, laisse juste l'autre » : celle de cette sorte, dans ce dont on parle
+      if (!mots.length && sorte && !sauf.length) { const l = parlees.map(c => scene.spica?.(c.id)).filter(c => c && apprend.plat(c.type).startsWith(sorte)); if (l.length === 1) return une(l[0]); }
+      // « celle de cette semaine, où j'étais bien » : parmi celles de ce temps-là, d'un chiffre
+      if (!mots.length && periode && seule && scene.periode && piece('choisir')) {
+        const l = scene.periode({ debut: periode.debut, fin: periode.fin, sortes: sorte ? lesSortes(sorte) : [], max: 10 }).cartes.filter(c => !sauf.includes(c.id));
+        let k = null; try { k = l.length > 1 ? lireChoix(await demanderCourt(questionChoix(dit === phrase ? phrase : `${dit} » ; de : « ${phrase}`, l)), l.length) : l.length ? [0] : null; } catch (_) { k = null; }
+        if (k?.length) return une(l[k[0]]);
+      }
       if (!mots.length) return null;
       const r = await trouver({ dit: phrase, mots: m, scene, envoyer: demanderCourt, autres: apprend.autresMots(sait, m), propres: nomsPropres(phrase), sorte, entre: entre || (periode ? [periode.debut, periode.fin] : null), parmi,
         sens: piece('sens'), autrement: piece('autrement'), forcer: autrement, sauf, max: large ? 6 : 8, choisir: !large && piece('choisir'), plusieurs: ensemble || (!seule && !large && voie.plusieurs(page, phrase)) });
@@ -430,6 +438,7 @@ export function demarrerCerveau({
       };
       const x = { dit, per, quand, scene, regard, premiere, aiguille, rappel: drapeaux.has('rappel'), toutes, parlees, avant, derniere: [...mem.tours].reverse().find(t => t.role === 'assistant')?.content || '', proposees: mem.proposees || [], piece, finir, trouverPour, nommees, essais,
         sur: g => { if (!g) return null; const v = verifier(g[1], g[2], scene, { maintenant: quand }); return v.erreur ? null : v; },
+        autreSujet: async (q, rep) => { try { return /^\W*oui/i.test(extraire(await demanderCourt(sures.questionAutreSujet(q, rep))).texte); } catch (_) { return false; } },
         demander: async q => nettoyer(extraire(await demanderCourt(q)).texte, new Set()) };
       if (pageVue?.texte && piece('sures') && await questionALaPage(x, String(pageVue.texte))) return;
       if (!pageVue) { const r = await voieCourte(x); if (r.fini) return; trouvaille = r.trouvaille; }

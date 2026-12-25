@@ -86,6 +86,8 @@ function une(s, ici) {
   if (/^demain$/.test(s)) return jours(A, M, D + 1);
   if (/^(?:cette semaine|semaine|semaine en cours|ces jours ci|ces derniers jours|derniers jours)$/.test(s)) return /jours/.test(s) ? jours(A, M, D - 6, 7) : jours(A, M, Math.min(lundi, D - 6), D - Math.min(lundi, D - 6) + 1);
   if (/^semaine (?:derniere|passee|precedente|d avant)$/.test(s)) return jours(A, M, lundi - 7, 7);
+  if (/^(?:l )?autre (?:jour|soir|nuit|matin|fois)$/.test(s)) return jours(A, M, D - 14, 15);
+  if (/^(?:prochains jours|jours (?:a venir|qui (?:s en )?viennent|qui arrivent)|(?:ce|tout ce) qui (?:s en vient|arrive|vient))$/.test(s)) return jours(A, M, D, 15);
   if (/^semaine prochaine$/.test(s)) return jours(A, M, lundi + 7, 7);
   if (/^(?:ce week end|week end)(?: dernier| passe)?$/.test(s)) return jours(A, M, lundi - 2, 2);
   if (/^(?:ce mois|ce mois ci|mois en cours|mois)$/.test(s)) return leMois(A, M);

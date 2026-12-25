@@ -61,7 +61,8 @@ export function calculer(args, maintenant = Date.now()) {
 // mot, les plus rares comptant davantage. scene.chercher(mots) → [{ id, … }].
 // → { cartes, comment: 'exact' | 'racines' | 'appris' | 'separes' | 'rien', avec }
 // propres : les noms propres de la phrase ; mot par mot, une carte qui n'en a aucun ne compte pas.
-export function chercherMieux(scene, mots, { autres = [], propres = [], max = 12 } = {}) {
+// voisins : pour un mot absent de la carte, ceux qui le valent (flora-mots-dici.js)
+export function chercherMieux(scene, mots, { autres = [], propres = [], max = 12, voisins = null } = {}) {
   const lire = q => { try { return scene?.chercher?.(q) || []; } catch (_) { return []; } };
   const q = String(mots || '').trim();
   let r = lire(q);
@@ -73,11 +74,12 @@ export function chercherMieux(scene, mots, { autres = [], propres = [], max = 12
   const rac = w.map(court).join(' ');
   if (rac !== plat(q)) { r = lire(rac); if (r.length) return { cartes: r.slice(0, max), comment: 'racines', avec: w.join(' ') }; }
   for (const a of autres) { r = lire(a); if (!r.length) r = lire(contenu(a).map(court).join(' ')); if (r.length) return { cartes: r.slice(0, max), comment: 'appris', avec: a }; }
-  if (w.length < 2) return { cartes: [], comment: 'rien', avec: q };
+  if (w.length < 2 && !voisins) return { cartes: [], comment: 'rien', avec: q };
   const score = new Map(), fiche = new Map(), noms = new Set(propres.map(plat)), avecNom = new Set();
   for (const x of new Set(w)) {
     const l = lire(court(x));
     for (const c of l) { score.set(c.id, (score.get(c.id) || 0) + 1 / Math.log2(2 + l.length)); if (!fiche.has(c.id)) fiche.set(c.id, c); if (noms.has(x)) avecNom.add(c.id); }
+    if (!l.length && voisins) for (const v of voisins([x])) { const lv = lire(v.length > 5 ? court(v) : v); if (lv.length <= 15) for (const c of lv) { score.set(c.id, (score.get(c.id) || 0) + 0.6 / Math.log2(2 + lv.length)); if (!fiche.has(c.id)) fiche.set(c.id, c); } }
   }
   const ordre = [...score].filter(([id]) => !avecNom.size || avecNom.has(id)).sort((a, b) => b[1] - a[1]).slice(0, Math.min(max, 8)).map(([id]) => fiche.get(id));
   return { cartes: ordre, comment: ordre.length ? 'separes' : 'rien', avec: w.join(', ') };
@@ -85,7 +87,7 @@ export function chercherMieux(scene, mots, { autres = [], propres = [], max = 12
 
 // Les mots d'une demande qui valent d'être cherchés d'avance : ce dont elle parle, sans la
 // tournure. ignorer : les mots de la page ouverte (« retrouve », « rassemble »…), une période.
-const TOURNURES = new Set(('coudonc donc proche cote ben plait annees disait disaient fallait rendu rendue ajoute ajouter prends prend prennent prendre place vivais vivait retrouve retrouver cherche chercher trouve trouver montre montrer dis dire disais dit parle parler parlais parlait pense penser pensais pensait sais savoir voir vois revoir veux vouloir '
+const TOURNURES = new Set(('coudonc heure heures tits tit tite tites met mettait mettaient laisse laisser raconte raconter essais jusqu jusque histoire nom appelait donc proche cote ben plait annees disait disaient fallait rendu rendue ajoute ajouter prends prend prennent prendre place vivais vivait retrouve retrouver cherche chercher trouve trouver montre montrer dis dire disais dit parle parler parlais parlait pense penser pensais pensait sais savoir voir vois revoir veux vouloir '
   + 'carte cartes note notes conversation conversations video videos photo photos espace florilege flora truc trucs chose choses moment moments jour jours fois idee idees sujet question questions reponse '
   + 'premiere premier derniere dernier depuis quand combien comment pourquoi temps souviens rappelle rappelles amene emmene ramene viens venir mets mettre fais faire faisait garde garder gardee garde ecrit ecrire ecrivais ecris '
   + 'resume resumer explique supprime supprimer efface effacer jette jeter rassemble rassembler reunis approche range ranger bouquet dossier bilan chronologie mission aide aimerais voudrais pourrais peux possible besoin '

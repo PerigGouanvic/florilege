@@ -78,7 +78,7 @@ La lecture periode te dit de quoi ce temps est fait. Raconte-le en trois ou quat
 
 ## Aller au présent
 - pour : revenir à aujourd'hui, à maintenant, tout en bas
-- quand : present, ces jours ci, ces temps ci, ces derniers temps, ce que je vis, maintenant, aujourd hui & va, aujourd hui & emmene*, en bas, descend*, redescend*, reviens, revenir, retour, le plus recent, les plus recentes, la fin
+- quand : present, ces jours ci, ces temps ci, ces derniers temps, ce que je vis, maintenant, aujourd hui & va, aujourd hui & emmene*, en bas, descend*, redescend*, reviens, revenir, retour, le plus recent, les plus recentes
 - gestes : allerAuPresent
 - voir : Aller à une période
 - exemple : Descends jusqu'à maintenant → Je t'emmène au présent ?⏎ACTION allerAuPresent {}

@@ -259,7 +259,7 @@ Deux cartes sont trop loin l'une de l'autre pour que tu les lies ? Dis-moi « ap
 Quand je propose d'agir, tu touches **Oui** et je le fais : je t'emmène vers une carte, je te montre une période, j'entoure des cartes, j'en fais venir près de toi (dis « range » pour les renvoyer), j'avance ou je recule des cartes, je plie le temps entre deux d'entre elles ou je le déplie, je relie des cartes, j'ouvre une vidéo, je te ramène où tu étais. Demande-moi deux ou trois gestes d'un coup (« fais-les venir, puis relie-les ») : un seul **Oui** suffit. Si je n'ai pas su le faire, je te dis que rien n'a bougé.
 
 ### Les réponses sûres de Flora
-Certaines questions, ta carte y répond mieux que n'importe quelle IA. « J'ai quoi de prévu la semaine prochaine ? », « combien de photos depuis janvier ? », « ça me vient de quand ? », « recule d'un mois », « attache ma note de ce matin avec l'idée de cadeau » : je compte, je date, je lis, sans rien inventer. Si je ne suis pas sûre, je te cite la carte mot pour mot. Et devant un danger, je te dis tout de suite qui appeler.
+Certaines questions, ta carte y répond mieux que n'importe quelle IA. « J'ai quoi de prévu la semaine prochaine ? », « combien de photos depuis janvier ? », « ça me vient de quand ? », « recule d'un mois », « attache ma note de ce matin avec l'idée de cadeau » : je compte, je date, je lis, et je te dis de quelle carte ça vient. « L'histoire de mon pain » : je te la raconte. Si je ne suis pas sûre, je te cite la carte mot pour mot. Je me trompe encore : va voir la carte si ça compte. Et devant un danger, je te dis tout de suite qui appeler.
 
 ### Les missions de Flora
 Pour un travail plus long, confie-moi une mission : « fais-moi un dossier sur le jardin », « fais le bilan de la semaine », « prépare-moi pour mon rendez-vous ». Je cherche les cartes, je les lis une à une, je prends des notes, puis je t'écris le résultat. Tu vois où j'en suis, tu peux m'arrêter, ou me parler d'autre chose. À la fin, garde-le en fleur : je la relie aux cartes d'où ça vient. « Mes missions » te les remontre.
@@ -280,7 +280,7 @@ Je te demande toujours avant d'agir. Si tu me dis oui six fois de suite pour le 
 Ce que je sais faire est écrit dans mon wiki, en petites pages. Dis « ton wiki » pour les lire. Tu peux en endormir une si elle te gêne, ou en réveiller une qui dort : j'ai là des façons de faire à essayer avec toi. Et tu peux m'en écrire : « ajoute une page : Le matin. Quand je parle de ma routine, cherche mes notes du matin. »
 
 ### Les pièces de Flora
-Ma tête est faite de pièces que tu peux allumer ou éteindre : dis « tes pièces ». Si une chose que je fais t'agace, éteins-la ; si tout devient étrange, remets tout comme au départ. Et si ma réponse t'étonne, demande-moi « qu'est-ce que tu avais sous les yeux ? » : je te dis ce que j'avais lu. « On repart à neuf », et je laisse notre conversation derrière nous.
+Ma tête est faite de pièces que tu peux allumer ou éteindre : dis « tes pièces ». Si une chose que je fais t'agace, éteins-la ; si tout devient étrange, remets tout comme au départ. L'une d'elles dort, **Chercher par le sens** : je trouverais mieux, mais ta phrase sortirait du téléphone. À toi de voir. Et si ma réponse t'étonne, demande-moi « qu'est-ce que tu avais sous les yeux ? » : je te dis ce que j'avais lu. « On repart à neuf », et je laisse notre conversation derrière nous.
 
 ### Planter un message de Flora
 Touche un de mes messages : ⧉ le copie, ✿ le plante dans l'espace, maintenant. Si je parle d'une carte (« note ça à côté »), je le plante juste dessous.

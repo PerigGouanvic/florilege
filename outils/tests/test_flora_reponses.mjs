@@ -116,3 +116,22 @@ console.log('flora-reponses : tout passe');
   assert.equal(r.noteQue('note que le chat boude'), 'Le chat boude.');
 }
 console.log('flora-reponses (lecture) : tout passe');
+
+// ── ce que le lot e a appris (25 déc. 2026) ──
+{
+  const r = await import('../../docs/app/flora-reponses.js'), { motsDIci } = await import('../../docs/app/flora-mots-dici.js');
+  assert.deepEqual(r.saufCelles('dans mes vidéos garde Orion pis la bûche, les deux autres tu peux les jeter'), { geste: 'effacer', gardees: ['Orion', 'la bûche'] });
+  assert.deepEqual(r.saufCelles('efface toutes les vidéos sauf Orion')?.gardees, ['Orion']);
+  assert.equal(r.saufCelles('garde ça pour demain'), null);
+  assert.equal(r.sujetDe("Raconte-moi l'histoire de mon pain, des premiers essais jusqu'à maintenant."), 'mon pain');
+  assert.equal(r.auRevoir('bon ben je te laisse, bye là'), true); assert.equal(r.auRevoir('je te laisse, mais garde la note'), false);
+  assert.match(r.urgence('ça fait trois jours que j\'ai mal dans poitrine quand je monte les marches'), /911[\s\S]*811/);
+  assert.equal(r.urgence('j\'ai rêvé que j\'avais mal dans la poitrine'), null);
+  assert.equal(r.nomNeuf('L\'éleveuse s\'appelait Manon.', 'Comment s\'appelait l\'éleveuse de Biscuit ?'), true);
+  assert.equal(r.nomNeuf('Il faut apporter le carnet de Biscuit.', 'Comment s\'appelait l\'éleveuse de Biscuit ?'), false);
+  assert.equal(r.questionAuPasse('le gars y prenait quoi à la place'), true); assert.equal(r.questionAuPasse('dans ce temps-là je savais pas quoi faire'), false);
+  const v = { debut: 0, fin: 30 * 864e5 };
+  assert.ok(r.elargir('c\'est trop serré, donne-moi plus large', v).fin > v.fin); assert.ok(r.elargir('de plus près', v).fin < v.fin); assert.equal(r.elargir('la photo est trop serrée', v), null);
+  assert.ok(motsDIci(['vitres']).includes('fenetre')); assert.ok(motsDIci(['frette']).includes('froid')); assert.deepEqual(motsDIci(['zouave']), []);
+  console.log('flora-reponses (lot e) : tout passe');
+}

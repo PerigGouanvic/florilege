@@ -12,6 +12,7 @@ import { plat } from './flora-apprend.js?v=1';
 import { motsDAvance, calculer } from './flora-outils.js?v=1';
 import { periodeDans } from './flora-periodes.js?v=1';
 import { jour, court } from './flora-consigne.js?v=1';
+import { motsDIci } from './flora-mots-dici.js?v=1';
 import { enchainer } from './flora-cerveau-actions.js?v=20261225-1';
 import * as voie from './flora-court.js?v=1';
 import * as sures from './flora-reponses.js?v=1';
@@ -49,7 +50,9 @@ function garderSesMots(x) {
 
 // ── la vue ──
 function decaler(x) {
-  const la = sures.decalage(x.dit, x.regard);
+  // « avance dans le temps, je veux voir les jours qui s'en viennent » : ce temps-là
+  if (x.per && / (?:avanc\w*|recul\w*|remont\w*|descend\w*|va|vas) (?:donc |un peu |moi )*(?:dans le (?:temps|passe|futur)|plus (?:loin|tard|tot)) /.test(bord(x.dit)) && direLeGeste(x, [`Du ${enMots(x.per.debut)} au ${enMots(x.per.fin)} : je t'y emmène ?`, 'cadrer', { debut: jour(x.per.debut), fin: jour(x.per.fin) }])) return true;
+  const la = sures.decalage(x.dit, x.regard) || (!x.per && sures.elargir(x.dit, x.regard));
   return !!la && direLeGeste(x, [`Du ${enMots(la.debut)} au ${enMots(la.fin)} : je t'y emmène ?`, 'cadrer', { debut: jour(la.debut), fin: jour(la.fin) }]);
 }
 function toutVoir(x) {
@@ -95,6 +98,36 @@ function combien(x) {
   x.finir(sures.combienDe(s, r.n, r.cartes, per ? `du ${enMots(per.debut)} au ${enMots(Math.min(per.fin, Math.max(quand, per.debut)))}` : 'dans ta carte'), null);
   return true;
 }
+// « la fin de semaine passée, j'avais mis quoi comme vidéos » : celles de ce temps-là
+function lesquelles(x) {
+  const { dit, per } = x, s = laSorte(dit);
+  if (!x.scene.periode || !s || !per || !sures.demandeLesquelles(dit) || motsDAvance(dit, { ignorer: `${per.mots} ${NOMS_DES_SORTES} mis mise mets ai as prises pris` }).length) return false;
+  const r = x.scene.periode({ debut: per.debut, fin: per.fin, sortes: lesSortes(s), max: 10 });
+  x.nommees.push(...r.cartes);
+  if (!r.n) { x.finir(`Aucune, du ${enMots(per.debut)} au ${enMots(per.fin)}.`, null); return true; }
+  x.finir(`${r.n > 1 ? `${r.n}, dans l'ordre :\n` : ''}${r.cartes.map(c => `${r.n > 1 ? '- ' : ''}${nom(c)} (${enMots(c.t)})`).join('\n')}`, r.cartes.length > 1 ? x.sur(['', 'montrer', { ids: r.cartes.map(c => c.id) }]) : x.sur(['', 'voler', { id: r.cartes[0].id }]));
+  return true;
+}
+// « garde Orion pis la bûche, les deux autres tu peux les jeter »
+async function lesAutres(x) {
+  const { dit, per, scene, regard } = x, q = sures.saufCelles(dit), s = laSorte(dit);
+  if (!q?.gardees.length) return false;
+  const tout = (per && scene.periode ? scene.periode({ debut: per.debut, fin: per.fin, sortes: s ? lesSortes(s) : [], max: 20 }).cartes : (regard?.visibles || []).filter(c => !s || plat(c.type).startsWith(s)));
+  if (tout.length < 2 || (!per && !s)) return false;
+  const la = [];
+  for (const g of q.gardees) { const c = elueDe(await x.trouverPour(g, null, null, { seule: true, parmi: tout, entre: per ? [per.debut, per.fin] : null })); if (!c || !tout.some(y => y.id === c.id)) { oublier(x); return laquelle(x, tout); } la.push(c.id); }
+  const l = tout.filter(c => !la.includes(c.id));
+  if (!l.length) { oublier(x); return false; }
+  x.nommees.push(...l);
+  return direLeGeste(x, [`Les autres : ${l.map(nom).join(', ')}. ${q.geste === 'effacer' ? `Je ${l.length > 1 ? 'les' : 'la'} mets à la corbeille ?` : `Je ${l.length > 1 ? 'les' : 'la'} recule ?`}`, q.geste, { ids: l.map(c => c.id) }]);
+}
+// « bon, je te laisse, bye » : rien à faire, un mot suffit
+async function auRevoir(x) {
+  if (!sures.auRevoir(x.dit)) return false;
+  let t = ''; try { t = sures.sansAnnonce(await x.demander(`Un ami te dit : « ${court(x.dit, 200)} »\n\nRéponds-lui en français, en le tutoyant, d'une seule phrase courte et simple, sans question.`)); } catch (_) { /* le mot par défaut */ }
+  x.finir(t && t.length <= 160 && !/\?/.test(t) && !sures.autreEcriture(t, x.dit) && !sures.pretend(t) ? t : 'À plus tard.', null);
+  return true;
+}
 // « supprime une des vidéos de la semaine » : laquelle ? jamais au hasard
 function uneDes(x) {
   const { dit, per, scene, regard } = x, s = laSorte(dit);
@@ -108,6 +141,8 @@ function uneDes(x) {
 async function deuxCartes(x) {
   const { dit, per, premiere, quand } = x, deux = sures.deuxCartes(dit);
   const g = deux && (sures.gesteDeLaPaire(dit) || (premiere?.lectures[0] === 'calculer' ? 'calculer' : premiere?.gestes[0]));
+  // « relie A à B, puis emmène-moi à C » : deux ordres, dont une paire (plusieursOrdres)
+  if (deux && (voie.morceaux(dit) || []).some(m => sures.deuxCartes(m))) return false;
   if (!deux || per?.mots?.includes(' et ') || (g === 'calculer' && per) || !/^(?:relier|plier|rassembler|calculer|bouquet)$/.test(g || '')) return false;
   const l = [];
   for (const m of deux) { const c = elueDe(await x.trouverPour(m, premiere, periodeOu(x, m), { seule: true, sauf: l.map(y => y.id) })); if (c && !l.some(y => y.id === c.id)) l.push(c); }
@@ -150,6 +185,12 @@ async function plusieursOrdres(x) {
   for (const m of l) {
     const note = x.piece('sures') && sures.noteQue(m), vn = note && x.sur(['', 'poserFleur', { texte: note }]);
     if (vn) { faits.push(vn); avantMots = motsDAvance(m).slice(0, 1).join(' '); continue; }
+    const paire = x.piece('sures') && sures.deuxCartes(m), gp = paire && (sures.gesteDeLaPaire(m) || 'relier');
+    if (paire) {
+      const l2 = []; for (const p of paire) { const c = elueDe(await x.trouverPour(p, null, periodeOu(x, p), { seule: true, sauf: l2.map(c => c.id) })); if (c) l2.push(c); }
+      const v = l2.length === 2 && x.sur(voie.geste({ gestes: [gp] }, { dit: m, cartes: l2 }));
+      if (v) { faits.push(v); avantCartes = l2; avantMots = ''; continue; }
+    }
     const pm = periodeOu(x, m), y = wiki.choisir(x.toutes, { message: m, drapeaux: new Set(pm ? ['periode'] : []), max: 1, budget: 5000 }).find(z => !z.page.toujours && !z.repli);
     page = y && y.score >= 1.2 ? y.page : page;
     if (!page?.gestes.length || page.lectures[0] === 'periode') break;
@@ -234,7 +275,7 @@ async function raconter(x) {
 async function resumerUnSujet(x) {
   const { dit, per, scene, premiere: P } = x;
   if (per || !sures.demandeResume(dit) || / (?:cette|dossier|mission|bilan) /.test(bord(dit))) return false;
-  const r = await x.trouverPour(dit, P, null, { ensemble: true, sujet: true });
+  const sien = sures.sujetDe(dit), r = await x.trouverPour(sien && motsDAvance(sien).length ? sien : dit, P, null, { ensemble: true });
   if (!r || r.cartes.length < 2 || !/^(?:exact|racines|appris)$/.test(r.comment)) { oublier(x); return false; }
   const l = r.cartes.slice(0, 6).sort((a, b) => a.t - b.t), sujet = r.avec || r.mots;
   for (const c of l) { let t = ''; try { t = String((await scene.lire(c.id))?.texte || ''); } catch (_) { /* son titre */ } c.passage = sures.passage(t || c.extrait || '', sujet.split(/[ ,;]+/), 480); }
@@ -247,19 +288,35 @@ async function resumerUnSujet(x) {
 // ── une question dont la réponse est dans une carte ──────────────────────────
 // Les meilleures cartes, lues d'un coup : la réponse, et d'où elle vient.
 const SA_VIE = / (?:mon|ma|mes|notre|nos|j ai|j avais|on a|on avait|m a|m avait|m avais|disait|disaient|avait dit|avais ecrit|il faut|faut que|fallait) /;
+// « ça là, faut je le nourrice combien de fois » : la carte ouverte, d'abord
+async function surCelleCi(x) {
+  const { dit, regard, scene } = x;
+  let c = null; try { c = await scene.lire(regard.fixee); } catch (_) { /* illisible */ }
+  const texte = String(c?.texte || '').trim();
+  if (texte.length < 40) return false;
+  let rep = ''; try { rep = await x.demander(sures.questionLecture(sures.passage(texte, motsDAvance(dit), 2400), dit)); } catch (_) { return false; }
+  const bonne = sures.reponseLue(rep, dit);
+  if (!bonne || !sures.nombresSurs(bonne, `${texte} ${dit}`)) return false;
+  x.nommees.push(scene.spica?.(regard.fixee) || c);
+  x.finir(bonne, null);
+  return true;
+}
 async function questionALaCarte(x) {
   const { dit, per, scene, quand, premiere: P } = x, p = bord(dit), liste = sures.demandeListe(dit);
   if (!liste && !x.rappel && !sures.interroge(dit)) return false;
   if (/^(?:ce qu.elle regarde|réparer les images)$/i.test(P?.nom || '') || / (?:evolu\w*|au fil d\w+|change d avis) /.test(p)) return false;
-  if (sures.demandeLaCarte(dit) || sures.demandeQuand(dit) || (x.regard?.fixee && CECI.test(p))) return false;
-  const lec = P?.lectures[0] || '', g = P?.gestes[0] || '', aVenir = per && per.fin > quand;
-  if (!(!P || P.repli || x.rappel || liste || aVenir || g === 'voler' || lec === 'lire' || lec === 'calculer')) return false;
-  const mots = motsDAvance(dit, { ignorer: per?.mots || '' }), vues = new Set(), sienne = x.rappel || liste || SA_VIE.test(p) || aVenir;
-  if (!mots.length && !per) return false;
+  if (sures.demandeLaCarte(dit) || sures.demandeQuand(dit)) return false;
+  if (x.regard?.fixee && (CECI.test(p) || /^ (?:flora |ok |pis )*(?:ca|lui|elle|celle|celui) la /.test(p))) return surCelleCi(x);
+  const lec = P?.lectures[0] || '', g = P?.gestes[0] || '', aVenir = per && per.fin - quand > quand - per.debut, montant = / combien /.test(p) && !!per;
+  const devinee = !!P && x.aiguille === P.nom;   // un numéro de la petite IA : une question reste une question
+  if (!(!P || P.repli || devinee || montant || x.rappel || liste || aVenir || g === 'voler' || lec === 'lire' || lec === 'calculer')) return false;
+  const mots = motsDAvance(dit, { ignorer: per?.mots || '' }), ici = motsDIci(mots), vues = new Set(), sienne = x.rappel || liste || SA_VIE.test(p) || aVenir;
+  if (!mots.length && !per && !x.avant) return false;
   const lireLa = async c => { let t = ''; try { t = String((await scene.lire(c.id))?.texte || ''); } catch (_) { /* illisible : son titre */ } return t || c.extrait || ''; };
+  let r0 = null;   // la recherche qui a donné ces cartes : par le sens, une réponse n'a pas à reprendre ses mots
   const essayer = async (l, siens, avant = '') => {
     let lues = [];
-    for (const c of l) { if (vues.has(c.id) || lues.length >= 8) continue; vues.add(c.id); const texte = await lireLa(c); lues.push({ c, texte, n: sures.couverture(mots, `${c.titre} ${texte}`) }); }
+    for (const c of l) { if (vues.has(c.id) || lues.length >= 8) continue; vues.add(c.id); const texte = await lireLa(c); lues.push({ c, texte, n: sures.couverture(mots, `${c.titre} ${texte}`) + 0.6 * sures.couverture(ici, `${c.titre} ${texte}`) }); }
     lues.sort((a, b) => b.n - a.n);
     // une carte porte bien plus de ses mots que les autres : elle, d'abord, et plus longuement
     if (!liste && lues.length > 1 && lues[0].n >= 2 && lues[0].n > lues[1].n) { const r = await demanderA([lues[0]], siens, 2400, avant); if (r) return r; lues = lues.slice(1); }
@@ -267,14 +324,16 @@ async function questionALaCarte(x) {
   };
   const demanderA = async (l, siens, large, avant) => {
     if (!l.length) return null;
-    const cartes = l.map(({ c, texte }) => ({ ...c, passage: sures.passage(texte, [...mots, ...siens.flatMap(s => s.split(' '))], large) }));
+    const cartes = l.map(({ c, texte }) => ({ ...c, passage: sures.passage(texte, [...mots, ...ici, ...siens.flatMap(s => s.split(' '))], large) }));
     let rep = ''; try { rep = await x.demander(sures.questionCartes(cartes, dit, { liste, avant })); } catch (_) { return null; }
     const r = sures.reponseCartes(rep, dit, cartes.length), tout = cartes.map(c => `${c.titre} ${c.passage} ${enMots(c.t)}`).join(' ');
-    if (!r || !sures.nombresSurs(r.texte, `${tout} ${dit}`)) return null;
+    if (!r || (sures.demandeNom(dit) && !sures.nomNeuf(r.texte, dit)) || !sures.nombresSurs(r.texte, `${tout} ${dit}`)) return null;
     const dOu = r.ks.length ? r.ks.map(k => cartes[k]) : cartes.length === 1 ? cartes : sures.lesPlusProches(r.texte, cartes);
-    return liste || aVenir || avant || sures.appuyee(r.texte, dOu[0], dit, siens) ? { ...r, cartes: dOu } : null;
+    if (!liste && !aVenir && !avant && r0?.comment !== 'sens' && !sures.appuyee(r.texte, dOu[0], dit, [...siens, ...ici])) return null;
+    return liste || !(await x.autreSujet(avant ? `${avant} ${dit}` : dit, r.texte)) ? { ...r, cartes: dOu } : null;
   };
   let r = mots.length ? await x.trouverPour(dit, null, per && !aVenir ? per : null, { large: true }) : null;
+  r0 = r;
   if (liste && r && r.cartes.length < 2 && x.piece('autrement')) r = await x.trouverPour(dit, null, null, { large: true, autrement: true }) || r;
   // une seule carte a ses mots, et elle est courte : la voilà, telle quelle, sans rien demander à l'IA
   if (!liste && r?.comment === 'exact' && r.cartes.length === 1 && r.cartes[0].type !== 'conversation') {
@@ -284,8 +343,17 @@ async function questionALaCarte(x) {
   }
   // « pis c'était quoi la solution » : de ce dont on parlait à l'instant
   if (x.avant && dit.split(/\s+/).length <= 9 && r?.comment !== 'exact') {
-    const la = x.parlees.length ? x.parlees.slice(0, 3) : (await x.trouverPour(x.avant, null, periodeOu(x, x.derniere), { large: true }))?.cartes.slice(0, 3) || [], lu = la.length && await essayer(la, [], x.avant);
+    const la = x.parlees.length ? x.parlees.slice(0, 3) : (await x.trouverPour(x.avant, null, periodeOu(x, x.avant) || periodeOu(x, x.derniere), { large: true }))?.cartes.slice(0, 6) || [], lu = la.length && await essayer(la, [], x.avant);
     if (lu) return rendre(x, lu, liste);
+    // la suite demande autre chose que ce qui vient d'être dit : les mêmes cartes, sans celle d'où venait la réponse d'avant
+    if (la.length > 1 && x.derniere) {
+      const w = motsDAvance(x.derniere), n = []; for (const c of la) n.push(sures.couverture(w, `${c.titre} ${await lireLa(c)}`));
+      const max = Math.max(...n), reste = la.filter((c, k) => n[k] < max);
+      vues.clear();
+      const lu2 = reste.length && await essayer(reste, [], x.avant);
+      if (lu2) return rendre(x, lu2, liste);
+      vues.clear();
+    }
   }
   const duTemps = per && scene.periode ? scene.periode({ debut: per.debut, fin: per.fin, max: 5 }).cartes : [];
   x.nommees.push(...duTemps);
@@ -344,7 +412,7 @@ function direLaPage(x) {
   return true;
 }
 
-const SURES = [direLaPage, garderSesMots, decaler, toutVoir, lireTelQuel, ceQuiVient, uneDes, rienALEcran, combien, pasCelleLa, deuxCartes, acoteDe];
+const SURES = [auRevoir, direLaPage, garderSesMots, decaler, toutVoir, lireTelQuel, ceQuiVient, lesAutres, lesquelles, uneDes, rienALEcran, combien, pasCelleLa, deuxCartes, acoteDe];
 export async function voieCourte(x) {
   x.trouvaille = null;
   if (retenir(x)) return { fini: true };

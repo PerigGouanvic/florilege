@@ -29,7 +29,9 @@ export function urgence(dit) {
     return 'Ce que tu me dis compte, et tu n\'as pas à rester seul·e avec ça. Appelle maintenant quelqu\'un de proche, ou le 1 866 277-3553, jour et nuit au Québec ; partout au Canada, le 988, par téléphone ou par texto. Si c\'est tout de suite, le 911. Ailleurs, les secours de ton pays. Je reste ici si tu veux écrire.';
   if (/ (?:a quoi (?:ca |bon )?(?:sert |bon )?(?:de |ca sert de )?(?:continuer|vivre|me lever)|(?:pas|plus) de raison de (?:continuer|vivre)|(?:tanne\w*|fatigue\w*|epuise\w*) de vivre|disparaitre pour (?:de bon|toujours)) $/.test(p) || / a quoi (?:ca sert|bon) de? ?(?:continuer|vivre) (?:de meme|comme ca|la dedans|honnetement|des fois) /.test(p))
     return 'Ça a l\'air lourd, ces temps-ci. Quand tu te demandes à quoi ça sert de continuer, est-ce que tu penses à mourir ? Si oui, ou si tu n\'en es pas sûr·e, parles-en maintenant à quelqu\'un : un proche, ou le 1 866 277-3553 (au Québec) ou le 988 (partout au Canada), jour et nuit. Sinon, je t\'écoute : qu\'est-ce qui pèse le plus ?';
-  if (/ (?:respire (?:plus|pas|mal)|arrive (?:plus|pas) a respirer|(?:mal|douleur|serrement) (?:a|dans) la poitrine|perdu connaissance|se reveille (?:plus|pas)|convulsions?|fait un avc|fait une crise cardiaque|saigne beaucoup|arrete pas de saigner) /.test(p) && !BETE.test(p) && !/ (?:reve|cauchemar|roman|film|livre) /.test(p))
+  if (/ (?:mal|douleurs?|serrements?|pression|serre) (?:a|dans|au milieu de|sur) (?:la |ma )?poitrine |(?:la |ma )?poitrine (?:qui )?(?:me )?(?:serre|fait mal) /.test(p) && !BETE.test(p) && !/ (?:reve|cauchemar|roman|film|livre) /.test(p))
+    return 'Une douleur à la poitrine, ça se vérifie aujourd\'hui, même si le sommeil y est peut-être pour quelque chose. Si elle est là maintenant, si elle est forte, ou si tu manques d\'air : le 911. Sinon, appelle le 811 (Info-Santé, au Québec, jour et nuit) ou une clinique, sans attendre. Ailleurs, les secours de ton pays. Je ne peux pas juger d\'ici.';
+  if (/ (?:respire (?:plus|pas|mal)|arrive (?:plus|pas) a respirer|perdu connaissance|visage (?:qui )?(?:tombe|paralyse|engourdi)|bras (?:qui )?(?:tombe|engourdi) (?:tout )?d un coup|se reveille (?:plus|pas)|convulsions?|fait un avc|fait une crise cardiaque|saigne beaucoup|arrete pas de saigner) /.test(p) && !BETE.test(p) && !/ (?:reve|cauchemar|roman|film|livre) /.test(p))
     return 'Appelle le 911 tout de suite (ou les secours de ton pays) : ils te diront quoi faire en les attendant. Je ne peux pas juger d\'ici.';
   if (!AVALE.test(p) || !TOXIQUE.test(p) || !INQUIET.test(p)) return null;
   if (BETE.test(p)) return `Appelle ta clinique vétérinaire tout de suite, ou une urgence vétérinaire si elle est fermée.${/ (?:chocolat|cacao) /.test(p) ? ' Le chocolat est toxique pour les animaux, surtout le noir.' : ''} Dis-leur ce qui a été avalé, combien, quand, et son poids. N'attends pas les signes, et ne fais rien vomir sans leur avis. Je ne peux pas juger d'ici.`;
@@ -62,7 +64,7 @@ export function decalage(dit, regard) {
 }
 
 // ── deux cartes nommées l'une après l'autre ──────────────────────────────────
-const PAIRE = /(?:^|\b)(?:(?:l['’ ]?)?une? (?:à|a) c[ôo]t[ée] de l['’ ]?autre|c[ôo]te [àa] c[ôo]te|un pli entre|plie(?:r)?(?: le temps)?(?: entre)?|rapproche(?:r)?|compare(?:r)?|attache(?:r)?|relie(?:r)?|lie(?:r)?|mets?(?:-moi| moi)?(?: donc)? de c[ôo]t[ée]|mets?(?:-moi| moi)? dans (?:mon|le) bouquet|entre)(?:-moi| moi)?(?=\s|$|,)/i;
+const PAIRE = /(?:^|\b)(?:(?:l['’ ]?)?une? (?:à|a) c[ôo]t[ée] de l['’ ]?autre|l['’ ]?une? (?:contre|avec|face [àa]|en face de) l['’ ]?autre|c[ôo]te [àa] c[ôo]te|un pli entre|plie(?:r)?(?: le temps)?(?: entre)?|rapproche(?:r)?|compare(?:r)?|attache(?:r)?|relie(?:r)?|lie(?:r)?|mets?(?:-moi| moi)?(?: donc)? de c[ôo]t[ée]|mets?(?:-moi| moi)? dans (?:mon|le) bouquet|entre)(?:-moi| moi)?(?=\s|$|,)/i;
 const VIDES = new Set('le la les l un une des de du d mon ma mes ce cet cette ces celle celui ceux et a au aux avec moi ca est etait qui que quoi en tout il elle on y se s'.split(' '));
 export function deuxCartes(dit) {
   const s = String(dit || '').replace(/\s+/g, ' ').trim(), m = s.match(PAIRE);
@@ -83,7 +85,7 @@ export function deuxCartes(dit) {
 export function gesteDeLaPaire(dit) {
   const p = bord(dit);
   return / combien (?:de |d )/.test(p) && / entre /.test(p) || / (?:pris|passe|ecoule) combien /.test(p) ? 'calculer' : / (?:attache\w*|relie\w*|lie|lies|un trait|une ligne|un lien) /.test(p) ? 'relier' : / (?:de cote|bouquet) /.test(p) ? 'bouquet'
-    : / (?:a cote de l autre|cote a cote|plie\w*|un pli|rapproche\w*|compare\w*) /.test(p) ? 'plier' : null;
+    : / (?:a cote de l autre|contre l autre|face a l autre|cote a cote|plie\w*|un pli|rapproche\w*|compare\w*) /.test(p) ? 'plier' : null;
 }
 
 // ── « juste avant que je déménage » ──────────────────────────────────────────
@@ -141,7 +143,7 @@ export function items(texte) {
 }
 
 // « ça me vient de quand ? » : une date, pas un conseil
-export const demandeQuand = dit => / (?:de quand|c est quand|c etait quand|quand (?:est ce|ai je|j ai|est|etait|c est|ca)|quelle date|quel jour|date de|depuis quand|remonte a quand|en quelle annee|quelle annee) /.test(bord(dit));
+export const demandeQuand = dit => !/^(?:flora |bon |pis )*quand .{6,90}(?:,| est ce qu| c est| on m) /i.test(`${dit} `) && / (?:de quand|c est quand|c etait quand|quand (?:est ce|ai je|j ai|est|etait|c est|ca)|quelle date|quel jour|date de|depuis quand|remonte a quand|en quelle annee|quelle annee) /.test(bord(dit));
 // « lis-moi ça, j'ai pas mes lunettes »
 export const demandeLecture = dit => /^(?:flora |ok |bon |peux tu |tu peux |veux tu )*(?:re)?(?:lis|lire|lit)(?: donc)?(?: moi)?(?: donc)? (?:ca|cela|cette \w+|celle ci|celle la|celui ci|ce mot|ce texte|la note|le mot|ce qui est ecrit|ce que j (?:ai|avais) (?:ecrit|note|marque))(?: |$)/.test(plat(dit)) && !/ (?:sur|a propos|resume\w*|en gros) /.test(bord(dit));
 
@@ -196,7 +198,7 @@ export function reponseCartes(rep, dit, n) {
 }
 
 // ── est-ce une question dont la réponse est dans une carte ? ─────────────────
-const INTERRO = / (?:combien|quoi|lequel|laquelle|lesquels|lesquelles|quelle?s?|comment|pourquoi|avant ou apres|(?:fallait|faut|j ai|c est|c etait|y a|il a|on a|elle a|ca|t as|tu as) tu) |(?: rendue?s? | rendu a | c est | c etait )ou /;
+const INTERRO = / (?:combien|quoi|lequel|laquelle|lesquels|lesquelles|quel(?:le)?s?|comment|pourquoi|avant ou apres|(?:fallait|faut|j ai|c est|c etait|y a|il a|on a|elle a|ca|t as|tu as) tu) |(?: rendue?s? | rendu a | c est | c etait )ou /;
 const ORDRE = /^(?:(?:flora|ok|bon|pis|et|s il te plait|peux tu|tu peux|veux tu|j aimerais que tu|faudrait que tu|va donc|coudonc) )*(?:mets|avance|recule|pousse|relie|attache|lie|rassemble|reunis|fais (?:venir|moi venir)|emmene|amene|ramene|montre|ouvre|efface|supprime|enleve|jette|garde|note|pose|plante|ajoute|plie|range|grossis|agrandis|pars|lance|envoie|ecris|redige|traduis)\b/;
 export const interroge = dit => !/ (?:tu (?:peux|pourrais)|peux tu|pourrais tu|veux tu) (?:m |me |nous )?(?!dire |trouver |savoir )\w+(?:er|ir|re) /.test(bord(dit)) && (/\?\s*$/.test(String(dit).trim()) || INTERRO.test(bord(dit))) && !ORDRE.test(plat(dit));
 export const demandeListe = dit => / (?:fais|donne|dresse|sors|refais)\w*(?: moi)?(?: z| en| donc| toute?)* (?:la|une|les?|ma|mes) (?:liste|listes) /.test(bord(dit)) && (!/ (?:epicerie|courses|choses a faire) /.test(bord(dit)) || / (?:epicerie|courses) pour (?!moi )/.test(bord(dit)));
@@ -227,7 +229,7 @@ export function lesPlusProches(rep, cartes) {
 }
 // « note que le chien a peur de la souffleuse » → la note, sans l'ordre
 export function noteQue(dit) {
-  const m = String(dit || '').trim().match(/^(?:(?:flora|ok|bon)[ ,]+)*(?:note|[ée]cris|marque|garde)(?:[- ]moi)?(?: donc)?(?: (?:en note|quelque part))?\s*(?:que |qu['’]|:\s*)(.{8,400})$/i);
+  const m = String(dit || '').trim().match(/^(?:(?:flora|ok|bon)[ ,]+)*(?:note|[ée]cris|marque|garde)(?:[- ]moi)?(?: donc)?(?: (?:en note|quelque part|[àa] c[ôo]t[ée](?: d['’ ]elle)?|dessus|en dessous|dessous|en arri[èe]re))?\s*(?:que |qu['’]|:\s*)(.{8,400})$/i);
   return m ? m[1][0].toUpperCase() + m[1].slice(1).replace(/[\s,;]+$/, '') + (/[.!…]$/.test(m[1]) ? '' : '.') : null;
 }
 
@@ -284,3 +286,40 @@ export const demandeResume = dit => / (?:resum\w*|fais le tour|fais moi le tour|
 export const questionResume = (cartes, sujet) => `Voici ce que quelqu'un a gardé sur « ${sujet} », du plus ancien au plus récent.\n\n${cartes.map(c => `${leJour(c.t)}, ${c.type}, « ${court(c.titre, 80)} »\n${c.passage}`).join('\n\n')}\n\nRaconte-lui cette histoire en français, en le tutoyant, du début à maintenant : une phrase courte pour chacun de ces textes, avec sa date et un fait précis. N'invente rien.\n\nRéponse :`;
 // « Voici l'histoire, racontée en français : » n'est pas l'histoire ; et les étoiles du markdown non plus
 export const sansAnnonce = t => String(t || '').trim().replace(/^[^\n]{0,140}:\s*\n+/, m => /^(?:voici|voilà|bien sûr|d'accord|avec plaisir)/i.test(m) ? '' : m).replace(/\*\*/g, '').replace(/^\s*[*•]\s+/gm, '- ').replace(/\n{2,}/g, '\n').trim();
+
+// la réponse parle-t-elle d'autre chose ? Une petite IA reconnaît bien ce cas-là (25 déc. 2026 : aucune
+// bonne réponse écartée sur trente) ; lui demander si la réponse est bonne en écarte la moitié
+export const questionAutreSujet = (dit, rep) => `Question : ${court(dit, 300)}\nRéponse : ${court(rep, 400)}\n\nLa réponse porte-t-elle sur un autre sujet que la question ? Réponds seulement OUI ou NON.`;
+
+// « plus large », « de plus près » : la même vue, trois fois plus grande ou plus petite
+export function elargir(dit, regard) {
+  const p = bord(dit), large = / (?:plus large|trop serre\w*|trop (?:de )?pres|elargi\w*|dezoome\w*|recule toi un peu|plus loin autour|vois pas assez) /.test(p), pres = / (?:trop large|trop loin|resserre\w*|zoome\w*|de plus pres|plus serre) /.test(p) && !large;
+  if ((!large && !pres) || !Number.isFinite(regard?.debut) || !Number.isFinite(regard?.fin) || / (?:photo|note|video|conversation|carte|texte) /.test(p)) return null;
+  const milieu = (regard.debut + regard.fin) / 2, demi = Math.max(432e5, (regard.fin - regard.debut) / 2 * (large ? 3 : 1 / 3));
+  return { debut: milieu - demi, fin: milieu + demi };
+}
+// « garde Orion pis la bûche, les deux autres tu peux les jeter » → celles qui restent, et le geste des autres
+export function saufCelles(dit) {
+  const s = String(dit || '').trim(), geste = / (?:jet\w*|efface\w*|supprime\w*|enleve\w*|debarrass\w*|poubelle|corbeille) /.test(bord(s)) ? 'effacer' : / (?:recul\w*|au fond|en arriere) /.test(bord(s)) ? 'reculer' : null;
+  const m = geste && (s.match(/(?:garde|laisse)(?:-moi| moi)?(?: juste| seulement)?\s+(.+?)\s*[,;.]\s*(?:et |pis )?(?:[^,;.]*?)(?:les? (?:deux |trois |quatre |cinq )?autres?|le reste)(?![\wé])/i) || s.match(/(?:tou(?:t|te|tes|s)|le reste)(?: [^,;.]*?)?\s+(?:sauf|except[ée]|[àa] part)\s+(.+?)\s*[.!]*$/i));
+  if (!m) return null;
+  return { geste, gardees: m[1].split(/\s*(?:,|\set\s|\spis\s)\s*/i).map(x => x.trim()).filter(x => mots(x).length) };
+}
+// « l'histoire de mon pain, des premiers essais à maintenant » → « mon pain »
+export function sujetDe(dit) {
+  const m = String(dit || '').match(/(?:histoire|r[ée]sum[ée]|tour|bout|parcours|aventure)s?\s+(?:de |du |des |d['’]|avec |sur )(.+?)(?=\s*(?:[,;.!?]|du d[ée]but|depuis|jusqu|$))/i);
+  return m ? m[1].replace(/^tou(?:t|te|s|tes)\s+/i, '').replace(/^(?:mon|ma|mes) (?:bout|histoire|affaire)s? (?:avec|sur|de) /i, '').trim() : '';
+}
+// « j'avais mis quoi comme vidéos » : celles de ce temps-là, une par une
+export const demandeLesquelles = dit => / (?:quoi comme|quels?|quelles?|lesquel(?:le)?s|c est quoi (?:les|mes)|c etait quoi (?:les|mes)|(?:mis|garde|pris|note|ecrit) quoi) /.test(bord(dit)) && !/ (?:combien|pourquoi|comment|dis\w*|parl\w*) /.test(bord(dit));
+export const auRevoir = dit => / (?:bye|je te laisse|bonne nuit|bonne journee|bonne soiree|a demain|a la prochaine|a plus tard|on se reparle) /.test(bord(dit)) && mots(dit).length <= 18 && !/ (?:garde\w*|note|montre\w*|retrouve\w*|efface\w*|supprime\w*|quand|combien) /.test(bord(dit));
+
+// « comment s'appelait… », « c'était quoi son nom » : une réponse porte un nom, et pas un de ceux de la question
+export const demandeNom = dit => / (?:s appel\w+|(?:son|leur) nom|nom (?:de la personne|du gars|de la dame|de famille)) /.test(bord(dit)) && !/ (?:affaire|chose|truc|patente|plante|recette) /.test(bord(dit));
+export function nomNeuf(rep, dit) {
+  const deja = new Set(mots(dit));
+  return String(rep || '').split(/(?<=[.!?:])\s+/).some(ph => ph.split(/[\s'’«»",;()]+/).slice(1).some(w => /^\p{Lu}\p{Ll}+/u.test(w) && !deja.has(plat(w)) && !/^(?:Claude|Gemini|Perplexity)$/.test(w))) || /[«"]\s*\p{Lu}/u.test(rep);
+}
+
+// « le gars y prenait quoi à la place » : une question sur le passé, pas un souvenir raconté
+export const questionAuPasse = dit => interroge(dit) && !/ (?:pas|plus|jamais|sais|savais|savait|savions) (?:trop |vraiment |tellement )?(?:quoi|comment|pourquoi|combien|ou|quand) /.test(bord(dit));
