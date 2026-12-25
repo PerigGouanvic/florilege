@@ -70,6 +70,10 @@ async def essai(port):
         recus.append(msgs)
         qui, texte, brut = demande(msgs)
         hist = "\n".join(m["content"] for m in msgs)
+        # Florilège a déjà regardé dans la carte : la réponse vient tout de suite
+        deja = brut.split("Florilège a déjà regardé dans sa carte pour toi :\n", 1)
+        if qui == "personne" and len(deja) > 1:
+            qui, texte = "florilege", re.sub(r"^(?!\(Florilège\) )", "(Florilège) ", deja[1].split("[Message de la personne]")[0])
         if qui == "personne":
             if texte.startswith("Où est"):
                 rep = "Je regarde dans ta carte.\nACTION chercher {\"mots\": \"courges\"}"
@@ -169,7 +173,8 @@ async def essai(port):
         assert "La personne regarde du" in premier and "Cartes visibles (id | type | date | titre" in premier, premier[:800]
         assert "Sa carte compte" in premier
         assert 'ACTION chercher {"mots"' in recus[0][0]["content"], "les consignes disent les lectures"
-        assert "(Florilège) chercher « courges » : 2 cartes" in recus[1][-1]["content"], recus[1][-1]["content"]
+        assert "chercher « courges » : 2 cartes" in premier, premier
+        assert len(recus) == 1, "cherché d'avance : une seule demande à l'IA"
         await pg.screenshot(path=str(SORTIE / "1-proposition-voler.png"))
         await accepter(pid)
         await pg.wait_for_timeout(300)
@@ -187,7 +192,7 @@ async def essai(port):
         await dire("Lis-la et dis-moi ce que j'y disais.", attendre_proposition=False)
         await pg.wait_for_function("[...document.querySelectorAll('.flora-bulle-fil > li')].some(l => /courges plantées au sud/.test(l.textContent))", timeout=8000)
         lu = recus[-1][-1]["content"]
-        assert lu.startswith("(Florilège) lire :") and "une réponse inventée, avec des courges plantées au sud en mai" in lu and "## ia" in lu, lu[:600]
+        assert "lire : " in lu and "une réponse inventée, avec des courges plantées au sud en mai" in lu and "## ia" in lu, lu[:600]
         fil = await pg.eval_on_selector_all(".flora-bulle-fil > li", "l => l.map(x => x.textContent)")
         assert any("Je lis « jardin : courges le long du mur »" in f for f in fil), fil
 

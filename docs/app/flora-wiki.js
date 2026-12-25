@@ -49,6 +49,7 @@ export function lirePages(md, { maison = true } = {}) {
       else if (c === 'pour') p.pour = v;
       else if (c === 'etat') p.etat = /^endorm/.test(plat(v)) ? 'endormie' : 'éveillée';
       else if (c === 'avance') p.avance = plat(v) === 'oui';
+      else if (c === 'nu') p.nu = plat(v) === 'oui';   // la réponse entière est un texte à copier
       else if (c === 'repli') p.repli = plat(v) === 'oui' || (/^\{/.test(v) ? { drapeau: DRAPEAUX[plat(v)] || plat(v) } : false);   // toujours, ou dans une circonstance
       else if (c === 'exemple') { const [d, ...rep] = v.split(' → '); if (rep.length) p.exemples.push({ dit: d.trim(), repond: rep.join(' → ').replace(/⏎/g, '\n').trim() }); }
     }
@@ -128,10 +129,11 @@ export function motsDeTournure(pages, phrase) {
 //   message : ce qu'elle vient de dire ; avant : son message d'avant (compte peu) ;
 //   drapeaux : Set de 'periode', 'fixee', 'page', 'bulle', 'reponse', 'recit' ;
 //   appris : { cle: score } ce que Flora a appris de ses façons de parler (flora-apprend.js) ;
-//   suite : les clés des pages du tour d'avant (une réponse courte y ramène) ;
+//   suite : les clés des pages du tour d'avant (une réponse courte y ramène) ; continuer : elle
+//   poursuit le même geste (« ajoute aussi… ») ;
 //   max, budget : pages au plus, caractères au plus.
-export function choisir(pages, { message = '', avant = '', drapeaux = new Set(), appris = {}, suite = [], max = 4, budget = 3500 } = {}) {
-  const m = plat(message), a = plat(avant), court = drapeaux.has('reponse');
+export function choisir(pages, { message = '', avant = '', drapeaux = new Set(), appris = {}, suite = [], continuer = false, max = 4, budget = 3500 } = {}) {
+  const m = plat(message), a = plat(avant), court = continuer || drapeaux.has('reponse');
   const notes = pages.filter(eveillee).map(page => {
     if (page.toujours) return { page, score: 99 };
     if (drapeaux.has('bulle') && page.gestes.length && !page.gestes.some(g => g === 'poserFleur' || g === 'retenir')) return { page, score: 0 };
@@ -174,6 +176,8 @@ export function gestesPour(pages, { message = '', drapeaux = new Set(), choisies
   const m = plat(message);
   return new Set([...pages.filter(p => eveillee(p) && !p.toujours && note(p, m, drapeaux) >= 0.7), ...choisies].flatMap(p => p.gestes));
 }
+// Poursuit-elle ce qu'elle vient de demander ? (« Ajoute aussi ma note de ce matin »)
+export const poursuit = dit => { const p = plat(dit); return p.split(' ').length <= 10 && /\b(?:aussi|egalement|pareil|idem|la meme chose|en plus)\b/.test(p); };
 // Raconte-t-elle, au passé ? (« En 1996, on vivait au-dessus d'une boulangerie. ») Ni question, ni demande.
 const PAS_IMPARFAIT = /^(?:fais|fait|sais|vais|mais|jamais|parfait|connais|plait|lait|trait|portrait|souhait|extrait|anglais|francais|frais|vrai\w*|satisfait|refait|defait|voulais|voudrais|aimerais|pourrais|pouvais|cherchais|disais|devrais|parlais|irais|ferais|serait|aurait|aurais|faudrait)$/;
 export function raconte(dit, { passe = false } = {}) {

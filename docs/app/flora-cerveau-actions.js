@@ -20,7 +20,7 @@ import { RECETTES, recetteDe, rythmeDe } from './flora-recettes.js?v=1';
 
 const NOMS = [...Object.keys(GESTES), ...Object.keys(LECTURES), 'ordonnerGroupes', 'regrouper'];
 const UN_NOM = '(' + NOMS.join('|') + ')';
-const LIGNE = /^[\s>*_`-]*ACTION\b[\s*_`]*:?[\s*_`]*([A-Za-z_]+)[*_`]*\s*:?\s*(.*)$/i;
+const LIGNE = /^[\s>*_`-]*ACTION\b[\s*_`]*:?[\s*_`]*([A-Za-zÀ-ÿ_]+)[*_`]*\s*:?\s*(.*)$/i;
 const SANS_LE_MOT = new RegExp(`^[\\s>*_\`-]*(?:call:)?${UN_NOM}\\s*[:(]?\\s*(\\{.*)$`, 'i');          // « chercher {"mots": …} »
 const DANS_LA_PHRASE = new RegExp(`^(.*\\S)[\\s*_\`(]+ACTION\\s*:?\\s*${UN_NOM}\\s*(\\{.*)$`, 'i');   // « Je t'y emmène ? ACTION voler {…} »
 const EN_JSON = new RegExp(`^\\s*\\{\\s*"?(?:action|name|nom|tool|function)"?\\s*:\\s*"?${UN_NOM}"?\\s*,?\\s*(.*)$`, 'i');   // {"action": "voler", "id": …}

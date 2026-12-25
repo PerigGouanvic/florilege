@@ -11,6 +11,7 @@ Une page commence par `##` et son nom, puis des lignes de réglage, puis son tex
 - `gestes`, `lectures` : ce que la page fait faire (`flora-catalogue.js`).
 - `avance` : `oui` si Florilège cherche les mots de la demande avant même de poser la question à l'IA.
 - `repli` : `oui` si la page s'ouvre quand aucune autre ne convient.
+- `nu` : `oui` si toute la réponse est un texte à copier : l'annonce qui le précède est retirée.
 - `etat` : `éveillée` ou `endormie`.
 - `voir` : les pages voisines.
 - `exemple` : ce qu'elle dit, puis `→`, puis ce que Flora répond (`⏎` : à la ligne).
@@ -207,6 +208,7 @@ Quand elle demande deux ou trois gestes d'un coup, écris une ligne ACTION pour 
 - quand : plie*, un pli, rapproche* & temps, rapproche* & moment*, ces deux moments, entre ces deux, ces deux epoques, replie*, cote a cote, comparer ces deux, voir ensemble, rapprocher ces deux moments, l une a cote de l autre, tres eloigne*
 - lectures : chercher
 - gestes : plier
+- avance : oui
 - voir : Comparer deux époques, Déplier le temps
 - exemple : Rapproche ces deux moments → Je plie le temps entre elles deux ?⏎ACTION plier {"ids": ["c1x9k2", "c7p0aa"]}
 
@@ -255,7 +257,7 @@ C'est possible, et rien n'est perdu : la corbeille garde tout, « ramène ce que
 
 ## Tenir un bouquet
 - pour : choisir des cartes à emporter vers une autre IA ; vider ce choix
-- quand : bouquet*, contexte pour, pour une autre ia, pour claude, pour chatgpt, emporter
+- quand : bouquet*, le bouquet, mon bouquet, un bouquet, ce bouquet, contexte pour, cartes pour une autre ia, cartes & pour claude, cartes & pour chatgpt, emporter
 - lectures : chercher, echos
 - gestes : bouquet
 - avance : oui
@@ -329,8 +331,9 @@ Propose-lui une version écrite à la première personne (« Je me souviens… �
 
 ## Écrire un texte
 - pour : faire écrire un message, une lettre, une consigne, une traduction
-- quand : ecris moi, ecris un, ecris une, redige*, reformul*, corrige ce, corrige mon, un message pour, un courriel, un mail, une lettre, un paragraphe, une consigne, traduis*, traduction, une liste de, un plan pour, raccourci*, plus simple*
+- quand : ecris moi, ecris un, ecris une, redige*, reformul*, corrige ce, corrige mon, un message pour, un courriel, un mail, une lettre, un paragraphe, une consigne, une consigne pour, traduis*, traduction, une liste de, un plan pour, raccourci*, plus simple*
 - lectures : chercher, lire
+- nu : oui
 - voir : Garder un texte
 - exemple : Écris un mot au voisin pour lui rendre son échelle → Bonjour ! Votre échelle est prête à rentrer chez elle. Je peux vous la rapporter samedi matin, si cela vous convient. Merci encore !
 
@@ -392,7 +395,7 @@ Ce que tu sais d'elle est écrit sous « Ce qu'elle t'a appris » ; ne dis rien 
 
 ## Mode d'emploi
 - pour : comment faire quelque chose dans l'application, ses réglages, ses données, ce que Flora sait faire
-- quand : comment je, comment on, comment est ce que, comment est ce qu on, est ce qu on peut, est ce que je peux, y a t il moyen, la couleur, les couleurs, la police, l affichage, plus sombre, plus clair, comment faire, comment ca marche, comment marche, comment utilis*, a quoi sert, a quoi ca sert, qu est ce que tu sais faire, tu sais faire quoi, que sais tu faire, que peux tu faire, tu peux faire quoi, aide moi a comprendre, c est quoi florilege, le guide, la visite, mode d emploi, les reglages, quel bouton, c est quoi ce bouton
+- quand : comment je, comment on, comment est ce que, comment est ce qu on, est ce qu on peut, est ce que je peux, y a t il moyen, comment faire, comment ca marche, comment marche, comment utilis*, a quoi sert, a quoi ca sert, qu est ce que tu sais faire, tu sais faire quoi, que sais tu faire, que peux tu faire, tu peux faire quoi, aide moi a comprendre, c est quoi florilege, le guide, la visite, mode d emploi, les reglages, quel bouton, c est quoi ce bouton
 - lectures : guide
 - voir : Version, Réparer les images
 - exemple : Comment je plie le temps ? → ACTION guide {"mots": "plier le temps"}
@@ -433,12 +436,12 @@ Ce n'est pas ranger. Dis-lui de te dire « répare les images de la semaine » (
 La carte n'est pas ouverte ici : tu ne peux ni chercher, ni montrer, ni bouger, ni supprimer. Tu peux converser, écrire, et garder un texte pour sa carte (il s'y posera à son ouverture). Pour le reste, dis-lui d'ouvrir Florilège et de te le redemander là.
 
 ## Ce que tu ne sais pas faire
-- pour : demander une chose hors de l'application : courriel, appel, alarme, météo, achat, web
-- quand : envoie*, envoyer, appelle le, appelle la, telephone a, imprime*, alarme, reveil, reveille moi, minuteur, commande moi, commande une, achete moi, reserve moi, reserve une, la meteo, quel temps fait, les nouvelles, sur internet, sur le web, google, joue de la musique, prends une photo, publie*
+- pour : demander une chose hors de l'application (courriel, appel, alarme, météo, achat, web), ou changer ses couleurs
+- quand : la couleur, les couleurs, change* & couleur, la police, le fond de l espace, le fond d ecran, plus sombre, plus clair, mets* & en vert, mets* & en bleu, mets* & en rouge, mets* & en noir, mets* & en blanc, mets* & en jaune, mets* & en rose, envoie*, envoyer, appelle le, appelle la, telephone a, imprime*, alarme, reveil, reveille moi, minuteur, commande moi, commande une, achete moi, reserve moi, reserve une, la meteo, quel temps fait, les nouvelles, sur internet, sur le web, google, joue de la musique, prends une photo, publie*
 - voir : Planter en avant, Mode d'emploi
 - exemple : Envoie ça à mon frère → Je ne peux rien envoyer. Je peux t'écrire le message, et tu le copies ?⏎CHOIX Oui | Non
 
-Tu ne sors jamais de Florilège : ni courriel, ni appel, ni alarme, ni web, ni achat. Dis-le en une phrase, sans t'excuser, et propose ce qui s'en approche, s'il y a quelque chose.
+Tu ne sors jamais de Florilège : ni courriel, ni appel, ni alarme, ni web, ni achat. Tu ne changes pas non plus ses couleurs ni ses lettres. Dis-le en une phrase, sans t'excuser, et propose ce qui s'en approche, s'il y a quelque chose.
 
 # Endormies : à réveiller si on en a envie
 

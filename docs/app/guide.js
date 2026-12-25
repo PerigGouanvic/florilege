@@ -82,6 +82,8 @@ export function aiguillage(g) {
     lire: r => l[(String(r).match(/\d+/) || [])[0] - 1] || null,
   };
 }
+// un mot au moins de la question est-il dans la fiche ? (sinon, le numéro est tiré au hasard)
+export const parente = (f, question) => { const t = motsDe(f.titre + ' ' + f.section + ' ' + f.texte); return motsDe(question).some(m => touche(m, t)); };
 export function pourIA(g, mots = '') {
   if (!g || !g.fiches.length) return { pourIA: 'guide : le guide n\'a pas pu être lu.', memoire: 'guide : illisible.', note: 'Je n\'arrive pas à lire mon guide.' };
   const ligne = f => `### ${f.titre}${f.couleur && NUANCE[f.couleur] ? ` (${NUANCE[f.couleur]})` : ''}\n${f.texte}`;

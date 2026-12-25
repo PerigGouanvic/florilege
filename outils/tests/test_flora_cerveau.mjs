@@ -574,4 +574,66 @@ enregistrerScene(scene);
   assert.match(aDefaut([cartes.n1], [{ mots: 'courges', n: 1 }], { scene, maintenant: quand }).texte, /Courges inventées au sud/);
 }
 
+// ── l'aiguillage, la fiche du guide, le geste que rien n'appelait (avec le modèle du téléphone) ──
+{
+  const { readFileSync } = await import('node:fs');
+  const lu = f => readFileSync(new URL('../../docs/app/' + f, import.meta.url), 'utf8');
+  const wiki = await import('../../docs/app/flora-wiki.js'), guide = await import('../../docs/app/guide.js?v=20261225-1');
+  const pages = wiki.lirePages(lu('flora-wiki.md')), G = guide.assembler(lu('guide.md'), lu('manuel.md'));
+  const cartes = { c1: { id: 'c1', type: 'conversation', t: new Date(2026, 4, 2).getTime(), titre: 'La cuisson des châtaignes', texte: 'Vingt minutes à 200 degrés.' }, v1: { id: 'v1', type: 'vidéo TikTok', t: new Date(2026, 4, 3).getTime(), titre: 'Châtaignes sur le feu' } };
+  const jouer = async (dit, reponses, { page = '1', fiche = '0', avecCarte = true } = {}) => {
+    const st = stockage(), demandes = [], rep = [...reponses];
+    enregistrerScene(avecCarte ? { regard: () => ({ n: 2, visibles: [], fixee: null }), chercher: q => /chataigne|cuisson/.test(q.normalize('NFD').replace(/[\u0300-\u036f]/g, '')) ? [cartes.v1, cartes.c1] : [], spica: id => cartes[id] || null, lire: async id => cartes[id] } : null);
+    const c = demarrerCerveau({ stockage: st, lirePages: async () => pages, guideEntier: async () => G, fabriquerPrise: () => ({ nom: 'essai', local: true, envoyer: async ms => { const q = ms.map(m => m.content).join('\n'); demandes.push(q); return /^Une personne parle/.test(q) ? String(page) : /^Voici les fiches/.test(q) ? String(fiche) : rep.shift() ?? 'Bien.'; } }) }), j = journal();
+    emettre('flora:dire', { texte: dit }); await c.attendre();
+    const r = { demandes, messages: j.de('flora:message').filter(m => !m.systeme), propositions: j.de('flora:proposition'), trace: JSON.parse(st.getItem('florilege-flora-trace') || 'null') };
+    c.arreter(); j.arreter(); enregistrerScene(null);
+    return r;
+  };
+  const numero = (q, texte) => Number(q.split('\n').find(l => l.includes(texte)).match(/^\d+/)[0]);
+  const question = wiki.aiguillage(pages).question('…');
+  // rien dans les mots ne dit quoi : la petite IA donne un chiffre, et la page s'ouvre
+  let r = await jouer('Ça me pèse, tout ce fouillis de photos', ['On les trie ?\nACTION ranger {"sorte": "photo"}'], { page: numero(question, 'trier ses notes') });
+  assert.match(r.demandes[0], /Réponds seulement par le numéro/); assert.equal(r.trace.aiguille, 'Ranger ce qu\'elle a posé'); assert.equal(r.propositions[0].action, 'ranger');
+  // les mots suffisent : une demande de moins
+  r = await jouer('Range mes photos de la semaine et trie mes notes', ['On les trie ?\nACTION ranger {"sorte": "photo"}']);
+  assert.doesNotMatch(r.demandes[0], /Réponds seulement par le numéro/);
+  // « comment je… » : la fiche, telle quelle, sans que l'IA la redise
+  const fiche = G.fiches.find(f => f.titre === 'La sauvegarde'), qg = guide.aiguillage(G).question('…');
+  r = await jouer('Comment je fais une sauvegarde ?', [], { fiche: numero(qg, '. La sauvegarde') });
+  assert.equal(r.messages.at(-1).texte, fiche.texte); assert.equal(r.propositions.length, 0);
+  // une fiche que rien dans ses mots ne rappelle n'est pas crue
+  r = await jouer('Comment je change la couleur du ciel ?', ['Je ne peux pas changer cette couleur.'], { fiche: numero(qg, '. La sauvegarde') });
+  assert.match(r.messages.at(-1).texte, /ne peux pas/);
+  // la réponse est dans la carte : elle est lue d'avance, la conversation avant la vidéo
+  r = await jouer('C\'est quoi déjà la cuisson des châtaignes que ChatGPT m\'avait donnée ?', ['Vingt minutes à 200 degrés.']);
+  assert.match(r.demandes.at(-1), /Dans la première qui convient :[\s\S]*Vingt minutes/); assert.match(r.messages.at(-1).texte, /Vingt minutes/);
+  // un geste que rien n'appelait tombe, avec la phrase qui l'annonçait
+  r = await jouer('Je suis vidée ce soir.', ['Grosse journée. Je t\'emmène au présent ?\nACTION allerAuPresent {}']);
+  assert.equal(r.propositions.length, 0); assert.equal(r.messages.at(-1).texte, 'Grosse journée.');
+  // un souvenir : à son époque, avec ses mots, même si l'IA propose autre chose
+  r = await jouer('En 1996 on vivait au-dessus d\'une boulangerie.', ['ACTION cadrer {"periode": "1996"}']);
+  assert.equal(r.propositions[0].action, 'poserFleur'); assert.equal(new Date(r.propositions[0].args.t).getFullYear(), 1996);
+  // la commande recopiée dans la fleur : écrire est demandé à part, avec le texte seul
+  r = await jouer('Résume la cuisson des châtaignes dans une fleur', ['ACTION lire {"id": "c1"}', 'ACTION poserFleur {"texte": "Résume la cuisson des châtaignes dans une fleur"}', '- Fendre.\n- Vingt minutes à 200 degrés.']);
+  assert.match(r.demandes.at(-1), /^Texte :[\s\S]*Écris seulement/); assert.equal(r.propositions[0].args.texte, 'Fendre.\nVingt minutes à 200 degrés.');
+  // sans texte à lire : reprise une fois
+  r = await jouer('Garde les étapes de la recette dans une fleur', ['ACTION poserFleur {"texte": "Garde les étapes de la recette dans une fleur"}', 'ACTION poserFleur {"texte": "Fendre. Rôtir. Peler."}']);
+  assert.equal(r.propositions[0].args.texte, 'Fendre. Rôtir. Peler.');
+  const { recopie } = await import('../../docs/app/flora-cerveau.js');
+  assert.ok(recopie('Je garde les conseils de la conversation en liste.', 'Garde les conseils en liste')); assert.ok(!recopie('Je prends le train à huit heures demain.', 'Note : je prends le train à huit heures demain'));
+  // la page sert à un geste, l'IA parle d'autre chose : le geste de la page, avec ce qui a été trouvé
+  r = await jouer('Amène-moi tout ce qui parle de châtaignes', ['J\'ai regardé.', 'J\'ai regardé.']);
+  assert.equal(r.propositions[0].action, 'rassembler'); assert.deepEqual([...r.propositions[0].args.ids].sort(), ['c1', 'v1']);
+  // rien n'est venu qu'un geste qui n'existe pas : la demande est redite seule
+  r = await jouer('Rédige une consigne pour une autre IA : m\'aider à planter un figuier', ['ACTION écrire {"texte": "Rédige une consigne"}', 'Aide-moi à planter un figuier en pot.', 'Aide-moi à planter un figuier en pot.']);
+  assert.equal(r.messages.at(-1).texte, 'Aide-moi à planter un figuier en pot.'); assert.equal(r.propositions.length, 0);
+  assert.ok(recopie('Trois faits importants.', 'Plante les trois faits importants, un par ligne')); assert.ok(!recopie('Deux points à revoir', 'Note : deux points à revoir'));
+  // « l'arrivée de… » : la plus ancienne d'abord ; « la dernière fois » : la plus récente ; sinon, l'ordre trouvé
+  const { preferer } = await import('../../docs/app/flora-cerveau.js'), l3 = [{ id: 'b', t: 2 }, { id: 'c', t: 3 }, { id: 'a', t: 1 }], ordre = d => preferer(l3, d).map(c => c.id).join('');
+  assert.equal(ordre('C\'était quand, l\'arrivée du chat ?'), 'abc'); assert.equal(ordre('La dernière fois que j\'ai vu le chat'), 'cba'); assert.equal(ordre('Où est le chat ?'), 'bca');
+  // « ajoute aussi… » poursuit le geste d'avant, sans aiguillage
+  assert.ok(wiki.poursuit('Ajoute aussi ma note de ce matin')); assert.ok(!wiki.poursuit('Range mes notes'));
+}
+
 console.log('flora-cerveau : tout passe');

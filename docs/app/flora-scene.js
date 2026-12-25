@@ -164,7 +164,8 @@ export function brancherScene(m) {
   // les autres cartes aussi), par le sens si le téléphone a de quoi (m.echosParLeSens), sinon
   // par les mots rares ; les plus fortes, rangées de la plus ancienne à la plus récente.
   // exclure : l'indice de la carte d'où l'on part. → { echos: [{ i, t, score, tour? }], parLeSens }
-  async function echosDe(texte, { exclure = -1 } = {}) {
+  // rares : ajouter ce que seuls les mots rares trouvent (quand Flora cherche ; au lasso, le sens décide seul).
+  async function echosDe(texte, { exclure = -1, rares = false } = {}) {
     const S = m.S();
     let r = null, parLeSens = false;
     if (m.echosParLeSens) {
@@ -172,7 +173,7 @@ export function brancherScene(m) {
       catch (_) { r = null; }   // sans clé ni vecteurs : les mots
     }
     if (!r) r = parLesMots(texte);
-    else {
+    else if (rares) {
       // le sens passe à côté des noms propres et des mots rares : ceux-là comptent aussi
       const vus = new Map(r.map(x => [x.i, x])), haut = Math.max(...r.map(x => x.score), 0) || 1, mots = parLesMots(texte), plusHaut = mots[0]?.score || 1;
       for (const x of mots.slice(0, 12)) { const y = vus.get(x.i), plus = haut * 0.35 * x.score / plusHaut; if (y) y.score += plus; else vus.set(x.i, { ...x, score: haut * 0.5 + plus }); }
@@ -198,7 +199,7 @@ export function brancherScene(m) {
   async function echos({ id, texte } = {}) {
     const i = id != null ? indiceDe(id) : -1;
     if (id != null && i < 0) return null;
-    const r = await echosDe(i >= 0 ? texteDe(i) : String(texte || ''), { exclure: i });
+    const r = await echosDe(i >= 0 ? texteDe(i) : String(texte || ''), { exclure: i, rares: true });
     return { carte: i >= 0 ? decrire(i) : null, texte: i >= 0 ? '' : String(texte || ''), echos: r.echos.map(e => decrire(e.i)), parLeSens: r.parLeSens };
   }
 

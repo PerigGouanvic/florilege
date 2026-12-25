@@ -60,7 +60,8 @@ export function calculer(args, maintenant = Date.now()) {
 // les mots ; leurs racines (« tomates » → « tomat ») ; les mots que Flora a appris ; puis mot par
 // mot, les plus rares comptant davantage. scene.chercher(mots) → [{ id, … }].
 // → { cartes, comment: 'exact' | 'racines' | 'appris' | 'separes' | 'rien', avec }
-export function chercherMieux(scene, mots, { autres = [], max = 12 } = {}) {
+// propres : les noms propres de la phrase ; mot par mot, une carte qui n'en a aucun ne compte pas.
+export function chercherMieux(scene, mots, { autres = [], propres = [], max = 12 } = {}) {
   const lire = q => { try { return scene?.chercher?.(q) || []; } catch (_) { return []; } };
   const q = String(mots || '').trim();
   let r = lire(q);
@@ -73,12 +74,12 @@ export function chercherMieux(scene, mots, { autres = [], max = 12 } = {}) {
   if (rac !== plat(q)) { r = lire(rac); if (r.length) return { cartes: r.slice(0, max), comment: 'racines', avec: w.join(' ') }; }
   for (const a of autres) { r = lire(a); if (!r.length) r = lire(contenu(a).map(court).join(' ')); if (r.length) return { cartes: r.slice(0, max), comment: 'appris', avec: a }; }
   if (w.length < 2) return { cartes: [], comment: 'rien', avec: q };
-  const score = new Map(), fiche = new Map();
+  const score = new Map(), fiche = new Map(), noms = new Set(propres.map(plat)), avecNom = new Set();
   for (const x of new Set(w)) {
     const l = lire(court(x));
-    for (const c of l) { score.set(c.id, (score.get(c.id) || 0) + 1 / Math.log2(2 + l.length)); if (!fiche.has(c.id)) fiche.set(c.id, c); }
+    for (const c of l) { score.set(c.id, (score.get(c.id) || 0) + 1 / Math.log2(2 + l.length)); if (!fiche.has(c.id)) fiche.set(c.id, c); if (noms.has(x)) avecNom.add(c.id); }
   }
-  const ordre = [...score].sort((a, b) => b[1] - a[1]).slice(0, Math.min(max, 8)).map(([id]) => fiche.get(id));
+  const ordre = [...score].filter(([id]) => !avecNom.size || avecNom.has(id)).sort((a, b) => b[1] - a[1]).slice(0, Math.min(max, 8)).map(([id]) => fiche.get(id));
   return { cartes: ordre, comment: ordre.length ? 'separes' : 'rien', avec: w.join(', ') };
 }
 
@@ -92,4 +93,9 @@ const TOURNURES = new Set(('retrouve retrouver cherche chercher trouve trouver m
 export function motsDAvance(message, { ignorer = '' } = {}) {
   const hors = new Set(plat(ignorer).split(' '));
   return [...new Set(contenu(message).filter(w => w.length >= 3 && !TOURNURES.has(racine(w)) && !hors.has(w) && !/^\d{1,2}$/.test(w)))].slice(0, 4);
+}
+
+// Les noms propres : une majuscule au milieu d'une phrase (« l'arrivée de Biscuit »).
+export function nomsPropres(message) {
+  return [...new Set([...String(message || '').matchAll(/(?<=[\p{Ll}\d,;:)»]\s+(?:[dl]['’])?)(\p{Lu}[\p{L}-]{2,})/gu)].map(m => m[1]).filter(w => !/^(?:TikTok|YouTube|ChatGPT|Claude|Gemini|Perplexity|Florilège|Flora|Google)$/i.test(w)))];
 }

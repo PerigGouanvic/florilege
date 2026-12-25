@@ -3,7 +3,7 @@
 // de demandes réussissent, et montre celles qui ratent.
 //
 //   node banc.mjs --modele=chemin.gguf [--lot=a|b|c] [--fois=2] [--seul=id,id] [--part=1/2] [--fils=2] [--sortie=fichier.json]
-//                 [--sans=piece,piece] [--avec=piece] [--consigne]
+//                 [--sans=piece,piece] [--avec=piece] [--consigne] [--mission=dossier:levain]
 //
 // --sans et --avec éteignent ou allument des pièces du harnais (flora-pieces.js) : c'est
 // ainsi qu'on sait ce que chacune apporte. --consigne montre ce que l'IA reçoit.
@@ -134,6 +134,16 @@ async function jouer(sc, ia, graine) {
 
 // ── tout jouer ──
 const ia = opt.openrouter ? await priseEnLigne(opt.openrouter) : await priseGGUF(opt.modele);
+// --mission=recette:sujet : une mission entière, de la recherche au texte, montrée telle quelle
+if (opt.mission) {
+  const { creerMissions, lire } = await import(new URL('flora-mission.js', APP));
+  const [recette, sujet] = String(opt.mission).split(':'), st = magasin(), t0 = Date.now();
+  contrat.enregistrerScene(laVraieScene);
+  const m = creerMissions({ stockage: st, laScene: contrat.laScene, maintenant: () => MAINTENANT, autresMots: () => [], prise: () => ia,
+    emettre: (_, { mission }) => console.log(`${Math.round((Date.now() - t0) / 1000)} s : ${mission.etat} ${mission.k}/${mission.cartes.length}`) });
+  console.log(m.lancer({ recette, sujet })); await m.attendre();
+  console.log(JSON.stringify(lire(st)[0], null, 1)); process.exit(0);
+}
 const seuls = opt.seul ? String(opt.seul).split(',') : null;
 const liste = [...SCENARIOS, ...SCENARIOS_C].filter(s => (!opt.lot || s.lot === opt.lot) && (!seuls || seuls.includes(s.id)));
 const [part1, parts] = String(opt.part || '1/1').split('/').map(Number);   // pour jouer des moitiés en parallèle

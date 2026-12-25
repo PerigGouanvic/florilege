@@ -31,4 +31,11 @@ assert.deepEqual(O.motsDAvance('Montre-moi ma dernière note'), []);
   P.regler('elan', true, stock); assert.equal(P.allumee('elan', { stock }), true); P.regler('elan', null, stock); assert.equal(P.allumee('elan', { stock }), false);
   assert.equal(P.trouverPiece('réflexes').nom, 'reflexes'); assert.equal(P.trouverPiece('zeppelin'), null);
 }
+{ // un nom propre l'emporte sur les mots communs
+  const { nomsPropres, chercherMieux } = await import('../../docs/app/flora-outils.js');
+  assert.deepEqual(nomsPropres("C'était quand, l'arrivée d'Hubert à la maison ? Retrouve ça sur TikTok"), ['Hubert']);
+  const l = { hubert: [{ id: 'a' }, { id: 'b' }], maison: [{ id: 'c' }], arrivee: [{ id: 'c' }, { id: 'b' }] }, scene = { chercher: q => l[q] || l[Object.keys(l).find(k => k.startsWith(q))] || [] };
+  assert.deepEqual(chercherMieux(scene, 'arrivee hubert maison', { propres: ['Hubert'] }).cartes.map(c => c.id), ['b', 'a']);
+  assert.equal(chercherMieux(scene, 'arrivee hubert maison').cartes[0].id, 'c');
+}
 console.log('flora-outils et flora-pieces : tout passe');

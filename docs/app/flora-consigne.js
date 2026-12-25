@@ -99,7 +99,7 @@ export function contexte(scene, maintenant, posee, { max = 2800, visiblesMax = 2
 // ── une lecture : ce qu'on dit à l'IA, ce que la mémoire en garde (plus court), la note du fil,
 //    et les cartes nommées ────────────────────────────────────────────────────
 const enNombre = (o, max = 24) => Object.entries(o).slice(0, max).map(([k, v]) => `${k} : ${v}`).join(', ');
-export async function lecture(scene, a, { lireGuide, lireWiki, elargir = false, autresMots = () => [], trouvees = null, maintenant = Date.now() } = {}) {
+export async function lecture(scene, a, { lireGuide, lireWiki, elargir = false, autresMots = () => [], propres = [], trouvees = null, maintenant = Date.now() } = {}) {
   const jourDe = c => Number.isFinite(c.t) ? jour(c.t) : '?';
   try {
     if (a.action === 'guide') return { cartes: [], ...await lireGuide(a.args.mots || '') };
@@ -107,7 +107,7 @@ export async function lecture(scene, a, { lireGuide, lireWiki, elargir = false, 
     if (a.action === 'calculer') { const r = calculer(a.args, maintenant); return { pourIA: r, memoire: r, note: '', cartes: [] }; }
     if (a.action === 'chercher') {
       const mots = a.args.mots;
-      const r = trouvees || (elargir ? chercherMieux(scene, mots, { autres: autresMots(mots) }) : { cartes: scene.chercher?.(mots) || [], comment: 'exact', avec: mots });
+      const r = trouvees || (elargir ? chercherMieux(scene, mots, { autres: autresMots(mots), propres }) : { cartes: scene.chercher?.(mots) || [], comment: 'exact', avec: mots });
       const res = r.cartes;
       if (!res.length) return { pourIA: `chercher « ${mots} » : aucune carte ne contient ${elargir ? 'ces mots, même un seul' : 'tous ces mots'}. Essaie un synonyme, ou echos {"texte"} pour chercher par le sens.`, memoire: `chercher « ${mots} » : rien.`, note: `Je cherche « ${court(mots, 40)} » dans ta carte : rien.`, cartes: [], rien: true };
       const comment = r.comment === 'separes' ? ` Aucune ne contient tous ces mots ; celles-ci en contiennent au moins un (${r.avec})` : r.comment === 'appris' ? ` Avec l'autre mot « ${r.avec} »` : '';
