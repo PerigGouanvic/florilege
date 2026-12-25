@@ -39,6 +39,7 @@ import { demande as demandePresent } from './present.js?v=2';
 import { initMenu } from './flora-menu.js?v=20261209-1828';
 import * as iaLocale from './flora-ia-locale.js?v=20261225-1';
 import * as floraSavoir from './flora-savoir.js?v=1';
+import * as floraRecolte from './flora-recolte.js?v=1';
 import { rendre, reglerImages } from './texte-riche.js?v=20261203-0400';
 import * as images from './images.js?v=20261212-2350';
 import * as conversations from './conversations.js?v=20261203-0500';
@@ -2182,6 +2183,7 @@ export function initFlora({ appuiLong = () => {}, lasso = null, pied = '', seule
   // la phrase collée à Flora se garde aussi d'ici ; ses aires demandent la carte (florilege.js)
   if (seule) airesFlora.brancher({ intercepter, direChoix, remplacerChoix, dire: texte => ajouter({ de: 'flora', texte }) });
   // ce que Flora sait, fait et guette (flora-savoir.js) : sa mémoire, son wiki, ses missions, ses veilles
+  floraRecolte.brancher({ intercepter, direChoix, remplacerChoix, dire: texte => { const m = ajouter({ de: 'flora', texte }); nouveauDeFlora(premiereLigne(texte), m?.id); }, planter, ouvrirVue: () => { if (!seule) ouvrir(false); }, seule });
   floraSavoir.brancher({ intercepter, direChoix, remplacerChoix, dire: texte => { const m = ajouter({ de: 'flora', texte }); nouveauDeFlora(premiereLigne(texte), m?.id); }, planter, ouvrirVue: () => { if (!seule) ouvrir(false); }, seule });
   // « mes jardins » : la page à part, par-dessus la carte ou la bulle ; rien n'en part à l'IA
   intercepter(texte => {

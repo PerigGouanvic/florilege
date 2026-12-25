@@ -25,6 +25,7 @@ export const ACTIONS_APPRENDRE = {
 };
 export const ACTIONS_MISSION = {
   mission: 'mener un travail en plusieurs pas : chercher, lire les cartes une à une, prendre des notes, puis écrire le résultat { recette, sujet?, periode? }  recette : "dossier", "bilan", "chronologie", "questions", "preparer", "croiser"',
+  fille:   'envoyer une de tes filles dans sa carte, pour un long travail de jardin : elle revient avec des trouvailles que la personne accepte une à une { metier, sujet?, periode? }  metier : "relieuse" (liens à faire), "glaneuse" (ce qu\'elle voulait faire), "desherbeuse" (doubles, cartes vides), "lectrice" (tout un sujet, en chapitres), "marcheuse" (rencontres au hasard), "arpenteuse" (les sujets de toute la carte), "jardin" (trois à la fois)',
   veille:  'guetter pour elle, à chaque ouverture de Florilège { sujet } (dès qu\'elle en reparle) ou { recette, rythme } (rythme : "semaine", "mois" ; un travail à refaire)',
 };
 // Regarder : le wiki (flora-wiki.js), une période, les liens, compter (flora-scene.js), calculer (flora-outils.js)
@@ -41,7 +42,7 @@ export const LECTURES_OUTILS = {
 export const GESTES = { ...contrat.ACTIONS, ...ACTIONS_RANGER, ...ACTIONS_PRESENT, ...ACTIONS_EFFACER, ...ACTIONS_CARTE, ...ACTIONS_APPRENDRE, ...ACTIONS_MISSION };
 export const LECTURES = { ...(contrat.LECTURES || {}), ...LECTURES_CARTE, ...LECTURES_OUTILS, ...LECTURES_WIKI };
 // ceux que le harnais fait lui-même : ni l'espace ni la bulle n'ont à les connaître
-export const DU_HARNAIS = new Set(['retenir', 'mission', 'veille', 'enchainer', 'ordonnerGroupes', 'regrouper']);
+export const DU_HARNAIS = new Set(['retenir', 'mission', 'fille', 'veille', 'enchainer', 'ordonnerGroupes', 'regrouper']);
 // sans la carte (la bulle seule), Flora peut encore faire cela
 export const SANS_CARTE = new Set(['poserFleur', 'retenir', 'veille', 'guide', 'page', 'calculer']);
 
@@ -51,7 +52,7 @@ export const EN_COURT = {
   montrer: '{"ids"} entourer des cartes', rassembler: '{"ids"} faire venir des cartes', disperser: '{} les renvoyer', avancer: '{"ids"} grandir des cartes', reculer: '{"ids"} les mettre au fond',
   plier: '{"ids"} voir deux moments éloignés ensemble', deplier: '{} défaire les plis', relier: '{"ids"} lier des cartes', delier: '{"ids"} défaire un lien', selectionner: '{"id"} entourer tout ce qui est relié à une carte',
   ranger: '{"sorte","periode","sujet"} ranger ses cartes en tas', bouquet: '{"geste","ids"} mettre des cartes dans son bouquet', poserFleur: '{"texte","t"} garder un texte dans sa carte',
-  effacer: '{"ids"} mettre à la corbeille', ouvrir: '{"id"} ouvrir la vidéo ou la page', retenir: '{"texte"} retenir une chose sur elle', mission: '{"recette","sujet"} un long travail : dossier, bilan, chronologie', veille: '{"sujet"} guetter un sujet pour elle',
+  effacer: '{"ids"} mettre à la corbeille', ouvrir: '{"id"} ouvrir la vidéo ou la page', retenir: '{"texte"} retenir une chose sur elle', mission: '{"recette","sujet"} un long travail : dossier, bilan, chronologie', fille: '{"metier","sujet"} envoyer une fille au jardin : relieuse, glaneuse, desherbeuse, lectrice, marcheuse, arpenteuse', veille: '{"sujet"} guetter un sujet pour elle',
 };
 
 // Ce que la personne peut laisser Flora faire sans demander (flora-confiance.js) : ce qui ne

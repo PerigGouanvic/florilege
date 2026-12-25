@@ -32,8 +32,8 @@ export const oublier = (id, stock = globalThis.localStorage) => garder(lire(stoc
 // ── choisir les cartes ───────────────────────────────────────────────────────
 // Les plus sûres d'abord (tous les mots, puis le sens), puis étalées dans le temps : un dossier
 // fait de huit cartes de la même semaine ne dit rien de l'histoire.
-export async function choisirCartes(scene, m, { autresMots = () => [] } = {}) {
-  const n = RECETTES[m.recette].cartes, dedans = c => (m.debut == null || c.t >= m.debut) && (m.fin == null || c.t <= m.fin);
+export async function choisirCartes(scene, m, { autresMots = () => [], n = RECETTES[m.recette]?.cartes || 12 } = {}) {
+  const dedans = c => (m.debut == null || c.t >= m.debut) && (m.fin == null || c.t <= m.fin);
   const notes = new Map();
   const poser = (l, poids) => l.filter(dedans).forEach((c, k) => { const y = notes.get(c.id), s = poids / (1 + k * 0.08); notes.set(c.id, y ? { ...y, s: y.s + s } : { c, s }); });
   if (m.sujet) {
@@ -65,6 +65,21 @@ const datesDe = t => {
 export function datesInconnues(texte, cartes) {
   const vues = new Set(cartes.flatMap(c => [jour(c.t), ...datesDe(c.note), ...datesDe(c.titre)]));
   return [...datesDe(texte)].filter(d => !vues.has(d));
+}
+
+// ── lire une carte ───────────────────────────────────────────────────────────
+// une carte → ses notes ('' : elle n'a rien à dire du sujet)
+export async function noterCarte({ scene, demander, sujet, c, quoi }) {
+  const x = await scene.lire?.(c.id, sujet && /conversation/.test(c.type || '') ? { mots: sujet } : {});
+  if (!x) return '';
+  const texte = [x.verso && `Ce que la personne en retient : ${x.verso}`, x.texte].filter(Boolean).join('\n').slice(0, CARTE_MAX).trim();
+  if (!texte) return '';
+  if (texte.length <= BREF) return texte.replace(/\s*\n+\s*/g, ' / ');   // assez court : la note, c'est elle
+  const n = extraireNotes(await demander([
+    { role: 'system', content: `Tu prends des notes pour une personne, sur une seule carte de sa vie. ${quoi}\nQuatre lignes au plus, brèves, avec ses mots quand tu peux. Seulement ce qui est écrit dans la carte : n'ajoute rien, ne conseille rien. Si la carte ne dit rien${sujet ? ' du sujet' : ' d\'utile'}, réponds seulement : RIEN` },
+    { role: 'user', content: `${sujet ? `Le sujet : ${sujet}\n\n` : ''}La carte : ${c.type || 'carte'} du ${jour(c.t)}, « ${c.titre} »\n${texte}` },
+  ]));
+  return n.slice(0, NOTE_MAX);
 }
 
 // ── mener les missions ───────────────────────────────────────────────────────
@@ -121,7 +136,7 @@ export function creerMissions({ stockage = globalThis.localStorage, prise, laSce
       if (m.etat === 'lit') {
         const c = m.cartes[m.k];
         if (!c) return m.cartes.some(x => x.note) ? changer(m, 'ecrit') : changer(m, 'vide');
-        c.note = await noter(scene, m, c, r);
+        c.note = await noterCarte({ scene, demander, sujet: m.sujet, c, quoi: r.quoi });
         m.k++;
         if (arretees.delete(m.id)) return changer(m, 'arretee');
         return ranger(m);
@@ -132,19 +147,6 @@ export function creerMissions({ stockage = globalThis.localStorage, prise, laSce
         return changer(m, 'finie', { texte, sources: m.cartes.filter(c => c.note).map(c => c.id), doutes: datesInconnues(texte, m.cartes) });
       }
     } catch (e) { return changer(m, 'pause', { raison: court(e?.message || e, 160) }); }
-  }
-  // une carte → ses notes ('' : elle n'a rien à dire du sujet)
-  async function noter(scene, m, c, r) {
-    let x = await scene.lire?.(c.id, m.sujet && /conversation/.test(c.type || '') ? { mots: m.sujet } : {});
-    if (!x) return '';
-    const texte = [x.verso && `Ce que la personne en retient : ${x.verso}`, x.texte].filter(Boolean).join('\n').slice(0, CARTE_MAX).trim();
-    if (!texte) return '';
-    if (texte.length <= BREF) return texte.replace(/\s*\n+\s*/g, ' / ');   // assez court : la note, c'est elle
-    const n = extraireNotes(await demander([
-      { role: 'system', content: `Tu prends des notes pour une personne, sur une seule carte de sa vie. ${r.quoi}\nQuatre lignes au plus, brèves, avec ses mots quand tu peux. Seulement ce qui est écrit dans la carte : n'ajoute rien, ne conseille rien. Si la carte ne dit rien${m.sujet ? ' du sujet' : ' d\'utile'}, réponds seulement : RIEN` },
-      { role: 'user', content: `${m.sujet ? `Le sujet : ${m.sujet}\n\n` : ''}La carte : ${c.type || 'carte'} du ${jour(c.t)}, « ${c.titre} »\n${texte}` },
-    ]));
-    return n.slice(0, NOTE_MAX);
   }
   async function ecrire(m, r) {
     const bonnes = m.cartes.filter(c => c.note), part = Math.floor(NOTES_MAX / bonnes.length);

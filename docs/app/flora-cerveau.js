@@ -40,6 +40,7 @@ import { trouver } from './flora-trouver.js?v=1';
 import * as voie from './flora-court.js?v=1';
 import { periodeDans } from './flora-periodes.js?v=1';
 import { creerMissions } from './flora-mission.js?v=1';
+import { creerFilles, JARDIN } from './flora-filles.js?v=1';
 import { ajouterVeille } from './flora-veilles.js?v=1';
 const { emettre, ecouter, laScene, CLES, MODELE_PAR_DEFAUT } = contrat;
 
@@ -49,6 +50,7 @@ const DELAI_FAIT = 20000;         // sans 'flora:fait' après ce délai, l'actio
 const LECTURES_MAX = 3;           // recherches et lectures de Flora dans la carte, par message
 const SUR = 2.4;                  // une page que ses mots appellent autant n'a pas besoin de l'aiguillage
 const PARLEES_MAX = 8;            // les cartes dont on vient de parler, gardées sous les yeux
+const CALME = 12000;
 const REPOS = 25000;              // ce qui peut attendre (résumer, relire pour apprendre) attend ce silence
 const DISTILLER_TOUS = 8;         // tous les tant de messages d'elle
 export const CLE_TRACE = 'florilege-flora-trace';   // ce que Flora avait sous les yeux, la dernière fois
@@ -240,6 +242,7 @@ export function demarrerCerveau({
   ecrireGroupes = ecrireGroupesTel,
   lirePages = () => wiki.charger({ stock: stockage }),   // les pages de la maison (flora-wiki.md)
   repos = REPOS,
+  calme = CALME,                            // les filles attendent ce silence avant un pas
 } = {}) {
   const prise = fabriquerPrise || (() => {
     // le modèle du téléphone, si la personne l'a choisi et que l'application le porte
@@ -490,6 +493,8 @@ export function demarrerCerveau({
       const mots = motsDAvance(dit, { ignorer: `${per?.mots || ''} ${wiki.motsDeTournure(pages, dit)}` }), m = mots.join(' '), L = premiere.lectures;
       // « cette conversation », « ce moment-là » : la carte qu'elle fixe, si elle ne nomme rien d'autre
       const ceci = CECI.test(` ${apprend.plat(dit)} `), celle = scene && regard?.fixee && (!mots.length || ceci) ? regard.fixee : null;
+      // « traduis-le », « résume ça » : c'est la page qu'elle lit, il n'y a rien à chercher ailleurs
+      const surSaPage = pageVue?.texte && premiere.quand?.some(l => l.some(c => c.drapeau === 'page'));
       const a = L[0] === 'guide' ? { action: 'guide', args: { mots: m || dit } }
         : !scene ? null
         : L.includes('periode') && per ? { action: 'periode', args: { debut: per.debut, fin: per.fin } }
@@ -498,6 +503,7 @@ export function demarrerCerveau({
         : L.includes('lire') && celle && ceci ? { action: 'lire', args: { id: celle } }
         : L[0] === 'echos' && celle && !m ? { action: 'echos', args: { id: celle } }
         : L[0] === 'echos' && m ? { action: 'echos', args: { texte: m } }
+        : surSaPage ? null
         : pages.some(x => x.avance) && m ? { action: 'chercher', args: { mots: m } }
         : pages.some(x => x.avance) && per ? lirePeriode(per, laSorte(dit), scene, quand) : null;
       if (a) {
@@ -531,7 +537,7 @@ export function demarrerCerveau({
     // voyage donc avec la demande, dans le dernier message de la personne.
     const ceQuElleSait = !entretien && dit ? apprend.pourIA(sait, dit, { faits: piece('memoire'), exemples: piece('exemples'), lecons: piece('lecons'), budget: local ? 600 : 1800 }) : '';
     const messages = [{ role: 'system', content: consigne({
-      carte: !!scene, pages, lu: !davance ? '' : davance.r.rien || !davance.r.cartes?.length && davance.a.action !== 'guide' ? 'rien' : 'trouvé', pieces: piece, sans: new Set([!piece('missions') && 'mission', !piece('veilles') && 'veille'].filter(Boolean)),
+      carte: !!scene, pages, lu: !davance ? '' : davance.r.rien || !davance.r.cartes?.length && davance.a.action !== 'guide' ? 'rien' : 'trouvé', pieces: piece, sans: new Set([!piece('missions') && 'mission', !piece('filles') && 'fille', !piece('veilles') && 'veille'].filter(Boolean)),
       sommaire: !entretien && piece('sommaire') ? wiki.sommaire(toutes, pages) : [], plus: ceQuElleSait, resume: mem.resume,
     }) + (entretien ? consignesEntrevue(entrevue) : '') }];
     messages.push(...mem.tours.slice(local ? -TOURS_LOCAL : -TOURS_MAX));
@@ -828,6 +834,7 @@ export function demarrerCerveau({
       return r.fait ? { ok: true, message: r.remplace ? `Je le savais autrement : « ${court(r.remplace.texte, 80)} ». C'est remplacé.` : '' } : { ok: false, message: r.plein ? 'ma mémoire est pleine ; demande-moi ce que j\'ai appris, pour en effacer' : 'rien à retenir' };
     }
     if (a.action === 'mission') return missions.lancer(a.args);
+    if (a.action === 'fille') return envoyerFilles(a.args.metier === 'jardin' ? JARDIN : [a.args.metier], a.args);
     if (a.action === 'veille') return ajouterVeille(a.args, { stock: stockage, maintenant: maintenant() });
     return faireEntrevue(a);
   }
@@ -895,6 +902,16 @@ export function demarrerCerveau({
   // ── les missions : leurs pas passent dans la même file que la conversation, un à la fois ──
   const missions = creerMissions({ stockage, prise, laScene, emettre, maintenant, enFile, autresMots: m => apprend.autresMots(appris(), m) });
 
+  // ── les filles : de même, un pas à la fois, et seulement quand la personne a fini de parler ──
+  let dernierDit = 0;
+  const dormir = ms => new Promise(r => { setTimeout(r, ms)?.unref?.(); });
+  const auCalme = async () => { for (let d; calme && (d = calme - (Date.now() - dernierDit)) > 0;) await dormir(Math.min(d, 2000)); };
+  const filles = creerFilles({ stockage, prise, laScene, emettre, maintenant, enFile, auCalme });
+  function envoyerFilles(metiers, { sujet, debut, fin } = {}) {
+    const l = metiers.map(metier => filles.envoyer({ metier, sujet, debut, fin })), rate = l.find(r => !r.ok);
+    return rate && l.every(r => !r.ok) ? rate : { ok: true, message: l.length > 1 ? 'Elles sont parties. Tu peux continuer à me parler.' : l[0].message };
+  }
+
   // Les groupes viennent d'être trouvés (flora.js) : Flora les nomme, puis ouvre l'entrevue.
   async function ouvrirEntrevue({ groupes, total } = {}) {
     if (!Array.isArray(groupes) || !groupes.length) return;
@@ -932,7 +949,7 @@ export function demarrerCerveau({
       if (!texte || !String(texte).trim()) return;
       if (reglage(String(texte))) return;
       if (!prise()) return;                  // sans clé : la bulle a sa note
-      remettreRepos();
+      dernierDit = Date.now(); remettreRepos();
       // « oui », « vas-y », écrit plutôt que touché : c'est la réponse à ce qu'elle vient de proposer
       const mot = apprend.plat(texte);
       if (derniere && attente.has(derniere) && OUI.test(mot)) { emettre('flora:repondue', { id: derniere, choix: 'accepte' }); emettre('flora:reponse', { id: derniere, choix: 'accepte' }); return; }
@@ -990,8 +1007,13 @@ export function demarrerCerveau({
       if (accepte) faire(nouvelId('fp'), v); else proposer(v, { dit });
     }),
     ecouter('flora:mission-geste', ({ id, geste } = {}) => { if (geste === 'arreter') missions.arreter(id); else if (geste === 'reprendre') missions.reprendre(id); }),
-    // une mission coupée (l'application s'est fermée) reprend quand la carte est là
-    ecouter('flora:scene', () => { if (prise() && laScene()) setTimeout(() => missions.mener(), 3000)?.unref?.(); }),
+    ecouter('flora:filles-geste', ({ geste, id, metier, metiers, ...plus } = {}) => {
+      if (geste === 'envoyer') { const r = envoyerFilles(metiers, plus); if (!r.ok) dire(`Je n'ai pas pu : ${r.message}.`); }
+      else if (geste === 'reprendre') filles.reprendre(id);
+      else if (geste === 'rappeler') { const n = metier ? filles.liste().filter(f => f.metier === metier).reduce((s, f) => s + filles.rappeler(f.id), 0) : filles.rappeler(id); if (!id) dire(n ? n > 1 ? 'Elles rentrent.' : 'Elle rentre.' : 'Aucune n\'est dehors.'); }
+    }),
+    // une mission ou une fille coupée (l'application s'est fermée) reprend quand la carte est là
+    ecouter('flora:scene', () => { if (laScene()) setTimeout(() => { if (prise()) missions.mener(); filles.mener(); }, 3000)?.unref?.(); }),
     ecouter('flora:oublier-conversation', () => { mem = { resume: '', tours: [] }; derniere = null; garderMem(); }),
 
     // la personne dispose
@@ -1021,8 +1043,8 @@ export function demarrerCerveau({
 
   if (prise()) changer('repos');
   return {
-    arreter() { arrets.forEach(f => f()); clearTimeout(minuteurRepos); missions.fermer(); for (const a of enCours.values()) clearTimeout(a.minuteur); },
-    missions, auRepos: () => enFile(auRepos),
+    arreter() { arrets.forEach(f => f()); clearTimeout(minuteurRepos); missions.fermer(); filles.fermer(); for (const a of enCours.values()) clearTimeout(a.minuteur); },
+    missions, filles, auRepos: () => enFile(auRepos),
     etat: () => etat,
     memoire: () => mem,
     entrevue: () => entrevue,

@@ -679,6 +679,21 @@ Elle dit d'abord ce qu'elle va faire ; rien ne part sans **Oui**. Une seule cart
 
 *État : fait le 25 déc. ; vérifié par les essais. Avec le modèle du téléphone, compter plusieurs minutes. Pas encore essayé.*
 
+### 🟠 Les filles de Flora
+Flora envoie ses filles dans la carte pour de longs travaux. Chacune part seule, va d'une carte à l'autre, et revient avec une récolte ; rien ne change dans la carte sans un oui. Dire « envoie la relieuse », « envoie la lectrice sur le pain », « envoie tes filles au jardin » (trois à la fois), ou « envoie une fille » pour choisir :
+- **la relieuse** cherche les cartes qui se répondent sans être liées, et propose de les relier ;
+- **la glaneuse** relève ce qu'on voulait faire et qui attend encore, mot pour mot ;
+- **la désherbeuse** cherche les cartes en double et les cartes vides, sans l'IA ; jamais les rendez-vous ni les photos ;
+- **la lectrice** lit jusqu'à 36 cartes sur un sujet, une à une, et en écrit l'histoire en chapitres datés ;
+- **la marcheuse** va de carte en carte, au hasard de ce qui se répond, et rapporte des rencontres : ce que deux moments se disent, avec les mots qu'on y avait écrits ;
+- **l'arpenteuse** mesure toute la carte, sans l'IA : les sujets qui reviennent d'année en année, ceux qui se sont tus, ceux qui sont neufs.
+
+On peut ajouter un sujet (« sur le jardin ») ou un temps (« en mai 2025 »). Une carte du fil dit où elle en est, avec **Rappeler**. Elle avance quand Florilège est ouvert et qu'on ne parle pas à Flora ; fermée en route, elle repart où elle en était ; après 240 questions à l'IA dans une journée, toutes filles comprises, elles se reposent jusqu'au lendemain.
+
+Au retour, la nouvelle attend dans « Les nouvelles de Flora ». **Voir la récolte** montre une trouvaille à la fois : **Relier**, **Garder en fleur** ou **Corbeille** selon le cas, **Non**, **Voir** (les cartes viennent), **Plus tard**, ou **Tout prendre**. Ce qui est refusé ne revient pas. À la fin, **Les faire venir** réunit ce qu'on a gardé. « Tes filles » les montre toutes ; « rappelle tes filles » les fait rentrer.
+
+*État : fait le 25 déc. (Perig : « il faut que Flora puisse envoyer des filles pour faire du long travail de jardinage, analyse, etc. ») ; vérifié dans la page, et avec le modèle du téléphone joué dans une machine sur une carte inventée ; pas encore essayé sur le téléphone.*
+
 ### 🟠 Ce que Flora guette
 - **un sujet** : « dis-moi quand je reparle du piano ». Quand une carte neuve en parle, Flora le dit dans **Les nouvelles de Flora**, avec la fois d'avant ;
 - **un rythme** : « chaque semaine, fais-moi un bilan » (ou chaque mois). Le moment venu, elle propose la mission dans ses nouvelles ; elle ne la lance pas seule.
@@ -729,6 +744,8 @@ Toucher un message de Flora fait paraître ⧉ (copier) et ✿ (le planter dans 
 **Flora › tout › Outils › Cerveau : sur le téléphone** : télécharger le modèle (2,6 Go, en Wi-Fi), puis Flora répond sans réseau.
 
 Ce modèle est petit : le harnais fait une partie du travail à sa place. Il cherche d'abord dans la carte, lui met la bonne page du wiki sous les yeux (les mots de la demande la choisissent, sinon le modèle répond par un numéro), complète le geste qu'il oublie, retire celui que rien n'appelait. « Comment je fais… » est répondu par la fiche du guide, telle quelle. Garder les conseils d'une conversation se fait en deux temps : lire, puis écrire.
+
+Quand les mots de la demande ne sont pas ceux de la carte (« la recette du pain noir » pour « Pain de seigle »), le modèle propose d'autres mots, Florilège les cherche, puis le modèle dit par un numéro de quelle carte il s'agit. Une demande claire devient un geste tout de suite, sans la grande réponse ; deux ordres dans une phrase (« avance celle-ci puis recule l'autre ») font deux gestes ; « oublie pas que… » se retient avec les mots dits. Ces aides sont trois pièces qu'on peut éteindre : **La voie courte**, **Chercher avec d'autres mots**, **Choisir la bonne carte**.
 
 *État : essayée avant le 25 déc. ; crédible, à voir à la longue. L'aide du harnais est faite le 25 déc., mesurée avec le même modèle sur une carte inventée ; pas encore essayée sur le téléphone.*
 

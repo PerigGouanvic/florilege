@@ -3,7 +3,7 @@
 // de demandes réussissent, et montre celles qui ratent.
 //
 //   node banc.mjs --modele=chemin.gguf [--lot=a|b|c|d] [--fois=2] [--seul=id,id] [--part=1/2] [--fils=2] [--sortie=fichier.json]
-//                 [--sans=piece,piece] [--avec=piece] [--consigne] [--mission=dossier:levain]
+//                 [--sans=piece,piece] [--avec=piece] [--consigne] [--mission=dossier:levain] [--fille=relieuse:sujet]
 //
 // --sans et --avec éteignent ou allument des pièces du harnais (flora-pieces.js) : c'est
 // ainsi qu'on sait ce que chacune apporte. --consigne montre ce que l'IA reçoit.
@@ -149,6 +149,19 @@ const seuls = opt.seul ? String(opt.seul).split(',') : null;
 const liste = [...SCENARIOS, ...SCENARIOS_C, ...SCENARIOS_D].filter(s => (!opt.lot || s.lot === opt.lot) && (!seuls || seuls.includes(s.id)));
 const [part1, parts] = String(opt.part || '1/1').split('/').map(Number);   // pour jouer des moitiés en parallèle
 const fois = Number(opt.fois || 2), res = [];
+// --fille=metier:sujet : une fille de Flora, sa marche et sa récolte
+if (opt.fille) {
+  const F = await import(new URL('flora-filles.js', APP)), [metier, sujet] = String(opt.fille).split(':'), st = magasin(), t0 = Date.now(), s = () => Math.round((Date.now() - t0) / 1000);
+  contrat.enregistrerScene(laVraieScene);
+  let g = Number(opt.graine || 7);
+  const m = F.creerFilles({ stockage: st, laScene: contrat.laScene, maintenant: () => MAINTENANT, hasard: () => (g = (g * 16807) % 2147483647) / 2147483647,
+    prise: () => ({ ...ia, local: !opt.openrouter, envoyer: async ms => { const r = await ia.envoyer(ms); if (opt.consigne) console.log(ms.map(x => x.content).join('\n') + '\n═══ ' + r + '\n'); return r; } }) });
+  console.log(m.envoyer({ metier, sujet })); await m.attendre();
+  const f = F.lire(st).filles[0];
+  console.log(`${f.titre} : ${f.vues}/${f.total}, ${f.appels} demandes, ${s()} s. ${F.ouEnEst(f)}`);
+  for (const r of f.recolte) console.log(`\n${r.n}. ${r.sorte} : ${r.cartes.map(c => `« ${c.titre.slice(0, 50)} » (${new Date(c.t).toLocaleDateString('fr-CA')})`).join(' + ')}\n   ${r.texte.replace(/\n/g, '\n   ')}`);
+  process.exit(0);
+}
 // --trouver : seulement la recherche (flora-trouver.js), pour chaque demande : ce qu'elle choisit
 if (opt.trouver) {
   const { trouver } = await import(new URL('flora-trouver.js', APP)), { motsDAvance, nomsPropres } = await import(new URL('flora-outils.js', APP));

@@ -30,7 +30,7 @@ from pathlib import Path
 from playwright.async_api import async_playwright
 
 sys.path.insert(0, str(Path(__file__).parent))
-from test_epreuve_navigateur import servir, CHROME  # noqa: E402
+from test_epreuve_navigateur import servir, CHROME, DOCS  # noqa: E402
 
 SORTIE = Path("/tmp/guide")
 DERNIERE = ".flora-bulle-fil > li:last-child"
@@ -102,12 +102,14 @@ async def essai(port):
         assert dit.startswith("Je peux te montrer ce que je sais faire, une chose à la fois. La visite reprend à « Écrire au dos d'une carte » : on y va ?"), dit
         assert await pg.eval_on_selector(DERNIERE + " button", "b => b.textContent") == "Reprendre (« Écrire au dos d'une carte »)"
         await toucher("Flora")
-        await toucher("Suivant (24) ›")
+        # une de moins que les fiches du groupe Flora
+        n_flora = (DOCS / "app" / "guide.md").read_text(encoding="utf-8").split("\n## Flora\n", 1)[1].split("\n## ", 1)[0].count("\n### ") - 1
+        await toucher(f"Suivant ({n_flora - 0}) ›")
         fiche = await pg.text_content(DERNIERE)
-        assert fiche.startswith("Les réponses à toucher") and fiche.endswith("C'est tout neuf.‹ PrécédentSuivant (23) ›☆ Mettre en favoriArrêter la visite"), fiche
-        await toucher("Suivant (23) ›")
+        assert fiche.startswith("Les réponses à toucher") and fiche.endswith(f"C'est tout neuf.‹ PrécédentSuivant ({n_flora - 1}) ›☆ Mettre en favoriArrêter la visite"), fiche
+        await toucher(f"Suivant ({n_flora - 1}) ›")
         fiche = await pg.text_content(DERNIERE)
-        assert fiche.startswith("Les cartes qui se replient") and fiche.endswith("C'est tout neuf.‹ PrécédentSuivant (22) ›☆ Mettre en favoriArrêter la visite"), fiche
+        assert fiche.startswith("Les cartes qui se replient") and fiche.endswith(f"C'est tout neuf.‹ PrécédentSuivant ({n_flora - 2}) ›☆ Mettre en favoriArrêter la visite"), fiche
 
         # ── ce qu'on lui demande, sans IA ──
         async def dire(texte):

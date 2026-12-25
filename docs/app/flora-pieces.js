@@ -33,6 +33,7 @@ export const PIECES = [
   { nom: 'enchainer', titre: 'Plusieurs gestes d\'affilée', local: true, ligne: true, quoi: 'Plusieurs gestes se proposent ensemble et s\'acceptent d\'un toucher.' },
   { nom: 'missions', titre: 'Les missions', local: true, ligne: true, quoi: 'Un long travail en petits pas : chercher, lire, noter, écrire.' },
   { nom: 'veilles', titre: 'Les veilles', local: true, ligne: true, quoi: 'Flora guette ce que tu lui as confié, et le dépose dans ses nouvelles.' },
+  { nom: 'filles', titre: 'Les filles', local: true, ligne: true, quoi: 'Flora peut envoyer ses filles dans ta carte pour de longs travaux : relier, glaner, désherber, lire, marcher, arpenter. Tu acceptes leurs trouvailles une à une.' },
   { nom: 'confiance', titre: 'La confiance', local: true, ligne: true, quoi: 'Quand tu acceptes toujours le même geste, Flora te propose de le faire sans demander.' },
   { nom: 'distiller', titre: 'Relire pour apprendre', local: false, ligne: true, quoi: 'De temps en temps, Flora relit ce que tu lui as dit et te propose d\'en retenir une chose. Une demande de plus à l\'IA.' },
   { nom: 'resume', titre: 'Résumer pour ne pas oublier', local: false, ligne: true, quoi: 'Quand la conversation est longue, Flora en écrit un vrai résumé au lieu d\'en couper les bouts. Une demande de plus à l\'IA.' },

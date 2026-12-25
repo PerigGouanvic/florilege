@@ -62,6 +62,7 @@ def ids_des_resultats(texte, sorte="conversation"):
 async def essai(port):
     SORTIE.mkdir(exist_ok=True)
     recus = []   # tout ce que Flora a reçu
+    trouvee = []  # la carte des courges, trouvée au premier message
     a_plier = []  # les identifiants (de la scène) des deux cartes que Flora pliera
 
     async def chat(route):
@@ -69,7 +70,7 @@ async def essai(port):
         msgs = d["messages"]
         recus.append(msgs)
         qui, texte, brut = demande(msgs)
-        hist = "\n".join(m["content"] for m in msgs)
+        hist = "\n".join(m["content"] for m in msgs if m["role"] != "system")   # pas les exemples du wiki
         # Florilège a déjà regardé dans la carte : la réponse vient tout de suite
         deja = brut.split("Florilège a déjà regardé dans sa carte pour toi :\n", 1)
         if qui == "personne" and len(deja) > 1:
@@ -88,12 +89,12 @@ async def essai(port):
             elif texte.startswith("Range"):
                 rep = "Je les renvoie.\nACTION disperser {}"
             elif texte.startswith("Qu'est-ce que je faisais"):
-                cible = re.findall(r'ACTION voler \{"id": ?"([^"]+)"\}', hist)[0]
+                cible = trouvee[0]
                 rep = f'ACTION ailleurs {{"id": "{cible}"}}'
             elif texte.startswith("Traduis le passage entouré"):
                 rep = "Squash along the wall."
             elif texte.startswith("Avance-la"):
-                cible = re.findall(r'ACTION voler \{"id": ?"([^"]+)"\}', hist)[0]
+                cible = trouvee[0]
                 rep = f'Je l\'avance.\nACTION avancer {{"ids": ["{cible}"]}}'
             elif texte.startswith("Rapproche"):
                 rep = f'Je plie le temps entre elles.\nACTION plier {json.dumps({"ids": a_plier})}'
@@ -106,12 +107,15 @@ async def essai(port):
         else:
             if "chercher « courges »" in texte:
                 i = ids_des_resultats(texte)[0]
+                trouvee.append(i)
                 rep = f"J'ai trouvé « jardin : courges le long du mur ». J'y vais ?\nACTION voler {{\"id\": \"{i}\"}}"
             elif "chercher « jardin »" in texte:
                 ids = ids_des_resultats(texte)[:4]
                 rep = f"Voici tes conversations de jardin.\nACTION rassembler {json.dumps({'ids': ids})}"
             elif texte.startswith("(Florilège) ailleurs"):
                 rep = "Ce soir-là, tu as arrosé le potager."
+            elif texte.startswith("(Florilège) periode du 2023-11-15"):
+                rep = 'Voici ce jour-là.\nACTION cadrer {"debut": "2023-11-15", "fin": "2023-11-16"}'
             elif texte.startswith("(Florilège) lire :"):
                 rep = "Tu y parlais de courges plantées au sud, en mai."
             else:
@@ -480,7 +484,7 @@ async def essai(port):
 
         # la mémoire de Flora garde ses recherches, en court
         tours = await pg.evaluate("JSON.parse(localStorage.getItem('florilege-flora-conversation')).tours.map(t => t.content)")
-        assert any(re.search(r"chercher « jardin » : c[0-9a-z-]+ « jardin", t) for t in tours), tours
+        assert any(re.search(r"periode du 2023-11-15 au 2023-11-15 : 3 cartes ; c[0-9a-z-]+ « musique", t) for t in tours), tours
 
         # ── lasso, ⋯, « Effacer la conversation » : Flora demande, puis elle va dans la corbeille ──
         u9 = await pg.evaluate("__essai.conversations().find(c => c.uuid === 'u009')")

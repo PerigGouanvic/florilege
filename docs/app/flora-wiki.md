@@ -279,6 +279,16 @@ Un bouquet, ce sont des extraits de sa carte, à coller dans une autre IA. Cherc
 
 Une mission est un travail plus long que toi : Florilège cherche les cartes, te les fait lire une à une, garde tes notes, puis te fait écrire le résultat. Propose-la quand il faut lire plusieurs cartes ; ne cherche rien d'abord. Recettes : "dossier" (tout sur un sujet), "bilan" (un temps), "chronologie" (les étapes), "questions" (ce qui est resté ouvert), "preparer" (avant une rencontre), "croiser" (ce que plusieurs conversations disent). Il faut un sujet, une période, ou les deux, avec ses mots.
 
+## Envoyer une fille
+- pour : envoyer une de tes filles faire un long travail de jardin dans sa carte
+- quand : fille au jardin, une fille, tes filles, relieuse*, glaneuse*, desherbeuse*, lectrice*, marcheuse*, arpenteuse*, au jardin, jardine, jardiner dans, desherbe*, fais le menage, faire le menage, cartes en double, les doublons, quoi relier, trouve des liens, trouver des liens, cherche des liens, promene toi, va te promener, ce que je voulais faire, ce que j avais prevu
+- gestes : fille
+- voir : Mener une mission
+- exemple : Fais le ménage dans ma carte → J'envoie la désherbeuse chercher les doubles et les cartes vides ?⏎ACTION fille {"metier": "desherbeuse"}
+- exemple : Trouve des liens dans mes cartes sur les abeilles → J'envoie la relieuse ? Tu accepteras ses liens un à un.⏎ACTION fille {"metier": "relieuse", "sujet": "abeilles"}
+
+Tes filles partent seules dans la carte et reviennent avec une récolte ; la personne dit oui ou non à chaque trouvaille, et rien ne change sans son oui. "relieuse" : les cartes qui se répondent sans être liées. "glaneuse" : ce qu'elle voulait faire et qui attend. "desherbeuse" : les doubles et les cartes vides. "lectrice" : tout un sujet, raconté en chapitres (il lui faut un sujet). "marcheuse" : des rencontres au hasard. "arpenteuse" : les sujets de toute la carte, ceux qui reviennent, ceux qui se sont tus. "jardin" : trois à la fois. N'en envoie qu'à sa demande.
+
 ## Guetter pour elle
 - pour : être averti plus tard, quand un sujet revient
 - quand : guette*, surveille*, previens moi, avertis moi, dis moi quand je, dis le moi quand, quand je reparle*, si j en reparle, chaque semaine, chaque mois, chaque dimanche, toutes les semaines, tous les mois, tous les dimanches, tous les lundis

@@ -200,7 +200,7 @@ export function brancherScene(m) {
     const i = id != null ? indiceDe(id) : -1;
     if (id != null && i < 0) return null;
     const r = await echosDe(i >= 0 ? texteDe(i) : String(texte || ''), { exclure: i, rares: true });
-    return { carte: i >= 0 ? decrire(i) : null, texte: i >= 0 ? '' : String(texte || ''), echos: r.echos.map(e => decrire(e.i)), parLeSens: r.parLeSens };
+    return { carte: i >= 0 ? decrire(i) : null, texte: i >= 0 ? '' : String(texte || ''), echos: r.echos.map(e => ({ ...decrire(e.i), force: e.score })), parLeSens: r.parLeSens };
   }
 
   // une carte en entier ; une conversation : ses tours, lus dans le téléphone.
@@ -298,6 +298,25 @@ export function brancherScene(m) {
     const S = m.S(), r = [];
     for (let i = 0; i < S.length; i++) if ((S[i].recu || S[i].t) > t0 && S[i].t <= Date.now() + 6e4) r.push(i);
     return r.sort((a, b) => S[a].t - S[b].t).slice(-max).map(i => ({ ...decrire(i, true) }));
+  }
+
+  // Pour les filles de Flora (flora-filles.js) : toute la carte par paquets (k, n), sans tout décrire
+  // d'un coup ; et des cartes au hasard, une par tranche de temps, celles qui ont des mots.
+  const combien = () => m.S().length;
+  function lot(k, n) { const r = []; for (let i = k; i < Math.min(k + n, m.S().length); i++) r.push(decrire(i, true)); return r; }
+  function piocher({ n = 12, debut = -Infinity, fin = Date.now(), hasard = Math.random, sauf = new Set(), mots = 40 } = {}) {
+    const S = m.S(), l = [];
+    for (let i = 0; i < S.length; i++) if (S[i].t >= debut && S[i].t <= fin && !S[i].agenda && !sauf.has(idDe(i))) l.push(i);
+    l.sort((a, b) => S[a].t - S[b].t);
+    const pris = [], part = l.length / n;
+    for (let k = 0; k < Math.min(n, l.length); k++) {
+      // dans sa tranche, quelques essais pour tomber sur une carte qui dit quelque chose
+      const de = Math.floor(k * part), a = Math.max(de + 1, Math.floor((k + 1) * part));
+      let bon = -1;
+      for (let e = 0; e < 8 && bon < 0; e++) { const i = l[de + Math.min(a - de - 1, Math.floor(hasard() * (a - de)))]; if (!pris.includes(i) && texteDe(i).length >= mots) bon = i; }
+      if (bon >= 0) pris.push(bon);
+    }
+    return pris.map(i => decrire(i, true));
   }
 
   // les dernières cartes d'une sorte (« ma dernière note », « la dernière chose demandée à ChatGPT »)
@@ -485,7 +504,7 @@ export function brancherScene(m) {
     }
   }
 
-  const scene = { regard, spica: id => { const i = indiceDe(id); return i < 0 ? null : decrire(i, true); }, lire, chercher, ailleurs, echos, periode, relies, compter, depuis, dernieres, executer, idDe, indiceDe, image, montrer: ids => montrer(ids.map(indiceDe).filter(i => i >= 0)) };
+  const scene = { regard, spica: id => { const i = indiceDe(id); return i < 0 ? null : decrire(i, true); }, lire, chercher, ailleurs, echos, periode, relies, compter, depuis, dernieres, combien, lot, piocher, executer, idDe, indiceDe, image, montrer: ids => montrer(ids.map(indiceDe).filter(i => i >= 0)) };
 
   // l'espace exécute ce que la personne a accepté (poserFleur : flora.js)
   ecouter('flora:executer', ({ id, action, args = {} } = {}) => {

@@ -17,6 +17,7 @@ import { sorteDuMot, SORTES } from './ranger.js?v=20261217-1';
 import { EFFACER_MAX } from './effacer.js?v=1';
 import { periodeDe } from './flora-periodes.js?v=1';
 import { RECETTES, recetteDe, rythmeDe } from './flora-recettes.js?v=1';
+import { METIERS, JARDIN, la, metierDe, plan } from './flora-filles.js?v=1';
 
 const NOMS = [...Object.keys(GESTES), ...Object.keys(LECTURES), 'ordonnerGroupes', 'regrouper'];
 const UN_NOM = '(' + NOMS.join('|') + ')';
@@ -152,7 +153,7 @@ const jour = t => { const d = new Date(t); return `${d.getFullYear()}-${String(d
 // L'argument qu'une IA faible écrit seul, sans accolades : ACTION voler c1x9k2, ACTION chercher "potager"
 const PRINCIPAL = { voler: 'id', lire: 'id', echos: 'id', ailleurs: 'id', relies: 'id', selectionner: 'id', chercher: 'mots', guide: 'mots', page: 'nom',
   cadrer: 'periode', periode: 'periode', montrer: 'ids', rassembler: 'ids', avancer: 'ids', reculer: 'ids', effacer: 'ids', plier: 'ids', poserFleur: 'texte', retenir: 'texte', ranger: 'sujet',
-  relier: 'ids', delier: 'ids', ouvrir: 'id', compter: 'mots', calculer: 'calcul', mission: 'sujet', veille: 'sujet' };
+  relier: 'ids', delier: 'ids', ouvrir: 'id', compter: 'mots', calculer: 'calcul', mission: 'sujet', fille: 'metier', veille: 'sujet' };
 export function lireArgs(nom, brut) {
   const o = lireJson(brut);
   // « … » : la forme de la liste, recopiée sans la remplir
@@ -230,7 +231,7 @@ export function verifier(nomBrut, args, scene, defauts = {}) {
     return { demandes, bons: [...new Set(demandes.map(resoudre).filter(Boolean))] };
   };
   const inconnues = (quoi, d) => ({ erreur: `${quoi} : aucun de ces identifiants n'existe (${d.join(', ') || 'liste vide'})` });
-  const uneCarte = () => { const v = args.id ?? args.carte ?? liste(args.ids)[0]; return { v, id: resoudre(v) }; };
+  const uneCarte = () => { const v = args.id ?? args.carte ?? liste(args.ids)[0]; return { v: v ?? '(aucun)', id: resoudre(v) }; };
   const quoiDe = bons => bons.length === 1 ? `« ${titre(bons[0])} »` : `${bons.length} éléments`;
   // une période : { periode: "mars 2025" }, ou debut et fin (dates, mois, années, ou des mots)
   const laPeriode = () => {
@@ -321,6 +322,15 @@ export function verifier(nomBrut, args, scene, defauts = {}) {
       if (!sujet && !p) return { erreur: 'mission : il faut un "sujet" ou une "periode"' };
       const a = { recette, ...(sujet ? { sujet: court(sujet, 80) } : {}), ...(p ? { debut: p[0], fin: p[1] } : {}) };
       return { action, args: a, resume: RECETTES[recette].plan({ ...a, quand: p ? `du ${jour(p[0])} au ${jour(p[1])}` : '' }) };
+    }
+    case 'fille': {
+      const metier = metierDe(mots('metier', 'nom', 'quoi', 'type'));
+      if (!metier) return { erreur: `fille : "metier" doit être l'un de : ${Object.keys(METIERS).join(', ')}, jardin` };
+      const { debut, fin, illisible, seule } = laPeriode(), sujet = mots('sujet', 'mots', 'texte');
+      const p = !illisible && (seule || (debut != null && fin != null ? [debut, fin] : null));
+      if (METIERS[metier]?.sujet && !sujet && !p) return { erreur: `fille : la ${metier} a besoin d'un "sujet" ou d'une "periode"` };
+      const a = { metier, ...(sujet ? { sujet: court(sujet, 80) } : {}), ...(p ? { debut: p[0], fin: p[1] } : {}) }, quand = p ? `du ${jour(p[0])} au ${jour(p[1])}` : '';
+      return { action, args: a, resume: metier === 'jardin' ? `Envoyer trois filles au jardin${a.sujet ? ` (« ${a.sujet} »)` : ''} : ${JARDIN.map(la).join(', ')}. Rien ne change sans ton oui` : plan({ ...a, quand }) };
     }
     case 'veille': {
       const sujet = mots('sujet', 'mots', 'texte'), rythme = rythmeDe(mots('rythme', 'quand', 'chaque')), recette = recetteDe(mots('recette', 'quoi')) || (rythme ? 'bilan' : null);

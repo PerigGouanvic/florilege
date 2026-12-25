@@ -261,6 +261,9 @@ Quand je propose d'agir, tu touches **Oui** et je le fais : je t'emmène vers un
 ### Les missions de Flora
 Pour un travail plus long, confie-moi une mission : « fais-moi un dossier sur le jardin », « fais le bilan de la semaine », « prépare-moi pour mon rendez-vous ». Je cherche les cartes, je les lis une à une, je prends des notes, puis je t'écris le résultat. Tu vois où j'en suis, tu peux m'arrêter, ou me parler d'autre chose. À la fin, garde-le en fleur : je la relie aux cartes d'où ça vient. « Mes missions » te les remontre.
 
+### Les filles de Flora
+J'ai des filles, et je peux les envoyer dans ta carte. La relieuse trouve des cartes à relier, la glaneuse ce que tu voulais faire, la désherbeuse les doubles, la lectrice raconte tout un sujet, la marcheuse rapporte des rencontres, l'arpenteuse les sujets qui reviennent ou se sont tus. Dis « envoie la relieuse », ou « envoie tes filles au jardin », et parle-moi d'autre chose. Au retour, tu dis oui ou non à chaque trouvaille : rien ne change sans toi. « Tes filles » te dit où elles en sont.
+
 ### Ce que Flora guette
 Dis-moi « dis-moi quand je reparle du piano » : quand une carte neuve en parle, je te le dis dans mes nouvelles, avec la fois d'avant. Ou « chaque semaine, fais-moi un bilan » : le moment venu, je te le propose. Je ne regarde que ta carte, et seulement quand Florilège est ouvert. « Mes veilles » te montre tout, et **✕** en arrête une.
 
@@ -280,7 +283,7 @@ Ma tête est faite de pièces que tu peux allumer ou éteindre : dis « tes piè
 Touche un de mes messages : ⧉ le copie, ✿ le plante dans l'espace, maintenant. Si je parle d'une carte (« note ça à côté »), je le plante juste dessous.
 
 ### Flora sur le téléphone
-Je peux aussi penser sans réseau : **⋯ › tout › Outils › Cerveau : sur le téléphone**, puis télécharge le modèle (2,6 Go, en Wi-Fi). Cette tête-là est petite : pose-moi une chose à la fois, avec un mot qui est dans ta carte. Si tu me demandes comment faire quelque chose, je te lis la page de mon guide, telle quelle.
+Je peux aussi penser sans réseau : **⋯ › tout › Outils › Cerveau : sur le téléphone**, puis télécharge le modèle (2,6 Go, en Wi-Fi). Cette tête-là est petite : pose-moi une chose à la fois. Si tes mots ne sont pas ceux de ta carte, j'en essaie d'autres. Si tu me demandes comment faire quelque chose, je te lis la page de mon guide, telle quelle.
 
 ### Flora regarde une vidéo
 J'apprends à regarder une vidéo TikTok. Pour l'instant, c'est un essai, dans **⋯ › tout › Outils**.
