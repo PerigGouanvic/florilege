@@ -3,55 +3,109 @@
 // L'IA répond en texte ; au plus une action, seule sur sa ligne :
 //   ACTION nom {"arg": valeur}
 // On la lit, on la vérifie (action connue, arguments valides, identifiants qui
-// existent dans la scène), on la répare quand c'est évident (casse du nom,
-// guillemets simples, virgule en trop, clés sans guillemets, une année pour
-// une date, un id seul pour une liste) ; sinon on rend une erreur, que le
-// harnais redit une fois à l'IA avant d'abandonner l'action.
+// existent dans la scène), on la répare quand c'est évident ; sinon on rend une
+// erreur, que le harnais redit une fois à l'IA avant d'abandonner l'action.
+//
+// Ce qui est évident, vu avec de petits modèles (outils/banc) : la casse du nom, des
+// guillemets simples ou français, des virgules en trop, des clés ou des dates sans
+// guillemets, un vrai retour à la ligne dans un texte, une accolade oubliée à la fin, le
+// mot ACTION oublié ou au milieu d'une phrase, un titre à la place d'un identifiant, un
+// identifiant recopié avec une faute, une période dite en mots.
 
-import * as contrat from './flora-contrat.js';
-import { sorteDuMot, SORTES, ACTIONS_RANGER } from './ranger.js?v=20261217-1';
-import { ACTIONS_PRESENT } from './present.js?v=2';
-import { ACTIONS_EFFACER, EFFACER_MAX } from './effacer.js?v=1';
-const ACTIONS = { ...contrat.ACTIONS, ...ACTIONS_RANGER, ...ACTIONS_PRESENT, ...ACTIONS_EFFACER }, LECTURES = contrat.LECTURES || {};   // un contrat en cache n'a pas encore les lectures
+import { GESTES, LECTURES } from './flora-catalogue.js?v=1';
+import { sorteDuMot, SORTES } from './ranger.js?v=20261217-1';
+import { EFFACER_MAX } from './effacer.js?v=1';
+import { periodeDe } from './flora-periodes.js?v=1';
+import { RECETTES, recetteDe, rythmeDe } from './flora-recettes.js?v=1';
 
-const LIGNE = /^[\s>*_`-]*ACTION\b\s*:?\s*([A-Za-z_]+)\s*(.*)$/i;
+const NOMS = [...Object.keys(GESTES), ...Object.keys(LECTURES), 'ordonnerGroupes', 'regrouper'];
+const UN_NOM = '(' + NOMS.join('|') + ')';
+const LIGNE = /^[\s>*_`-]*ACTION\b[\s*_`]*:?[\s*_`]*([A-Za-z_]+)[*_`]*\s*:?\s*(.*)$/i;
+const SANS_LE_MOT = new RegExp(`^[\\s>*_\`-]*(?:call:)?${UN_NOM}\\s*[:(]?\\s*(\\{.*)$`, 'i');          // « chercher {"mots": …} »
+const DANS_LA_PHRASE = new RegExp(`^(.*\\S)[\\s*_\`(]+ACTION\\s*:?\\s*${UN_NOM}\\s*(\\{.*)$`, 'i');   // « Je t'y emmène ? ACTION voler {…} »
+const EN_JSON = new RegExp(`^\\s*\\{\\s*"?(?:action|name|nom|tool|function)"?\\s*:\\s*"?${UN_NOM}"?\\s*,?\\s*(.*)$`, 'i');   // {"action": "voler", "id": …}
 
-// Sépare le texte pour la personne de la (première) ligne ACTION.
+// Sépare le texte pour la personne de la (première) ligne ACTION ; les suivantes vont dans
+// `suite` (plusieurs gestes d'affilée, acceptés d'un seul toucher).
 export function extraire(reponse) {
-  const lignes = String(reponse ?? '').split('\n');
-  const garde = [];
+  const lignes = String(reponse ?? '').replace(/<\|?\/?tool_call\|?>/g, '\n').split('\n');
+  const garde = [], suite = [];
   let brut = null;
   for (let i = 0; i < lignes.length; i++) {
     const l = lignes[i];
     if (/^\s*```\s*\w*\s*$/.test(l)) continue;           // clôtures de code
-    const m = l.match(LIGNE);
-    if (!m) { garde.push(l); continue; }
-    let args = m[2];
+    let nom = '', args = '', m;
+    if ((m = l.match(LIGNE))) { nom = m[1]; args = m[2]; }
+    else if ((m = l.match(DANS_LA_PHRASE))) { garde.push(m[1]); nom = m[2]; args = m[3]; }
+    else if ((m = l.match(SANS_LE_MOT))) { nom = m[1]; args = m[2]; }
+    else if ((m = l.match(EN_JSON))) { nom = m[1]; args = '{' + m[2].replace(/^"?(?:args|arguments|parameters|input)"?\s*:\s*\{/i, '').replace(/\}\s*\}\s*$/, '}'); }
+    else { garde.push(l); continue; }
     // un json étalé sur plusieurs lignes : on le suit jusqu'à l'accolade fermante
-    const solde = s => (s.match(/\{/g) || []).length - (s.match(/\}/g) || []).length;
-    while (solde(args) > 0 && i + 1 < lignes.length) args += '\n' + lignes[++i];
-    if (!brut) brut = { nom: m[1], args: args.replace(/`+/g, '').trim() };
+    const solde = s => { const h = s.replace(/"(?:[^"\\]|\\.)*"/g, '""'); return (h.match(/\{/g) || []).length - (h.match(/\}/g) || []).length; };
+    while (solde(args) > 0 && i + 1 < lignes.length && !/^\s*ACTION\b/.test(lignes[i + 1])) args += '\n' + lignes[++i];
+    const b = { nom, args: args.replace(/```\w*/g, '').replace(/`+\s*$/g, '').trim() };
+    if (!brut) brut = b; else suite.push(b);
   }
-  return { texte: garde.join('\n').replace(/\n{3,}/g, '\n\n').trim(), brut };
+  return { texte: garde.join('\n').replace(/\n{3,}/g, '\n\n').trim(), brut, ...(suite.length ? { suite } : {}) };
 }
 
-// JSON un peu abîmé → objet, ou null.
+// Un objet JSON, même abîmé → objet, ou null. D'abord tel quel ; sinon lu à la main, en
+// pardonnant ce qui ne laisse aucun doute.
 export function lireJson(s) {
   s = String(s ?? '').trim();
   if (!s) return {};
-  const debut = s.indexOf('{'), fin = s.lastIndexOf('}');
-  if (debut < 0 || fin < debut) return null;
-  s = s.slice(debut, fin + 1);
-  const essais = [
-    s,
-    s.replace(/[“”«»]/g, '"').replace(/,\s*([}\]])/g, '$1'),
-  ];
-  essais.push(essais[1].replace(/([{,]\s*)([A-Za-z_]\w*)\s*:/g, '$1"$2":'));
-  if (!essais[1].includes('"')) essais.push(essais[1].replace(/'/g, '"').replace(/([{,]\s*)([A-Za-z_]\w*)\s*:/g, '$1"$2":'));
-  for (const e of essais) {
-    try { const o = JSON.parse(e); if (o && typeof o === 'object' && !Array.isArray(o)) return o; } catch (_) { /* suivant */ }
+  const debut = s.indexOf('{');
+  if (debut < 0) return null;
+  const fin = s.lastIndexOf('}');
+  if (fin > debut) try { const o = JSON.parse(s.slice(debut, fin + 1)); if (o && typeof o === 'object' && !Array.isArray(o)) return o; } catch (_) { /* à la main */ }
+  try { const o = lireSouple(s.slice(debut)); return o && typeof o === 'object' && !Array.isArray(o) ? o : null; } catch (_) { return null; }
+}
+const OUVRE = '"\'“”«‘’', FERME = { '"': '"”“', '\'': '\'’', '“': '”"“', '”': '”"', '«': '»', '‘': '’\'', '’': '’\'' };
+function lireSouple(s) {
+  let i = 0;
+  const vide = () => { while (i < s.length && /[\s,]/.test(s[i])) i++; };
+  const suite = k => { while (k < s.length && /\s/.test(s[k])) k++; return s[k]; };
+  function chaine() {
+    const f = FERME[s[i++]];
+    let r = '';
+    for (; i < s.length; i++) {
+      const c = s[i];
+      if (c === '\\') { const e = s[++i]; r += e === 'n' ? '\n' : e === 't' ? ' ' : e === 'u' && /^[0-9a-f]{4}$/i.test(s.slice(i + 1, i + 5)) ? String.fromCharCode(parseInt(s.slice(i + 1, (i += 4) + 1), 16)) : e ?? ''; continue; }
+      // un guillemet ne ferme que devant une virgule, un deux-points, une fermeture ou la fin :
+      // les autres sont dans le texte
+      if (f.includes(c)) { const n = suite(i + 1); if (n === undefined || /[,:}\]]/.test(n)) { i++; return r.trim(); } }
+      r += c;
+    }
+    return r.replace(/[\s}\]]+$/, '');   // jamais fermée : la réponse a été coupée, ou la fin oubliée
   }
-  return null;
+  function valeur() {
+    vide();
+    const c = s[i];
+    if (c === '{') return objet();
+    if (c === '[') { i++; const l = []; for (;;) { vide(); if (i >= s.length) return l; if (s[i] === ']') { i++; return l; } if (s[i] === '}') return l; l.push(valeur()); } }
+    if (OUVRE.includes(c)) return chaine();
+    // sans guillemets : jusqu'à la virgule ou la fermeture (une date, un identifiant, un nombre)
+    let k = i; while (k < s.length && !/[,}\]\n]/.test(s[k])) k++;
+    const v = s.slice(i, k).trim(); i = Math.max(k, i + 1);
+    return /^-?\d+(\.\d+)?$/.test(v) ? Number(v) : v === 'true' ? true : v === 'false' ? false : /^(null|none|undefined)?$/i.test(v) ? null : v;
+  }
+  function objet() {
+    const o = {};
+    if (s[i] === '{') i++;
+    for (;;) {
+      vide();
+      if (i >= s.length) return o;
+      if (s[i] === '}') { i++; return o; }
+      let cle;
+      if (OUVRE.includes(s[i])) cle = chaine();
+      else { const m = s.slice(i).match(/^[\p{L}_]\w*/u); if (!m) throw new Error('clé illisible'); cle = m[0]; i += cle.length; }
+      vide();
+      if (s[i] !== ':' && s[i] !== '=') throw new Error('deux-points attendus');
+      i++;
+      o[cle] = valeur();
+    }
+  }
+  return objet();
 }
 
 // Une date en ms : nombre (ms, secondes, ou année), « 1987 », « 1987-06 », ISO.
@@ -85,159 +139,306 @@ export function bornes(v) {
 }
 
 const court = (s, n = 60) => { s = String(s ?? '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
+const plat = t => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+const jour = t => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+
+// L'argument qu'une IA faible écrit seul, sans accolades : ACTION voler c1x9k2, ACTION chercher "potager"
+const PRINCIPAL = { voler: 'id', lire: 'id', echos: 'id', ailleurs: 'id', relies: 'id', selectionner: 'id', chercher: 'mots', guide: 'mots', page: 'nom',
+  cadrer: 'periode', periode: 'periode', montrer: 'ids', rassembler: 'ids', avancer: 'ids', reculer: 'ids', effacer: 'ids', plier: 'ids', poserFleur: 'texte', retenir: 'texte', ranger: 'sujet',
+  relier: 'ids', delier: 'ids', ouvrir: 'id', compter: 'mots', calculer: 'calcul', mission: 'sujet', veille: 'sujet' };
+export function lireArgs(nom, brut) {
+  const o = lireJson(brut);
+  if (o) return o;
+  const s = String(brut ?? '').trim().replace(/^\(|\)$/g, '').trim();
+  if (/^[\p{L}_]+\s*[:=]/u.test(s)) { const p = lireJson(`{${s}}`); if (p && Object.keys(p).length) return p; }
+  const cle = Object.entries(PRINCIPAL).find(([n]) => n.toLowerCase() === String(nom).toLowerCase())?.[1];
+  const v = s.replace(/^\[|\]$/g, '').replace(/^["'«“\s]+|["'»”\s.]+$/g, '');
+  return cle && v && !/[{}]/.test(v) ? { [cle]: v } : null;
+}
+
+// distance d'édition, bornée à 2 : une lettre fausse, en trop ou oubliée dans un identifiant
+function loin(a, b) {
+  if (Math.abs(a.length - b.length) > 1) return 9;
+  let l = Array.from({ length: b.length + 1 }, (_, k) => k);
+  for (let i = 1; i <= a.length; i++) {
+    const n = [i];
+    for (let k = 1; k <= b.length; k++) n[k] = Math.min(l[k] + 1, n[k - 1] + 1, l[k - 1] + (a[i - 1] === b[k - 1] ? 0 : 1));
+    l = n;
+  }
+  return l[b.length];
+}
 
 // Vérifie et répare une action ; rend { action, args, resume } ou { erreur }.
-// defauts : { pres?, t? } ajoutés à poserFleur quand l'IA les oublie.
-// Une lecture (chercher, lire) rend en plus lecture: true : le harnais la fait aussitôt.
+// defauts : { pres?, t? } ajoutés à poserFleur quand l'IA les oublie ; { maintenant } pour
+//   compter les périodes ; { connues: [{ id, titre }] } les cartes dont on a déjà parlé (pour
+//   retrouver celle qu'elle désigne par son titre, ou avec une faute dans l'identifiant).
+// Une lecture (chercher, lire…) rend en plus lecture: true : le harnais la fait aussitôt.
 export function verifier(nomBrut, args, scene, defauts = {}) {
-  const noms = [...Object.keys(ACTIONS), ...Object.keys(LECTURES)];
+  const noms = [...Object.keys(GESTES), ...Object.keys(LECTURES)];
   const action = noms.find(n => n.toLowerCase() === String(nomBrut).toLowerCase());
   if (!action) return { erreur: `action inconnue « ${nomBrut} » ; les actions possibles sont : ${noms.join(', ')}` };
   if (!args) return { erreur: `les arguments de ${action} ne sont pas un objet JSON valide` };
-  const fiche = id => { if (id == null || id === '') return null; try { return scene?.spica?.(String(id)) || null; } catch (_) { return null; } };
+  const maintenant = defauts.maintenant ?? Date.now();
+  const exacte = id => { if (id == null || id === '') return null; try { return scene?.spica?.(String(id)) || null; } catch (_) { return null; } };
+  let autour = null;   // les cartes dont il peut être question : à l'écran, ou déjà nommées
+  const connues = () => {
+    if (autour) return autour;
+    let vis = [];
+    try { vis = scene?.regard?.()?.visibles || []; } catch (_) { /* rien */ }
+    const m = new Map();
+    for (const c of [...(defauts.connues || []), ...vis]) if (c?.id && !m.has(c.id)) m.set(String(c.id), c);
+    return (autour = [...m.values()]);
+  };
+  // ce que l'IA a écrit → l'identifiant d'une vraie carte, ou null
+  const resoudre = v => {
+    if (v && typeof v === 'object') v = v.id ?? v.titre;
+    const s = String(v ?? '').trim();
+    if (!s) return null;
+    if (exacte(s)) return s;
+    for (const j of s.match(/[a-z][0-9a-z]{3,8}(?:-\d+)?/g) || []) if (exacte(j)) return j;      // « c1x9k2 (Semis) », « id: c1x9k2 »
+    const p = plat(s);
+    if (p.length >= 4) {
+      const memes = connues().filter(c => plat(c.titre) === p), dedans = memes.length ? memes : connues().filter(c => { const t = plat(c.titre); return t && (p.length >= 6 && t.includes(p) || t.length >= 8 && p.includes(t)); });
+      if (dedans.length === 1 && exacte(dedans[0].id)) return String(dedans[0].id);
+    }
+    if (/^[a-z][0-9a-z-]{4,10}$/.test(s)) {
+      const proches = connues().filter(c => loin(s, String(c.id)) <= 1);
+      if (proches.length === 1 && exacte(proches[0].id)) return String(proches[0].id);
+    }
+    return null;
+  };
+  const fiche = id => { const r = resoudre(id); return r ? exacte(r) : null; };
   const titre = id => court(fiche(id)?.titre || id, 40);
-  const ids = v => (Array.isArray(v) ? v : v == null ? [] : String(v).split(/[\s,]+/)).filter(x => x !== '').map(String);
+  const liste = v => {
+    if (v == null) return [];
+    if (Array.isArray(v)) return v.filter(x => x != null && x !== '').map(x => typeof x === 'object' ? String(x.id ?? x.titre ?? '') : String(x));
+    if (resoudre(v)) return [String(v)];
+    return String(v).split(/[\s,;|]+/).filter(Boolean);
+  };
+  const cartes = () => {
+    const demandes = liste(args.ids ?? args.id ?? args.cartes ?? args.carte);
+    return { demandes, bons: [...new Set(demandes.map(resoudre).filter(Boolean))] };
+  };
+  const inconnues = (quoi, d) => ({ erreur: `${quoi} : aucun de ces identifiants n'existe (${d.join(', ') || 'liste vide'})` });
+  const uneCarte = () => { const v = args.id ?? args.carte ?? liste(args.ids)[0]; return { v, id: resoudre(v) }; };
+  const quoiDe = bons => bons.length === 1 ? `« ${titre(bons[0])} »` : `${bons.length} éléments`;
+  // une période : { periode: "mars 2025" }, ou debut et fin (dates, mois, années, ou des mots)
+  const laPeriode = () => {
+    const vide = v => v == null || v === '';
+    const p = args.periode ?? args.quand ?? args.date ?? args.annee ?? args.mois;
+    const de = v => vide(v) ? null : periodeDe(v, maintenant) || bornes(v);
+    const a = de(args.debut), b = de(args.fin), c = de(p);
+    if ((!vide(args.debut) && !a) || (!vide(args.fin) && !b) || (!vide(p) && !c && !a && !b)) return { illisible: true };
+    if (!a && !b) return c ? { debut: c[0], fin: c[1] } : {};
+    if (!a || !b) return { ...(a ? { debut: a[0] } : { fin: b[1] }), seule: a || b };
+    return a[0] <= b[1] ? { debut: a[0], fin: b[1] } : { debut: b[0], fin: a[1] };
+  };
+  const sortesDe = () => {
+    const v = args.sorte ?? args.sortes, brut = (Array.isArray(v) ? v : [v]).filter(x => x != null && x !== '');
+    return { brut, sortes: [...new Set(brut.map(sorteDuMot).filter(Boolean))] };
+  };
+  const pluriel = x => x === 'agenda' ? 'l\'agenda' : 'les ' + x.split(' ').map((w, k) => k === 0 || /e$|ée$|ue$/.test(w) ? w + 's' : w).join(' ');
+  const mots = (...cles) => { for (const k of cles) if (args[k] != null && args[k] !== '') return (Array.isArray(args[k]) ? args[k].join(' ') : String(args[k])).trim(); return ''; };
 
   switch (action) {
     case 'voler': {
-      const id = args.id ?? ids(args.ids)[0];
-      if (!fiche(id)) return { erreur: `voler : l'identifiant « ${id} » n'existe pas` };
-      return { action, args: { id: String(id) }, resume: `Aller voir « ${titre(id)} »` };
+      const { v, id } = uneCarte();
+      if (!id) return { erreur: `voler : l'identifiant « ${v} » n'existe pas` };
+      return { action, args: { id }, resume: `Aller voir « ${titre(id)} »` };
     }
-    case 'cadrer': {
-      let debut = enTemps(args.debut), fin = enTemps(args.fin);
-      if (debut == null || fin == null) return { erreur: 'cadrer : debut et fin doivent être des dates (AAAA-MM-JJ) ou des années' };
-      if (debut > fin) [debut, fin] = [fin, debut];
-      if (debut === fin) fin = debut + 86400e3;
-      const j = t => new Date(t).toISOString().slice(0, 10);
-      return { action, args: { debut, fin }, resume: `Montrer la période du ${j(debut)} au ${j(fin)}` };
+    case 'cadrer':
+    case 'periode': {
+      let { debut, fin, illisible, seule } = laPeriode();
+      if (seule) [debut, fin] = action === 'cadrer' ? seule : [debut ?? seule[0], fin ?? (args.debut != null ? maintenant : seule[1])];
+      if (illisible || debut == null || fin == null) return { erreur: `${action} : debut et fin doivent être des dates (AAAA-MM-JJ) ou des années, ou "periode" des mots (« mars 2025 », « la semaine dernière »)` };
+      if (action === 'cadrer') return { action, args: { debut, fin }, resume: jour(debut) === jour(fin) ? `Montrer la journée du ${jour(debut)}` : `Montrer la période du ${jour(debut)} au ${jour(fin)}` };
+      const { sortes } = sortesDe();
+      return { action, args: { debut, fin, ...(sortes.length ? { sortes } : {}) }, resume: `Regarder du ${jour(debut)} au ${jour(fin)}`, lecture: true };
     }
     case 'allerAuPresent':
       return { action, args: {}, resume: 'Aller au présent' };
     case 'montrer':
-    case 'rassembler': {
-      const demandes = ids(args.ids ?? args.id);
-      const bons = demandes.filter(fiche);
-      if (!bons.length) return { erreur: `${action} : aucun de ces identifiants n'existe (${demandes.join(', ') || 'liste vide'})` };
-      const quoi = bons.length === 1 ? `« ${titre(bons[0])} »` : `${bons.length} éléments`;
-      return { action, args: { ids: bons }, resume: (action === 'montrer' ? 'Désigner ' : 'Rassembler près de toi ') + quoi };
+    case 'rassembler':
+    case 'avancer':
+    case 'reculer': {
+      const { demandes, bons } = cartes();
+      if (!bons.length) return inconnues(action, demandes);
+      return { action, args: { ids: bons }, resume: { montrer: 'Désigner ', rassembler: 'Rassembler près de toi ', avancer: 'Avancer ', reculer: 'Reculer ' }[action] + quoiDe(bons) };
     }
     case 'disperser':
       return { action, args: {}, resume: 'Tout renvoyer à sa place' };
-    case 'avancer':
-    case 'reculer': {
-      const demandes = ids(args.ids ?? args.id);
-      const bons = demandes.filter(fiche);
-      if (!bons.length) return { erreur: `${action} : aucun de ces identifiants n'existe (${demandes.join(', ') || 'liste vide'})` };
-      const quoi = bons.length === 1 ? `« ${titre(bons[0])} »` : `${bons.length} éléments`;
-      return { action, args: { ids: bons }, resume: (action === 'avancer' ? 'Avancer ' : 'Reculer ') + quoi };
-    }
     case 'effacer': {
-      const demandes = ids(args.ids ?? args.id);
-      const bons = [...new Set(demandes.filter(fiche))];
-      if (!bons.length) return { erreur: `effacer : aucun de ces identifiants n'existe (${demandes.join(', ') || 'liste vide'})` };
+      const { demandes, bons } = cartes();
+      if (!bons.length) return inconnues('effacer', demandes);
       if (bons.length > EFFACER_MAX) return { erreur: `effacer : ${EFFACER_MAX} cartes au plus à la fois` };
       // la personne doit reconnaître la carte : sa sorte, sa date, son titre
-      const nom = id => { const c = fiche(id), d = new Date(c.t); return `« ${titre(id)} » (${[c.type, Number.isFinite(c.t) ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` : ''].filter(Boolean).join(', ')})`; };
+      const nom = id => { const c = fiche(id); return `« ${titre(id)} » (${[c.type, Number.isFinite(c.t) ? jour(c.t) : ''].filter(Boolean).join(', ')})`; };
       const plus = bons.length - 6;
       return { action, args: { ids: bons }, resume: bons.length === 1 ? `Mettre à la corbeille ${nom(bons[0])}`
         : `Mettre ces ${bons.length} cartes à la corbeille : ${bons.slice(0, 6).map(nom).join(', ')}${plus > 0 ? ` et ${plus} autre${plus > 1 ? 's' : ''}` : ''}` };
     }
     case 'plier': {
-      const demandes = ids(args.ids ?? [args.a, args.b].filter(x => x != null));
-      const bons = [...new Set(demandes.filter(fiche))];
+      const demandes = liste(args.ids ?? [args.a, args.b].filter(x => x != null));
+      const bons = [...new Set(demandes.map(resoudre).filter(Boolean))];
       if (bons.length !== 2) return { erreur: `plier : il faut exactement deux identifiants existants (reçu : ${demandes.join(', ') || 'rien'})` };
       return { action, args: { ids: bons }, resume: `Plier le temps entre « ${titre(bons[0])} » et « ${titre(bons[1])} »` };
     }
     case 'deplier':
       return { action, args: {}, resume: 'Défaire les plis du temps' };
+    case 'revenir':
+      return { action, args: {}, resume: 'Revenir où tu étais' };
+    case 'ouvrir': {
+      const { v, id } = uneCarte();
+      if (!id) return { erreur: `ouvrir : l'identifiant « ${v} » n'existe pas` };
+      if (!/^https?:/.test(fiche(id).adresse || '')) return { erreur: 'ouvrir : cette carte n\'a pas d\'adresse à ouvrir' };
+      return { action, args: { id }, resume: `Ouvrir l'original de « ${titre(id)} »` };
+    }
+    case 'relier':
+    case 'delier': {
+      const demandes = liste(args.ids ?? [args.a, args.b, args.de, args.vers].filter(x => x != null));
+      const bons = [...new Set(demandes.map(resoudre).filter(Boolean))];
+      if (action === 'delier' ? bons.length !== 2 : bons.length < 2) return { erreur: `${action} : il faut ${action === 'delier' ? 'exactement' : 'au moins'} deux identifiants existants (reçu : ${demandes.join(', ') || 'rien'})` };
+      if (bons.length > 12) return { erreur: 'relier : douze cartes au plus à la fois' };
+      const noms = bons.length <= 3 ? bons.map(x => `« ${titre(x)} »`).join(bons.length === 2 ? ' et ' : ', ') : `${bons.length} cartes, de la plus ancienne à la plus récente`;
+      return { action, args: { ids: bons }, resume: action === 'relier' ? `Relier ${noms}` : `Défaire le lien entre ${noms}` };
+    }
+    case 'mission': {
+      const recette = recetteDe(mots('recette', 'quoi', 'type'));
+      if (!recette) return { erreur: `mission : "recette" doit être l'une de : ${Object.keys(RECETTES).join(', ')}` };
+      const { debut, fin, illisible, seule } = laPeriode();
+      const sujet = mots('sujet', 'mots', 'but', 'texte');
+      const p = !illisible && (seule || (debut != null && fin != null ? [debut, fin] : null));
+      if (!sujet && !p) return { erreur: 'mission : il faut un "sujet" ou une "periode"' };
+      const a = { recette, ...(sujet ? { sujet: court(sujet, 80) } : {}), ...(p ? { debut: p[0], fin: p[1] } : {}) };
+      return { action, args: a, resume: RECETTES[recette].plan({ ...a, quand: p ? `du ${jour(p[0])} au ${jour(p[1])}` : '' }) };
+    }
+    case 'veille': {
+      const sujet = mots('sujet', 'mots', 'texte'), rythme = rythmeDe(mots('rythme', 'quand', 'chaque')), recette = recetteDe(mots('recette', 'quoi')) || (rythme ? 'bilan' : null);
+      if (rythme) return { action, args: { rythme, recette, ...(sujet ? { sujet: court(sujet, 80) } : {}) }, resume: `Chaque ${rythme}, te proposer ${RECETTES[recette].nom}${sujet ? ` sur « ${court(sujet, 60)} »` : ''}` };
+      if (!sujet) return { erreur: 'veille : il faut un "sujet" à guetter, ou un "rythme" ("semaine", "mois")' };
+      return { action, args: { sujet: court(sujet, 80) }, resume: `Te le dire quand tu reparles de « ${court(sujet, 60)} »` };
+    }
     case 'bouquet': {
       const geste = String(args.geste ?? args.faire ?? args.action ?? '').trim().toLowerCase();
       if (/^(vider|vide)/.test(geste)) return { action, args: { geste: 'vider' }, resume: 'Vider le bouquet' };
-      const demandes = ids(args.ids ?? args.id);
+      const { demandes, bons: tous } = cartes();
       if (/^(retirer|retire|enlever|enleve|ôter)/.test(geste)) {
         if (!demandes.length) return { erreur: 'bouquet : retirer demande des "ids"' };
-        return { action, args: { geste: 'retirer', ids: demandes }, resume: demandes.length === 1 ? 'Retirer une fleur du bouquet' : `Retirer ${demandes.length} fleurs du bouquet` };
+        const qui = demandes.map(d => resoudre(d) || d);
+        return { action, args: { geste: 'retirer', ids: qui }, resume: qui.length === 1 ? 'Retirer une fleur du bouquet' : `Retirer ${qui.length} fleurs du bouquet` };
       }
-      if (!/^(mettre|met|ajouter|ajoute|poser|pose)/.test(geste)) return { erreur: 'bouquet : "geste" doit être mettre, retirer ou vider' };
-      const bons = [...new Set(demandes.filter(fiche))].slice(0, 20);
-      if (!bons.length) return { erreur: `bouquet : aucun de ces identifiants n'existe (${demandes.join(', ') || 'liste vide'})` };
-      const quoi = bons.length === 1 ? `« ${titre(bons[0])} »` : `${bons.length} éléments`;
-      return { action, args: { geste: 'mettre', ids: bons }, resume: `Mettre ${quoi} dans le bouquet` };
+      // sans "geste", mais avec des cartes : mettre
+      if (!/^(mettre|met|ajouter|ajoute|poser|pose)/.test(geste) && (geste || !tous.length)) return { erreur: 'bouquet : "geste" doit être mettre, retirer ou vider' };
+      const bons = tous.slice(0, 20);
+      if (!bons.length) return inconnues('bouquet', demandes);
+      return { action, args: { geste: 'mettre', ids: bons }, resume: `Mettre ${quoiDe(bons)} dans le bouquet` };
     }
     case 'ranger': {
-      const brut = Array.isArray(args.sorte ?? args.sortes) ? (args.sorte ?? args.sortes) : [args.sorte ?? args.sortes].filter(x => x != null && x !== '');
-      const sortes = [...new Set(brut.map(sorteDuMot).filter(Boolean))];
+      const { brut, sortes } = sortesDe();
       if (brut.length && !sortes.length) return { erreur: `ranger : sorte inconnue (${brut.join(', ')}) ; les sortes : ${Object.keys(SORTES).join(', ')}` };
-      const bd = args.debut != null ? bornes(args.debut) : null, bf = args.fin != null ? bornes(args.fin) : null;
-      if ((args.debut != null && !bd) || (args.fin != null && !bf)) return { erreur: 'ranger : debut et fin doivent être des dates (AAAA-MM-JJ) ou des années' };
-      let debut = bd ? bd[0] : null, fin = bf ? bf[1] : null;
-      if (debut != null && fin != null && debut > fin) [debut, fin] = [bf[0], bd[1]];
-      const sujet = String(args.sujet ?? args.mots ?? '').trim();
+      const { debut = null, fin = null, illisible } = laPeriode();
+      if (illisible) return { erreur: 'ranger : debut et fin doivent être des dates (AAAA-MM-JJ) ou des années' };
+      const sujet = mots('sujet', 'mots');
       if (!sortes.length && debut == null && fin == null && !sujet) return { erreur: 'ranger : il faut au moins une sorte, une période (debut, fin) ou un sujet' };
       const a = { ...(sortes.length ? { sortes } : {}), ...(debut != null ? { debut } : {}), ...(fin != null ? { fin } : {}), ...(sujet ? { sujet } : {}) };
-      const j = t => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
-      const pluriel = x => x === 'agenda' ? 'l\'agenda' : 'les ' + x.split(' ').map((w, k) => k === 0 || /e$|ée$|ue$/.test(w) ? w + 's' : w).join(' ');
       const quoi = sortes.length ? sortes.map(pluriel).join(', ') : 'les cartes';
-      const quand = debut != null && fin != null ? ` du ${j(debut)} au ${j(fin)}` : debut != null ? ` depuis le ${j(debut)}` : fin != null ? ` jusqu'au ${j(fin)}` : '';
+      const quand = debut != null && fin != null ? ` du ${jour(debut)} au ${jour(fin)}` : debut != null ? ` depuis le ${jour(debut)}` : fin != null ? ` jusqu'au ${jour(fin)}` : '';
       return { action, args: a, resume: `Ranger ${quoi}${quand}${sujet ? ` sur « ${court(sujet, 40)} »` : ''}` };
     }
     case 'selectionner': {
-      const id = args.id ?? ids(args.ids)[0];
-      if (!fiche(id)) return { erreur: `selectionner : l'identifiant « ${id} » n'existe pas` };
-      return { action, args: { id: String(id) }, resume: `Entourer tout ce qui est relié à « ${titre(id)} »` };
+      const { v, id } = uneCarte();
+      if (!id) return { erreur: `selectionner : l'identifiant « ${v} » n'existe pas` };
+      return { action, args: { id }, resume: `Entourer tout ce qui est relié à « ${titre(id)} »` };
     }
     case 'poserFleur': {
       const texte = String(args.texte ?? args.text ?? '').trim();
       if (!texte) return { erreur: 'poserFleur : il faut un "texte" non vide' };
       const a = { texte };
-      const t = args.t != null ? enTemps(args.t) : null;
+      let t = args.t != null && args.t !== '' ? enTemps(args.t) : null;
+      if (t == null && args.t) { const p = periodeDe(args.t, maintenant); if (p) t = Math.round((p[0] + p[1]) / 2); }   // « il y a trente ans »
       if (t != null) a.t = t; else if (defauts.t != null) a.t = defauts.t;
-      const pres = fiche(args.pres) ? String(args.pres) : (fiche(defauts.pres) ? String(defauts.pres) : null);
+      const pres = resoudre(args.pres) || resoudre(defauts.pres);
       if (pres) a.pres = pres;
-      const quand = a.t != null ? ` (${new Date(a.t).toISOString().slice(0, 10)})` : '';
+      const quand = a.t != null ? ` (${jour(a.t)})` : '';
       return { action, args: a, resume: `Poser une fleur${quand} : « ${court(texte, 80)} »` };
     }
-    case 'chercher': {
-      const mots = (Array.isArray(args.mots) ? args.mots.join(' ') : String(args.mots ?? args.q ?? args.texte ?? '')).trim();
-      if (!mots) return { erreur: 'chercher : il faut des "mots"' };
-      return { action, args: { mots }, resume: `Chercher « ${court(mots, 40)} »`, lecture: true };
+    case 'retenir': {
+      const texte = mots('texte', 'fait', 'text');
+      if (!texte) return { erreur: 'retenir : il faut un "texte" non vide' };
+      if (texte.length > 400) return { erreur: 'retenir : une seule phrase courte, 400 caractères au plus' };
+      const sujet = mots('sujet', 'quoi');
+      return { action, args: { ...(sujet ? { sujet: court(sujet, 60) } : {}), texte }, resume: `Retenir : ${court(texte, 160)}` };
     }
-    case 'lire': {
-      const id = args.id ?? ids(args.ids)[0];
-      if (!fiche(id)) return { erreur: `lire : l'identifiant « ${id} » n'existe pas` };
-      return { action, args: { id: String(id) }, resume: `Lire « ${titre(id)} »`, lecture: true };
+    case 'chercher': {
+      const m = mots('mots', 'q', 'texte', 'mot', 'sujet');
+      if (!m) return { erreur: 'chercher : il faut des "mots"' };
+      return { action, args: { mots: m }, resume: `Chercher « ${court(m, 40)} »`, lecture: true };
+    }
+    case 'compter': {
+      const m = mots('mots', 'sujet', 'q', 'texte');
+      if (!m) return { erreur: 'compter : il faut des "mots"' };
+      const { debut, fin, seule } = laPeriode(), p = seule || (debut != null && fin != null ? [debut, fin] : null);
+      return { action, args: { mots: m, ...(p ? { debut: p[0], fin: p[1] } : {}) }, resume: `Compter « ${court(m, 40)} »`, lecture: true };
+    }
+    case 'calculer': {
+      const a = { de: args.de ?? args.debut, a: args.a ?? args.fin, jour: args.jour ?? args.date, calcul: args.calcul ?? args.expression };
+      for (const k of Object.keys(a)) if (a[k] == null || a[k] === '') delete a[k]; else a[k] = String(a[k]);
+      if (!Object.keys(a).length) return { erreur: 'calculer : il faut "de" et "a" (deux dates), un "jour" ou un "calcul"' };
+      return { action, args: a, resume: 'Calculer', lecture: true };
+    }
+    case 'lire':
+    case 'ailleurs':
+    case 'relies': {
+      const { v, id } = uneCarte();
+      if (!id) return { erreur: `${action} : l'identifiant « ${v} » n'existe pas` };
+      if (action === 'lire') {   // la suite d'une longue conversation, ou les passages où sont ces mots
+        const partie = Math.max(1, Math.round(Number(args.partie ?? args.suite) || 1)), m = mots('mots', 'passage');
+        return { action, args: { id, ...(partie > 1 ? { partie } : {}), ...(m ? { mots: m } : {}) }, resume: `Lire « ${titre(id)} »`, lecture: true };
+      }
+      return { action, args: { id }, resume: `${{ ailleurs: 'Chercher autour de', relies: 'Suivre les liens de' }[action]} « ${titre(id)} »`, lecture: true };
     }
     case 'echos': {
-      const texte = String(args.texte ?? args.mots ?? '').trim();
-      const id = args.id ?? ids(args.ids)[0];
-      if (id != null && fiche(id)) return { action, args: { id: String(id) }, resume: `Suivre l'idée de « ${titre(id)} »`, lecture: true };
-      if (texte) return { action, args: { texte }, resume: `Suivre l'idée « ${court(texte, 40)} »`, lecture: true };
-      return { erreur: id != null ? `echos : l'identifiant « ${id} » n'existe pas` : 'echos : il faut un "id" ou un "texte"' };
-    }
-    case 'ailleurs': {
-      const id = args.id ?? ids(args.ids)[0];
-      if (!fiche(id)) return { erreur: `ailleurs : l'identifiant « ${id} » n'existe pas` };
-      return { action, args: { id: String(id) }, resume: `Chercher autour de « ${titre(id)} »`, lecture: true };
+      const texte = mots('texte', 'mots');
+      const { v, id } = uneCarte();
+      if (id) return { action, args: { id }, resume: `Suivre l'idée de « ${titre(id)} »`, lecture: true };
+      const idee = texte || (/\s|^[\p{L}]{4,}$/u.test(String(v ?? '').trim()) ? String(v).trim() : '');   // un sujet écrit à la place de l'identifiant
+      if (idee) return { action, args: { texte: idee }, resume: `Suivre l'idée « ${court(idee, 40)} »`, lecture: true };
+      return { erreur: v != null ? `echos : l'identifiant « ${v} » n'existe pas` : 'echos : il faut un "id" ou un "texte"' };
     }
     case 'guide': {
-      const mots = (Array.isArray(args.mots) ? args.mots.join(' ') : String(args.mots ?? args.q ?? args.texte ?? '')).trim();
-      return { action, args: { mots }, resume: mots ? `Relire le guide : « ${court(mots, 40)} »` : 'Relire le guide', lecture: true };
+      const m = mots('mots', 'q', 'texte');
+      return { action, args: { mots: m }, resume: m ? `Relire le guide : « ${court(m, 40)} »` : 'Relire le guide', lecture: true };
+    }
+    case 'page': {
+      const nom = mots('nom', 'page', 'titre', 'mots');
+      return { action, args: { nom }, resume: nom ? `Ouvrir la page « ${court(nom, 40)} »` : 'Ouvrir le wiki', lecture: true };
     }
   }
   return { erreur: `action ${action} non prise en charge` };
 }
 
 // Tout d'un coup : { texte, action?, erreur? }
+// Plusieurs gestes à la suite (pas des lectures) : une seule proposition, « enchainer », dont
+// args.etapes dit chacun ; ceux qu'on ne sait pas lire sont laissés.
+export const ENCHAINER_MAX = 5;
 export function lireReponse(reponse, scene, defauts) {
-  const { texte, brut } = extraire(reponse);
+  const { texte, brut, suite } = extraire(reponse);
   if (!brut) return { texte };
-  const v = verifier(brut.nom, lireJson(brut.args), scene, defauts);
-  return v.erreur ? { texte, erreur: v.erreur } : { texte, action: v };
+  const v = verifier(brut.nom, lireArgs(brut.nom, brut.args), scene, defauts);
+  if (v.erreur) return { texte, erreur: v.erreur };
+  if (v.lecture || !suite || defauts?.unSeul) return { texte, action: v };
+  const etapes = [v], vues = new Set([ligneAction(v)]);
+  for (const s of suite) {
+    const w = verifier(s.nom, lireArgs(s.nom, s.args), scene, defauts);
+    if (w.erreur || w.lecture || vues.has(ligneAction(w)) || etapes.length >= ENCHAINER_MAX) continue;
+    vues.add(ligneAction(w)); etapes.push(w);
+  }
+  return { texte, action: etapes.length === 1 ? v : enchainer(etapes) };
 }
+export const enchainer = etapes => ({ action: 'enchainer', args: { etapes }, resume: etapes.map((e, k) => `${k + 1}. ${e.resume}`).join('\n') });
 
 // La forme canonique, pour garder dans la mémoire ce que l'IA a proposé.
-export const ligneAction = a => `ACTION ${a.action} ${JSON.stringify(a.args)}`;
+export const ligneAction = a => a.action === 'enchainer' ? a.args.etapes.map(ligneAction).join('\n') : `ACTION ${a.action} ${JSON.stringify(a.args)}`;
 
 // Les réponses que Flora propose à sa question, à toucher (Perig, 12 déc. : « Flora demande :
 // veux-tu x, y ou z, ou veux-tu x ou non x, ce qui ne me permet jamais de dire oui ou non. Il

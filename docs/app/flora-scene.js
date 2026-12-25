@@ -172,6 +172,12 @@ export function brancherScene(m) {
       catch (_) { r = null; }   // sans clé ni vecteurs : les mots
     }
     if (!r) r = parLesMots(texte);
+    else {
+      // le sens passe à côté des noms propres et des mots rares : ceux-là comptent aussi
+      const vus = new Map(r.map(x => [x.i, x])), haut = Math.max(...r.map(x => x.score), 0) || 1, mots = parLesMots(texte), plusHaut = mots[0]?.score || 1;
+      for (const x of mots.slice(0, 12)) { const y = vus.get(x.i), plus = haut * 0.35 * x.score / plusHaut; if (y) y.score += plus; else vus.set(x.i, { ...x, score: haut * 0.5 + plus }); }
+      r = [...vus.values()];
+    }
     const echos = r.filter(x => x.i !== exclure && S[x.i]).sort((a, b) => b.score - a.score).slice(0, ECHOS_MAX)
       .map(x => ({ ...x, t: S[x.i].t })).sort((a, b) => a.t - b.t);
     return { echos, parLeSens };
@@ -196,25 +202,101 @@ export function brancherScene(m) {
     return { carte: i >= 0 ? decrire(i) : null, texte: i >= 0 ? '' : String(texte || ''), echos: r.echos.map(e => decrire(e.i)), parLeSens: r.parLeSens };
   }
 
-  // une carte en entier ; une conversation : ses tours, lus dans le téléphone
-  async function lire(id) {
+  // une carte en entier ; une conversation : ses tours, lus dans le téléphone.
+  // partie : la suite d'un long texte (1, 2, 3…) ; mots : seulement les passages où ils sont
+  async function lire(id, { partie = 1, mots = '' } = {}) {
     const i = indiceDe(id);
     if (i < 0) return null;
     const d = decrire(i, true), s = m.S()[i];
+    let t = null;
     if (s.conv && m.lireConversation) {
       try {
         const tours = await m.lireConversation(s.uuid);
-        if (Array.isArray(tours) && tours.length) {
-          let t = '';
-          for (const [role, md] of tours) {
-            t += `\n\n## ${role || 'tour'}\n${md || ''}`;
-            if (t.length > TEXTE_MAX) break;
-          }
-          d.texte = t.trim().slice(0, TEXTE_MAX) + (t.length > TEXTE_MAX ? '\n[…la suite est coupée]' : '');
-        }
+        if (Array.isArray(tours) && tours.length) t = tours.map(([role, md]) => `## ${role || 'tour'}\n${md || ''}`).join('\n\n').trim();
       } catch (_) { /* le début suffit */ }
     }
+    if (t == null) {
+      if (partie === 1 && !mots) return d;
+      t = texteEntier(i);
+    }
+    const ps = mots ? passagesDe(t, mots) : null;
+    if (ps && ps.length) { d.texte = ps.join('\n[…]\n').slice(0, TEXTE_MAX); d.passages = ps.length; return d; }
+    const parties = Math.max(1, Math.ceil(t.length / TEXTE_MAX)), k = Math.min(Math.max(1, partie), parties);
+    d.texte = t.slice((k - 1) * TEXTE_MAX, k * TEXTE_MAX) + (k < parties ? `\n[…la suite est coupée : partie ${k} sur ${parties}]` : '');
+    d.partie = k; d.parties = parties;
     return d;
+  }
+  const texteEntier = i => { const s = m.S()[i], mv = m.machineDe(s); return String(s.texte || (mv && [mv.description, mv.resume, mv.texte].filter(Boolean).join('\n')) || decrire(i, true).texte || ''); };
+  // les passages d'un texte où l'un des mots apparaît, avec ce qui les entoure
+  function passagesDe(t, mots) {
+    const p = plier(t), ms = motsRares(mots, 6).concat(plier(mots).split(/[^a-z0-9]+/).filter(w => w.length >= 3)).map(w => w.replace(/(?:es|s|x)$/, ''));
+    if (p.length !== t.length) return [];   // des signes que le pliage allonge : les places ne tombent plus juste
+    const lieux = [];
+    for (const w of new Set(ms)) for (let j = p.indexOf(w); j >= 0 && lieux.length < 60; j = p.indexOf(w, j + 400)) lieux.push(j);
+    lieux.sort((a, b) => a - b);
+    const r = [];
+    let bout = -1;
+    for (const j of lieux) {
+      if (j < bout) continue;
+      const a = Math.max(0, t.lastIndexOf('\n', Math.max(0, j - 250))), z = t.indexOf('\n', j + 450);
+      bout = z < 0 || z > j + 900 ? Math.min(t.length, j + 700) : z;
+      r.push(t.slice(Math.max(a, j - 500), bout).trim());
+      if (r.length >= 7) break;
+    }
+    return r;
+  }
+
+  // ── regarder une période, les liens, compter ──
+  // Une période : combien de cartes, de quelles sortes, dans quels mois, et les plus parlantes
+  // (celles que la personne a annotées ou avancées, celles qui sont reliées, puis les plus longues),
+  // prises tout au long de la période, pas toutes le même jour.
+  const poidsParlant = (i, lies) => { const s = m.S()[i]; return (m.versoDe(s.lien) ? 3 : 0) + (lies.get(s.lien) || 0) + (s.ecrit ? 1.5 : 0) + (s.conv ? 1 : 0) + Math.min(1.5, String(s.texte || s.verso || '').length / 800); };
+  const liensParCarte = () => { const n = new Map(); for (const l of m.liens?.() || []) for (const x of [l.a, l.b]) n.set(x, Math.min(3, (n.get(x) || 0) + 1)); return n; };
+  function periode({ debut, fin, sortes = [], max = 12 } = {}) {
+    const S = m.S(), dedans = [], parSorte = {}, parMois = {};
+    for (let i = 0; i < S.length; i++) {
+      const t = S[i].t;
+      if (!(t >= debut && t <= fin)) continue;
+      const g = sorteDe(S[i])[0];
+      if (sortes.length && !sortes.includes(g)) continue;
+      dedans.push(i); parSorte[g] = (parSorte[g] || 0) + 1;
+      const d = new Date(t), cle = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+      parMois[cle] = (parMois[cle] || 0) + 1;
+    }
+    // un tiroir par part égale de la période : la meilleure de chacun, puis les autres
+    const lies = liensParCarte(), notees = dedans.map(i => ({ i, p: poidsParlant(i, lies), k: Math.min(max - 1, Math.floor((S[i].t - debut) / Math.max(1, fin - debut) * max)) })).sort((a, b) => b.p - a.p);
+    const pris = [], vus = new Set(), titres = new Set();
+    const prendre = x => { const t = plier(decrire(x.i).titre).slice(0, 60); if (titres.has(t)) return false; titres.add(t); pris.push(x.i); return true; };   // le même rendez-vous, chaque semaine : une fois
+    for (const x of notees) if (!vus.has(x.k) && prendre(x)) vus.add(x.k);
+    for (const x of notees) if (pris.length < max && !pris.includes(x.i)) prendre(x);
+    return { n: dedans.length, parSorte, parMois, cartes: pris.slice(0, max).sort((a, b) => S[a].t - S[b].t).map(i => decrire(i)) };
+  }
+  // ce qui est relié à une carte, de proche en proche : { carte, cartes: [{ …, pas }], n }
+  function relies(id, max = 20) {
+    const i0 = indiceDe(id);
+    if (i0 < 0) return null;
+    const S = m.S(), parLien = new Map(S.map((s, i) => [s.lien, i])), ls = m.liens?.() || [], pas = new Map([[S[i0].lien, 0]]);
+    let bord = [S[i0].lien];
+    for (let d = 1; bord.length && pas.size < 400; d++) {
+      const n = [];
+      for (const l of ls) for (const [x, y] of [[l.a, l.b], [l.b, l.a]]) if (pas.get(x) === d - 1 && bord.includes(x) && !pas.has(y)) { pas.set(y, d); n.push(y); }
+      bord = n;
+    }
+    const autres = [...pas].filter(([l, d]) => d && parLien.has(l)).sort((a, b) => a[1] - b[1]);
+    return { carte: decrire(i0), n: autres.length, cartes: autres.slice(0, max).map(([l, d]) => ({ ...decrire(parLien.get(l)), pas: d })) };
+  }
+  // combien de cartes parlent de ces mots, mois par mois (toutes, pas seulement les meilleures)
+  function compter(mots, { debut = -Infinity, fin = Infinity } = {}) {
+    const S = m.S(), is = m.chercherMots(String(mots || '')).map(r => r.i).filter(i => S[i] && S[i].t >= debut && S[i].t <= fin).sort((a, b) => S[a].t - S[b].t);
+    const parMois = {}, parSorte = {};
+    for (const i of is) { const d = new Date(S[i].t), cle = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; parMois[cle] = (parMois[cle] || 0) + 1; const g = sorteDe(S[i])[0]; parSorte[g] = (parSorte[g] || 0) + 1; }
+    return { n: is.length, parMois, parSorte, premiere: is.length ? decrire(is[0]) : null, derniere: is.length ? decrire(is[is.length - 1]) : null };
+  }
+  // les cartes posées depuis un moment (les veilles) ; t : l'heure où la carte est arrivée, sinon la sienne
+  function depuis(t0, max = 200) {
+    const S = m.S(), r = [];
+    for (let i = 0; i < S.length; i++) if ((S[i].recu || S[i].t) > t0 && S[i].t <= Date.now() + 6e4) r.push(i);
+    return r.sort((a, b) => S[a].t - S[b].t).slice(-max).map(i => ({ ...decrire(i, true) }));
   }
 
   // Une carte pour le bouquet (bouquet.js) : son heure, sa source, son texte court (le sommaire d'une
@@ -260,8 +342,10 @@ export function brancherScene(m) {
   const aLEcran = i => { const r = m.rectEcran(i); return !!(r && r.x < innerWidth && r.y < innerHeight && r.x + r.w > 0 && r.y + r.h > 0 && r.h >= 1); };
 
   // ── les actions acceptées ──
+  let avantMoi = null;   // où elle était avant que Flora l'emmène (« revenir »)
   async function executer(action, args = {}) {
     const S = m.S();
+    if (['voler', 'cadrer', 'allerAuPresent', 'rassembler', 'plier'].includes(action) && m.laVue) avantMoi = m.laVue();
     const indices = ids => (Array.isArray(ids) ? ids : [ids]).map(indiceDe).filter(i => i >= 0);
     switch (action) {
       case 'voler': {
@@ -356,6 +440,31 @@ export function brancherScene(m) {
         if (i < 0) return { ok: false, message: 'cette carte n\'est plus dans l\'espace' };
         return m.selectionner ? m.selectionner(i) : { ok: false, message: 'selectionner n\'est pas prêt dans cet espace' };
       }
+      case 'relier': {
+        const is = [...new Set(indices(args.ids))].sort((a, b) => S[a].t - S[b].t);
+        if (is.length < 2) return { ok: false, message: 'il faut au moins deux cartes' };
+        if (!m.relier) return { ok: false, message: 'relier n\'est pas prêt dans cet espace' };
+        montrer(is, 5000);
+        const r = m.relier(is.slice(1).map((i, k) => [is[k], i]));
+        if (r == null) return { ok: false, message: 'le lien n\'a pas pu être gardé (plus de place ?)' };
+        return { ok: true, message: r ? `${r} lien${r > 1 ? 's' : ''} de plus.` : 'Elles étaient déjà liées.' };
+      }
+      case 'delier': {
+        const is = [...new Set(indices(args.ids))];
+        if (is.length !== 2) return { ok: false, message: 'il faut deux cartes, ni plus ni moins' };
+        return m.delier?.(is[0], is[1]) ? { ok: true } : { ok: false, message: 'ces deux cartes ne sont pas liées par toi' };
+      }
+      case 'ouvrir': {
+        const i = indiceDe(args.id);
+        if (i < 0) return { ok: false, message: 'cette carte n\'est plus dans l\'espace' };
+        return m.ouvrir?.(i) ? { ok: true } : { ok: false, message: 'cette carte n\'a pas d\'adresse à ouvrir' };
+      }
+      case 'revenir': {
+        if (!avantMoi) return { ok: false, message: 'je n\'ai pas bougé ta vue' };
+        const v = avantMoi; avantMoi = null;
+        await m.volerVers(v);
+        return { ok: true };
+      }
       case 'deplier':
         return m.deplier() ? { ok: true } : { ok: false, message: 'il n\'y a aucun pli' };
       default:
@@ -363,7 +472,7 @@ export function brancherScene(m) {
     }
   }
 
-  const scene = { regard, spica: id => { const i = indiceDe(id); return i < 0 ? null : decrire(i, true); }, lire, chercher, ailleurs, echos, executer, idDe, indiceDe, image, montrer: ids => montrer(ids.map(indiceDe).filter(i => i >= 0)) };
+  const scene = { regard, spica: id => { const i = indiceDe(id); return i < 0 ? null : decrire(i, true); }, lire, chercher, ailleurs, echos, periode, relies, compter, depuis, executer, idDe, indiceDe, image, montrer: ids => montrer(ids.map(indiceDe).filter(i => i >= 0)) };
 
   // l'espace exécute ce que la personne a accepté (poserFleur : flora.js)
   ecouter('flora:executer', ({ id, action, args = {} } = {}) => {

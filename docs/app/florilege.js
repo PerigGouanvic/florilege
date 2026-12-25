@@ -6653,6 +6653,19 @@ const sceneFlora = brancherScene({
   effacer: is => effacerAvecFlora(is),
   ranger: args => rangerAvecFlora(args),
   selectionner: i => selectionnerRelie(i),
+  // relier, délier, comme avec deux doigts (lierPaire) : le même lien, tracé, mesuré, défaisable
+  liens: () => liens.lire(),
+  relier: paires => {
+    const neufs = liens.relierTous(paires.filter(([i, j]) => S[i] && S[j]).map(([i, j]) => [S[i].lien, S[j].lien]));
+    if (!neufs) return null;
+    carteLiens = null;
+    for (const l of neufs) { tracer(l.a, l.b); apprendreDuLien(l.a, l.b); }
+    if (neufs.length) montrerBarreLien(neufs.length > 1 ? `${neufs.length} liens.` : 'Liées.', 'Défaire', () => { for (const l of neufs) delierPaire(l.a, l.b); });
+    return neufs.length;
+  },
+  delier: (i, j) => { const a = S[i].lien, b = S[j].lien; if (!liens.lireGardes().some(l => liens.relies(l, a, b))) return false; delierPaire(a, b); return true; },
+  ouvrir: i => { const u = S[i].adresse || S[i].lien; if (!/^https?:/.test(u || '')) return false; ouvrirLien(u); return true; },
+  laVue: () => ({ x: vue.x, y: vue.y, dist: vue.dist, incl: vue.incl, z: vue.z, tour: vue.tour }),
 });
 // « Descends dans le présent » (Perig, 22 déc. ; choix 6b) : la vue va à la ligne du maintenant,
 // tout en bas, à la même hauteur, sans l'IA et sans demander. Rend ce que la scène attend.

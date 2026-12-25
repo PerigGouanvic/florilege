@@ -313,7 +313,7 @@ enregistrerScene(scene);
 // ── json illisible, puis erreur du réseau à la relance : texte gardé ──
 {
   const st = stockage(); st.setItem(CLES.cleIA, 'sk-or-v1-essai');
-  const { f } = fausseIA(['Hmm.\nACTION poserFleur texte=oui', new Error('coupé')]);
+  const { f } = fausseIA(['Hmm.\nACTION poserFleur {texte', new Error('coupé')]);
   const j = journal();
   const c = demarrerCerveau({ stockage: st, fetch: f });
   emettre('flora:dire', { texte: 'Pose' });
