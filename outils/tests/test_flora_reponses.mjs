@@ -89,3 +89,30 @@ assert.equal((await trouver({ dit: 'mon violon celle', mots: 'violon', scene: { 
 const futur = await trouver({ dit: 'avant la piqûre du chien', mots: 'piqure chien', scene, envoyer: async q => /Voici des cartes/.test(q) ? '1' : 'aiguille', entre: [50, 9e12], parmi: [C[2]] });
 assert.deepEqual([futur.choisies, futur.loin], [['a1'], true]);
 console.log('flora-reponses : tout passe');
+
+// ── ce que la voie courte lit et reconnaît ──
+{
+  const r = await import('../../docs/app/flora-reponses.js');
+  // une chose dite faite, sans geste
+  for (const t of ['Le dentiste est ajouté à l\'agenda.', 'C\'est noté.', 'J\'ai envoyé le message.', 'Je l\'ai bien supprimée.']) assert.ok(r.pretend(t), t);
+  for (const t of ['Tu as noté ça en mai.', 'Rien n\'est supprimé.', 'C\'est noté dans ta carte du 3 mai, tu avais écrit « vis ».', 'C\'est ajouté ?', 'Je ne peux pas l\'ajouter.']) assert.ok(!r.pretend(t), t);
+  assert.equal(r.sansPretention('Bonne idée. C\'est noté.'), 'Bonne idée.');
+  // compter des jours, ou lire une durée dans une carte
+  for (const t of ['reste combien de dodos avant la piqûre', 'ça fait combien de temps qu\'on reste ici', 'combien de temps entre la première et la deuxième']) assert.ok(r.demandeCalcul(t), t);
+  for (const t of ['c\'est bon combien de temps une fois congelé', 'elle laissait ça dans l\'eau combien de temps ?', 'pesait combien']) { assert.ok(!r.demandeCalcul(t), t); assert.ok(r.interroge(t), t); }
+  for (const t of ['mets-le plus gros', 'merci beaucoup', 'montre-moi ce que j\'ai fait en mai ?']) assert.ok(!r.interroge(t), t);
+  // « pas celle-là »
+  assert.deepEqual(r.reprise('ben non pas celle-là, celle de cet été'), { precise: 'de cet été' }); assert.equal(r.reprise('pas grave'), null); assert.equal(r.reprise('non merci'), null);
+  // deux cartes, et le geste de la paire
+  assert.deepEqual(r.deuxCartes('tire un trait entre la vidéo du four pis ma recette de tarte'), ['la vidéo du four', 'ma recette de tarte']); assert.equal(r.gesteDeLaPaire('tire un trait entre la vidéo du four pis ma recette de tarte'), 'relier');
+  assert.equal(r.gesteDeLaPaire('mets-moi de côté la conversation du four et celle de la tarte'), 'bouquet');
+  // un nombre qui n'est nulle part a été inventé
+  assert.ok(r.nombresSurs('Il faut 20 minutes.', 'vingt minutes au four')); assert.ok(!r.nombresSurs('Il faut 25 minutes.', 'vingt minutes au four'));
+  // plusieurs cartes lues, et d'où vient la réponse
+  assert.deepEqual(r.reponseCartes('Il faut vingt minutes. [2]', 'combien de temps', 3), { texte: 'Il faut vingt minutes.', ks: [1] }); assert.equal(r.reponseCartes('NON', 'combien de temps', 3), null);
+  assert.match(r.passage(`${'a '.repeat(500)}le chien pèse douze kilos ${'b '.repeat(500)}`, ['pèse', 'chien'], 120), /douze kilos/);
+  // la détresse passe avant tout
+  assert.match(r.urgence('des fois je me demande à quoi ça sert de continuer'), /988/); assert.equal(r.urgence('à quoi ça sert de continuer ce cours'), null);
+  assert.equal(r.noteQue('note que le chat boude'), 'Le chat boude.');
+}
+console.log('flora-reponses (lecture) : tout passe');

@@ -21,9 +21,9 @@ const QUESTION = /\?\s*$|^(?:flora )?(?:est ce|es tu|as tu|peux tu me dire|quel|
 export const estQuestion = dit => QUESTION.test(String(dit || '').trim()) || QUESTION.test(` ${plat(dit)} `) || QUESTION.test(plat(dit));
 
 // ── plusieurs ordres dans une phrase ─────────────────────────────────────────
-const VERBE = /\b(?:avance\w*|recule\w*|pousse\w*|tasse\w*|mets|met|range\w*|relie\w*|attache\w*|lie|lies|rassembl\w*|reunis\w*|fais|emmene\w*|amene\w*|ramene\w*|montre\w*|ouvre\w*|efface\w*|supprime\w*|jette\w*|garde\w*|note\w*|pose\w*|plante\w*|ajoute\w*|plie\w*|deplie\w*|retiens|cherche\w*|trouve\w*|va|vas|reviens|vide\w*|entoure\w*|approche\w*|resume\w*|lis|raconte\w*)\b/;
+const VERBE = /\b(?:avance\w*|recule\w*|gross\w*|agrandi\w*|rapetiss\w*|pousse\w*|tasse\w*|mets|met|range\w*|relie\w*|attache\w*|lie|lies|rassembl\w*|reunis\w*|fais|emmene\w*|amene\w*|ramene\w*|montre\w*|ouvre\w*|efface\w*|supprime\w*|jette\w*|garde\w*|note\w*|pose\w*|plante\w*|ajoute\w*|plie\w*|deplie\w*|retiens|cherche\w*|trouve\w*|va|vas|reviens|vide\w*|entoure\w*|approche\w*|resume\w*|lis|raconte\w*)\b/;
 export function morceaux(dit) {
-  const l = String(dit || '').split(/\s*(?:[,;.]\s*)?\b(?:et (?:puis|apres|ensuite)|puis|pis (?:apres|ensuite)|pis|ensuite|apres ça|après ça|et)\b\s*,?\s*/i).map(x => x.trim()).filter(Boolean);
+  const l = String(dit || '').split(/\s*(?:[,;.]\s*)?\b(?:et (?:puis|apr[eè]s|ensuite)|puis (?:apr[eè]s|ensuite)|puis|pis (?:apr[eè]s|ensuite)|pis|ensuite|apr[eè]s ça|et)\b\s*,?\s*/i).map(x => x.trim()).filter(Boolean);
   if (l.length < 2 || l.length > 3) return null;
   // chaque morceau a son verbe ; « recule l'autre » garde celui d'avant (« en avant » … « en arrière »)
   const bons = l.map((x, k) => VERBE.test(plat(x)) ? x : k && /\ben (?:avant|arriere)\b/.test(plat(x)) ? `mets ${x}` : null);
@@ -53,7 +53,7 @@ export function rang(dit, n) {
 
 // ── le geste ─────────────────────────────────────────────────────────────────
 const SEULS = { disperser: 'Je les renvoie à leur place ?', allerAuPresent: 'Je t\'emmène au présent ?', revenir: 'Je te ramène où tu étais ?', deplier: 'Je déplie le temps ?' };
-const RECUL = / (?:recul\w*|arriere|fond|loin|derriere|pousse\w*|tasse\w*|moins (?:visible|present\w*)) /, AVANCE = / (?:avanc\w*|avant|devant|pres|proche|important\w*|ressort\w*) /;
+const RECUL = / (?:rapetiss\w*|plus petite?s?|recul\w*|arriere|fond|loin|derriere|pousse\w*|tasse\w*|moins (?:visible|present\w*)) /, AVANCE = / (?:gross\w*|agrandi\w*|plus gros\w*|plus grande?s?|avanc\w*|avant|devant|pres|proche|important\w*|ressort\w*) /;
 // cartes : celles qui ont été choisies (ou trouvées à coup sûr) ; sorte : « mes photos »
 export function geste(page, { dit = '', per = null, cartes = [], sorte = '', loin = false } = {}) {
   const G = page?.gestes || [], p = ` ${plat(dit)} `, n = cartes.length, ids = cartes.map(c => c.id), dates = per && { debut: jourDe(per.debut), fin: jourDe(per.fin) };

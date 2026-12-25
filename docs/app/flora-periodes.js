@@ -30,9 +30,14 @@ const saison = (nom, a) => nom === 'printemps' ? [debutJour(a, 2, 20), debutJour
 
 // les fêtes : celle de l'année dite, sinon la plus récente (ou celle qui vient dans dix jours)
 function paques(a) { const b = a % 19, c = Math.floor(a / 100), d = a % 100, h = (19 * b + c - Math.floor(c / 4) - Math.floor((c - Math.floor((c + 8) / 25) + 1) / 3) + 15) % 30, l = (32 + 2 * (c % 4) + 2 * Math.floor(d / 4) - h - d % 4) % 7, m = Math.floor((b + 11 * h + 22 * l) / 451), x = h + l - 7 * m + 114; return [Math.floor(x / 31) - 1, x % 31 + 1]; }
+const nieme = (a, m, jour, n) => 1 + (jour - new Date(a, m, 1).getDay() + 7) % 7 + 7 * (n - 1);
+const lundis = (a, m, n) => nieme(a, m, 1, n), dimanches = (a, m, n) => nieme(a, m, 0, n);
+const FETES = '(?:temps des )?fetes|noel|jour de l an|nouvel an|paques|halloween|saint jean|saint valentin|action de grace|fete du travail|fete des meres|fete des peres|(?:temps des |saison des )?sucres|(?:semaine de )?relache';
 function laFete(nom, a, ici) {
-  const de = y => /fetes/.test(nom) ? [debutJour(y, 11, 15), debutJour(y + 1, 0, 7) - 1] : nom === 'noel' ? jours(y, 11, 23, 4) : /an$/.test(nom) ? jours(y - (a ? 1 : 0), 11, 31, 2)
-    : nom === 'paques' ? (([m, j]) => jours(y, m, j - 2, 4))(paques(y)) : nom === 'halloween' ? jours(y, 9, 31) : nom === 'saint jean' ? jours(y, 5, 23, 2) : jours(y, 1, 14);
+  const de = y => /fetes/.test(nom) ? [debutJour(y, 11, 15), debutJour(y + 1, 0, 7) - 1] : nom === 'noel' ? jours(y, 11, 23, 4) : /l an$/.test(nom) || nom === 'nouvel an' ? jours(y - (a ? 1 : 0), 11, 31, 2)
+    : nom === 'paques' ? (([m, j]) => jours(y, m, j - 2, 4))(paques(y)) : nom === 'halloween' ? jours(y, 9, 31) : nom === 'saint jean' ? jours(y, 5, 23, 2)
+    : nom === 'action de grace' ? jours(y, 9, lundis(y, 9, 2) - 2, 3) : nom === 'fete du travail' ? jours(y, 8, lundis(y, 8, 1) - 2, 3) : nom === 'fete des meres' ? jours(y, 4, dimanches(y, 4, 2)) : nom === 'fete des peres' ? jours(y, 5, dimanches(y, 5, 3))
+    : /sucres$/.test(nom) ? [debutJour(y, 2, 1), debutJour(y, 4, 1) - 1] : /relache$/.test(nom) ? jours(y, 2, lundis(y, 2, 1) - 2, 9) : jours(y, 1, 14);
   if (a) return de(a);
   const A = new Date(ici).getFullYear();
   return [A + 1, A, A - 1].map(de).find(p => p[0] <= ici + 10 * J);
@@ -44,9 +49,13 @@ function une(s, ici) {
   const lundi = D - ((n.getDay() + 6) % 7);
   s = s.replace(/^(?:toute? |tous |pendant |durant |dans |en |au |aux |a |vers |autour de |autour du |le |la |les |l |cours de |du |de la |de l |de |des |mois de |mois d |annee (?=\d)|courant )+/, '').trim();
   let m;
+  // « en août, il y a deux ans », « l'été d'il y a trois ans », « Pâques, cette année » : le moment, puis son année
+  if ((m = s.match(new RegExp(`^(.+?) (?:d )?(?:il )?y a (?:de ca )?${RE_N} ans?$`))) && !/\d{4}/.test(m[1])) { const p = une(`${m[1]} ${A - nombre(m[2])}`, ici); if (p) return p; }
+  if ((m = s.match(new RegExp(`^(?:il )?y a (?:de ca )?${RE_N} ans? (?:en|au|aux|a|dans|pendant|vers) (.+)$`))) && !/\d{4}/.test(m[2])) { const p = une(`${m[2].replace(/^(?:mois d |mois de |l |le |la )/, '')} ${A - nombre(m[1])}`, ici); if (p) return p; }
+  if ((m = s.match(/^(.+?) (?:de )?cette annee$/)) && !/\d{4}/.test(m[1])) { const p = une(`${m[1]} ${A}`, ici); if (p) return p; }
   // « janvier 98 », « l'été 24 » : l'année en deux chiffres
   if ((m = s.match(new RegExp(`^(${RE_MOIS}|printemps|ete|automne|hiver|noel|fetes|paques) (\\d{2})$`)))) { const y = +s.slice(-2), a = y <= A % 100 + 1 ? 2000 + y : y > 31 ? 1900 + y : 0; if (a) s = s.slice(0, -2) + a; }
-  if ((m = s.match(/^((?:temps des )?fetes|noel|jour de l an|nouvel an|paques|halloween|saint jean|saint valentin)(?: (?:de )?(\d{4})| (?:de )?l an(?:nee)? (?:dernier|derniere|passe|passee)| (dernier|derniere|passe|passee))?$/))) return laFete(m[1], m[2] ? +m[2] : / l an/.test(s.slice(m[1].length)) ? A - 1 : 0, ici);
+  if ((m = s.match(new RegExp(`^(${FETES})(?: (?:de )?(\\d{4})| (?:de )?l an(?:nee)? (?:dernier|derniere|passe|passee)| (dernier|derniere|passe|passee))?$`)))) return laFete(m[1], m[2] ? +m[2] : / l an/.test(s.slice(m[1].length)) ? A - 1 : 0, ici);
   if ((m = s.match(/^(\d{4})$/))) return lAnnee(+m[1]);
   if ((m = s.match(/^(\d{4})[-/](\d{1,2})$/)) && +m[2] >= 1 && +m[2] <= 12) return leMois(+m[1], +m[2] - 1);
   if ((m = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:[t ].*)?$/)) && +m[2] >= 1 && +m[2] <= 12) return jours(+m[1], +m[2] - 1, +m[3]);
@@ -88,7 +97,7 @@ function une(s, ici) {
     return m[2] === 'jours' ? jours(A, M, D - k + 1, k) : m[2] === 'semaines' ? jours(A, M, D - 7 * k + 1, 7 * k)
       : m[2] === 'mois' ? [debutJour(A, M - k, D), debutJour(A, M, D + 1) - 1] : [debutJour(A - k, M, D), debutJour(A, M, D + 1) - 1];
   }
-  if ((m = s.match(new RegExp(`^(?:il y a |depuis )?(?:environ |a peu pres |presque )?${RE_N} (jour|semaine|mois|an|annee)s?$`)))) {
+  if ((m = s.match(new RegExp(`^(?:(?:il )?y a (?:de ca )?|depuis )?(?:environ |a peu pres |presque )?${RE_N} (jour|semaine|mois|an|annee)s?$`)))) {
     const k = nombre(m[1]), u = m[2];
     return u === 'jour' ? jours(A, M, D - k) : u === 'semaine' ? jours(A, M, lundi - 7 * k, 7) : u === 'mois' ? leMois(A, M - k) : lAnnee(A - k);
   }
@@ -133,15 +142,22 @@ export function periodeDe(texte, maintenant = Date.now()) {
   return une(s, maintenant);
 }
 
+const AVENIR = / (?:faut|faudra\w*|vais|va|vas|dois|doit|j ai (?:tu )?(?:quoi|quelque chose|rendez vous)|qu est ce que j ai (?=\S+ $|mardi|lundi|mercredi|jeudi|vendredi|samedi|dimanche)|\w+rai|\w+ra|prevu|attend|que j amene|j amene|j apporte) /;
+const PASSE = / (?:j ai|j avais|j etais|on a|on avait|on etait|c etait|\w+ais|a fait|s est) /;
 // Une période dans une phrase entière (« montre-moi tout juin 2026 ») : les mots les plus longs d'abord.
 export function periodeDans(phrase, maintenant = Date.now()) {
-  const mots = plat(phrase).split(' ');
+  // « à hier, pas à aujourd'hui » : ce qu'elle refuse n'est pas ce qu'elle demande
+  const s = plat(phrase).replace(/\bpas (?:a |au |en |de |d |pour )?(?:aujourd hui|hier|demain|maintenant|ce (?:matin|soir|mois)|cette (?:semaine|annee))\b/g, ' ').replace(/\s+/g, ' ').trim();
+  const mots = s.split(' ');
   for (let n = Math.min(9, mots.length); n >= 1; n--) for (let i = 0; i + n <= mots.length; i++) {
     const bout = mots.slice(i, i + n).join(' ');
-    if (n === 1 && !/^(?:\d{4}|hier|demain|aujourd|printemps|ete|automne|hiver|noel|paques|halloween)$/.test(bout) && moisDe(bout) === undefined) continue;
+    if (n === 1 && !/^(?:\d{4}|hier|demain|aujourd|printemps|ete|automne|hiver|noel|paques|halloween|dimanche|lundi|mardi|mercredi|jeudi|vendredi|samedi)$/.test(bout) && moisDe(bout) === undefined) continue;
     if (n === 1 && /^(?:mars|ete|mai|dec|sept|may|march)$/.test(bout) && !/\b(?:en|de|d|l|au|cet)$/.test(mots.slice(0, i).join(' '))) continue;   // « j'ai été », « sept cartes »
     if (/^(?:semaine|mois|week end|journee|jours?|an|annee|un \w+|une \w+|(?:debut|fin|milieu)(?: \w+)? (?:journee|soiree|jours?|matinee|repas))$/.test(bout)) continue;   // trop vague seul
-    const p = periodeDe(bout, maintenant);
+    // « mardi, faut que j'amène quoi » : celui qui vient ; « j'ai mangé quoi, mardi » : le dernier
+    const seul = n === 1 && JOURS.includes(bout) && (AVENIR.test(` ${s} `) ? ' prochain' : PASSE.test(` ${s} `) ? ' passe' : '');
+    if (n === 1 && JOURS.includes(bout) && !seul) continue;
+    const p = periodeDe(bout + (seul || ''), maintenant);
     if (p) return { debut: p[0], fin: p[1], mots: bout };
   }
   return null;

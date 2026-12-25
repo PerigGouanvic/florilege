@@ -2,8 +2,8 @@
 // (flora-scene.js), une carte inventée (monde.mjs) et une vraie IA. Il dit combien
 // de demandes réussissent, et montre celles qui ratent.
 //
-//   node banc.mjs --modele=chemin.gguf [--lot=a,b,c,d] [--fois=2] [--seul=id,id] [--part=1/2] [--fils=2] [--sortie=fichier.json]
-//                 [--sans=piece,piece] [--avec=piece] [--consigne] [--mission=dossier:levain] [--fille=relieuse:sujet]
+//   node banc.mjs --modele=chemin.gguf [--lot=a,b,c,d,e] [--fois=2] [--seul=id,id] [--part=1/2] [--fils=2] [--sortie=fichier.json]
+//                 [--sens=vecteurs.gguf (avec --avec=sens)] [--sans=piece,piece] [--avec=piece] [--consigne] [--mission=dossier:levain] [--fille=relieuse:sujet]
 //
 // --sans et --avec éteignent ou allument des pièces du harnais (flora-pieces.js) : c'est
 // ainsi qu'on sait ce que chacune apporte. --consigne montre ce que l'IA reçoit.
@@ -17,7 +17,8 @@ import { writeFileSync, readFileSync } from 'node:fs';
 const { fabriquerMonde, MAINTENANT } = await import('./monde.mjs');
 const { SCENARIOS, vues, ECRANS } = await import('./scenarios.mjs');
 const { SCENARIOS_C } = await import('./scenarios-c.mjs');   // écrit à l'aveugle, puis ouvert pour en tirer des règles
-const { SCENARIOS_D } = await import('./scenarios-d.mjs');   // écrit à l'aveugle : pour juger, jamais pour régler
+const { SCENARIOS_D } = await import('./scenarios-d.mjs');   // écrit à l'aveugle, jugé, puis ouvert pour en tirer des règles
+const { SCENARIOS_E } = await import('./scenarios-e.mjs');   // écrit à l'aveugle par quelqu'un qui n'a pas vu le harnais : pour juger, jamais pour régler
 
 const opt = Object.fromEntries(process.argv.slice(2).map(a => { const m = a.match(/^--([\w-]+)(?:=(.*))?$/); return m ? [m[1], m[2] ?? true] : [a, true]; }));
 const APP = new URL(opt.app ? 'file://' + opt.app + '/' : '../../docs/app/', import.meta.url);
@@ -49,7 +50,18 @@ const poserVue = nom => {
   vue = { debut: mt(v.de), fin: mt(v.a), n: idx.length, i: idx, rects };
 };
 poserVue('present');
+// --sens=modele.gguf : la recherche par le sens, comme sur un téléphone qui a vectorisé (florilege.js, echosParLeSens)
+async function sensDe(chemin) {
+  const { getLlama } = await import('node-llama-cpp');
+  const llama = await getLlama({ gpu: false, logLevel: 'error' }), model = await llama.loadModel({ modelPath: chemin }), ctx = await model.createEmbeddingContext({ contextSize: 1024, threads: 2 });
+  const un = async t => { const v = (await ctx.getEmbeddingFor(t)).vector, n = Math.hypot(...v); return v.map(x => x / n); };
+  const cartes = [];
+  for (const s of monde.S) cartes.push(await un([s.titre, s.nom, s.texte, s.dos, s.question, s.verso, s.machine?.description, s.machine?.texte, ...(s.tours || []).map(x => x[1])].filter(Boolean).join('\n').slice(0, 1200)));
+  return async texte => { const q = await un(texte), r = cartes.map((v, i) => ({ i, score: v.reduce((a, x, k) => a + x * q[k], 0) })).sort((a, b) => b.score - a.score), seuil = Math.max(0.3, r[0].score * 0.75); return r.filter(x => x.score >= seuil); };
+}
+const echosParLeSens = opt.sens ? await sensDe(opt.sens) : undefined;
 const scene = brancherScene({
+  echosParLeSens,
   S: () => monde.S, N: () => monde.S.length, visibles: () => ({ n: vue.n, i: vue.i, rects: vue.rects }), incl: () => 0,
   pointDuPlan: (x, y) => ({ y: y === 0 ? vue.debut : vue.fin }), tDe: y => y, rectEcran: i => { const k = vue.i.indexOf(i); return k < 0 ? null : vue.rects[k]; },
   volerVers: async () => {}, cadrerSpica: () => ({}), cadrerPeriode: () => ({}), chercherMots: monde.chercherMots, versoDe: monde.versoDe, machineDe: monde.machineDe,
@@ -146,7 +158,7 @@ if (opt.mission) {
   console.log(JSON.stringify(lire(st)[0], null, 1)); process.exit(0);
 }
 const seuls = opt.seul ? String(opt.seul).split(',') : null;
-const liste = [...SCENARIOS, ...SCENARIOS_C, ...SCENARIOS_D].filter(s => (!opt.lot || String(opt.lot).split(",").includes(s.lot)) && (!seuls || seuls.includes(s.id)));
+const liste = [...SCENARIOS, ...SCENARIOS_C, ...SCENARIOS_D, ...SCENARIOS_E].filter(s => (!opt.lot || String(opt.lot).split(",").includes(s.lot)) && (!seuls || seuls.includes(s.id)));
 const [part1, parts] = String(opt.part || '1/1').split('/').map(Number);   // pour jouer des moitiés en parallèle
 const fois = Number(opt.fois || 2), res = [];
 // --fille=metier:sujet : une fille de Flora, sa marche et sa récolte

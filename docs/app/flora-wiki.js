@@ -49,6 +49,7 @@ export function lirePages(md, { maison = true } = {}) {
       else if (c === 'pour') p.pour = v;
       else if (c === 'etat') p.etat = /^endorm/.test(plat(v)) ? 'endormie' : 'éveillée';
       else if (c === 'avance') p.avance = plat(v) === 'oui';
+      else if (c === 'repond') p.repond = v;   // toujours la même réponse : dite telle quelle, sans l'IA
       else if (c === 'nu') p.nu = plat(v) === 'oui';   // la réponse entière est un texte à copier
       else if (c === 'repli') p.repli = plat(v) === 'oui' || (/^\{/.test(v) ? { drapeau: DRAPEAUX[plat(v)] || plat(v) } : false);   // toujours, ou dans une circonstance
       else if (c === 'exemple') { const [d, ...rep] = v.split(' → '); if (rep.length) p.exemples.push({ dit: d.trim(), repond: rep.join(' → ').replace(/⏎/g, '\n').trim() }); }
@@ -190,9 +191,9 @@ export function raconte(dit, { passe = false } = {}) {
 // Cherche-t-elle à se rappeler ? (« ma prof m'avait dit que j'avais un doigt crispé, c'était lequel déjà »)
 export function seRappelle(dit) {
   const p = ` ${plat(dit)} `;
-  if (p.trim().split(' ').length < 5 || / (?:garde\w*|note (?:ca|que|le)|retiens|ecris|redige|combien|qu en penses tu|la difference|ton avis|d apres toi|selon toi) /.test(p)) return false;
-  return / (?:j avais|m avait|m avais|m a|on avait|c etait|ca donnait|ca disait|me vient|j ai (?:tu )?deja|j ai pas|j avais pas) /.test(p)
-    && (/ (?:deja|finalement|lequel|laquelle|lesquel\w*|quoi|quelles?|quels?|quelque chose|de quand|c etait qui|me semble) /.test(p) || /\?\s*$/.test(String(dit).trim()));
+  if (p.trim().split(' ').length < 5 || / (?:garde\w*|note (?:ca|que|le)|retiens|ecris|redige|combien de (?:fois|cartes|notes|photos|videos|conversations)|qu en penses tu|la difference|ton avis|d apres toi|selon toi) /.test(p)) return false;
+  return / (?:j avais|m avait|m avais|m a|on avait|avait (?:dit|ecrit|conseille|propose)|c etait|ca donnait|ca disait|disaient?|fallait|laissait|mettait|appelait|me vient|j ai (?:tu )?deja|j ai pas|j avais pas|j ai tu (?:commence|fini|dit|ecrit|mis)) /.test(p)
+    && (/ (?:deja|finalement|combien|avant ou apres|fallait tu|j ai tu|c etait tu|lequel|laquelle|lesquel\w*|quoi|quelles?|quels?|quelque chose|de quand|c etait qui|me semble) /.test(p) || /\?\s*$/.test(String(dit).trim()));
 }
 
 // ── dire une page à l'IA ─────────────────────────────────────────────────────

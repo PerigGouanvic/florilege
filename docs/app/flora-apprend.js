@@ -40,7 +40,7 @@ export const plat = t => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036
 const OUTILS = new Set(('a ai aie ait as au aux avec avait avais avez avoir ce ces cet cette ca cela ci c d dans de des du deja donc dont elle elles en est es et etait etais ete etre eu '
   + 'fait faire fais faut il ils j je jamais l la le les leur leurs lui là m ma mais me meme mes mien mon moi n ne ni nos notre nous on ont ou où par pas peu peux peut plus pour pourquoi qu quand que quel quelle quelles '
   + 'quels qui quoi s sa sans se ses si son sont sous suis sur t ta te tes toi ton tous tout toute toutes tres tu un une va vais veux voudrais vous vos votre y stp flora svp merci alors bon ok oui non').split(' '));
-const FINALES = /(?:issements?|ements?|ations?|euses?|eurs?|antes?|ants?|aient|ees?|er|ez|ais|ait|ent|ons|es|s|x|e)$/;
+const FINALES = /(?:issements?|ements?|ations?|euses?|eurs?|antes?|ants?|aient|ees?|er|ir|ez|ais|ait|ent|ons|es|s|x|e)$/;
 export function racine(w) {
   // deux fois : « dernière » → « dernier » → « derni », comme « dernier »
   for (let k = 0; k < 2 && w.length >= 5; k++) { const m = w.match(FINALES); if (!m || w.length - m[0].length < 4) break; w = w.slice(0, -m[0].length); }

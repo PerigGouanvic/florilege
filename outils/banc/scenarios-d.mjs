@@ -1,6 +1,7 @@
 // Le lot 'd' : quarante autres demandes écrites à l'aveugle, comme le lot 'c', sans avoir
 // lu ni le wiki de Flora, ni son harnais, ni ses essais, une fois le harnais réglé sur
-// les premiers lots. Il mesure ; il ne sert jamais à régler une consigne.
+// les premiers lots. Il a jugé une fois, à l'aveugle (25 déc. 2026 : 9/40, l'ancien harnais 4/40), puis il a
+// été ouvert pour en tirer des règles : c'est maintenant un lot de travail. Le lot 'e' juge à sa place.
 //
 // Même forme que scenarios-c.mjs, mêmes vues. Tout est inventé, comme la carte
 // (monde.mjs). Dans « retrouver », les six premières demandes ont au moins un mot de la

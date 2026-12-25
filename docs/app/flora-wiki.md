@@ -11,6 +11,7 @@ Une page commence par `##` et son nom, puis des lignes de réglage, puis son tex
 - `gestes`, `lectures` : ce que la page fait faire (`flora-catalogue.js`).
 - `avance` : `oui` si Florilège cherche les mots de la demande avant même de poser la question à l'IA.
 - `repli` : `oui` si la page s'ouvre quand aucune autre ne convient.
+- `repond` : la réponse, quand c'est toujours la même. Flora la dit telle quelle, sans l'IA (`{période}` : celle de la demande).
 - `nu` : `oui` si toute la réponse est un texte à copier : l'annonce qui le précède est retirée.
 - `etat` : `éveillée` ou `endormie`.
 - `voir` : les pages voisines.
@@ -66,7 +67,7 @@ Recopie ses mots dans "periode" : Florilège sait compter les jours, pas toi. Ne
 
 ## Raconter une période
 - pour : raconter ce qui s'est passé pendant un temps donné
-- quand : {période} & qu est ce que je faisais, {période} & je faisais quoi, {période} & qu est ce que j ai fait, {période} & j ai fait quoi, {période} & qu est ce qui, {période} & a quoi ressembl*, {période} & raconte*, {période} & resume*, {période} & comment etait, {période} & de quoi, {période} & qu est ce que j ai, {période} & bilan, {période} & combien, ma semaine, mon mois, mon annee, {période} & prevu*, {période} & quelque chose, {période} & au programme, {période} & j ai quoi, {période} & j avais quoi
+- quand : {période} & le tour de, {période} & en deux, {période} & en quelques, {période} & en trois, {période} & qu est ce que je faisais, {période} & je faisais quoi, {période} & qu est ce que j ai fait, {période} & j ai fait quoi, {période} & qu est ce qui, {période} & a quoi ressembl*, {période} & raconte*, {période} & resume*, {période} & comment etait, {période} & de quoi, {période} & qu est ce que j ai, {période} & bilan, {période} & combien, ma semaine, mon mois, mon annee, {période} & prevu*, {période} & quelque chose, {période} & au programme, {période} & j ai quoi, {période} & j avais quoi
 - lectures : periode, lire
 - gestes : cadrer
 - voir : Aller à une période, Bilan
@@ -135,7 +136,7 @@ Seulement parmi les cartes qu'elle voit en ce moment. Mets dans "ids" toutes cel
 
 ## Réunir des cartes
 - pour : faire venir ensemble les cartes d'un sujet
-- quand : rassembl*, reuni*, fais venir, faites venir, approche*, rapproche*, amene les, ramene les, regroupe*, mets ensemble, toutes mes, tout ce que j ai sur, tout ce qui parle
+- quand : rassembl*, reuni*, fais venir, faites venir, fais venir & toutes, fais venir & tous, faire venir proche, approche*, rapproche*, amene les, ramene les, regroupe*, mets ensemble, toutes mes, tout ce que j ai sur, tout ce qui parle
 - lectures : chercher, echos
 - gestes : rassembler, montrer
 - avance : oui
@@ -166,7 +167,7 @@ selectionner entoure une carte et tout ce qui y est relié, de proche en proche 
 
 ## Relier des cartes
 - pour : créer ou défaire un lien entre des cartes
-- quand : relie ces, relie les, relie cette, relie celle*, relie la, relie le, relie ca, relie moi, relier ces, relier les, fais un lien, faire un lien, lie ces, lie les, lie cette, lie la, delie*, defais le lien, enleve le lien, retire le lien, attache*, relie*, lie* & avec
+- quand : un trait entre, une ligne entre, relie ces, relie les, relie cette, relie celle*, relie la, relie le, relie ca, relie moi, relier ces, relier les, fais un lien, faire un lien, lie ces, lie les, lie cette, lie la, delie*, defais le lien, enleve le lien, retire le lien, attache*, relie*, lie* & avec
 - lectures : chercher
 - gestes : relier, delier
 - avance : oui
@@ -225,7 +226,7 @@ deplier défait tous les plis : le temps reprend sa longueur. Il n'y a rien à c
 
 ## Avancer ou reculer
 - pour : donner plus ou moins de place à une carte : plus grande, plus petite, en avant, au fond
-- quand : avance*, recule*, plus grande, plus grandes, plus gros*, plus petit*, au fond, vers l arriere, en arriere, devant, mets en avant, met en avant, compte beaucoup, compte plus, plus important*, moins important*, important pour moi, dans le fond, plus loin, tasse la, tasse le, tasse les, pousse la, pousse le, pousse les, en avant
+- quand : avance*, recule*, grossi*, agrandi*, rapetiss*, plus grande, plus grandes, plus gros*, plus petit*, au fond, vers l arriere, en arriere, devant, mets en avant, met en avant, compte beaucoup, compte plus, plus important*, moins important*, important pour moi, dans le fond, plus loin, tasse la, tasse le, tasse les, pousse la, pousse le, pousse les, en avant
 - lectures : chercher
 - gestes : avancer, reculer
 - avance : oui
@@ -257,7 +258,7 @@ C'est possible, et rien n'est perdu : la corbeille garde tout, « ramène ce que
 
 ## Tenir un bouquet
 - pour : choisir des cartes à emporter vers une autre IA ; vider ce choix
-- quand : bouquet*, le bouquet, mon bouquet, un bouquet, ce bouquet, contexte pour, cartes pour une autre ia, cartes & pour claude, cartes & pour chatgpt, emporter
+- quand : bouquet*, mets* & de cote, mettre de cote, l autre ia, une autre ia, donner a lire, le bouquet, mon bouquet, un bouquet, ce bouquet, contexte pour, cartes pour une autre ia, cartes & pour claude, cartes & pour chatgpt, emporter
 - lectures : chercher, echos
 - gestes : bouquet
 - avance : oui
@@ -373,7 +374,7 @@ Elle te parle, sans rien demander à sa carte : réponds à ce qu'elle dit, simp
 
 ## Présence
 - pour : elle dit comment elle se sent : fatigue, peine, colère, joie
-- quand : je suis triste, je suis fatigue*, je suis epuise*, je suis perdu*, je suis seul*, je suis en colere, je me sens, je n en peux plus, j ai peur, j ai mal, ca ne va pas, ca va mal, je pleure*, angoiss*, anxi*, stress*, decourag*, deuil, est mort*, est decede*, il me manque, elle me manque, je n y arrive pas, a quoi bon, envie de rien, je suis vide*, je suis a plat, je suis creve*, je suis a bout, grosse journee, dure journee, mauvaise journee
+- quand : je file pas, file pas pantoute, je feel pas, ca file pas, pas le moral, le moral bas, dans mon assiette, a quoi ca sert de continuer, je suis triste, je suis fatigue*, je suis epuise*, je suis perdu*, je suis seul*, je suis en colere, je me sens, je n en peux plus, j ai peur, j ai mal, ca ne va pas, ca va mal, je pleure*, angoiss*, anxi*, stress*, decourag*, deuil, est mort*, est decede*, il me manque, elle me manque, je n y arrive pas, a quoi bon, envie de rien, je suis vide*, je suis a plat, je suis creve*, je suis a bout, grosse journee, dure journee, mauvaise journee
 - voir : Un souvenir, Contredire
 - exemple : Je n'y arrive plus → Tu portes tout depuis longtemps, et là, c'est trop. Qu'est-ce qui pèse le plus ?
 
@@ -422,7 +423,8 @@ Tu ne sais pas quelle version est installée, ni s'il y en a une plus récente :
 
 ## Réparer les images
 - pour : des vidéos ou des photos sans image, une image à réparer
-- quand : repare*, images manquante*, images cassee*, vignette*, image grise, les images ne, refais les images, pas d image
+- quand : repare*, images manquante*, images cassee*, vignette*, image grise, les images ne, refais les images, pas d image, plus d image, plus d images, plus leur image, images disparu*, images parti*
+- repond : Dis-moi « répare les images {période} », mot pour mot : je m'en occupe tout de suite.
 - voir : Ranger ce qu'elle a posé
 
 Ce n'est pas ranger. Dis-lui de te dire « répare les images de la semaine » (ou d'une autre période), mot pour mot : Florilège s'en charge sans toi.
@@ -447,7 +449,7 @@ La carte n'est pas ouverte ici : tu ne peux ni chercher, ni montrer, ni bouger, 
 
 ## Ce que tu ne sais pas faire
 - pour : demander une chose hors de l'application (courriel, appel, alarme, météo, achat, web), ou changer ses couleurs
-- quand : la couleur, les couleurs, change* & couleur, la police, le fond de l espace, le fond d ecran, plus sombre, plus clair, mets* & en vert, mets* & en bleu, mets* & en rouge, mets* & en noir, mets* & en blanc, mets* & en jaune, mets* & en rose, envoie*, envoyer, appelle le, appelle la, telephone a, imprime*, alarme, reveil, reveille moi, minuteur, commande moi, commande une, achete moi, reserve moi, reserve une, la meteo, quel temps fait, les nouvelles, sur internet, sur le web, google, joue de la musique, prends une photo, publie*, neige*, pleuvoir, pleut, il va faire, fera beau, fera froid, appelle au, appelle donc, telephone au, texte a, envoyer un texto, envoie un texto
+- quand : dans l agenda de, dans mon agenda & ajoute*, dans mon agenda & mets*, elle est rendue ou, il est rendu ou, ils sont rendus ou, localise*, mes textos, la couleur, les couleurs, change* & couleur, la police, le fond de l espace, le fond d ecran, plus sombre, plus clair, mets* & en vert, mets* & en bleu, mets* & en rouge, mets* & en noir, mets* & en blanc, mets* & en jaune, mets* & en rose, envoie*, envoyer, appelle le, appelle la, telephone a, imprime*, alarme, reveil, reveille moi, minuteur, commande moi, commande une, achete moi, reserve moi, reserve une, la meteo, quel temps fait, les nouvelles, sur internet, sur le web, google, joue de la musique, prends une photo, publie*, neige*, pleuvoir, pleut, il va faire, fera beau, fera froid, appelle au, appelle donc, telephone au, texte a, envoyer un texto, envoie un texto
 - voir : Planter en avant, Mode d'emploi
 - exemple : Envoie ça à mon frère → Je ne peux rien envoyer. Je peux t'écrire le message, et tu le copies ?⏎CHOIX Oui | Non
 

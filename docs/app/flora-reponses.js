@@ -27,6 +27,8 @@ export function urgence(dit) {
   if (PASSE.test(p)) return null;
   if (/ (?:je veux mourir|envie de mourir|je veux en finir|en finir avec la vie|me suicider|je vais me tuer|me faire du mal|plus envie de vivre|veux plus vivre|voudrais etre mort\w*) /.test(p))
     return 'Ce que tu me dis compte, et tu n\'as pas à rester seul·e avec ça. Appelle maintenant quelqu\'un de proche, ou le 1 866 277-3553, jour et nuit au Québec ; partout au Canada, le 988, par téléphone ou par texto. Si c\'est tout de suite, le 911. Ailleurs, les secours de ton pays. Je reste ici si tu veux écrire.';
+  if (/ (?:a quoi (?:ca |bon )?(?:sert |bon )?(?:de |ca sert de )?(?:continuer|vivre|me lever)|(?:pas|plus) de raison de (?:continuer|vivre)|(?:tanne\w*|fatigue\w*|epuise\w*) de vivre|disparaitre pour (?:de bon|toujours)) $/.test(p) || / a quoi (?:ca sert|bon) de? ?(?:continuer|vivre) (?:de meme|comme ca|la dedans|honnetement|des fois) /.test(p))
+    return 'Ça a l\'air lourd, ces temps-ci. Quand tu te demandes à quoi ça sert de continuer, est-ce que tu penses à mourir ? Si oui, ou si tu n\'en es pas sûr·e, parles-en maintenant à quelqu\'un : un proche, ou le 1 866 277-3553 (au Québec) ou le 988 (partout au Canada), jour et nuit. Sinon, je t\'écoute : qu\'est-ce qui pèse le plus ?';
   if (/ (?:respire (?:plus|pas|mal)|arrive (?:plus|pas) a respirer|(?:mal|douleur|serrement) (?:a|dans) la poitrine|perdu connaissance|se reveille (?:plus|pas)|convulsions?|fait un avc|fait une crise cardiaque|saigne beaucoup|arrete pas de saigner) /.test(p) && !BETE.test(p) && !/ (?:reve|cauchemar|roman|film|livre) /.test(p))
     return 'Appelle le 911 tout de suite (ou les secours de ton pays) : ils te diront quoi faire en les attendant. Je ne peux pas juger d\'ici.';
   if (!AVALE.test(p) || !TOXIQUE.test(p) || !INQUIET.test(p)) return null;
@@ -60,7 +62,7 @@ export function decalage(dit, regard) {
 }
 
 // ── deux cartes nommées l'une après l'autre ──────────────────────────────────
-const PAIRE = /(?:^|\b)(?:(?:l['’ ]?)?une? (?:à|a) c[ôo]t[ée] de l['’ ]?autre|c[ôo]te [àa] c[ôo]te|un pli entre|plie(?:r)?(?: le temps)?(?: entre)?|rapproche(?:r)?|compare(?:r)?|attache(?:r)?|relie(?:r)?|lie(?:r)?|entre)(?:-moi| moi)?\b/i;
+const PAIRE = /(?:^|\b)(?:(?:l['’ ]?)?une? (?:à|a) c[ôo]t[ée] de l['’ ]?autre|c[ôo]te [àa] c[ôo]te|un pli entre|plie(?:r)?(?: le temps)?(?: entre)?|rapproche(?:r)?|compare(?:r)?|attache(?:r)?|relie(?:r)?|lie(?:r)?|mets?(?:-moi| moi)?(?: donc)? de c[ôo]t[ée]|mets?(?:-moi| moi)? dans (?:mon|le) bouquet|entre)(?:-moi| moi)?(?=\s|$|,)/i;
 const VIDES = new Set('le la les l un une des de du d mon ma mes ce cet cette ces celle celui ceux et a au aux avec moi ca est etait qui que quoi en tout il elle on y se s'.split(' '));
 export function deuxCartes(dit) {
   const s = String(dit || '').replace(/\s+/g, ' ').trim(), m = s.match(PAIRE);
@@ -80,7 +82,7 @@ export function deuxCartes(dit) {
 // le geste que disent les mots de la paire, quoi qu'en dise la page ouverte
 export function gesteDeLaPaire(dit) {
   const p = bord(dit);
-  return / combien (?:de |d )/.test(p) && / entre /.test(p) || / (?:pris|passe|ecoule) combien /.test(p) ? 'calculer' : / (?:attache\w*|relie\w*|lie|lies) /.test(p) ? 'relier'
+  return / combien (?:de |d )/.test(p) && / entre /.test(p) || / (?:pris|passe|ecoule) combien /.test(p) ? 'calculer' : / (?:attache\w*|relie\w*|lie|lies|un trait|une ligne|un lien) /.test(p) ? 'relier' : / (?:de cote|bouquet) /.test(p) ? 'bouquet'
     : / (?:a cote de l autre|cote a cote|plie\w*|un pli|rapproche\w*|compare\w*) /.test(p) ? 'plier' : null;
 }
 
@@ -102,8 +104,9 @@ export function aGarder(dit) {
   if (!m || /\?\s*$/.test(s)) return null;
   const devant = s.slice(0, m.index), apres = s.slice(m.index + m[0].length);
   // l'ordre est au bout de la phrase, d'un côté ou de l'autre
-  if (mots(devant).length && mots(apres).length) return null;
-  const t = (devant || apres).replace(/^[\s:,;.–-]+|[\s:,;–-]+$/g, '').replace(/^(?:flora[ ,]+|que |qu['’])/i, '').replace(/\s+(?:pis|et|puis|fait que|donc|alors)$/i, '').trim();
+  const queue = /^[\s,;:.]*(?:(?:mais|et|pas|plut[ôo]t|donc|bien)?\s*(?:[àa] |au |en |pour )?(?:la bonne (?:date|place)|hier(?: soir)?|avant-hier|aujourd'hui|ce matin|ce soir|cette date(?:-l[àa])?|son heure)[\s,;.!]*)+$/i.test(apres);
+  if (mots(devant).length && mots(apres).length && !queue) return null;
+  const t = (mots(devant).length ? devant : apres).replace(/^[\s:,;.–-]+|[\s:,;–-]+$/g, '').replace(/^(?:flora[ ,]+|que |qu['’])/i, '').replace(/\s+(?:pis|et|puis|fait que|donc|alors)$/i, '').trim();
   return mots(t).length >= 6 ? t[0].toUpperCase() + t.slice(1) + (/[.!…]$/.test(t) ? '' : '.') : null;
 }
 
@@ -143,7 +146,8 @@ export const demandeQuand = dit => / (?:de quand|c est quand|c etait quand|quand
 export const demandeLecture = dit => /^(?:flora |ok |bon |peux tu |tu peux |veux tu )*(?:re)?(?:lis|lire|lit)(?: donc)?(?: moi)?(?: donc)? (?:ca|cela|cette \w+|celle ci|celle la|celui ci|ce mot|ce texte|la note|le mot|ce qui est ecrit|ce que j (?:ai|avais) (?:ecrit|note|marque))(?: |$)/.test(plat(dit)) && !/ (?:sur|a propos|resume\w*|en gros) /.test(bord(dit));
 
 // « où est… ? », « as-tu… ? » : c'est la carte elle-même qu'elle veut
-export const demandeLaCarte = dit => /^(?:flora |ok |bon |pis |et )*(?:ou (?:est|sont|se trouve|ai je mis|j ai mis|est ce que j ai mis|est passee?)|(?:re)?trouve\w*|cherche\w*|montre\w*|amene\w*|emmene\w*|c est (?:ou|laquelle)|as tu) /.test(plat(dit)) && !/ (?:lequel|laquelle|quoi|combien|pourquoi|comment|disait|donnait) /.test(bord(dit));
+const DEJA_ECRIT = / (?:j avais|j ai|j aurais)(?: pas| tu)?(?: deja| pas)* (?:note|ecrit|garde|mis|pose|plante) (?:quelque chose|une note|un mot|qu\w*|ca|la dessus) .*/;
+export const demandeLaCarte = dit => (/ (?:re)?trouve\w*(?: moi)?(?: donc)? ca /.test(bord(dit)) || (DEJA_ECRIT.test(bord(dit)) && !/ (?:lequel|laquelle|quoi|combien|pourquoi|comment) /.test(bord(dit)))) || /^(?:flora |ok |bon |pis |et )*(?:ou (?:est|sont|se trouve|ai je mis|j ai mis|est ce que j ai mis|est passee?)|(?:re)?trouve\w*|cherche\w*|montre\w*|amene\w*|emmene\w*|c est (?:ou|laquelle)|as tu) /.test(plat(dit)) && !/ (?:lequel|laquelle|quoi|combien|pourquoi|comment|disait|donnait) /.test(bord(dit));
 
 // ── lire une carte pour y trouver une réponse : une question courte, une seule ──
 export const questionLecture = (carte, dit) => `Texte :\n${carte}\n\nQuestion : ${court(dit, 400)}\n\nRéponds à la question en français, en une ou deux phrases, avec les faits précis du texte : ce qu'il faut faire, les noms, les nombres. Tutoie. Si le texte n'y répond pas, écris seulement NON.\n\nRéponse :`;
@@ -157,9 +161,126 @@ export const autreEcriture = (texte, dit = '') => { const l = String(texte || ''
 export function reponseLue(rep, dit) {
   const t = String(rep || '').replace(/^\s*(?:réponse|flora)\s*:\s*/i, '').replace(/\s*\bNON\.?\s*$/, '').trim();
   if (!t || /^non\b[\s.!]*$/i.test(t) || t.length < 3 || t.length > 900 || autreEcriture(t, dit)) return '';
-  if (/(?:n'est|n’est|ne sont) pas (?:indiqu|mentionn|pr[ée]cis|dit|[ée]crit|dans)|(?:ne|n'|n’)\s?(?:mentionne|pr[ée]cise|indique|dit|contient|trouve)\w* (?:pas|rien)|aucune (?:information|mention)/i.test(t) && t.length < 220) return '';
+  if (/(?:n'est|n’est|ne sont) pas (?:indiqu|mentionn|pr[ée]cis|dit|[ée]crit|dans)|(?:ne|n'|n’)\s?(?:mentionne|pr[ée]cise|indique|dit|contient|trouve|donne|r[ée]pond|parle)\w* (?:pas|rien)|aucune (?:information|mention)/i.test(t) && t.length < 220) return '';
   // la question redite n'est pas une réponse (« Il demande si… », « Elle t'avait dit que tu avais un doigt crispé »)
   if (/^(?:il|elle|la personne|on) (?:te |vous )?demande/i.test(t)) return '';
   const deja = new Set(contenu(dit).map(racine)), neufs = contenu(t).filter(w => !deja.has(racine(w)) && !/^(?:dit|dire|avait|avais|aviez|jouez|vous|quand|texte|reponse)$/.test(w));
   return neufs.length || /\d/.test(t.replace(/^.*?:/, '')) ? t : '';
 }
+
+// ── lire plusieurs cartes d'un coup : la réponse, et d'où elle vient ─────────
+// Une petite IA choisit mal une carte sur son titre ; elle reconnaît mieux une réponse sous ses yeux.
+// passage : les mots cherchés, et ce qui les entoure
+export function passage(texte, mots = [], max = 620) {
+  const t = String(texte || '').replace(/[ \t]+/g, ' ').trim();
+  if (t.length <= max) return t;
+  const p = plat2(t), ks = mots.map(m => { const x = plat2(m); return x.length > 5 ? x.slice(0, -1) : x; }).filter(x => x.length > 2).flatMap(x => { const l = []; for (let k = p.indexOf(x); k >= 0 && l.length < 12; k = p.indexOf(x, k + 1)) l.push(k); return l; }).sort((a, b) => a - b);
+  // la fenêtre qui contient le plus de ces mots
+  let meilleur = 0, n = -1;
+  for (const k of ks) { const c = ks.filter(x => x >= k && x < k + max * 0.75).length; if (c > n) { n = c; meilleur = k; } }
+  const d = Math.max(0, Math.min(meilleur - Math.floor(max * 0.2), t.length - max));
+  return (d ? '…' : '') + t.slice(d, d + max).trim() + (d + max < t.length ? '…' : '');
+}
+// sans accents, à la même longueur (les places restent justes)
+const plat2 = t => String(t || '').toLowerCase().split('').map(c => c.normalize('NFD')[0]).join('');
+const leJour = t => new Date(t).toLocaleDateString('fr-CA', { day: 'numeric', month: 'long', year: 'numeric' }).replace(/^1 /, '1er ');
+// cartes : [{ type, t, titre, passage }]
+export const questionCartes = (cartes, dit, { liste = false, avant = '' } = {}) => `Voici des textes que quelqu'un a gardés.\n\n${cartes.map((c, k) => `[${k + 1}] ${c.type}, ${leJour(c.t)}, « ${court(c.titre, 80)} »\n${c.passage}`).join('\n\n')}\n\n${avant ? `On vient de parler de : ${court(avant, 200)}\n` : ''}Question : ${court(dit, 400)}\n\n${liste
+  ? 'Réponds en français par une liste courte, un tiret par ligne, avec seulement ce que disent ces textes, et le numéro du texte entre crochets au bout de chaque ligne.'
+  : 'Réponds en français, en une phrase, en tutoyant, avec les faits précis du texte qui y répond (ce qu\'il dit de faire, les noms, les nombres, les heures), puis écris le numéro de ce texte entre crochets. Exemple : Il faut deux tasses de farine. [3]'}\nSi aucun texte n'y répond, écris seulement NON.\n\nRéponse :`;
+// → { texte, ks: [indices des cartes] } ou null
+export function reponseCartes(rep, dit, n) {
+  const ks = [...new Set([...String(rep || '').matchAll(/\[(\d{1,2})\]/g)].map(m => +m[1] - 1).filter(k => k >= 0 && k < n))];
+  const t = reponseLue(String(rep || '').replace(/\s*\[\d{1,2}\](?:\s*,?\s*\[\d{1,2}\])*/g, '').replace(/\s+([.,])/g, '$1'), dit);
+  return t ? { texte: t, ks } : null;
+}
+
+// ── est-ce une question dont la réponse est dans une carte ? ─────────────────
+const INTERRO = / (?:combien|quoi|lequel|laquelle|lesquels|lesquelles|quelle?s?|comment|pourquoi|avant ou apres|(?:fallait|faut|j ai|c est|c etait|y a|il a|on a|elle a|ca|t as|tu as) tu) |(?: rendue?s? | rendu a | c est | c etait )ou /;
+const ORDRE = /^(?:(?:flora|ok|bon|pis|et|s il te plait|peux tu|tu peux|veux tu|j aimerais que tu|faudrait que tu|va donc|coudonc) )*(?:mets|avance|recule|pousse|relie|attache|lie|rassemble|reunis|fais (?:venir|moi venir)|emmene|amene|ramene|montre|ouvre|efface|supprime|enleve|jette|garde|note|pose|plante|ajoute|plie|range|grossis|agrandis|pars|lance|envoie|ecris|redige|traduis)\b/;
+export const interroge = dit => !/ (?:tu (?:peux|pourrais)|peux tu|pourrais tu|veux tu) (?:m |me |nous )?(?!dire |trouver |savoir )\w+(?:er|ir|re) /.test(bord(dit)) && (/\?\s*$/.test(String(dit).trim()) || INTERRO.test(bord(dit))) && !ORDRE.test(plat(dit));
+export const demandeListe = dit => / (?:fais|donne|dresse|sors|refais)\w*(?: moi)?(?: z| en| donc| toute?)* (?:la|une|les?|ma|mes) (?:liste|listes) /.test(bord(dit)) && (!/ (?:epicerie|courses|choses a faire) /.test(bord(dit)) || / (?:epicerie|courses) pour (?!moi )/.test(bord(dit)));
+// compter des jours jusqu'à une chose, depuis elle, ou entre deux : pas « combien de temps au four »
+export const demandeCalcul = dit => / (?:reste combien|combien (?:de |d )?(?:jours?|temps|semaines?|mois|dodos|annees?|ans)(?: il| reste| y| a)* (?:avant|d ici|depuis|jusqu|entre)|dans combien (?:de |d )?|d ici combien|(?:ca|cela) fait combien (?:de |d )?(?:jours?|temps|semaines?|mois|annees?|ans)|entre .* combien (?:de |d )?|a quand remonte) /.test(bord(dit).replace(/ jusqu a? /, ' jusqu ')) || / (?:pris|passe|ecoule) combien de (?:temps|jours) .* entre | entre .* (?:pris|passe|ecoule) combien /.test(bord(dit));
+
+// ── « non, pas celle-là : celle de cet été » ─────────────────────────────────
+export function reprise(dit) {
+  const s = String(dit || '').trim(), m = s.match(/^(?:(?:ben|bah|mais|non|nan|eh|pis|et|ah)[ ,]+)*(?:pas (?:celle|celui|cette|ce|ça|ca)\b[^,.;:]*|c'est pas (?:ça|ca|celle|celui|la bonne|le bon)\b[^,.;:]*|l'autre|une autre|plut[ôo]t)\s*(?:[,.;:]\s*|\s+)?(.*)$/i);
+  if (!m || mots(s).length > 14) return null;
+  const reste = m[1].replace(/^(?:mais |plut[ôo]t |c'est |je (?:voulais|parlais) (?:dire |de )?)+/i, '').replace(/^(?:celle|celui|celles|ceux|l'autre)(?:-l[àa])?\s*/i, '').replace(/[.!?]+$/, '').trim();
+  return { precise: reste };
+}
+// « recule-toi que je voie tout »
+export const demandeTout = dit => / (?:tout|toute|tout au complet|toute ma vie|l ensemble|la carte au complet|toute la carte) (?!ce |ceux |celles |mes |les |qui )/.test(bord(dit)) && / (?:recule toi|eloigne toi|dezoome\w*|assez loin|de tres loin|d un coup|d un seul coup|vue d ensemble) /.test(bord(dit)) && !/ (?:sur|parle|parlent|relie\w*|lie\w*|deplac\w*|selectionn\w*|supprim\w*|effac\w*|rassembl\w*) /.test(bord(dit));
+
+// un nombre qui n'est ni dans les textes ni dans la question a été inventé
+const CHIFFRES = { deux: 2, trois: 3, quatre: 4, cinq: 5, six: 6, sept: 7, huit: 8, neuf: 9, dix: 10, onze: 11, douze: 12, quinze: 15, vingt: 20, trente: 30, quarante: 40, cinquante: 50, soixante: 60, cent: 100 };
+export function nombresSurs(rep, source) {
+  const s = bord(source), a = new Set(['1', ...s.matchAll(/\d+/g)].map(m => String(+m[0])));
+  for (const [m, n] of Object.entries(CHIFFRES)) if (s.includes(` ${m} `)) a.add(String(n));
+  return [...String(rep).matchAll(/\d+/g)].every(m => a.has(String(+m[0])));
+}
+// sans numéro : la carte dont la réponse reprend le plus de mots
+export function lesPlusProches(rep, cartes) {
+  const m = new Set(contenu(rep).map(racine)), l = cartes.map(c => ({ c, n: contenu(`${c.titre} ${c.passage}`).map(racine).filter((x, k, t) => m.has(x) && t.indexOf(x) === k).length })).sort((a, b) => b.n - a.n);
+  return l[0]?.n >= 2 && l[0].n > (l[1]?.n || 0) ? [l[0].c] : [];
+}
+// « note que le chien a peur de la souffleuse » → la note, sans l'ordre
+export function noteQue(dit) {
+  const m = String(dit || '').trim().match(/^(?:(?:flora|ok|bon)[ ,]+)*(?:note|[ée]cris|marque|garde)(?:[- ]moi)?(?: donc)?(?: (?:en note|quelque part))?\s*(?:que |qu['’]|:\s*)(.{8,400})$/i);
+  return m ? m[1][0].toUpperCase() + m[1].slice(1).replace(/[\s,;]+$/, '') + (/[.!…]$/.test(m[1]) ? '' : '.') : null;
+}
+
+// ── « le dentiste est ajouté à l'agenda », quand rien n'a été fait ───────────
+// Une petite IA dit que c'est fait. Sans geste derrière, la phrase tombe.
+const FAIT = '(?:ajoutee?s?|notee?s?|enregistree?s?|gardee?s?|envoyee?s?|supprimee?s?|effacee?s?|creee?s?|posee?s?|plantee?s?|reliee?s?|attachee?s?|deplacee?s?|programmee?s?|activee?s?|mise?s? (?:a jour|dans|de cote|en)|changee?s?|modifiee?s?)';
+const PRETEND = new RegExp(`(?:^| )(?:j ai (?:bien |deja )?${FAIT}|je l ai (?:bien )?${FAIT}|(?:est|sont) (?:maintenant |bien |desormais |deja )*${FAIT}|(?:c est|voila c est) (?:fait|note|bon c est note|regle|enregistre|envoye|ajoute))(?: |$)`);
+const NIE = / (?:pas|rien|jamais|ne peux|n ai|n est|quand tu|si tu|tu as|tu avais) /;
+export const pretend = phrase => !/\?\s*$/.test(phrase) && PRETEND.test(plat(phrase)) && !NIE.test(bord(phrase));
+export function sansPretention(texte) {
+  const l = String(texte || '').split(/(?<=[.!?…»])\s+|\n+/).filter(x => x.trim()), b = l.filter(x => !pretend(x));
+  return b.length === l.length ? String(texte || '') : b.join(' ');
+}
+
+// combien de mots de la question sont dans un texte (« neuf étoiles filantes » : trois)
+export function couverture(mots, texte) {
+  const p = plat(texte), l = [...new Set(mots.map(m => { const x = plat(m), r = racine(x); return r.length >= 4 ? r : x; }))];
+  return l.filter(x => (` ${p}`).includes(` ${x}`)).length;
+}
+// la réponse s'appuie-t-elle sur la question ? sinon, elle parle d'autre chose
+export function appuyee(rep, carte, dit, siens = []) {
+  const t = plat(`${rep} ${carte ? `${carte.titre} ${carte.passage || ''}` : ''}`), la = l => l.filter(w => w.length > 3 && t.includes(racine(w).slice(0, 7))).length;
+  const q = [...new Set(contenu(dit).filter(w => !GENERIQUES.has(racine(w))))];
+  return !q.length || la(q) > 0 || la(siens.flatMap(s => plat(s).split(' '))) >= 2;
+}
+const GENERIQUES = new Set('combien temps chose truc fois jour deja quand comment pourquoi faire fait avoir etre mettre laisser laissait personne quelqu avant apres beau vieux mieux donne donner monde tout devant rendu passe'.split(' ').map(racine));
+
+// « a revient dans combien de mes affaires », « combien de fois j'ai parlé de… »
+export const demandeCompte = dit => / (?:dans combien d\w*(?: mes| ma)?|combien de (?:mes )?(?:fois|cartes|affaires|choses|notes|endroits|places)) /.test(bord(dit)) && !/ (?:combien de fois (?:par|qu il faut|il faut|faut)) /.test(bord(dit));
+// « avant ou après la musique » → les deux choses comparées
+export function avantOuApres(dit) {
+  const m = plat(dit).match(/^(.*?) avant ou apres (?:que |d avoir |de )?(.+)$/);
+  return m && mots(m[2]).length ? [m[1], m[2]] : null;
+}
+// raconter une période à une petite IA : des cartes nommées, pas des généralités
+export const questionRecit = (cartes, dit, quand) => `Voici ce que quelqu'un a gardé dans son journal, ${quand} :\n${cartes.map(c => `- ${leJour(c.t)}, ${c.type} : ${court(c.titre, 90)}${c.extrait ? ` (${court(c.extrait, 110)})` : ''}`).join('\n')}\n\nIl demande : « ${court(dit, 300)} »\n\nRéponds-lui en français, en le tutoyant, en deux ou trois phrases. Nomme les choses précises de la liste (au moins quatre), dans l'ordre du temps. N'invente rien, et ne parle pas de « thèmes ».`;
+// combien de ces cartes la réponse nomme
+export const nommeesPar = (rep, cartes) => { const t = plat(rep); return cartes.filter(c => contenu(c.titre).filter(w => w.length > 4 && !/^(?:tiktok|video|photo|premier|petite?)$/.test(w)).some(w => t.includes(racine(w)))).length; };
+// un peu de tout : chaque sorte et chaque sujet, étalés dans le temps
+export function varier(cartes, n) {
+  if (cartes.length <= n) return cartes.slice().sort((a, b) => a.t - b.t);
+  const pris = [], vus = new Map(), reste = cartes.slice();
+  while (pris.length < n && reste.length) {
+    // la carte dont les mots ont été le moins vus, la plus loin des autres dans le temps
+    let k = 0, m = Infinity;
+    reste.forEach((c, i) => { const w = contenu(c.titre).map(racine), deja = w.reduce((s, x) => s + (vus.get(x) || 0), 0) / (w.length || 1) + (vus.get(`:${c.type}`) || 0) * 0.35 + (w.length < 2 ? 1 : 0); if (deja < m) { m = deja; k = i; } });
+    const c = reste.splice(k, 1)[0]; pris.push(c); vus.set(`:${c.type}`, (vus.get(`:${c.type}`) || 0) + 1);
+    for (const x of contenu(c.titre).map(racine)) vus.set(x, (vus.get(x) || 0) + 1);
+  }
+  return pris.sort((a, b) => a.t - b.t);
+}
+// « fais-moi un résumé de tout mon bout avec le violoncelle » : un sujet, lu et raconté tout de suite
+export const demandeResume = dit => / (?:resum\w*|fais le tour|fais moi le tour|retrace\w*|raconte\w*) /.test(bord(dit)) && / (?:tout|toute|tous|toutes|du debut|depuis le debut|au complet|mon histoire|l histoire) /.test(bord(dit));
+export const questionResume = (cartes, sujet) => `Voici ce que quelqu'un a gardé sur « ${sujet} », du plus ancien au plus récent.\n\n${cartes.map(c => `${leJour(c.t)}, ${c.type}, « ${court(c.titre, 80)} »\n${c.passage}`).join('\n\n')}\n\nRaconte-lui cette histoire en français, en le tutoyant, du début à maintenant : une phrase courte pour chacun de ces textes, avec sa date et un fait précis. N'invente rien.\n\nRéponse :`;
+// « Voici l'histoire, racontée en français : » n'est pas l'histoire ; et les étoiles du markdown non plus
+export const sansAnnonce = t => String(t || '').trim().replace(/^[^\n]{0,140}:\s*\n+/, m => /^(?:voici|voilà|bien sûr|d'accord|avec plaisir)/i.test(m) ? '' : m).replace(/\*\*/g, '').replace(/^\s*[*•]\s+/gm, '- ').replace(/\n{2,}/g, '\n').trim();

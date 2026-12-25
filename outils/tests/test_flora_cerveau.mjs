@@ -607,10 +607,10 @@ enregistrerScene(scene);
   assert.match(r.messages.at(-1).texte, /ne peux pas/);
   // la réponse est dans la carte : elle est lue d'avance, la conversation avant la vidéo
   r = await jouer('C\'est quoi déjà la cuisson des châtaignes que ChatGPT m\'avait donnée ?', ['Vingt minutes à 200 degrés.']);
-  assert.match(r.demandes.at(-1), /^Texte :[\s\S]*Vingt minutes[\s\S]*NON\.\n\nRéponse :$/); assert.match(r.messages.at(-1).texte, /^Vingt minutes[\s\S]*C'est dans « /); assert.equal(r.propositions[0].action, 'voler');
+  assert.match(r.demandes.at(-1), /^Voici des textes[\s\S]*Vingt minutes[\s\S]*NON\.\n\nRéponse :$/); assert.match(r.messages.at(-1).texte, /^Vingt minutes[\s\S]*C'est dans « /); assert.equal(r.propositions[0].action, 'voler');
   // elle n'y est pas : Flora le dit, et montre la carte
   r = await jouer('C\'est quoi déjà la cuisson des châtaignes que ChatGPT m\'avait donnée ?', ['NON']);
-  assert.match(r.messages.at(-1).texte, /^(?:Dans|La réponse n'y est pas telle quelle, mais regarde) « /); assert.equal(r.propositions[0].action, 'voler');
+  assert.match(r.messages.at(-1).texte, /^(?:Dans « |Je ne trouve pas la réponse dans ta carte\. Le plus proche : « La cuisson)/); assert.equal(r.propositions[0].action, 'voler');
   // une petite IA qui répond dans une autre écriture n'a rien dit
   r = await jouer('Je suis vidée ce soir.', ['読みました。ノートに書かれている通りです。', 'Grosse journée.']);
   assert.doesNotMatch(r.messages.at(-1).texte, /読/);

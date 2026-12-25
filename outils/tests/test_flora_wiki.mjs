@@ -72,3 +72,6 @@ ouvre('la deuxième', 'Une réponse courte', { drapeaux: ['reponse'] });
 }
 console.log(`flora-wiki : tout passe (${pages.length} pages, ${pages.filter(p => !W.eveillee(p)).length} endormies)`);
 
+{ // une réponse toujours la même, écrite dans la page
+  const [p] = W.lirePages('## Le four\n- quand : four\n- repond : Le four est à gauche.\n\nIl est à gauche.'); assert.equal(p.repond, 'Le four est à gauche.');
+}
