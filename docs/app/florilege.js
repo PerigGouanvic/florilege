@@ -27,7 +27,7 @@ import { lireLegendes, garderLegende, aDemander, depuisOembed, depuisPage, enVer
 import { reprendreExport, reprendre, garder } from './garde-export.js?v=11';
 import { infos, dessiner, THEMES, hacher } from './vignettes.js?v=11';
 import * as photos from './photos.js?v=12';
-import * as flora from './flora.js?v=20261225-1';
+import * as flora from './flora.js?v=20261225-2';
 import * as nouvelleAppli from './nouvelle-appli.js?v=20261222-1';   // une application plus récente dans Releases
 import { dateVersion } from './nouvelle-appli.js?v=20261222-1';
 import './flora-cerveau.js?v=20261225-1';   // le cerveau de Flora (sans clé, il se tait)
@@ -6246,11 +6246,14 @@ function recevoirPartages() {
   // une vidéo gardée depuis la pastille dans TikTok (GardeTikTok.java) : déjà dans l'espace,
   // seule son image change (la capture est rangée) ; sinon, un partage avec son numéro
   let repeintes = 0;
+  let dois = 0;
   const recus = tous.filter(p => {
+    if (!p.image && p.texte && !p.pastille && flora.recevoirDois(p.texte)) { dois++; return false; }   // une liste de DOI : dans la réserve de Flora
     if (!p.image && p.texte && p.pastille && p.idv && S.some(s => s.tiktok && (s.idv || captures.idDe(s.lien)) === String(p.idv))) { repeintes++; return false; }
     return !p.image && p.texte;
   });
   if (repeintes) { montrerMessage(repeintes > 1 ? `${repeintes} images réparées` : 'Image réparée', 2500); }
+  if (dois) montrerMessage('DOI gardés par Flora', 2500);
   if (!recus.length) { resoudrePartages(); return; }
   ajouterEcrits(recus.map(p => {
     const texte = (p.sujet && !p.texte.includes(p.sujet) ? p.sujet + '\n' : '') + p.texte;

@@ -32,11 +32,13 @@ import java.util.List;
 // Et il photographie (12 déc.) la fenêtre de l'appli devant, pour la liste des fenêtres
 // (Fenetres, en mémoire), et dans un navigateur la page d'une conversation d'IA, pour la
 // carte de sa session (photoDeSession, gardée dans le téléphone) : des images, rien de lu.
+// Et tant qu'il y a des DOI dans la réserve (Reserve, 25 déc.), et seulement alors, il cherche dans
+// la page du navigateur le champ où les coller ; rien de la page n'est gardé.
 public class Liseuse extends AccessibilityService {
     static volatile Liseuse ici;
     static final int MAX_NOEUDS = 4000, MAX_NOEUDS_PAGE = 30000;
 
-    @Override protected void onServiceConnected() { ici = this; Lemmes.chargerSiBesoin(this); Lemmes.reglerEcoute(this); }
+    @Override protected void onServiceConnected() { ici = this; Lemmes.chargerSiBesoin(this); Lemmes.reglerEcoute(this); Reserve.reglerEcoute(this); }
     @Override public void onInterrupt() { }
     @Override public void onDestroy() { if (ici == this) ici = null; attente.removeCallbacks(regarder); attente.removeCallbacks(photographier); super.onDestroy(); }
 
@@ -55,6 +57,7 @@ public class Liseuse extends AccessibilityService {
     public void onAccessibilityEvent(AccessibilityEvent e) {
         if (e == null || e.getPackageName() == null) return;
         Lemmes.evenement(this, e);   // les fleurs des lemmes posés dehors (rien quand il n'y en a pas)
+        Reserve.evenement(this, e);  // les DOI à coller (rien quand la réserve est vide)
         String p = e.getPackageName().toString();
         boolean moi = p.equals(getPackageName());
         if (e.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && (moi ? MainActivity.devant : appli(p))) {
@@ -156,6 +159,7 @@ public class Liseuse extends AccessibilityService {
     // le champ ; ecrire() y colle le texte choisi, une fois le fil refermé.
     static AccessibilityNodeInfo saisie;
     static long saisieT;
+    static String saisieUrl;   // l'adresse de la page à ce moment, dans un navigateur
 
     // Le champ éditable sous (x, y), le plus petit qui contient le point (à une marge près) ;
     // en JSON pour la page ({ saisie, app, titre?, url?, texte }) ; null s'il n'y en a pas.
@@ -179,7 +183,7 @@ public class Liseuse extends AccessibilityService {
                 JSONObject o = new JSONObject();
                 o.put("saisie", true);
                 o.put("app", nomApp(c, paquet));
-                String url = chercherAdresse(racine);
+                String url = saisieUrl = chercherAdresse(racine);
                 if (url != null) o.put("url", url);
                 CharSequence t = saisie.getText();
                 o.put("texte", t == null ? "" : t.toString());

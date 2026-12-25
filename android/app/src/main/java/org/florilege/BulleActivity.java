@@ -167,6 +167,20 @@ public class BulleActivity extends Activity {
             return true;
         }
 
+        // la réserve de DOI (Reserve) ; « ici » : dans le champ où la pastille a été lâchée, le fil refermé
+        @JavascriptInterface
+        public String reserve(String geste, String arg) {
+            if ("ici".equals(geste)) {
+                if (Liseuse.saisie == null) return null;
+                runOnUiThread(() -> {
+                    finish();
+                    new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> Reserve.ici(getApplicationContext()), 450);
+                });
+                return "{}";
+            }
+            return Reserve.geste(getApplicationContext(), geste, arg);
+        }
+
         // le texte du presse-papiers (la page n'en garde qu'une adresse web) ;
         // null si Android ne le laisse pas lire
         // Flora sur le téléphone (IaLocale) : l'état, le téléchargement, une demande, l'annulation
