@@ -187,7 +187,7 @@ async def essai(port):
         await dire("Il y a une erreur, supprime la note d'avant")
         await pg.wait_for_timeout(500)
         systeme = demandes[0]["messages"][0]["content"]
-        assert "- effacer :" in systeme and "ne dis jamais que rien ne se supprime" in systeme
+        assert 'ACTION effacer {"ids"' in systeme and "C'est possible, et rien n'est perdu" in systeme, systeme
         contexte = demandes[0]["messages"][-1]["content"]
         ligne = next(x for x in contexte.split("\n") if "Courges inventées" in x and x.startswith("- "))
         reponses.append('Tu parles bien de cette note ?\nACTION effacer {"ids": ["' + ligne[2:].split(" |")[0] + '"]}')

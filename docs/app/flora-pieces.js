@@ -11,6 +11,9 @@ export const CLE = 'florilege-flora-pieces-v1';   // { nom: true | false }, seul
 
 export const PIECES = [
   { nom: 'pages', titre: 'Les pages du wiki', local: true, ligne: true, quoi: 'Flora n\'ouvre que les pages utiles à ta demande.' },
+  { nom: 'aiguiller', titre: 'L\'aiguillage', local: true, ligne: false, quoi: 'Quand tes mots ne suffisent pas, Flora demande d\'abord à l\'IA, d\'un chiffre, ce que tu veux ; elle ouvre ensuite la bonne page.' },
+  { nom: 'fiches', titre: 'Le guide tel quel', local: true, ligne: false, quoi: 'À « comment je fais… », Flora répond avec la fiche de son guide, sans la faire redire par l\'IA.' },
+  { nom: 'tenir', titre: 'S\'en tenir à ta demande', local: true, ligne: false, quoi: 'Un geste que rien dans ta demande n\'appelle n\'est pas proposé.' },
   { nom: 'gestes', titre: 'La liste des gestes', local: true, ligne: true, quoi: 'Flora garde sous les yeux la liste courte de tout ce qu\'elle peut faire.' },
   { nom: 'sommaire', titre: 'Le sommaire du wiki', local: false, ligne: true, quoi: 'Flora voit le nom des autres pages et peut en ouvrir une d\'elle-même.' },
   { nom: 'avance', titre: 'Chercher d\'avance', local: true, ligne: true, quoi: 'Florilège cherche tes mots dans la carte avant de poser la question à l\'IA : une étape de moins à attendre.' },

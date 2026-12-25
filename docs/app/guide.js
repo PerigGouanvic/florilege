@@ -72,6 +72,16 @@ export function chercher(g, question, n = 3) {
 }
 
 // Pour l'IA (lecture « guide ») : les sujets, ou les fiches qui touchent la question.
+// Une petite IA choisit la fiche, par son numéro, et Flora la dit telle quelle : ces fiches sont
+// déjà dans sa voix, et rien n'y est inventé. → { question(dit), lire(reponse) → fiche ou null }
+export function aiguillage(g) {
+  if (!g?.fiches?.length) return null;
+  const l = g.fiches, liste = l.map((f, k) => `${k + 1}. ${f.titre}`).join('\n');
+  return {
+    question: dit => `Voici les fiches du mode d'emploi de Florilège (une carte du temps, avec Flora, son assistante) :\n0. aucune, ou tout le mode d'emploi en général\n${liste}\n\nQuelle fiche répond à cette question ? Réponds seulement par son numéro.\n\nQuestion : « ${String(dit).replace(/\s+/g, ' ').trim().slice(0, 300)} »`,
+    lire: r => l[(String(r).match(/\d+/) || [])[0] - 1] || null,
+  };
+}
 export function pourIA(g, mots = '') {
   if (!g || !g.fiches.length) return { pourIA: 'guide : le guide n\'a pas pu être lu.', memoire: 'guide : illisible.', note: 'Je n\'arrive pas à lire mon guide.' };
   const ligne = f => `### ${f.titre}${f.couleur && NUANCE[f.couleur] ? ` (${NUANCE[f.couleur]})` : ''}\n${f.texte}`;

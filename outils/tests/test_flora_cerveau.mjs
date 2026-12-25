@@ -532,7 +532,6 @@ enregistrerScene(scene);
   assert.match(appels2[0].corps.messages[0].content, /ACTION rassembler \{"ids": \["…", "…"\]\} → faire venir des cartes/);
 }
 
-console.log('flora-cerveau : tout passe');
 
 // ── supprimer une carte (22 déc.) : l'action effacer nomme ce qu'elle jettera ──
 {
@@ -544,3 +543,35 @@ console.log('flora-cerveau : tout passe');
   assert.match(verifier('effacer', { id: 'zz' }, scene).erreur, /aucun de ces identifiants/);
   assert.match(verifier('effacer', { ids: Array.from({ length: 21 }, (_, k) => 'x' + k) }, { spica: () => cartes.n1 }).erreur, /20 cartes au plus/);
 }
+
+// ── ce que le harnais répare après une petite IA (25 déc.) ──
+{
+  const { completer, nommeesDans, accorder, aDefaut, offreGeste } = await import('../../docs/app/flora-cerveau.js');
+  const { verifier, enchainer } = await import('../../docs/app/flora-cerveau-actions.js?v=20261225-1');
+  const t = new Date(2026, 11, 3, 9).getTime(), cartes = { n1: { id: 'n1', type: 'note', t, titre: 'Courges inventées au sud' }, n2: { id: 'n2', type: 'photo', t, titre: 'Zinnias' }, n3: { id: 'n3', type: 'note', t, titre: 'Le pain du matin' } };
+  const scene = { spica: id => cartes[id] || null }, toutes = Object.values(cartes), quand = new Date(2026, 11, 10).getTime();
+  // les cartes nommées : par le titre, ou par l'identifiant
+  assert.deepEqual(nommeesDans('Je vois « Courges inventées au sud » et n3.', toutes).map(c => c.id), ['n1', 'n3']);
+  // le geste offert sans sa ligne ACTION
+  assert.ok(offreGeste('C\'est « Zinnias ». Je t\'y emmène ?')); assert.ok(!offreGeste('Laquelle je te montre ?'));
+  assert.deepEqual(completer('C\'est « Zinnias ». Je t\'y emmène ?', toutes, scene, quand).args, { id: 'n2' });
+  assert.deepEqual(completer('Il y a « Zinnias » et « Le pain du matin ». Je les fais venir ?', toutes, scene, quand).args, { ids: ['n2', 'n3'] });
+  assert.equal(completer('Je t\'emmène en mai 2024 ?', toutes, scene, quand).action, 'cadrer');
+  assert.equal(completer('Je mets « Zinnias » à la corbeille ?', toutes, scene, quand), null, 'jamais effacer à la place de l\'IA');
+  // le geste qui ne répond pas à la demande
+  const v = (a, x) => { const r = verifier(a, x, scene, { maintenant: quand }); assert.ok(!r.erreur, r.erreur); return r; };
+  const guide = { gestes: [], lectures: ['guide'] }, entourer = { gestes: ['montrer'], lectures: ['chercher'] };
+  const relie = v('relier', { ids: ['n1', 'n2'] }), vole = v('voler', { id: 'n1' });
+  assert.equal(accorder(relie, { dit: 'Comment je fais pour lier deux cartes ?', page: guide, scene }), null);
+  assert.equal(accorder(relie, { dit: 'Lie ces deux cartes', page: { gestes: ['relier'], lectures: [] }, scene }), relie);
+  assert.deepEqual(accorder(vole, { dit: 'Lesquelles parlent de jardin, à l\'écran ?', page: entourer, aLecran: ['n1', 'n2'], scene, maintenant: quand }).args, { ids: ['n1', 'n2'] });
+  const trois = enchainer([v('poserFleur', { texte: 'Arroser.' }), v('poserFleur', { texte: 'Réponds avec cela ; ne cherche de nouveau que si la réponse n\'y est pas.' }), v('poserFleur', { texte: 'Biner.' })]);
+  assert.equal(accorder(trois, { dit: 'Fais-moi une fleur avec ces conseils', scene, maintenant: quand }).args.texte, 'Arroser.\nBiner.', 'une seule fleur, sans les mots de Florilège');
+  assert.equal(accorder(trois, { dit: 'Fais-moi des fleurs avec ces conseils', scene, maintenant: quand }).args.etapes.length, 2);
+  assert.equal(accorder(v('poserFleur', { texte: 'Juin 2024' }), { dit: 'Emmène-moi en juin 2024', voulue: { gestes: ['cadrer'], lectures: [] } }), null, 'carte fermée : rien d\'écrit à la place');
+  // rien d'utilisable : ce qui a été trouvé, ou le geste évident de la page
+  assert.equal(aDefaut([], [], { page: { gestes: ['disperser'] }, scene, maintenant: quand }).action.action, 'disperser');
+  assert.match(aDefaut([cartes.n1], [{ mots: 'courges', n: 1 }], { scene, maintenant: quand }).texte, /Courges inventées au sud/);
+}
+
+console.log('flora-cerveau : tout passe');

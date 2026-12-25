@@ -2,7 +2,7 @@
 // (flora-scene.js), une carte inventée (monde.mjs) et une vraie IA. Il dit combien
 // de demandes réussissent, et montre celles qui ratent.
 //
-//   node banc.mjs --modele=chemin.gguf [--lot=a|b] [--fois=2] [--seul=id,id] [--part=1/2] [--fils=2] [--sortie=fichier.json]
+//   node banc.mjs --modele=chemin.gguf [--lot=a|b|c] [--fois=2] [--seul=id,id] [--part=1/2] [--fils=2] [--sortie=fichier.json]
 //                 [--sans=piece,piece] [--avec=piece] [--consigne]
 //
 // --sans et --avec éteignent ou allument des pièces du harnais (flora-pieces.js) : c'est
@@ -16,6 +16,7 @@ import { writeFileSync, readFileSync } from 'node:fs';
 // après le fuseau : un import ordinaire passerait avant lui, et daterait les cartes en UTC
 const { fabriquerMonde, MAINTENANT } = await import('./monde.mjs');
 const { SCENARIOS, vues, ECRANS } = await import('./scenarios.mjs');
+const { SCENARIOS_C } = await import('./scenarios-c.mjs');   // écrit à l'aveugle : pour juger, jamais pour régler
 
 const opt = Object.fromEntries(process.argv.slice(2).map(a => { const m = a.match(/^--([\w-]+)(?:=(.*))?$/); return m ? [m[1], m[2] ?? true] : [a, true]; }));
 const APP = new URL(opt.app ? 'file://' + opt.app + '/' : '../../docs/app/', import.meta.url);
@@ -108,7 +109,7 @@ async function jouer(sc, ia, graine) {
   const cerveau = demarrerCerveau({
     stockage: st, maintenant: () => MAINTENANT,
     fabriquerPrise: () => ({ nom: ia.nom, local: !opt.openrouter, envoyer: async ms => { const tr = {}, t0 = Date.now(); let rep; if (opt.consigne) console.log(ms.map(m => `── ${m.role}\n${m.content}`).join('\n') + '\n═══'); try { rep = await ia.envoyer(ms, tr); } catch (e) { appels.push({ ...tr, erreur: e.message }); throw e; } appels.push({ ...tr, ms: Date.now() - t0, rep, question: ms.at(-1).content.slice(-300) }); return rep; } }),
-    lireGuide: async mots => guide.pourIA(guideCharge, mots),
+    lireGuide: async mots => guide.pourIA(guideCharge, mots), guideEntier: async () => guideCharge,
     ...(pagesWiki ? { lirePages: () => wiki.assembler(pagesWiki) } : {}),
   });
   const arrets = ['flora:message', 'flora:proposition'].map(t => contrat.ecouter(t, d => ev.push({ t, ...d })));
@@ -134,7 +135,7 @@ async function jouer(sc, ia, graine) {
 // ── tout jouer ──
 const ia = opt.openrouter ? await priseEnLigne(opt.openrouter) : await priseGGUF(opt.modele);
 const seuls = opt.seul ? String(opt.seul).split(',') : null;
-const liste = SCENARIOS.filter(s => (!opt.lot || s.lot === opt.lot) && (!seuls || seuls.includes(s.id)));
+const liste = [...SCENARIOS, ...SCENARIOS_C].filter(s => (!opt.lot || s.lot === opt.lot) && (!seuls || seuls.includes(s.id)));
 const [part1, parts] = String(opt.part || '1/1').split('/').map(Number);   // pour jouer des moitiés en parallèle
 const fois = Number(opt.fois || 2), res = [];
 const t0 = Date.now();

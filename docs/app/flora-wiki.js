@@ -17,7 +17,7 @@ export const plat = t => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036
 export const cleDe = nom => plat(nom).replace(/ /g, '-');
 
 // ── lire les pages ───────────────────────────────────────────────────────────
-const DRAPEAUX = { periode: 'periode', fixee: 'fixee', page: 'page', bulle: 'bulle', reponse: 'reponse' };
+const DRAPEAUX = { periode: 'periode', fixee: 'fixee', page: 'page', bulle: 'bulle', reponse: 'reponse', recit: 'recit' };
 // « {période} & montre* » → [{ drapeau: 'periode' }, { mot: 'montre', debut: true }]
 export function lireQuand(v) {
   return String(v || '').split(',').map(x => x.split('&').map(p => {
@@ -36,7 +36,7 @@ export function lirePages(md, { maison = true } = {}) {
     const m = bloc.match(/^(##?) (.+)\n?([\s\S]*)$/);
     if (!m) continue;
     if (m[1] === '#') { groupe = m[2].trim(); continue; }
-    const lignes = m[3].split('\n'), p = { nom: m[2].trim(), cle: cleDe(m[2]), groupe, maison, etat: 'éveillée', quand: [], gestes: [], lectures: [], voir: [], exemples: [], repli: false, avance: false, toujours: false };
+    const lignes = m[3].split('\n'), p = { nom: m[2].trim(), cle: cleDe(m[2]), groupe, maison, etat: 'éveillée', pour: '', quand: [], gestes: [], lectures: [], voir: [], exemples: [], repli: false, avance: false, toujours: false };
     let k = 0;
     for (; k < lignes.length; k++) {
       const l = lignes[k];
@@ -46,6 +46,7 @@ export function lirePages(md, { maison = true } = {}) {
       const c = plat(r[1]), v = r[2].trim();
       if (c === 'quand') { if (plat(v) === 'toujours') p.toujours = true; else p.quand = lireQuand(v); }
       else if (c === 'gestes' || c === 'lectures' || c === 'voir') p[c] = enListe(v);
+      else if (c === 'pour') p.pour = v;
       else if (c === 'etat') p.etat = /^endorm/.test(plat(v)) ? 'endormie' : 'éveillée';
       else if (c === 'avance') p.avance = plat(v) === 'oui';
       else if (c === 'repli') p.repli = plat(v) === 'oui' || (/^\{/.test(v) ? { drapeau: DRAPEAUX[plat(v)] || plat(v) } : false);   // toujours, ou dans une circonstance
@@ -108,7 +109,8 @@ export function trouver(pages, nom) {
 // Un motif est-il dans la phrase ? Des mots entiers, à la suite ; le dernier peut n'être qu'un début.
 const contient = (phrase, { mot, debut }) => debut ? ` ${phrase}`.includes(` ${mot}`) : ` ${phrase} `.includes(` ${mot} `);
 // le poids d'un motif trouvé : plus il est long, plus il est sûr
-const poids = l => l.reduce((s, c) => s + (c.drapeau ? (c.drapeau === 'bulle' ? 4 : 1.2) : 0.6 + 0.6 * c.mot.split(' ').length), 0);
+const POIDS = { bulle: 3, recit: 2.4 };
+const poids = l => l.reduce((s, c) => s + (c.drapeau ? (POIDS[c.drapeau] || 1.2) : 0.6 + 0.6 * c.mot.split(' ').length), 0);
 export function note(page, phrase, drapeaux = new Set()) {
   const trouves = page.quand.filter(l => l.every(c => c.drapeau ? drapeaux.has(c.drapeau) : contient(phrase, c))).map(poids).sort((a, b) => b - a);
   // le meilleur motif compte entier, les suivants de moins en moins
@@ -124,7 +126,7 @@ export function motsDeTournure(pages, phrase) {
 
 // Choisir les pages d'une demande → [{ page, score }], les plus sûres d'abord.
 //   message : ce qu'elle vient de dire ; avant : son message d'avant (compte peu) ;
-//   drapeaux : Set de 'periode', 'fixee', 'page', 'bulle', 'reponse' ;
+//   drapeaux : Set de 'periode', 'fixee', 'page', 'bulle', 'reponse', 'recit' ;
 //   appris : { cle: score } ce que Flora a appris de ses façons de parler (flora-apprend.js) ;
 //   suite : les clés des pages du tour d'avant (une réponse courte y ramène) ;
 //   max, budget : pages au plus, caractères au plus.
@@ -151,6 +153,34 @@ export function choisir(pages, { message = '', avant = '', drapeaux = new Set(),
     for (const page of juste.length ? juste : replis.filter(p => p.repli === true)) prendre({ page, score: 0, repli: true });
   }
   return pris;
+}
+
+// ── l'aiguillage : une petite IA choisit la page, quand les mots ne suffisent pas ──
+// Un numéro dans une liste, c'est à sa portée (3 fois sur 4, en moins d'une seconde) ; tout le
+// reste de la consigne attend. Son choix s'ajoute aux mots, il ne les remplace pas.
+//   → { question(dit), lire(reponse) → page ou null }, ou null s'il n'y a rien à choisir
+const deCirconstance = p => p.quand.some(l => l.length === 1 && ['bulle', 'reponse', 'page'].includes(l[0].drapeau));
+export function aiguillage(pages) {
+  const l = pages.filter(p => eveillee(p) && !p.toujours && !deCirconstance(p) && (p.pour || !p.maison));
+  if (l.length < 2) return null;
+  const liste = l.map((p, k) => `${k + 1}. ${p.pour || p.nom}`).join('\n');
+  return {
+    question: dit => `Une personne parle à Flora, l'assistante de sa carte du temps (ses conversations, ses photos, ses vidéos, ses notes, rangées par date). Que veut-elle ? Les réponses possibles :\n${liste}\n\nRéponds seulement par le numéro qui convient le mieux.\n\nElle dit : « ${String(dit).replace(/\s+/g, ' ').trim().slice(0, 400)} »`,
+    lire: r => l[(String(r).match(/\d+/) || [])[0] - 1] || null,
+  };
+}
+// Les gestes que cette demande peut vouloir : ceux de toutes les pages que ses mots appellent.
+export function gestesPour(pages, { message = '', drapeaux = new Set(), choisies = [] } = {}) {
+  const m = plat(message);
+  return new Set([...pages.filter(p => eveillee(p) && !p.toujours && note(p, m, drapeaux) >= 0.7), ...choisies].flatMap(p => p.gestes));
+}
+// Raconte-t-elle, au passé ? (« En 1996, on vivait au-dessus d'une boulangerie. ») Ni question, ni demande.
+const PAS_IMPARFAIT = /^(?:fais|fait|sais|vais|mais|jamais|parfait|connais|plait|lait|trait|portrait|souhait|extrait|anglais|francais|frais|vrai\w*|satisfait|refait|defait|voulais|voudrais|aimerais|pourrais|pouvais|cherchais|disais|devrais|parlais|irais|ferais|serait|aurait|aurais|faudrait)$/;
+export function raconte(dit, { passe = false } = {}) {
+  const p = plat(dit), w = p.split(' ');
+  if (/\?/.test(dit) || w.length < 6 || /^(?:flora )?(?:retrouve|cherche|montre|emmene|amene|garde|note|pose|plante|fais|dis|resume|range|efface|supprime|rassemble|ecris|raconte|trouve|mets|ajoute|avance|ouvre)\b/.test(p)) return false;
+  const n = w.filter(x => /\w{2,}(?:ais|ait|aient|ions)$/.test(x) && !PAS_IMPARFAIT.test(x) && !/tions$|sions$/.test(x)).length;
+  return n >= 2 || (n >= 1 && passe);
 }
 
 // ── dire une page à l'IA ─────────────────────────────────────────────────────

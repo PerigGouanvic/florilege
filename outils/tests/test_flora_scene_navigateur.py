@@ -168,7 +168,7 @@ async def essai(port):
         premier = recus[0][-1]["content"]
         assert "La personne regarde du" in premier and "Cartes visibles (id | type | date | titre" in premier, premier[:800]
         assert "Sa carte compte" in premier
-        assert "ACTION chercher {\"mots\"" in recus[0][0]["content"], "les consignes disent les lectures"
+        assert 'ACTION chercher {"mots"' in recus[0][0]["content"], "les consignes disent les lectures"
         assert "(Florilège) chercher « courges » : 2 cartes" in recus[1][-1]["content"], recus[1][-1]["content"]
         await pg.screenshot(path=str(SORTIE / "1-proposition-voler.png"))
         await accepter(pid)
