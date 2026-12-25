@@ -76,13 +76,31 @@ async def essai(port):
         await pg.evaluate("window.__r.colles.push(window.__r.attente.shift())")
         await dire(pg, "où en sont les DOI ?")
         t = await fil.last.text_content()
-        assert "30 DOI attendent" in t and "invente.0" in t, t
+        assert "31 DOI en tout : 30 à coller, 1 déjà collé" in t and "invente.0" in t, t
+        # les deux phrases du téléphone (25 déc.), et la suite sans nommer les DOI
+        for phrase in ["Il y a combien de DOI en tout", "Où en en sont les doi", "et il en reste combien ?"]:
+            await dire(pg, phrase)
+            assert "31 DOI en tout" in await fil.last.text_content(), phrase
+        # la pastille lâchée sur Copier : le presse-papiers et le geste apportent la même liste, dite une fois
+        QUATRE = "\n".join(f"10.8888/autre.{k}" for k in range(4))
+        n = await fil.count()
+        await pg.evaluate(f"window.__presse = {json.dumps(QUATRE)}; window.__ecrans.push(JSON.stringify({{ copie: true, app: 'Chrome', url: 'https://claude.example/', texte: '' }}));" + relire)
+        await pg.wait_for_timeout(700)
+        assert await fil.count() == n + 1, [await fil.nth(k).text_content() for k in range(n, await fil.count())]
+        assert "4 DOI gardés, 34 à coller en tout" in await fil.last.text_content()
+        await pg.evaluate("window.__r.attente.splice(30)")
+        # tout jeter : seulement si on le confirme
+        await dire(pg, "vide les DOI")
+        assert "30 DOI ne sont pas encore collés" in await fil.last.text_content()
+        await fil.last.locator('button[data-choix="etat"]').click()
+        await pg.wait_for_timeout(300)
+        assert await pg.evaluate("window.__r.attente.length") == 30
         await fil.last.locator('button[data-choix="remettre"]').click()
         await pg.wait_for_timeout(300)
         assert await pg.evaluate("window.__r.attente[0]") == "10.9999/invente.0"
         await fil.last.locator('button[data-choix="pause"]').click()
         await pg.wait_for_timeout(300)
-        assert "je suis arrêtée" in await fil.last.text_content()
+        assert "Je suis arrêtée" in await fil.last.text_content()
         # le site, dit comme on parle
         await dire(pg, 'Flora, pour la suite, le site sera "https://biblio.example/"')
         assert await pg.evaluate("window.__r.site") == "biblio.example"

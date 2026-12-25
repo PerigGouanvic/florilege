@@ -22,6 +22,28 @@ assert.ok(!doi.estListe(Array(60).fill('Un paragraphe inventé.').join('\n') + l
 const dit = t => { const c = doi.comprendre(t); return c && [c.geste, c.arg ?? '']; };
 assert.deepEqual(dit('où en sont les DOI ?'), ['etat', '']);
 assert.deepEqual(dit('mes DOI'), ['etat', '']);
+// comme on parle, et comme la dictée l'écrit : les deux premières viennent du téléphone (25 déc.)
+for (const t of ['Il y a combien de DOI en tout', 'Où en en sont les doi', 'il reste combien de DOI ?', 'tu en es où avec les DOI', 'combien de DOI il reste', 'as-tu perdu mes DOI ?', 'tu as encore les DOI ?',
+  'les DOI sont-ils tous collés', 'c\'est quoi le prochain DOI', 'Flora, tu as combien de DOI à coller', 'est-ce que tu as gardé les DOI', 'les DOI, ça avance ?', 'où sont rendus les DOI, il en reste ?'])
+  assert.equal(dit(t)?.[0], 'etat', t);
+for (const t of ['montre-moi la liste des DOI', 'quels DOI attendent ?', 'affiche tous les DOI']) assert.deepEqual(dit(t), ['etat', 'tous'], t);
+// sans les nommer, seulement quand elle vient d'en parler
+for (const t of ['il en reste combien ?', 'et il y en a combien en tout ?', 'tu en es où ?', 'combien ?']) {
+  assert.equal(doi.comprendre(t), null, t);
+  assert.equal(doi.comprendre(t, { suite: true })?.geste, 'etat', t);
+}
+for (const t of ['combien de photos en janvier ?', 'quand est mon rendez-vous ?', 'où en est ma conversation sur le piano ?', 'merci']) assert.equal(doi.comprendre(t, { suite: true }), null, t);
+// une question de savoir, ou sur les cartes : à l'IA
+for (const t of ['c\'est quoi un DOI ?', 'comment je te donne des DOI ?', 'montre-moi mes conversations sur les DOI', 'combien de notes parlent des DOI ?', 'tu dois encore reprendre', 'combien tu me dois ?', 'je dois combien']) assert.equal(dit(t), null, t);
+// demandé poliment, ou à l'infinitif
+assert.deepEqual(dit('peux-tu arrêter les DOI'), ['pause', '']);
+assert.deepEqual(dit('est-ce que tu peux remettre le dernier DOI ?'), ['remettre', '']);
+assert.deepEqual(dit('tu peux vider les DOI'), ['vider', '']);
+// un ou deux DOI, dits à la main
+assert.deepEqual(dit('10.9999/invente.4'), ['ajouter', ['10.9999/invente.4']]);
+assert.deepEqual(dit('https://doi.org/10.9999/invente.4, 10.9999/invente.5'), ['ajouter', ['10.9999/invente.4', '10.9999/invente.5']]);
+assert.deepEqual(dit('ajoute 10.9999/invente.4'), ['ajouter', ['10.9999/invente.4']]);
+assert.deepEqual(dit('as-tu déjà 10.9999/invente.4 ?'), ['un', '10.9999/invente.4']);
 assert.deepEqual(dit('remets le dernier DOI'), ['remettre', '']);
 assert.deepEqual(dit('remets 10.9999/invente.4'), ['remettre', '10.9999/invente.4']);
 assert.deepEqual(dit('remets tous les DOI'), ['toutRemettre', '']);
@@ -51,6 +73,18 @@ assert.match(doi.direSite({ site: 'exemple.org', attente: [] }), /exemple\.org.*
 assert.match(doi.direSite({ site: '', attente: ['a'] }), /tout champ qui se nomme DOI/);
 assert.match(doi.direRecus({ ajoutes: 2, deja: 1, dejaColles: 3, acces: false }), /^2 DOI gardés \(1 y était déjà, 3 sont déjà collés\).*permission/);
 assert.match(doi.direRecus({ ajoutes: 0, deja: 2, dejaColles: 0 }), /^Rien de neuf : 2 y étaient déjà\.$/);
+assert.match(doi.direRecus({ ajoutes: 4, deja: 0, dejaColles: 0, attente: Array(32).fill('x') }), /^4 DOI gardés, 32 à coller en tout\./, 'le compte entier');
+assert.match(doi.direRecus({ ajoutes: 0, deja: 4, attente: Array(32).fill('x') }), /32 à coller en tout/);
+assert.match(doi.direEtat({ attente: Array(28).fill('10.1/x'), colles: Array(4).fill('10.1/y') }), /^32 DOI en tout : 28 à coller, 4 déjà collés\.\nLe prochain : 10\.1\/x/);
+assert.match(doi.direEtat({ attente: [], colles: ['a', 'b'] }), /^2 DOI en tout : tous collés\./);
+assert.match(doi.direEtat({ attente: ['a', 'b'], colles: [] }, true), /À coller :\n- a\n- b/);
+assert.match(doi.direUn({ attente: ['a', 'B'], colles: ['c'] }, 'b'), /le 2e des 2/);
+assert.match(doi.direUn({ attente: ['a'], colles: ['c'] }, 'c'), /déjà collé/);
+assert.match(doi.direUn({ attente: ['a'], colles: [] }, 'z'), /^Non/);
+// ce que l'IA sait : des nombres, jamais le nom du site
+assert.match(doi.pourIA({ attente: ['a', 'b'], colles: ['c'], site: 'exemple.org' }), /3 DOI reçus en tout, 2 encore à coller, 1 déjà collés\..*déjà dit le site/);
+assert.doesNotMatch(doi.pourIA({ attente: ['a'], colles: [], site: 'exemple.org' }), /exemple\.org/);
+assert.match(doi.pourIA({ attente: [], colles: [] }), /vide/);
 assert.deepEqual(doi.choixEtat({ attente: ['a'], colles: [], pause: false }), [['pause', 'Arrêter']]);
 assert.deepEqual(doi.choixEtat({ attente: ['a'], colles: ['b'], pause: true }), [['remettre', 'Remettre le dernier'], ['reprendre', 'Reprendre']]);
 console.log('doi : ok');

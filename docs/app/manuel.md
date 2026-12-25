@@ -610,6 +610,8 @@ Tirer une carte reliée de côté : tout son maillage suit, de moins en moins lo
 ### 🟠 Les réponses à toucher
 Quand Flora pose une question, ses réponses possibles sont des boutons sous son message : **Oui**, **Non**, ou ce qu'elle propose (« les photos », « les vidéos »…). En toucher une la lui dit, comme si on l'avait écrite ; on peut toujours écrire autre chose. L'IA les donne ; si elle oublie, Flora les tire de la question. Une fois la réponse donnée, la carte se replie (voir **Les cartes qui se replient**).
 
+Même chose quand elle allait te faire redire une phrase (« demande-moi « … » ») : la phrase devient un bouton, et la toucher suffit.
+
 *État : fait le 12 déc. (Perig : « Flora demande : veux-tu x, y ou z, ou veux-tu x ou non x, ce qui ne me permet jamais de dire oui ou non. Il faut que les options qu'elle propose soient cliquables, toujours »). Pas encore essayé.*
 
 ### 🟠 Les cartes qui se replient
@@ -867,11 +869,11 @@ Un bouquet est du contexte déjà choisi : des extraits de ta carte, datés, dan
 
 ### 🟠 Des DOI à coller un à un
 Pour un service qui va chercher un document à partir de son DOI, un seul à la fois : donner toute la liste à Flora d'un coup, elle colle les DOI l'un après l'autre.
-- **Donner la liste** : **Partager › Florilège** ; ou la copier puis ouvrir Flora ; ou lâcher la pastille sur le bouton Copier du message ; ou la lui écrire. Trois DOI au moins, avec ou sans leurs titres. Flora dit combien elle en garde ; un DOI déjà reçu n'est pas repris. Une liste reçue ne devient pas une carte. « Garde les DOI » prend ceux d'un texte plus long, copié ou entouré.
+- **Donner la liste** : **Partager › Florilège** ; ou la copier puis ouvrir Flora ; ou lâcher la pastille sur le bouton Copier du message ; ou la lui écrire. Trois DOI au moins, avec ou sans leurs titres (un ou deux, écrits à Flora, sont gardés aussi). Flora dit combien elle en garde et combien il y en a en tout ; un DOI déjà reçu n'est pas repris. Une liste reçue ne devient pas une carte. « Garde les DOI » prend ceux d'un texte plus long, copié ou entouré.
 - **Coller** : dans le navigateur, dès qu'un champ qui se nomme DOI est vide, elle y met le suivant et dit combien il en reste. Un seul par passage ; c'est toi qui envoies. Au retour sur la page, le suivant est là ; si la page garde l'ancien DOI dans sa case, toucher la case le remplace. Elle ne touche jamais à un texte qui n'est pas d'elle, ni à la barre d'adresse.
 - **Dire le site** : « Flora, pour la suite, le site sera exemple.org », écrit ou dicté. Elle s'en souvient et ne colle plus que là ; le redire avec une autre adresse le remplace, « oublie le site des DOI » revient à tous les champs DOI. Le site reste dans le téléphone.
 - **Un champ qu'elle ne reconnaît pas** : lâcher la pastille dessus, **Coller les DOI ici**, une seule fois ; l'endroit est retenu.
-- **Le tampon** : chaque DOI collé y passe, une fois vérifié qu'il est bien arrivé. « Où en sont les DOI ? » montre ce qui attend et les derniers collés, avec **Remettre le dernier** et **Arrêter** (ou **Reprendre**) ; « remets 10.… », « remets tous les DOI », « vide les DOI ».
+- **Le tampon** : chaque DOI collé y passe, une fois vérifié qu'il est bien arrivé. Demandé comme on veut (« il y a combien de DOI en tout ? », « il en reste ? », « montre la liste des DOI »), Flora donne le compte, le prochain et les derniers collés, avec **Remettre le dernier** et **Arrêter** (ou **Reprendre**) ; « as-tu 10.… ? », « remets 10.… », « remets tous les DOI ». « Vide les DOI » demande avant de jeter ce qui n'est pas collé. Quand une question sur les DOI va à l'IA, l'état de la liste (des nombres, jamais le nom du site) part avec elle.
 - Si un champ refuse, ou se vide tout seul trois fois de suite, Flora s'arrête et le dit ; rien n'est perdu.
 
 *État : fait le 25 déc. (Perig : « Elle reçoit des dizaines de doi d'un seul coup. Elle en colle un à la fois quand elle reconnait un champ de saisie qui s'y prête ») ; vérifié sur des pages simulées, pas essayé sur le téléphone. Demande la nouvelle application et la permission « Flora (lasso) ».*
