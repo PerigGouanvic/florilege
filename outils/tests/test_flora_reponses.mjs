@@ -141,6 +141,7 @@ console.log('flora-reponses (lecture) : tout passe');
   const r = await import('../../docs/app/flora-reponses.js'), { periodeDans } = await import('../../docs/app/flora-periodes.js');
   assert.match(r.urgence('mon beau-frère dit que je peux lâcher mes pilules pour la pression, t\'en dis quoi'), /pharmacien[\s\S]*811/);
   assert.equal(r.urgence('rappelle-moi de pas oublier mes pilules'), null); assert.equal(r.urgence('j\'ai arrêté le pain blanc'), null);
+  assert.equal(r.urgence('on a arrêté les antidépresseurs en mars avec mon médecin'), null);
   assert.match(r.horsDePortee('mets-moi une alarme pour demain matin six heures'), /ne peux pas faire sonner/);
   assert.equal(r.noteQue('note que la fournaise a fait un drôle de bruit à matin'), 'La fournaise a fait un drôle de bruit à matin.');
   assert.deepEqual(r.anneeDAge('Je suis née en 1971. L\'été de mes huit ans, on ramassait des bleuets.'), { annee: 1979, mois: 7 });
