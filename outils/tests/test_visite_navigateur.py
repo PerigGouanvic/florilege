@@ -120,7 +120,7 @@ async def essai(port):
             await pg.wait_for_timeout(150)
         await pg.click("#flora")
         await pg.wait_for_timeout(200)
-        await pg.fill("#texte", "Qu'est-ce que tu sais faire ?")
+        await pg.fill("#texte", "Le guide")
         await pg.click("#poser")
         await pg.wait_for_timeout(400)
         async with pg.expect_navigation(timeout=15000):

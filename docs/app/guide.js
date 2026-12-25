@@ -4,8 +4,9 @@
 // Flora dit, dans sa bulle, ce qu'elle sait faire, une chose à la fois : le
 // texte est dans guide.md, une fiche par fonction du manuel (mêmes groupes, mêmes
 // titres), et la couleur vient du manuel. Trois façons d'y entrer :
-// - quand on le lui demande : ⋯ › tout › Guide, ou « qu'est-ce que tu sais
-//   faire ? » ; sans IA, une question qui touche une fiche (« comment je plie le
+// - quand on le lui demande : ⋯ › tout › Guide, ou « le guide », « fais-moi visiter »
+//   (« qu'est-ce que tu sais faire ? » se discute avec elle, sans menu : flora-parler.js) ;
+//   sans IA, une question qui touche une fiche (« comment je plie le
 //   temps ? ») la reçoit aussi ; avec l'IA, Flora lit le guide (lecture « guide ») ;
 // - d'elle-même, quand c'est neuf : à l'ouverture, une fiche nouvelle ou changée
 //   depuis la dernière fois est annoncée (un non-lu), une seule fois ;
@@ -18,6 +19,7 @@
 // « essais » ci-dessous.
 
 import { lireManuel, texte as texteDuManuel } from './manuel.js?v=2';
+import * as parler from './flora-parler.js?v=1';
 import { ecouter } from './flora-contrat.js';
 import { demande as demandeDuBloc, TITRES_SCENES } from './guide-bloc.js?v=4';
 import * as bloc from './visite-bloc.js?v=3';   // la visite dans le bloc du guide, chez la personne (22 déc.)
@@ -481,7 +483,7 @@ const REFAIRE = new RegExp(String.raw`(?:refai|re-fai)${APRES}`, 'i');
 const VISITE = /\bvisite guid[ée]e\b|\b(?:la|ta|cette|notre|une|ma) visite(?=\s*(?:guid|du guide|de flora|depuis|du début|au début|à zéro|de zéro|[.!?…,]|$))|\bfai\w*[- ]?moi visiter\b/i;
 const DU_DEBUT = /depuis le début|du début|au début|à zéro|de zéro/i;
 const ENCORE = /\b(?:reprend|continu|relanc|poursui)\w*|\bla suite\b/i;
-const DEMANDE_GUIDE = /(qu.?est.?ce que tu sais faire|que sais.?tu faire|tu sais faire quoi|tu peux faire quoi|qu.?est.?ce que tu peux faire|ton guide|le guide|fais.?moi (la |une )?visite|montre.?moi ce que tu sais)/i;
+const DEMANDE_GUIDE = /(ton guide|le guide|fais.?moi (la |une )?visite)/i;
 const FAVORIS = /\b(mes|tes|les) favoris\b/i;
 const LABO = /^\s*(?:(?:ouvre|montre)(?:-moi)?\s+)?(?:le\s+)?labo(?:ratoire)?\s+(?:du\s+)?surplomb\s*[.!]?\s*$/i;
 const MODE_ESSAIS = /^\s*(mode )?essais?\s*:?\s*(oui|non|on|off)?\s*[.!]?\s*$/i;
@@ -519,12 +521,22 @@ function intercepter(texte) {
   }
   if (c?.quoi === 'reprendre') { repondre(guide, 'reprendre'); return true; }
   if (c?.quoi === 'guide') { sommaire(guide); return true; }
+  // sans IA, on parle quand même d'elle : ses répliques sont écrites (flora-parler.js)
+  if (!api.aUnCerveau()) {
+    const etat = parler.lire(), sens = parler.comprendre(texte, { etat, ouverte: !!etat.fin });
+    if (sens) {
+      const r = parler.repliquer(sens, etat, { essayer: false, sansIA: true, couleurs: Object.fromEntries(guide.fiches.map(f => [f.titre, f.couleur])), fiches: Object.fromEntries(guide.fiches.map(f => [f.titre, f.texte])) });
+      parler.garder(r.etat); dire(r.texte, []);
+      return true;
+    }
+    if (parler.lire().fin) parler.garder({ ...etat, fin: '' });
+  }
   // sans IA, une question qui touche une fiche la reçoit (avec l'IA, elle lit le guide elle-même)
   if (!api.aUnCerveau() && /\?|comment|où|ou est|je (peux|voudrais|veux)|aide/i.test(texte)) {
     const r = chercher(guide, texte, 1);
     if (r.length) {
-      const f = r[0];
-      marquerVue(f);
+      const f = r[0], suite = parler.suivreFiche(parler.lire(), f.titre, f.texte);
+      marquerVue(f); if (suite) parler.garder(suite);
       dire(`Voici ce que je sais là-dessus.\n\n**${f.titre}**\n\n${f.texte}`, [...boutonScene(guide, f), choixFavori(f), ['sommaire', 'Tout le guide'], ['fin', 'Merci']]);
       return true;
     }

@@ -35,6 +35,7 @@
 
 import * as nouvelleAppli from './nouvelle-appli.js?v=20261222-1';
 import { emettre, ecouter, laScene, CLES, MODELE_PAR_DEFAUT } from './flora-contrat.js';
+import { accepter as essaiAccepte } from './flora-parler.js?v=1';
 import { demande as demandePresent } from './present.js?v=2';
 import { initMenu } from './flora-menu.js?v=20261209-1828';
 import * as iaLocale from './flora-ia-locale.js?v=20261225-1';
@@ -620,6 +621,7 @@ function direTexte(texte) {
     emettre('flora:reponse', { id, choix: 'refuse', correction: texte });
     return;
   }
+  texte = essaiAccepte(texte) || texte;   // « ok, vas-y » : l'essai que Flora vient de proposer en parlant d'elle
   for (const f of intercepteurs) { try { if (f(texte)) return; } catch (_) { /* l'IA prend le relais */ } }
   emettre('flora:dire', { texte });
   // sans harnais, personne ne répond : le dire plutôt que laisser attendre
@@ -2149,7 +2151,7 @@ export function initFlora({ appuiLong = () => {}, lasso = null, pied = '', seule
   changerMode(lire(CLE_MODE, 'dire') === 'poser' ? 'poser' : 'dire');
 
   // le guide de Flora (guide.js) : à la demande, pas à pas, et ce qui est neuf
-  import('./guide.js?v=20261225-1').then(g => g.brancher({ direChoix, intercepter, copier, seule, ouvrir: () => ouvrir(true), fermer: () => ouvrir(false),
+  import('./guide.js?v=20261225-2').then(g => g.brancher({ direChoix, intercepter, copier, seule, ouvrir: () => ouvrir(true), fermer: () => ouvrir(false),
     fermerCommandes: () => { const d = bulle.querySelector('.flora-bulle-commandes'); for (let k = 0; k < 2 && d?.open; k++) d.querySelector('summary').click(); },
     aUnCerveau: () => { try { return !!localStorage.getItem(CLES.cleIA) || /local/.test(localStorage.getItem(CLES.cerveau) || ''); } catch (_) { return false; } },
   })).catch(() => { /* sans guide, Flora parle quand même */ });

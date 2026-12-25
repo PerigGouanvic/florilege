@@ -19,7 +19,7 @@
 import { emettre, ecouter, laScene, CLES } from './flora-contrat.js';
 import * as apprend from './flora-apprend.js?v=1';
 import * as wiki from './flora-wiki.js?v=1';
-import * as pieces from './flora-pieces.js?v=1';
+import * as pieces from './flora-pieces.js?v=2';
 import * as confiance from './flora-confiance.js?v=1';
 import * as veilles from './flora-veilles.js?v=1';
 import * as missions from './flora-mission.js?v=1';

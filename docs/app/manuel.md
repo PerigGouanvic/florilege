@@ -38,7 +38,7 @@ La pastille de Flora flotte sur l'espace ; on la déplace en la faisant glisser.
 *État : en usage depuis le 2 déc. Perig, 12 déc. : sur la carte, le ⋯ était parfois invisible, de la couleur de ce qu'il y avait derrière. Corrigé : un rond sombre bordé de clair derrière les trois points, partout où ils sont (aussi après un lasso) ; pas encore essayé. Depuis (Perig, 12 déc. : « Il faut un "1" qui indique qu'elle a fait quelque chose ou dit quelque chose ») : ses cartes comptent aussi, plus seulement ses messages ; pas encore essayé. Depuis le 14 déc. (Perig : « il faut qu'elles apparaissent seulement quand on le veut ») : le « 1 » ne compte plus les nouvelles ; pas encore essayé.*
 
 ### 🟠 Le guide de Flora
-Flora montre elle-même ce qu'elle sait faire, une chose à la fois : **Flora › tout › Guide** (à côté du manuel), ou lui demander « qu'est-ce que tu sais faire ? ». Chaque fonction de ce manuel y a sa fiche, dite par Flora (`guide.md`) ; **‹ Précédent** et **Suivant ›** passent d'une fiche à l'autre, **Suite** au groupe suivant, **Sommaire** revient aux groupes, **Arrêter la visite** arrête. Plus de « Plus tard » : on ne savait pas s'il valait pour la fiche ou pour la visite (Perig) ; là où Flora propose quelque chose, c'est **Pas maintenant**, et le sommaire se ferme par **Fermer le guide**.
+Flora montre elle-même ce qu'elle sait faire, une chose à la fois : **Flora › tout › Guide** (à côté du manuel), ou lui dire « le guide », « fais-moi visiter ». Sans visite, on peut simplement en parler avec elle : voir **Discuter avec Flora de ce qu'elle sait faire**. Chaque fonction de ce manuel y a sa fiche, dite par Flora (`guide.md`) ; **‹ Précédent** et **Suivant ›** passent d'une fiche à l'autre, **Suite** au groupe suivant, **Sommaire** revient aux groupes, **Arrêter la visite** arrête. Plus de « Plus tard » : on ne savait pas s'il valait pour la fiche ou pour la visite (Perig) ; là où Flora propose quelque chose, c'est **Pas maintenant**, et le sommaire se ferme par **Fermer le guide**.
 
 - Flora se souvient où la visite s'est arrêtée : **Reprendre** en tête du guide, ou lui dire « reprends la visite », « on continue la visite » (« recommence la visite », « la visite depuis le début » repartent du début ; à « on refait la visite », elle demande : reprendre ou repartir du début). Ces phrases sont comprises sans l'IA, avant elle ; l'IA sait aussi que « la visite » est le guide, pas une note. Interrompue sans **Arrêter la visite** (bulle fermée, page rechargée), elle propose de reprendre, une fois, à l'ouverture suivante.
 - **☆ Mettre en favori**, sous chaque fiche, garde une fonction qu'on aime et qu'on veut essayer (le bouton devient **★ En favori** ; le toucher de nouveau l'enlève). **★ Favoris** en tête du guide, ou « mes favoris » dit à Flora, ne montre qu'elles.
@@ -606,6 +606,17 @@ Tirer une carte reliée de côté : tout son maillage suit, de moins en moins lo
 **Flora › tout › Outils** : coller sa clé OpenRouter (elle n'est jamais réaffichée), choisir le modèle et la confidentialité (Stricte : aucun fournisseur qui garde les messages). Puis écrire dans la bulle, en 💬.
 
 *État : en usage depuis le 2 déc.*
+
+### 🟠 Discuter avec Flora de ce qu'elle sait faire
+Lui parler d'elle comme à quelqu'un, dès qu'on arrive, sans menu ni mode : « qu'est-ce que tu sais faire ? », « et quoi d'autre ? », « c'est quoi tes filles ? », « ça me servirait à quoi ? », « donne-moi un exemple », « et avec mes photos ? », « est-ce que tu te trompes ? », « qui lit mes affaires ? », « bof ». Elle répond en quelques phrases, une ou deux choses à la fois, sans bouton et sans liste.
+
+- **Elle suit la conversation** : « ça » est ce dont on vient de parler ; elle ne redit pas ce qu'elle a déjà dit, et « et quoi d'autre ? » apporte autre chose.
+- **Elle propose d'essayer** avec un sujet pris dans la carte, celui qu'on regarde d'abord : « Je te rassemble ce qui parle de « levain » ? ». « Oui », « ok, vas-y », et elle le fait (un geste qui change la vue ou la carte demande encore son **Oui**).
+- Une vraie demande, au milieu, est traitée comme telle ; on peut revenir à elle ensuite.
+- Sur le téléphone, ses répliques sont écrites (`flora-pouvoirs.js`) : le petit modèle parlait mal de lui-même et s'inventait des pouvoirs. Il ne sert qu'à reconnaître une question que les mots n'ont pas suffi à comprendre. En ligne, l'IA parle elle-même, avec ces répliques sous les yeux. Sans IA, les répliques marchent aussi, sans l'essai.
+- La pièce **Parler d'elle** l'éteint (voir **Les pièces de Flora**).
+
+*État : fait le 25 déc. (Perig : « ce que je veux, c'est simplement discuter avec Flora de ça »). @@G@@ Avec une IA en ligne, rien n'est mesuré. Pas encore essayé.*
 
 ### 🟠 Les réponses à toucher
 Quand Flora pose une question, ses réponses possibles sont des boutons sous son message : **Oui**, **Non**, ou ce qu'elle propose (« les photos », « les vidéos »…). En toucher une la lui dit, comme si on l'avait écrite ; on peut toujours écrire autre chose. L'IA les donne ; si elle oublie, Flora les tire de la question. Une fois la réponse donnée, la carte se replie (voir **Les cartes qui se replient**).

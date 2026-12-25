@@ -1,6 +1,6 @@
 # Le guide de Flora
 
-Bonjour, je suis Flora. Je vis dans Florilège, et c'est à moi qu'on s'adresse quand on ne sait pas où aller. Je peux te montrer ce que je sais faire, une chose à la fois. Tu peux t'arrêter quand tu veux : je me souviens où. Pour reprendre, dis-moi « reprends la visite », ou touche-moi, puis **⋯ › tout › Guide**.
+Bonjour, je suis Flora. Je vis dans Florilège, et c'est à moi qu'on s'adresse quand on ne sait pas où aller. Demande-moi ce que je sais faire, et on en parle ; ou laisse-moi te le montrer, une chose à la fois. Tu peux t'arrêter quand tu veux : je me souviens où. Pour reprendre, dis-moi « reprends la visite », ou touche-moi, puis **⋯ › tout › Guide**.
 
 <!-- Ce texte est celui que Flora dit dans son guide pas à pas (guide.js).
 Un « ## » par groupe et un « ### Titre » par fonction, avec les mêmes groupes
@@ -21,7 +21,7 @@ Sur Android, l'application fait ce qu'une page seule ne peut pas faire : photogr
 C'est moi, la pastille qui flotte. Fais-moi glisser où tu veux. Touche-moi et ma bulle s'ouvre : notre conversation, un champ pour m'écrire, et **⋯** pour les commandes, dans son petit rond sombre. **⋯** montre le manuel et les quatre dernières commandes ; **tout** les montre toutes. Touche l'espace pour me refermer. Quand je suis fermée, le nombre sur moi dit combien de fois je t'ai dit ou fait quelque chose depuis ; ce que tu ne m'as pas demandé, je le garde dans mes nouvelles, sans le compter.
 
 ### Le guide de Flora
-C'est ce que tu lis en ce moment : je te montre ce que je sais faire, une chose à la fois. **‹ Précédent** et **Suivant ›** passent d'une fiche à l'autre ; **Arrêter la visite**, et je me souviens où : dis-moi « reprends la visite ». Une fonction te plaît ? **☆ Mettre en favori** la garde ; **★ Favoris**, ou « mes favoris », t'y ramène. La visite se fait dans un espace inventé, à part du tien, oublié en sortant ; **Rentrer chez moi**, en haut, te ramène. En arrivant, je t'en fais le tour ; **👁 Voir l'espace** le rouvre. Là-bas, **▶ Montre-moi** : je fais le geste, puis c'est à toi. Tu peux aussi me demander « comment je fais pour… ».
+C'est ce que tu lis en ce moment : je te montre ce que je sais faire, une chose à la fois. **‹ Précédent** et **Suivant ›** passent d'une fiche à l'autre ; **Arrêter la visite**, et je me souviens où : dis-moi « reprends la visite ». Une fonction te plaît ? **☆ Mettre en favori** la garde ; **★ Favoris**, ou « mes favoris », t'y ramène. La visite se fait dans un espace inventé, à part du tien, oublié en sortant ; **Rentrer chez moi**, en haut, te ramène. En arrivant, je t'en fais le tour ; **👁 Voir l'espace** le rouvre. Là-bas, **▶ Montre-moi** : je fais le geste, puis c'est à toi. Et si tu préfères simplement en parler, demande-moi ce que je sais faire : on en discute, sans visite.
 
 ## Se déplacer dans l'espace
 
@@ -236,6 +236,9 @@ Tiens une carte reliée (appui long) et glisse-la de côté : tout son maillage 
 
 ### Parler à Flora
 Pour que je te réponde, colle ta clé OpenRouter dans **⋯ › tout › Outils**. Je ne la montre plus jamais, et elle reste dans ton téléphone. Choisis le modèle et la confidentialité, puis écris-moi en 💬.
+
+### Discuter avec Flora de ce qu'elle sait faire
+Tu n'as pas besoin de ce guide pour savoir ce que je fais : demande-le-moi, comme ça te vient. « Qu'est-ce que tu sais faire ? », « et quoi d'autre ? », « ça me servirait à quoi ? », « est-ce que tu te trompes ? ». Je te réponds en quelques phrases, une chose à la fois, et je te propose d'essayer avec un sujet de ta carte. Dis « ok, vas-y », et je le fais. Si ça ne te dit rien, dis « bof », et on parle d'autre chose.
 
 ### Les réponses à toucher
 Quand je te pose une question, tes réponses possibles sont des boutons sous mon message : **Oui**, **Non**, ou ce que je te propose. Touche-en une, c'est comme si tu me l'écrivais. Tu peux toujours m'écrire autre chose. Une fois que tu as répondu, ma carte se replie.

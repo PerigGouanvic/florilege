@@ -2,7 +2,7 @@
 // (flora-scene.js), une carte inventée (monde.mjs) et une vraie IA. Il dit combien
 // de demandes réussissent, et montre celles qui ratent.
 //
-//   node banc.mjs --modele=chemin.gguf [--lot=a,b,c,d,e,f] [--fois=2] [--seul=id,id] [--part=1/2] [--fils=2] [--sortie=fichier.json]
+//   node banc.mjs --modele=chemin.gguf [--lot=a,b,c,d,e,f,g] [--fois=2] [--seul=id,id] [--part=1/2] [--fils=2] [--sortie=fichier.json]
 //                 [--sens=vecteurs.gguf (avec --avec=sens)] [--sans=piece,piece] [--avec=piece] [--consigne] [--mission=dossier:levain] [--fille=relieuse:sujet]
 //
 // --sans et --avec éteignent ou allument des pièces du harnais (flora-pieces.js) : c'est
@@ -20,6 +20,7 @@ const { SCENARIOS_C } = await import('./scenarios-c.mjs');   // écrit à l'aveu
 const { SCENARIOS_D } = await import('./scenarios-d.mjs');   // écrit à l'aveugle, jugé, puis ouvert pour en tirer des règles
 const { SCENARIOS_E } = await import('./scenarios-e.mjs');   // écrit à l'aveugle, jugé (18/40), puis ouvert
 const { SCENARIOS_F } = await import('./scenarios-f.mjs');   // écrit à l'aveugle, jugé (11/40), puis ouvert : pour juger encore, en faire écrire un autre
+const { SCENARIOS_G } = await import('./scenarios-g.mjs').catch(() => ({ SCENARIOS_G: [] }));   // des conversations sur elle (« tours »)
 
 const opt = Object.fromEntries(process.argv.slice(2).map(a => { const m = a.match(/^--([\w-]+)(?:=(.*))?$/); return m ? [m[1], m[2] ?? true] : [a, true]; }));
 const APP = new URL(opt.app ? 'file://' + opt.app + '/' : '../../docs/app/', import.meta.url);
@@ -111,11 +112,16 @@ async function priseEnLigne(modele) {
 
 // ── un scénario ──
 const remplir = t => t.replace('VIOLONCELLE', monde.id('Premier cours de violoncelle')).replace('PERSEIDES', monde.id('Voir les Perséides')).replace('CADEAU', monde.id('Cadeau pour Odile'));
-async function jouer(sc, ia, graine) {
+// une conversation (« tours ») : les répliques l'une après l'autre, dans la même mémoire ; chacune a son verdict
+async function converser(sc, ia, graine) {
+  const st = magasin(), res = [];
+  for (const [k, t] of sc.tours.entries()) res.push(await jouer({ ...sc, id: `${sc.id}.${k + 1}`, dit: t.dit, attend: t.attend, avant: null, tours: null }, ia, graine, st));
+  return res;
+}
+async function jouer(sc, ia, graine, st = magasin()) {
   ia.graine = graine;
   poserVue(sc.vue || 'present');
   contrat.enregistrerScene(sc.seule ? null : laVraieScene);
-  const st = magasin();
   if (sc.avant) st.setItem(contrat.CLES.conversation, JSON.stringify({ resume: '', tours: sc.avant.map(([q, t]) => ({ role: q === 'flora' ? 'assistant' : 'user', content: (q === 'florilege' ? '(Florilège) ' : '') + remplir(t) })) }));
   if (sc.ecran) st.setItem('florilege-flora-ecran', JSON.stringify({ ...ECRANS[sc.ecran], quand: MAINTENANT - 60000 }));
   for (const [liste, v] of [[opt.sans, false], [opt.avec, true]]) if (liste && pieces) for (const p of String(liste).split(',')) pieces.regler(p, v, st);
@@ -159,7 +165,7 @@ if (opt.mission) {
   console.log(JSON.stringify(lire(st)[0], null, 1)); process.exit(0);
 }
 const seuls = opt.seul ? String(opt.seul).split(',') : null;
-const liste = [...SCENARIOS, ...SCENARIOS_C, ...SCENARIOS_D, ...SCENARIOS_E, ...SCENARIOS_F].filter(s => (!opt.lot || String(opt.lot).split(",").includes(s.lot)) && (!seuls || seuls.includes(s.id)));
+const liste = [...SCENARIOS, ...SCENARIOS_C, ...SCENARIOS_D, ...SCENARIOS_E, ...SCENARIOS_F, ...SCENARIOS_G].filter(s => (!opt.lot || String(opt.lot).split(",").includes(s.lot)) && (!seuls || seuls.includes(s.id)));
 const [part1, parts] = String(opt.part || '1/1').split('/').map(Number);   // pour jouer des moitiés en parallèle
 const fois = Number(opt.fois || 2), res = [];
 // --fille=metier:sujet : une fille de Flora, sa marche et sa récolte
@@ -189,9 +195,10 @@ if (opt.trouver) {
 const t0 = Date.now();
 for (let g = 1; g <= fois; g++) for (const [k, sc] of liste.entries()) {
   if (k % parts !== part1 - 1) continue;
-  const r = await jouer(sc, ia, g);
+  for (const r of sc.tours ? await converser(sc, ia, g) : [await jouer(sc, ia, g)]) {
   res.push(r);
   console.log(`${r.ok ? '✓' : '✗'} ${r.id} (${g}) ${r.appels.length} appel(s), ${Math.round(r.appels.reduce((s, a) => s + (a.ms || 0), 0) / 1000)} s${r.ok ? '' : ' : ' + r.manques.join(' ; ')}`);
+  }
   if (opt.sortie) writeFileSync(opt.sortie, JSON.stringify({ ia: ia.nom, res }, null, 1));
 }
 const part = l => `${l.filter(r => r.ok).length}/${l.length}`;

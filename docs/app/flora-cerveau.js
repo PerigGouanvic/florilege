@@ -34,13 +34,14 @@ import { consigne, contexte, lecture, nettoyer, date, jour, court, ligneCarte } 
 import * as wiki from './flora-wiki.js?v=1';
 import * as apprend from './flora-apprend.js?v=1';
 import * as confiance from './flora-confiance.js?v=1';
-import { allumee, lireChoix as lirePieces } from './flora-pieces.js?v=1';
+import { allumee, lireChoix as lirePieces } from './flora-pieces.js?v=2';
 import { calculer, chercherMieux, motsDAvance, nomsPropres } from './flora-outils.js?v=1';
 import { trouver, questionChoix, lireChoix } from './flora-trouver.js?v=1';
 import * as voie from './flora-court.js?v=1';
 import * as sures from './flora-reponses.js?v=1';
 import { voieCourte, questionALaPage, laSorte, lesSortesDites, lesSortes, CECI } from './flora-voie.js?v=1';
 import { periodeDans } from './flora-periodes.js?v=1';
+import * as parler from './flora-parler.js?v=1';
 import { creerMissions } from './flora-mission.js?v=1';
 import { creerFilles, JARDIN } from './flora-filles.js?v=1';
 import { ajouterVeille } from './flora-veilles.js?v=1';
@@ -244,8 +245,8 @@ export function demarrerCerveau({
   fabriquerPrise,                           // pour une IA locale : () => prise ou null
   maintenant = () => Date.now(),
   delaiFait = DELAI_FAIT,
-  guideEntier = async () => { const g = await import('./guide.js?v=20261225-1'); return g.charger(); },
-  lireGuide = async mots => { const g = await import('./guide.js?v=20261225-1'); return g.pourIA(await g.charger(), mots); },
+  guideEntier = async () => { const g = await import('./guide.js?v=20261225-2'); return g.charger(); },
+  lireGuide = async mots => { const g = await import('./guide.js?v=20261225-2'); return g.pourIA(await g.charger(), mots); },
   lireGroupes = lireGroupesTel,             // les grands groupes (vecteurs.js) ; injectables pour les essais
   ecrireGroupes = ecrireGroupesTel,
   lirePages = () => wiki.charger({ stock: stockage }),   // les pages de la maison (flora-wiki.md)
@@ -287,7 +288,7 @@ export function demarrerCerveau({
   // la fiche qui répond : choisie par la petite IA, et seulement si ses mots y sont aussi
   async function ficheDuGuide(p, dit) {
     try {
-      const [g, m] = [await guideEntier(), await import('./guide.js?v=20261225-1')], q = m.aiguillage(g);
+      const [g, m] = [await guideEntier(), await import('./guide.js?v=20261225-2')], q = m.aiguillage(g);
       const f = q?.lire(await p.envoyer([{ role: 'user', content: q.question(dit) }], {}));
       return f && f.couleur !== 'rouge' && m.parente(f, dit) ? f : null;
     } catch (_) { return null; }
@@ -369,6 +370,30 @@ export function demarrerCerveau({
       dire(surLeChamp); changer('repos'); return;
     }
 
+    // ── on parle d'elle, de ce qu'elle sait faire : une conversation, pas un menu (flora-parler.js) ──
+    const avecSoi = dit && !entretien && !correction && piece('causer') ? parler.lire(stockage) : null, dernierMot = mem.tours.at(-1);
+    const ouverte = !!(local ? avecSoi?.fin && dernierMot?.role === 'assistant' && parler.marque(dernierMot.content) === avecSoi.fin : mem.deSoi);
+    let deSoi = ''; mem.deSoi = false;
+    if (avecSoi) {
+      const per = periodeDans(dit, quand);
+      let sens = parler.comprendre(dit, { etat: avecSoi, ouverte, per });
+      // on parlait d'elle, et les mots ne disent pas si c'en est encore : un chiffre, demandé à la petite IA
+      if (!sens && local && ouverte && !per && dit.split(/\s+/).length <= 16 && !parler.sujetPropre(dit).length) { const q = parler.aiguillage(); try { sens = q.lire(await p.envoyer([{ role: 'user', content: q.question(dit, dernierMot.content) }], {})); } catch (_) { /* une demande comme une autre */ } }
+      if (!sens && !local && ouverte && !per && dit.split(/\s+/).length <= 16 && !parler.sujetPropre(dit).length) sens = { quoi: 'suite' };
+      if (sens) {
+        let regard = null; try { regard = scene?.regard?.(); } catch (_) { /* rien */ }
+        const sujet = parler.sujetDeLaCarte(scene, regard);
+        if (local) {
+          const g = await guideEntier().catch(() => null), r = parler.repliquer(sens, avecSoi, { sujet, local, essayer: !!scene, couleurs: Object.fromEntries((g?.fiches || []).map(f => [f.titre, f.couleur])), fiches: Object.fromEntries((g?.fiches || []).map(f => [f.titre, f.texte])) });
+          parler.garder(r.etat, stockage);
+          garder('user', memo); garder('assistant', r.texte); mem.pages = []; mem.proposees = []; garderMem();
+          garderTrace({ quand, dit: court(dit, 200), pages: ['Parler d\'elle'], lectures: [], cartes: 0, appels: 0, courte: true, taille: 0, ms: Date.now() - debutTour, modele: '' });
+          dire(r.texte); changer('repos'); return;
+        }
+        mem.deSoi = true; deSoi = parler.pourIA({ sujet });   // en ligne, l'IA en parle elle-même, avec ses mots sous les yeux
+      }
+    }
+
     // ── les pages du wiki, et ce qui sert à cette demande ──
     joindreEcran();
     const pageVue = ecran && quand - ecran.quand < 30 * 60000 ? ecran : null;
@@ -389,6 +414,7 @@ export function demarrerCerveau({
         try { const x = q?.lire(await p.envoyer([{ role: 'user', content: q.question(dit) }], {})); if (x) { aiguille = x.nom; plus[x.cle] = (plus[x.cle] || 0) + 1.5; choisies = wiki.choisir(toutes, o); } } catch (_) { /* les mots, alors */ }
       }
     }
+    if (deSoi) choisies = choisies.filter(x => x.page.toujours);
     const pages = choisies.map(x => x.page), cles = pages.filter(x => !x.toujours).map(x => x.cle);
 
     // ── chercher, choisir ──
@@ -462,6 +488,7 @@ export function demarrerCerveau({
       if (f) {
         emettre('flora:message', { id: nouvelId('fl'), de: 'note', systeme: true, texte: `Je relis mon guide : « ${f.titre} ».`, quand: maintenant() });
         garder('user', memo); garder('assistant', `(mon guide, « ${f.titre} ») ${court(f.texte, 600)}`); mem.pages = cles; garderMem();
+        { const suite = piece('causer') && parler.suivreFiche(parler.lire(stockage), f.titre, mem.tours.at(-1).content); if (suite) parler.garder(suite, stockage); }   // « à quoi ça sert ? », ensuite
         garderTrace({ quand, dit: court(dit, 200), pages: pages.map(x => x.nom), aiguille, lectures: [{ action: 'guide', args: { mots: f.titre }, avance: true }], cartes: 0, appels: 1, taille: f.texte.length, ms: Date.now() - debutTour, modele: p.nom });
         dire(f.texte); changer('repos');
         return;
@@ -478,7 +505,7 @@ export function demarrerCerveau({
       return r;
     };
     let davance = null;
-    if (dit && !entretien && !enReponse && !correction && premiere && piece('avance')) {
+    if (dit && !deSoi && !entretien && !enReponse && !correction && premiere && piece('avance')) {
       const mots = motsDAvance(dit, { ignorer: `${per?.mots || ''} ${wiki.motsDeTournure(pages, dit)}` }), m = mots.join(' '), L = premiere.lectures;
       // « cette conversation », « ce moment-là » : la carte qu'elle fixe, si elle ne nomme rien d'autre
       const ceci = CECI.test(` ${apprend.plat(dit)} `), celle = scene && regard?.fixee && (!mots.length || ceci) ? regard.fixee : null;
@@ -532,6 +559,7 @@ export function demarrerCerveau({
     messages.push(...mem.tours.slice(local ? -TOURS_LOCAL : -TOURS_MAX));
     const vu = contexte(scene, quand, posee, local ? { max: 1900, visiblesMax: 12 } : {});
     const joint = [vu.texte];
+    if (deSoi) joint.push(deSoi);
     if (per) joint.push(`Dans ce qu'elle dit, « ${per.mots} » : du ${jour(per.debut)} au ${jour(per.fin)}.`);
     if (parlees.length && !davance?.r.cartes?.length) joint.push('Les cartes dont vous venez de parler, dans l\'ordre (« la première », « la deuxième »…) :\n' + parlees.map((c, k) => `${k + 1}. ${ligneCarte(c)}`).join('\n'));
     if (davance) joint.push((davance.a.action === 'guide' ? 'Florilège a ouvert ton guide pour toi :\n' : 'Florilège a déjà regardé dans sa carte pour toi :\n') + davance.r.pourIA + (davance.r.cartes?.length || davance.a.action === 'guide' ? '\nRéponds avec cela ; ne cherche de nouveau que si la réponse n\'y est pas.' : ''));
@@ -954,7 +982,8 @@ export function demarrerCerveau({
       derniere = null;
       changer('ecoute');
       const defauts = posee?.type === 'lieu' ? { t: posee.t } : posee?.type === 'spica' ? { pres: posee.id } : {};
-      enFile(() => tour(String(texte), String(texte), defauts, { dit: String(texte) }));
+      const phrase = parler.accepter(texte, stockage) || String(texte);   // « ok, vas-y » : l'essai qu'elle vient de proposer en parlant
+      enFile(() => tour(phrase, phrase, defauts, { dit: phrase }));
     }),
 
     // le butinage : posée sur une spica, Flora en propose la sève
@@ -1011,7 +1040,7 @@ export function demarrerCerveau({
     }),
     // une mission ou une fille coupée (l'application s'est fermée) reprend quand la carte est là
     ecouter('flora:scene', () => { if (laScene()) setTimeout(() => { if (prise()) missions.mener(); filles.mener(); }, 3000)?.unref?.(); }),
-    ecouter('flora:oublier-conversation', () => { mem = { resume: '', tours: [] }; derniere = null; garderMem(); }),
+    ecouter('flora:oublier-conversation', () => { parler.oublier(stockage); mem = { resume: '', tours: [] }; derniere = null; garderMem(); }),
 
     // la personne dispose
     ecouter('flora:reponse', ({ id, choix, correction, libre } = {}) => {

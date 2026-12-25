@@ -578,7 +578,7 @@ enregistrerScene(scene);
 {
   const { readFileSync } = await import('node:fs');
   const lu = f => readFileSync(new URL('../../docs/app/' + f, import.meta.url), 'utf8');
-  const wiki = await import('../../docs/app/flora-wiki.js'), guide = await import('../../docs/app/guide.js?v=20261225-1');
+  const wiki = await import('../../docs/app/flora-wiki.js'), guide = await import('../../docs/app/guide.js?v=20261225-2');
   const pages = wiki.lirePages(lu('flora-wiki.md')), G = guide.assembler(lu('guide.md'), lu('manuel.md'));
   const cartes = { c1: { id: 'c1', type: 'conversation', t: new Date(2026, 4, 2).getTime(), titre: 'La cuisson des châtaignes', texte: 'Vingt minutes à 200 degrés.' }, v1: { id: 'v1', type: 'vidéo TikTok', t: new Date(2026, 4, 3).getTime(), titre: 'Châtaignes sur le feu' } };
   const jouer = async (dit, reponses, { page = '1', fiche = '0', carte = '1', autres = '', avecCarte = true } = {}) => {

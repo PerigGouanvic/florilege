@@ -73,7 +73,7 @@ const attendu = {
   reprendre: ['reprends la visite', 'on reprend la visite', 'continue la visite', 'on continue la visite ?', 'relance le guide',
     'reprends-moi la visite', 'on poursuit la visite', 'la suite de la visite', 'où on en était ?', 'on continue la visite guidée'],
   guide: ['la visite', 'La visite ?', 'fais-moi la visite', 'visite guidée', 'je voudrais faire la visite', "c'est quoi la visite ?",
-    'ton guide', "qu'est-ce que tu sais faire ?", 'fais-moi visiter'],
+    'ton guide', 'fais-moi visiter'],
   favoris: ['mes favoris'],
   essais: ['mode essais', 'essais : non'],
 };

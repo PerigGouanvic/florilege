@@ -13,7 +13,7 @@ d'ordinaire a son essai (test_visite_navigateur.py).
 - La reprise : « Arrêter la visite » dit comment revenir ; « Reprendre » en tête du guide,
   « reprends la visite », « recommence la visite » ; interrompue sans l'arrêter,
   Flora propose de reprendre, une fois, à l'ouverture suivante.
-- « qu'est-ce que tu sais faire ? » ouvre le guide ; sans IA, « comment je plie
+- « le guide » l'ouvre ; « qu'est-ce que tu sais faire ? » se discute, sans menu ; sans IA, « comment je plie
   le temps ? » reçoit la fiche qui en parle.
 - Ce qui est neuf : une fiche changée est annoncée une fois, puis montrée.
 - Le mode essais (développement) : ✓ ½ ✗ ou plus tard, un mot, le bilan copié.
@@ -106,10 +106,10 @@ async def essai(port):
         n_flora = (DOCS / "app" / "guide.md").read_text(encoding="utf-8").split("\n## Flora\n", 1)[1].split("\n## ", 1)[0].count("\n### ") - 1
         await toucher(f"Suivant ({n_flora - 0}) ›")
         fiche = await pg.text_content(DERNIERE)
-        assert fiche.startswith("Les réponses à toucher") and fiche.endswith(f"C'est tout neuf.‹ PrécédentSuivant ({n_flora - 1}) ›☆ Mettre en favoriArrêter la visite"), fiche
+        assert fiche.startswith("Discuter avec Flora de ce qu'elle sait faire") and fiche.endswith(f"C'est tout neuf.‹ PrécédentSuivant ({n_flora - 1}) ›☆ Mettre en favoriArrêter la visite"), fiche
         await toucher(f"Suivant ({n_flora - 1}) ›")
         fiche = await pg.text_content(DERNIERE)
-        assert fiche.startswith("Les cartes qui se replient") and fiche.endswith(f"C'est tout neuf.‹ PrécédentSuivant ({n_flora - 2}) ›☆ Mettre en favoriArrêter la visite"), fiche
+        assert fiche.startswith("Les réponses à toucher") and fiche.endswith(f"C'est tout neuf.‹ PrécédentSuivant ({n_flora - 2}) ›☆ Mettre en favoriArrêter la visite"), fiche
 
         # ── ce qu'on lui demande, sans IA ──
         async def dire(texte):
@@ -119,7 +119,15 @@ async def essai(port):
             await pg.wait_for_function("n => document.querySelectorAll('.flora-bulle-fil > li').length > n + 1", arg=n, timeout=5000)
             await pg.wait_for_timeout(200)
             return await pg.text_content(DERNIERE)
+        # « qu'est-ce que tu sais faire ? » se discute, sans menu ni bouton (flora-parler.js)
         dit = await dire("Qu'est-ce que tu sais faire ?")
+        assert "Je vis dans ta carte" in dit and "pas de tête" in dit, dit
+        assert await pg.locator(f"{DERNIERE} button.reponse, {DERNIERE} .choix button").count() == 0, "pas de menu"
+        autre = await dire("Et quoi d'autre ?")
+        assert "mes filles" in autre and autre != dit, autre
+        dit = await dire("Ça me servirait à quoi, tes filles ?")
+        assert "jardin" in dit, dit
+        dit = await dire("Le guide")
         assert dit.startswith("Je peux te montrer ce que je sais faire"), dit
         dit = await dire("Comment je plie le temps ?")
         assert dit.startswith("Voici ce que je sais là-dessus.Plier le temps avec Flora"), dit
@@ -130,7 +138,7 @@ async def essai(port):
 
         # ── la reprise ──
         dit = await dire("Reprends la visite")
-        assert dit.startswith("Les cartes qui se replient"), dit
+        assert dit.startswith("Les réponses à toucher"), dit
         dit = await dire("recommence la visite")
         assert dit.startswith("Installer l'application"), dit
         await toucher("Suivant (3) ›")
@@ -267,7 +275,7 @@ async def essai(port):
         bulle.on("pageerror", lambda e: erreurs.append("bulle : " + str(e)))
         await bulle.goto(base + "bulle.html")
         await bulle.wait_for_timeout(800)
-        await bulle.fill("#texte", "qu'est-ce que tu sais faire ?")
+        await bulle.fill("#texte", "ton guide")
         await bulle.click("#poser")
         await bulle.wait_for_timeout(500)
         dit = await bulle.text_content(DERNIERE)
