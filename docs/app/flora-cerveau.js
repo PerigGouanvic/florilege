@@ -170,6 +170,7 @@ export function accorder(a, { dit = '', page = null, voulue = null, permis = nul
   l = l.map(e => e.action === 'revenir' && PRESENT.test(p) ? refaire('allerAuPresent', {}) || e : e);
   l = l.map(e => e.action === 'bouquet' && e.args.geste === 'retirer' && !/ (?:retir\w*|enlev\w*|ote\w*|sors|sans) /.test(p) ? refaire('bouquet', { ...e.args, geste: 'mettre' }) || e : e);
   if (permis) l = l.filter(e => permis.has(e.action));
+  if (sures.nEcritPas(dit) && !page?.gestes.includes('poserFleur')) l = l.filter(e => e.action !== 'poserFleur');
   const fleur = e => e.action === 'poserFleur';
   // elle cherche à se rappeler : lui poser une note n'est pas une réponse
   if (wiki.seRappelle(dit)) l = l.filter(e => !fleur(e));
@@ -416,7 +417,7 @@ export function demarrerCerveau({
       }
       if (!mots.length) return null;
       const r = await trouver({ dit: phrase, mots: m, scene, envoyer: demanderCourt, autres: apprend.autresMots(sait, m), propres: nomsPropres(phrase), sorte, entre: entre || (periode ? [periode.debut, periode.fin] : null), parmi,
-        sens: piece('sens'), autrement: piece('autrement'), forcer: autrement, sauf, max: large ? 6 : 8, choisir: !large && piece('choisir'), plusieurs: ensemble || (!seule && !large && voie.plusieurs(page, phrase)) });
+        voulues: sures.combienVoulues(phrase), sens: piece('sens'), autrement: piece('autrement'), forcer: autrement, sauf, max: large ? 6 : 8, choisir: !large && piece('choisir'), plusieurs: ensemble || (!seule && !large && voie.plusieurs(page, phrase)) });
       nommees.push(...r.cartes); essais.push({ mots: m, n: r.cartes.length, comment: r.comment, ids: r.cartes.map(c => c.id) });
       emettre('flora:message', { id: nouvelId('fl'), de: 'note', systeme: true, texte: `Je cherche « ${court(m, 40)} » dans ta carte : ${r.cartes.length ? `${r.cartes.length} trouvée${r.cartes.length > 1 ? 's' : ''}` : 'rien'}.`, quand: maintenant() });
       return { ...r, mots: m };
@@ -436,7 +437,7 @@ export function demarrerCerveau({
         if (t) dire(t, choix);
         if (v) proposer(v, { dit, correction, pages: cles, lectures: [], essais, libre }); else changer('repos');
       };
-      const x = { dit, per, quand, scene, regard, premiere, aiguille, rappel: drapeaux.has('rappel'), toutes, parlees, avant, derniere: [...mem.tours].reverse().find(t => t.role === 'assistant')?.content || '', proposees: mem.proposees || [], piece, finir, trouverPour, nommees, essais,
+      const x = { dit, per, quand, scene, regard, premiere, aiguille, rappel: drapeaux.has('rappel'), toutes, parlees, avant, derniere: [...mem.tours].reverse().find(t => t.role === 'assistant')?.content || '', proposees: mem.proposees || [], fait: [...mem.tours].reverse().find(t => /^\(Florilège\) Fait/.test(t.content))?.content || '', piece, finir, trouverPour, nommees, essais,
         sur: g => { if (!g) return null; const v = verifier(g[1], g[2], scene, { maintenant: quand }); return v.erreur ? null : v; },
         autreSujet: async (q, rep) => { try { return /^\W*oui/i.test(extraire(await demanderCourt(sures.questionAutreSujet(q, rep))).texte); } catch (_) { return false; } },
         demander: async q => nettoyer(extraire(await demanderCourt(q)).texte, new Set()) };

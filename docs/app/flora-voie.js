@@ -8,7 +8,7 @@
 //         proposees, piece, finir(texte, geste, choix), sur([, geste, args]), trouverPour(phrase, page, période, …),
 //         demander(question), nommees, essais }
 // Essais : outils/tests/test_flora_cerveau.mjs, et le banc (outils/banc).
-import { plat } from './flora-apprend.js?v=1';
+import { plat, racine } from './flora-apprend.js?v=1';
 import { motsDAvance, calculer } from './flora-outils.js?v=1';
 import { periodeDans } from './flora-periodes.js?v=1';
 import { jour, court } from './flora-consigne.js?v=1';
@@ -44,7 +44,8 @@ function retenir(x) {
 }
 // « …, garde-moi ça » : ses mots, et leur jour si elle en nomme un d'avant aujourd'hui
 function garderSesMots(x) {
-  const t = sures.aGarder(x.dit), minuit = new Date(x.quand).setHours(0, 0, 0, 0), avant = x.per && x.per.fin < minuit + 1;
+  const age = sures.anneeDAge(x.dit), dite = sures.aGarder(x.dit) || (!voie.morceaux(x.dit) && sures.noteQue(x.dit)) || null, t = age && dite ? sures.sansNaissance(dite) : dite, minuit = new Date(x.quand).setHours(0, 0, 0, 0), avant = x.per && x.per.fin < minuit + 1;
+  if (t && age) return direLeGeste(x, [`C'était en ${age.annee}, si je compte bien. Je garde ça là, avec tes mots ?`, 'poserFleur', { texte: t, t: `${age.annee}-${String(age.mois).padStart(2, '0')}-15` }]);
   return !!t && direLeGeste(x, [avant ? `Je garde ça au ${enMots(x.per.debut)}, avec tes mots ?` : 'Je garde ça, avec tes mots ?', 'poserFleur', { texte: t, ...(avant ? { t: jour(x.per.debut) } : {}) }]);
 }
 
@@ -54,6 +55,44 @@ function decaler(x) {
   if (x.per && / (?:avanc\w*|recul\w*|remont\w*|descend\w*|va|vas) (?:donc |un peu |moi )*(?:dans le (?:temps|passe|futur)|plus (?:loin|tard|tot)) /.test(bord(x.dit)) && direLeGeste(x, [`Du ${enMots(x.per.debut)} au ${enMots(x.per.fin)} : je t'y emmène ?`, 'cadrer', { debut: jour(x.per.debut), fin: jour(x.per.fin) }])) return true;
   const la = sures.decalage(x.dit, x.regard) || (!x.per && sures.elargir(x.dit, x.regard));
   return !!la && direLeGeste(x, [`Du ${enMots(la.debut)} au ${enMots(la.fin)} : je t'y emmène ?`, 'cadrer', { debut: jour(la.debut), fin: jour(la.fin) }]);
+}
+// « c'est qui qui m'avait dit ça » : la conversation d'où venait la réponse
+async function quiADit(x) {
+  if (!/ qui (?:est ce )?(?:qui |c est )*(?:m a|m avait|m avais|a) (?:\w+ )?(?:dit|repondu|donne|conseille|suggere) (?:ca|cela)(?: deja)? $/.test(bord(x.dit))) return false;
+  const la = [x.regard?.fixee && x.scene.spica?.(x.regard.fixee), ...x.parlees.map(c => x.scene.spica?.(c.id)), ...(!x.parlees.length && x.avant ? (await x.trouverPour(x.avant, null, periodeOu(x, x.avant), { large: true }))?.cartes || [] : [])].filter(Boolean).find(c => c.source);
+  if (!la) { oublier(x); return false; }
+  x.finir(`C'est ${la.source}, dans ${nom(la)} (${enMots(la.t)}).`, x.sur(['', 'voler', { id: la.id }]));
+  return true;
+}
+// « emmène-moi à ma plus vieille carte »
+function laPremiere(x) {
+  if (!x.scene.periode || !sures.laPlusVieille(x.dit) || voie.morceaux(x.dit)) return false;
+  const s = laSorte(x.dit), c = x.scene.periode({ debut: -9e12, fin: 9e12, sortes: s ? lesSortes(s) : [], max: 12 }).cartes[0];
+  if (!c) return false;
+  x.nommees.push(c);
+  return direLeGeste(x, [`La plus ancienne, c'est ${nom(c)} (${enMots(c.t)}). Je t'y emmène ?`, 'voler', { id: c.id }]);
+}
+// « c'est quoi la dernière note que je me suis écrite » : la dernière, et ce qu'elle dit
+async function laDerniere(x) {
+  const { dit, scene, quand } = x, s = laSorte(dit);
+  if (!scene.dernieres || !s || s === 'agenda' || x.per || !/ derniere? (?:note|photo|video|conversation) /.test(bord(dit)) || !/ (?:quoi|quelle|quel|lis|dis|disait|dit) /.test(bord(dit)) || !scene.dernieres({ sorte: s, avant: quand }).length) return false;
+  if (motsDAvance(dit, { ignorer: `${NOMS_DES_SORTES} derniere dernier ecrite ecrit prise pris meme faite garde gardee mise` }).length) return false;
+  const [c] = scene.dernieres({ sorte: s, avant: quand }); let t = ''; try { t = sures.citation(await scene.lire(c.id)); } catch (_) { /* le titre suffira */ }
+  x.nommees.push(c); x.essais.push({ mots: '', n: 1, comment: 'exact', ids: [c.id] });
+  x.finir(`Ta dernière ${s === 'video' ? 'vidéo' : s}, le ${enMots(c.t)} : ${t && plat(t) !== plat(c.titre) ? `${s === 'note' ? '' : `${nom(c)}, `}« ${t} »` : nom(c)}. Je t'y emmène ?`, x.sur(['', 'voler', { id: c.id }]));
+  return true;
+}
+// « c'est trop gros, remets-la comme avant »
+function commeAvant(x) {
+  if (!sures.commeAvant(x.dit)) return false;
+  const m = String(x.derniere).match(/ACTION (avancer|reculer) (\{[^\n]*\})/), p = bord(x.dit);
+  let ids = x.proposees, g = m ? (m[1] === 'avancer' ? 'reculer' : 'avancer') : / trop (?:gros|grosse|pres) /.test(p) ? 'reculer' : / trop (?:petit|petite|loin) /.test(p) ? 'avancer' : '';
+  if (m) try { const a = JSON.parse(m[2]); ids = [].concat(a.ids || a.id || []); } catch (_) { /* celles proposées */ }
+  // ce que Florilège a noté du geste fait : « Fait : Avancer « neige.jpg ». »
+  const f = !m && String(x.fait).match(/(Avancer|Reculer)[^«]*((?:«[^»]+»[^«]*)+)/);
+  if (f) { g = f[1] === 'Avancer' ? 'reculer' : 'avancer'; if (!ids.length) ids = [...f[2].matchAll(/«\s*([^»]+?)\s*»/g)].map(k => (x.scene.chercher?.(k[1]) || []).find(c => plat(c.titre).startsWith(plat(k[1]).slice(0, 30)))?.id).filter(Boolean); }
+  if (!ids.length && x.parlees.length === 1) ids = [x.parlees[0].id];
+  return !!g && !!ids.length && direLeGeste(x, [g === 'reculer' ? 'Je la recule, comme avant ?' : 'Je l\'avance, comme avant ?', g, { ids }]);
 }
 function toutVoir(x) {
   if (!sures.demandeTout(x.dit) || !x.scene.periode) return false;
@@ -262,6 +301,7 @@ async function raconter(x) {
   if (tout.length < 4) return false;
   const l = sures.varier(tout, 16), ou = `du ${enMots(per.debut)} au ${enMots(Math.min(per.fin, quand))}`;
   x.nommees.push(...l);
+  x.essais.push({ mots: per.mots, n: tout.length, comment: 'exact', ids: l.map(c => c.id) });
   let t = ''; try { t = sures.sansAnnonce(await x.demander(sures.questionRecit(l, dit, ou))); } catch (_) { /* la liste suffira */ }
   if (!t || sures.autreEcriture(t, dit) || sures.nommeesPar(t, l) < 3 || !sures.nombresSurs(t, `${l.map(c => `${c.titre} ${c.extrait || ''} ${enMots(c.t)}`).join(' ')} ${dit}`)) {
     const q = sures.varier(l, 7);
@@ -294,6 +334,7 @@ async function surCelleCi(x) {
   let c = null; try { c = await scene.lire(regard.fixee); } catch (_) { /* illisible */ }
   const texte = String(c?.texte || '').trim();
   if (texte.length < 40) return false;
+  if (/ (?:qui (?:c est )?(?:qui )?(?:m a|m avait|a) (?:dit|repondu)|c est qui) /.test(bord(dit)) && c.source) { x.finir(`C'est ${c.source}, dans ${nom(c)} (${enMots(c.t)}).`, null); return true; }
   let rep = ''; try { rep = await x.demander(sures.questionLecture(sures.passage(texte, motsDAvance(dit), 2400), dit)); } catch (_) { return false; }
   const bonne = sures.reponseLue(rep, dit);
   if (!bonne || !sures.nombresSurs(bonne, `${texte} ${dit}`)) return false;
@@ -306,7 +347,7 @@ async function questionALaCarte(x) {
   if (!liste && !x.rappel && !sures.interroge(dit)) return false;
   if (/^(?:ce qu.elle regarde|réparer les images)$/i.test(P?.nom || '') || / (?:evolu\w*|au fil d\w+|change d avis) /.test(p)) return false;
   if (sures.demandeLaCarte(dit) || sures.demandeQuand(dit)) return false;
-  if (x.regard?.fixee && (CECI.test(p) || /^ (?:flora |ok |pis )*(?:ca|lui|elle|celle|celui) la /.test(p))) return surCelleCi(x);
+  if (x.regard?.fixee && (CECI.test(p) || /^ (?:flora |ok |pis )*(?:ca|lui|elle|celle|celui) la /.test(p) || (dit.split(/\s+/).length <= 11 && / (?:la dedans|la dessus|ca|elle|lui) $/.test(p) && !x.avant))) return surCelleCi(x);
   const lec = P?.lectures[0] || '', g = P?.gestes[0] || '', aVenir = per && per.fin - quand > quand - per.debut, montant = / combien /.test(p) && !!per;
   const devinee = !!P && x.aiguille === P.nom;   // un numéro de la petite IA : une question reste une question
   if (!(!P || P.repli || devinee || montant || x.rappel || liste || aVenir || g === 'voler' || lec === 'lire' || lec === 'calculer')) return false;
@@ -325,11 +366,13 @@ async function questionALaCarte(x) {
   const demanderA = async (l, siens, large, avant) => {
     if (!l.length) return null;
     const cartes = l.map(({ c, texte }) => ({ ...c, passage: sures.passage(texte, [...mots, ...ici, ...siens.flatMap(s => s.split(' '))], large) }));
-    let rep = ''; try { rep = await x.demander(sures.questionCartes(cartes, dit, { liste, avant })); } catch (_) { return null; }
+    // une petite IA ne sait pas que « brasser », ici, c'est remuer : le lui dire, quand la carte emploie l'autre mot
+    const lu = plat(cartes.map(c => `${c.titre} ${c.passage}`).join(' ')), y = w => lu.includes(racine(w).slice(0, 7)), glose = mots.filter(w => !y(w)).map(w => [w, motsDIci([w]).find(y)]).filter(g => g[1]).map(g => `« ${g[0]} » : ${g[1]}`).join(', ');
+    let rep = ''; try { rep = await x.demander(sures.questionCartes(cartes, glose ? `${dit} (${glose})` : dit, { liste, avant })); } catch (_) { return null; }
     const r = sures.reponseCartes(rep, dit, cartes.length), tout = cartes.map(c => `${c.titre} ${c.passage} ${enMots(c.t)}`).join(' ');
-    if (!r || (sures.demandeNom(dit) && !sures.nomNeuf(r.texte, dit)) || !sures.nombresSurs(r.texte, `${tout} ${dit}`)) return null;
+    if (!r || sures.manqueLeNombre(dit, r.texte) || (sures.demandeNom(dit) && !sures.nomNeuf(r.texte, dit)) || !sures.nombresSurs(r.texte, `${tout} ${dit}`)) return null;
     const dOu = r.ks.length ? r.ks.map(k => cartes[k]) : cartes.length === 1 ? cartes : sures.lesPlusProches(r.texte, cartes);
-    if (!liste && !aVenir && !avant && r0?.comment !== 'sens' && !sures.appuyee(r.texte, dOu[0], dit, [...siens, ...ici])) return null;
+    if (!liste && !aVenir && !avant && r0?.comment !== 'sens' && !sures.appuyee(r.texte, dOu[0], dit, siens, ici)) return null;
     return liste || !(await x.autreSujet(avant ? `${avant} ${dit}` : dit, r.texte)) ? { ...r, cartes: dOu } : null;
   };
   let r = mots.length ? await x.trouverPour(dit, null, per && !aVenir ? per : null, { large: true }) : null;
@@ -367,7 +410,7 @@ async function questionALaCarte(x) {
   if (!c) { x.finir(RIEN, null); return true; }
   // pas de réponse sûre : les mots mêmes de la carte, s'ils sont courts, ou la carte
   let dedans = ''; try { const e = await scene.lire(c.id), t = sures.citation(e); dedans = r?.comment === 'exact' || (e?.type !== 'conversation' && String(e?.texte || '').length <= 260 && plat(t) !== plat(c.titre)) ? t : ''; } catch (_) { /* le titre suffira */ }
-  if (dedans && r?.comment !== 'exact') { x.finir(`Je ne suis pas sûre. Le plus proche que je trouve, ${nom(c)} (${enMots(c.t)}), dit : « ${dedans} » Je t'y emmène ?`, x.sur(['', 'voler', { id: c.id }])); return true; }
+  if (dedans && r?.comment !== 'exact') { const pres = sures.couverture(mots, dedans) >= 2; x.finir(`${pres ? 'Je ne suis pas sûre' : 'Je ne trouve pas la réponse dans ta carte'}. Le plus proche${pres ? ' que je trouve' : ''}, ${nom(c)} (${enMots(c.t)}), dit : « ${dedans} » Je t'y emmène ?`, x.sur(['', 'voler', { id: c.id }])); return true; }
   x.finir(dedans ? `Dans ${nom(c)} (${enMots(c.t)}) : « ${dedans} » Je t'y emmène ?` : `Je ne trouve pas la réponse dans ta carte. Le plus proche : ${nom(c)} (${enMots(c.t)}). Je t'y emmène ?`, x.sur(['', 'voler', { id: c.id }]));
   return true;
 }
@@ -412,7 +455,7 @@ function direLaPage(x) {
   return true;
 }
 
-const SURES = [auRevoir, direLaPage, garderSesMots, decaler, toutVoir, lireTelQuel, ceQuiVient, lesAutres, lesquelles, uneDes, rienALEcran, combien, pasCelleLa, deuxCartes, acoteDe];
+const SURES = [auRevoir, commeAvant, direLaPage, garderSesMots, laPremiere, laDerniere, quiADit, decaler, toutVoir, lireTelQuel, ceQuiVient, lesAutres, lesquelles, uneDes, rienALEcran, combien, pasCelleLa, deuxCartes, acoteDe];
 export async function voieCourte(x) {
   x.trouvaille = null;
   if (retenir(x)) return { fini: true };

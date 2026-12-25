@@ -67,7 +67,7 @@ Recopie ses mots dans "periode" : Florilège sait compter les jours, pas toi. Ne
 
 ## Raconter une période
 - pour : raconter ce qui s'est passé pendant un temps donné
-- quand : {période} & le tour de, {période} & en deux, {période} & en quelques, {période} & en trois, {période} & qu est ce que je faisais, {période} & je faisais quoi, {période} & qu est ce que j ai fait, {période} & j ai fait quoi, {période} & qu est ce qui, {période} & a quoi ressembl*, {période} & raconte*, {période} & resume*, {période} & comment etait, {période} & de quoi, {période} & qu est ce que j ai, {période} & bilan, {période} & combien, ma semaine, mon mois, mon annee, {période} & prevu*, {période} & quelque chose, {période} & au programme, {période} & j ai quoi, {période} & j avais quoi
+- quand : {période} & le tour de, {période} & en deux, {période} & en quelques, {période} & en trois, {période} & qu est ce que je faisais, {période} & je faisais quoi, {période} & qu est ce que j ai fait, {période} & j ai fait quoi, {période} & qu est ce qui, {période} & a quoi ressembl*, {période} & raconte*, {période} & resume*, {période} & comment etait, {période} & portrait, {période} & de quoi, {période} & qu est ce que j ai, {période} & bilan, {période} & combien, ma semaine, mon mois, mon annee, {période} & prevu*, {période} & quelque chose, {période} & au programme, {période} & j ai quoi, {période} & j avais quoi
 - lectures : periode, lire
 - gestes : cadrer
 - voir : Aller à une période, Bilan
@@ -136,7 +136,7 @@ Seulement parmi les cartes qu'elle voit en ce moment. Mets dans "ids" toutes cel
 
 ## Réunir des cartes
 - pour : faire venir ensemble les cartes d'un sujet
-- quand : rassembl*, reuni*, fais venir, faites venir, fais venir & toutes, fais venir & tous, faire venir proche, approche*, rapproche*, amene les, ramene les, regroupe*, mets ensemble, toutes mes, tout ce que j ai sur, tout ce qui parle
+- quand : rassembl*, reuni*, fais venir, faites venir, fais venir & toutes, fais venir & tous, faire venir proche, approche*, rapproche*, amene les, ramene les, regroupe*, mets ensemble, toutes mes, tout ce que j ai sur, tout ce qui parle, tout ce qui touche, tout ce qui concerne, avoir sous les yeux
 - lectures : chercher, echos
 - gestes : rassembler, montrer
 - avance : oui

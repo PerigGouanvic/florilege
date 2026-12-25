@@ -50,13 +50,15 @@ function recolles(dit, scene) {
 // scene : chercher(mots), echos({ texte }) ; envoyer : (question) → Promise<string>
 // → { cartes (la ou les choisies d'abord), choisies: [id] | null, comment, avec, appels, autres }
 //   comment : 'exact' | 'racines' | 'appris' (les mots ont suffi) | 'sens' | 'autrement' | 'separes' | 'rien'
-export async function trouver({ dit, mots = '', scene, envoyer, autres = [], propres = [], sorte = '', entre = null, parmi = [], sauf = [], forcer = false, sens = false, autrement = true, choisir = true, plusieurs = false, max = 8 }) {
+export async function trouver({ dit, mots = '', scene, envoyer, autres = [], propres = [], sorte = '', entre = null, parmi = [], sauf = [], forcer = false, sens = false, voulues = 0, autrement = true, choisir = true, plusieurs = false, max = 8 }) {
   // « la vidéo du compost », « la photo de la neige » : d'abord parmi les vidéos, parmi les photos
   const estDuGenre = c => plat(c.type).startsWith(plat(sorte)), nette = /^(?:video|photo)$/.test(plat(sorte)) || (plat(sorte) === 'conversation' && / (?:chat ?gpt|claude|gemini|perplexity|conversations?) /.test(` ${plat(dit)} `));
   let t = { cartes: [], comment: 'rien', avec: '' };
   if (mots && nette) t = chercherMieux({ chercher: q => (scene?.chercher?.(q) || []).filter(estDuGenre) }, mots, { autres, propres, max: 10 });
   const duGenreSeul = t.cartes.length > 0;
   if (mots && !duGenreSeul) t = chercherMieux(scene, mots, { autres, propres, max: 10, voisins: motsDIci });
+  // « mes deux conversations sur le sommeil », et une seule porte ce mot : les mots d'ici qui le valent
+  if (voulues && t.cartes.length < voulues) { const q = c => !sorte || estDuGenre(c); const n = new Map(); for (const m of motsDIci(contenu(mots))) for (const c of (scene?.chercher?.(m) || []).filter(q)) if (!t.cartes.some(y => y.id === c.id)) n.set(c.id, { c, n: (n.get(c.id)?.n || 0) + (c.ou === 'titre' ? 2 : 1) }); const plus = [...n.values()].sort((a, b) => b.n - a.n).slice(0, voulues - t.cartes.length).map(x => x.c); if (plus.length) t = { ...t, cartes: [...t.cartes, ...plus], comment: t.comment === 'rien' ? 'racines' : t.comment }; }
   // la dictée coupe un mot en deux (« violon celle ») : recollé, s'il est dans la carte
   if (!/^(?:exact|racines|appris)$/.test(t.comment)) { const l = recolles(dit, scene); if (l) t = l; }
   const juste = /^(?:exact|racines|appris)$/.test(t.comment), note = new Map(), fiche = new Map();

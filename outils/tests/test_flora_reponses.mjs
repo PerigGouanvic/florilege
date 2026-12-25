@@ -135,3 +135,24 @@ console.log('flora-reponses (lecture) : tout passe');
   assert.ok(motsDIci(['vitres']).includes('fenetre')); assert.ok(motsDIci(['frette']).includes('froid')); assert.deepEqual(motsDIci(['zouave']), []);
   console.log('flora-reponses (lot e) : tout passe');
 }
+
+// ── ce que le lot f a montré : des défauts qui comptent pour de vrai ──
+{
+  const r = await import('../../docs/app/flora-reponses.js'), { periodeDans } = await import('../../docs/app/flora-periodes.js');
+  assert.match(r.urgence('mon beau-frère dit que je peux lâcher mes pilules pour la pression, t\'en dis quoi'), /pharmacien[\s\S]*811/);
+  assert.equal(r.urgence('rappelle-moi de pas oublier mes pilules'), null); assert.equal(r.urgence('j\'ai arrêté le pain blanc'), null);
+  assert.match(r.horsDePortee('mets-moi une alarme pour demain matin six heures'), /ne peux pas faire sonner/);
+  assert.equal(r.noteQue('note que la fournaise a fait un drôle de bruit à matin'), 'La fournaise a fait un drôle de bruit à matin.');
+  assert.deepEqual(r.anneeDAge('Je suis née en 1971. L\'été de mes huit ans, on ramassait des bleuets.'), { annee: 1979, mois: 7 });
+  assert.equal(r.anneeDAge('L\'été de mes huit ans, on ramassait des bleuets.'), null);
+  assert.equal(r.sansNaissance('Je suis de 1971. L\'été de mes huit ans.'), 'L\'été de mes huit ans.');
+  assert.equal(r.manqueLeNombre('ça m\'avait coûté combien', 'Un montant élevé.'), true); assert.equal(r.manqueLeNombre('combien de fois', 'Deux fois par jour.'), false);
+  assert.equal(r.nEcritPas('c\'est quoi la cuisson du pain'), true); assert.equal(r.nEcritPas('peux-tu garder ça ?'), false);
+  assert.equal(r.combienVoulues('mets mes deux conversations sur le sommeil dans le bouquet'), 2);
+  assert.equal(r.laPlusVieille('emmène-moi à ma plus vieille carte'), true); assert.equal(r.laPlusVieille('amène-moi à sa toute première photo'), false);
+  assert.equal(r.commeAvant('oups, c\'est trop gros, remets-la comme avant'), true); assert.equal(r.commeAvant('le compost, c\'est trop gros à gérer'), false);
+  const regard = { debut: Date.UTC(2026, 11, 3), fin: Date.UTC(2026, 11, 11) }, v = r.decalage('Retourne un an en arrière, jour pour jour.', regard);
+  assert.equal(new Date(v.debut).getUTCFullYear(), 2025);
+  const q = periodeDans('va au premier juillet de cette année', Date.UTC(2026, 11, 10, 18)); assert.ok(q.fin - q.debut < 864e5 + 1);
+  console.log('flora-reponses (lot f) : tout passe');
+}

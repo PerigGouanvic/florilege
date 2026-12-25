@@ -150,7 +150,7 @@ const PASSE = / (?:j ai|j avais|j etais|on a|on avait|on etait|c etait|\w+ais|a 
 export function periodeDans(phrase, maintenant = Date.now()) {
   // « à hier, pas à aujourd'hui » : ce qu'elle refuse n'est pas ce qu'elle demande
   const s = plat(phrase).replace(/\bpas (?:a |au |en |de |d |pour )?(?:aujourd hui|hier|demain|maintenant|ce (?:matin|soir|mois)|cette (?:semaine|annee))\b/g, ' ').replace(/\s+/g, ' ').trim();
-  const mots = s.split(' ');
+  const mots = s.replace(/\bpremier (?=(?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)\b)/g, '1er ').replace(/\b(\d{1,2}(?:er)? [a-z]+) de cette annee\b/g, `$1 ${new Date(maintenant).getFullYear()}`).split(' ');
   for (let n = Math.min(9, mots.length); n >= 1; n--) for (let i = 0; i + n <= mots.length; i++) {
     const bout = mots.slice(i, i + n).join(' ');
     if (n === 1 && !/^(?:\d{4}|hier|demain|aujourd|printemps|ete|automne|hiver|noel|paques|halloween|dimanche|lundi|mardi|mercredi|jeudi|vendredi|samedi)$/.test(bout) && moisDe(bout) === undefined) continue;

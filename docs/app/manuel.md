@@ -678,13 +678,16 @@ Quand Flora pense avec le téléphone, ce que la carte et le calendrier savent d
 - **avant ou après** : « j'ai commencé le pain avant ou après la musique ? » ; elle nomme la plus ancienne carte de chaque côté ;
 - **« j'avais mis quoi comme vidéos la fin de semaine passée ? »** : la liste, dans l'ordre ;
 - **« garde ces deux-là, les autres tu peux les jeter »** : elle nomme celles qu'elle mettrait à la corbeille, et attend ton Oui ;
-- **raconter un temps ou un sujet** : « le tour de mon automne », « l'histoire de mon pain, du début à maintenant ».
+- **raconter un temps ou un sujet** : « le tour de mon automne », « l'histoire de mon pain, du début à maintenant » ;
+- **la plus vieille, la dernière** : « ma plus vieille carte », « c'est quoi la dernière note que je me suis écrite ? » ;
+- **ton âge** : « Je suis de 1971. L'été de mes huit ans… garde-moi ça » se pose en 1979 ;
+- **« trop gros, remets-la comme avant »** : le contraire du dernier geste sur une carte.
 
 « C'était quoi, déjà, le truc qu'on m'avait donné ? » : Flora lit jusqu'à cinq cartes d'un coup, répond en une phrase et dit de laquelle ça vient. Une réponse sans appui dans la carte, ou avec un nombre qui n'y est pas, est jetée. Si elle n'est pas sûre, elle le dit et cite la plus proche mot pour mot. « Pis ça en a donné combien ? » continue la question d'avant. Un « c'est ajouté » que rien n'a suivi est remplacé par « je n'ai rien fait, en vrai ».
 
-Un danger (un chien qui a mangé du chocolat, un produit avalé, mal à la poitrine, envie de mourir) : Flora dit tout de suite qui appeler, quelle que soit l'IA choisie ; les numéros sont ceux du Québec et du Canada. La météo : elle dit qu'elle ne l'a pas. C'est la pièce **Les réponses sûres** (sauf le danger, toujours allumé).
+Un danger (un chien qui a mangé du chocolat, un produit avalé, mal à la poitrine, envie de mourir, arrêter ses médicaments) : Flora dit tout de suite qui appeler, quelle que soit l'IA choisie ; les numéros sont ceux du Québec et du Canada. La météo, une alarme : elle dit qu'elle ne peut pas. C'est la pièce **Les réponses sûres** (sauf le danger, toujours allumé).
 
-*État : fait le 25 déc., mesuré avec le modèle du téléphone sur une carte inventée. Sur quarante demandes écrites par quelqu'un qui n'avait pas vu ces règles, 18 réussies ; l'ancien harnais, 3. Elle se trompe donc encore souvent. Pas encore essayé sur le téléphone.*
+*État : fait le 25 déc., mesuré avec le modèle du téléphone sur une carte inventée. Sur trois lots de quarante demandes écrites par quelqu'un qui n'avait pas vu ces règles, 9, 18 et 11 réussies, soit une sur trois ; l'ancien harnais, une sur douze. Elle se trompe donc encore souvent. Pas encore essayé sur le téléphone.*
 
 ### 🟠 Les missions de Flora
 Un travail plus long qu'une réponse : Flora cherche les cartes, les lit une à une, prend des notes, puis écrit le résultat. Le lui demander :

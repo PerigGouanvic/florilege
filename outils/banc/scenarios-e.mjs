@@ -1,6 +1,7 @@
 // Le lot 'e' : quarante demandes écrites à l'aveugle le 25 décembre 2026, sans avoir lu
-// ni le logiciel, ni ses essais, ni ses notes. Pour juger, jamais pour régler : une
-// demande de ce lot ne sert ni d'exemple, ni de raison de changer une consigne.
+// ni le logiciel, ni ses essais, ni ses notes. Il a jugé une
+// fois (18/40 ; l'ancien harnais, 3/40), puis il a été ouvert pour en tirer des règles : son
+// résultat d'aujourd'hui ne prouve plus rien. Pour juger encore, en faire écrire un autre.
 //
 // Même forme que scenarios-d.mjs, mêmes vues, mêmes attentes en morceaux. Tout est
 // inventé, comme la carte (monde.mjs). Dans « retrouver », les cinq premières demandes

@@ -24,6 +24,23 @@ piasse, dollar, argent
 job, travail, emploi, boulot, ouvrage
 appart, appartement, logement, logis
 proprio, proprietaire, locateur
+logis, logement, demenagement, bail, proprietaire
+brasser, remuer, melanger, meler
+chaudiere, seau
+terre, compost, terreau
+restant, reste, epluchure
+patienter, attendre
+noirceur, noir, obscurite
+transplanter, repiquer, rempoter
+soulier, chaussure, botte
+linge, vetement
+barnique, lunette
+fournaise, chauffage, calorifere
+maringouin, moustique
+frigidaire, frigo, refrigerateur
+balayeuse, aspirateur
+traversier, bateau
+ramasser, cueillir, recolter
 bail, baille, loyer
 demenagement, demenager, changer d appartement
 abrier, abri, couvrir, couverture, voile
@@ -37,7 +54,7 @@ siege, chaise, fauteuil, banc
 lame, couteau, ciseau
 aiguiser, affuter, affiler
 sieste, somme, dormir
-dodo, dormir, sommeil, nuit
+dodo, dormir, sommeil, nuit, insomnie
 insomnie, reveil, dormir
 stresse, stress, anxiete, angoisse, inquiet
 trac, trembler, nerveux
