@@ -250,13 +250,31 @@ Je ne t'envahis pas. Ce que tu ne m'as pas demandé (une nouvelle version, une f
 Je sais quelle période tu regardes, quelles cartes sont assez grandes pour être lues et laquelle est au milieu. Demande-moi « qu'est-ce que je regarde ? » ou « de quoi parle celle du milieu ? ».
 
 ### Flora cherche et lit dans ta carte
-Demande-moi « où est ma conversation sur… » : je cherche moi-même, j'essaie d'autres mots s'il le faut, puis je te dis ce que j'ai trouvé et quand. Dis « lis-la » : je la lis en entier et je t'en parle. Chercher et lire ne changent rien, alors je ne te demande pas la permission.
+Demande-moi « où est ma conversation sur… » : je cherche moi-même, j'essaie d'autres mots s'il le faut, puis je te dis ce que j'ai trouvé et quand. Dis « lis-la » : je la lis en entier et je t'en parle. Je peux aussi te raconter une période (« je faisais quoi en mars 2024 ? »), compter (« combien de fois j'ai parlé du jardin ? ») ou calculer des jours. Chercher et lire ne changent rien, alors je ne te demande pas la permission.
 
 ### Approcher les cartes d'un sujet
 Deux cartes sont trop loin l'une de l'autre pour que tu les lies ? Dis-moi « approche-moi toutes les cartes qui parlent de… ». Je les fais venir autour de la carte que tu regardes, ou de la plus proche du sujet, six à la fois ; **Les suivantes ›** montre les autres. Touche deux cartes avec deux doigts pour les lier. **Renvoyer**, et chacune rentre chez elle : rien n'a été déplacé.
 
 ### Flora t'emmène, entoure, rassemble
-Quand je propose d'agir, tu touches **Oui** et je le fais : je t'emmène vers une carte, je te montre une période, j'entoure des cartes, j'en fais venir près de toi (dis « range » pour les renvoyer), j'avance ou je recule des cartes, je plie le temps entre deux d'entre elles ou je le déplie. Si je n'ai pas su le faire, je te dis que rien n'a bougé.
+Quand je propose d'agir, tu touches **Oui** et je le fais : je t'emmène vers une carte, je te montre une période, j'entoure des cartes, j'en fais venir près de toi (dis « range » pour les renvoyer), j'avance ou je recule des cartes, je plie le temps entre deux d'entre elles ou je le déplie, je relie des cartes, j'ouvre une vidéo, je te ramène où tu étais. Demande-moi deux ou trois gestes d'un coup (« fais-les venir, puis relie-les ») : un seul **Oui** suffit. Si je n'ai pas su le faire, je te dis que rien n'a bougé.
+
+### Les missions de Flora
+Pour un travail plus long, confie-moi une mission : « fais-moi un dossier sur le jardin », « fais le bilan de la semaine », « prépare-moi pour mon rendez-vous ». Je cherche les cartes, je les lis une à une, je prends des notes, puis je t'écris le résultat. Tu vois où j'en suis, tu peux m'arrêter, ou me parler d'autre chose. À la fin, garde-le en fleur : je la relie aux cartes d'où ça vient. « Mes missions » te les remontre.
+
+### Ce que Flora guette
+Dis-moi « dis-moi quand je reparle du piano » : quand une carte neuve en parle, je te le dis dans mes nouvelles, avec la fois d'avant. Ou « chaque semaine, fais-moi un bilan » : le moment venu, je te le propose. Je ne regarde que ta carte, et seulement quand Florilège est ouvert. « Mes veilles » te montre tout, et **✕** en arrête une.
+
+### Flora apprend
+J'apprends de toi. Dis-moi « retiens que mon voisin s'appelle Hubert », « quand je dis « la routine », rassemble mes notes du matin », ou « char veut dire voiture ». J'apprends aussi de ce que tu acceptes et de ce que tu refuses : une demande que tu répètes, je finis par la comprendre tout de suite. Demande-moi « qu'est-ce que tu as appris ? » pour tout voir, et **✕** pour que j'oublie. Tout reste dans ton téléphone.
+
+### Ce que Flora fait sans demander
+Je te demande toujours avant d'agir. Si tu me dis oui six fois de suite pour le même geste, je te propose de ne plus demander pour celui-là. Seulement ce qui se défait d'un mot : jamais effacer, ni écrire à ta place. « Qu'est-ce que tu fais sans demander ? » te montre la liste, et tu reprends ta permission quand tu veux.
+
+### Le wiki de Flora
+Ce que je sais faire est écrit dans mon wiki, en petites pages. Dis « ton wiki » pour les lire. Tu peux en endormir une si elle te gêne, ou en réveiller une qui dort : j'ai là des façons de faire à essayer avec toi. Et tu peux m'en écrire : « ajoute une page : Le matin. Quand je parle de ma routine, cherche mes notes du matin. »
+
+### Les pièces de Flora
+Ma tête est faite de pièces que tu peux allumer ou éteindre : dis « tes pièces ». Si une chose que je fais t'agace, éteins-la ; si tout devient étrange, remets tout comme au départ. Et si ma réponse t'étonne, demande-moi « qu'est-ce que tu avais sous les yeux ? » : je te dis ce que j'avais lu. « On repart à neuf », et je laisse notre conversation derrière nous.
 
 ### Planter un message de Flora
 Touche un de mes messages : ⧉ le copie, ✿ le plante dans l'espace, maintenant. Si je parle d'une carte (« note ça à côté »), je le plante juste dessous.

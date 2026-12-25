@@ -624,8 +624,14 @@ Dans l'espace, Flora sait quelle période tu regardes, quelles cartes sont assez
 
 ### 🟠 Flora cherche et lit dans ta carte
 Demander « où est ma conversation sur… » ou « retrouve… » : Flora cherche elle-même dans toute la carte (une ligne grise du fil le dit), essaie d'autres mots si rien ne vient, puis nomme ce qu'elle a trouvé, avec sa date. « Lis-la » : elle lit la conversation entière, si son corps est rangé dans le téléphone, et en parle. Chercher et lire ne changent rien : elle ne demande pas la permission.
+- **une période** : « je faisais quoi en mars 2024 ? » ; elle regarde de quoi ce temps est fait, puis le raconte ;
+- **compter** : « combien de fois j'ai parlé du jardin ? », mois par mois ;
+- **ce qui est relié** à une carte, de proche en proche ;
+- **calculer** : « combien de jours entre le 3 mai et le 12 juin ? », « quel jour tombait le 14 juin 2019 ? », « 15 fois 38 ». Florilège fait le compte, pas l'IA.
 
-*État : fait le 10 déc.*
+La recherche se desserre un cran à la fois : les mots, leur singulier ou leur pluriel, les mots que Flora a appris, puis chaque mot séparément, les plus rares d'abord.
+
+*État : fait le 10 déc. ; la période, le compte, les liens, le calcul et la recherche desserrée, le 25 déc. (vérifiés avec le modèle du téléphone, joué dans une machine sur une carte inventée). Pas encore essayé.*
 
 ### 🟠 Approcher les cartes d'un sujet
 Pour lier deux cartes éloignées : dire à Flora « approche-moi toutes les cartes qui parlent de… ». Elle les fait venir aussitôt, sans demander « Oui ». Rien n'est déplacé pour de bon.
@@ -646,11 +652,73 @@ Ce qu'elle propose, elle le fait quand on touche **Oui**, et la bulle se referme
 - **entourer** des cartes à l'écran (« lesquelles parlent de jardin ? »), sans bouger la vue ;
 - **rassembler** : jusqu'à douze cartes viennent autour de celle du milieu, entières, six à la fois, comme dans **Approcher les cartes d'un sujet** ; **Renvoyer**, ou lui dire « range », les renvoie ;
 - **avancer** ou **reculer** des cartes, **plier** le temps entre deux cartes, **déplier** ;
-- **aller au présent** : voir **Revenir au présent**.
+- **aller au présent** : voir **Revenir au présent** ; **revenir** là où on était avant son dernier déplacement (« ramène-moi où j'étais ») ;
+- **relier** des cartes (« relie ces deux-là »), ou **défaire** un lien ;
+- **ouvrir** l'original d'une carte (la vidéo, la page), hors de Florilège.
+
+**Plusieurs gestes d'un coup** (« fais venir ces deux-là, puis relie-les ») : une seule proposition les énumère, un seul **Oui** les fait l'un après l'autre. Si l'un rate, la suite s'arrête, et Flora dit où.
+
+On peut répondre « oui » ou « non » en l'écrivant, aussi bien qu'en touchant.
 
 Si elle annonce un geste sans l'avoir lancé, Florilège le lui fait reprendre une fois ; si elle n'y arrive pas, elle dit que rien n'a bougé.
 
-*État : fait le 10 déc. ; dire quand rien n'a bougé, le 22 déc. (Perig : « elle a dit qu'elle le faisait mais elle ne l'a pas fait ») ; rassembler avec les places d'un sujet, le 22 déc. Pas encore essayé.*
+*État : fait le 10 déc. ; dire quand rien n'a bougé, le 22 déc. (Perig : « elle a dit qu'elle le faisait mais elle ne l'a pas fait ») ; rassembler avec les places d'un sujet, le 22 déc. ; revenir, relier, ouvrir, plusieurs gestes d'un coup, le 25 déc. Pas encore essayé.*
+
+### 🟠 Les missions de Flora
+Un travail plus long qu'une réponse : Flora cherche les cartes, les lit une à une, prend des notes, puis écrit le résultat. Le lui demander :
+- **un dossier** : « fais-moi un dossier sur le jardin » ;
+- **un bilan** : « fais le bilan de la semaine dernière » ;
+- **une ligne de temps** : « retrace l'histoire de mon déménagement » ;
+- **les questions restées ouvertes** : « quelles questions ai-je laissées ouvertes ? » ;
+- **une page de préparation** : « prépare-moi pour mon rendez-vous avec la vétérinaire » ;
+- **des voix croisées** : « croise ce que les IA disent sur le sommeil ».
+
+Elle dit d'abord ce qu'elle va faire ; rien ne part sans **Oui**. Une seule carte du fil montre ensuite où elle en est (« Je lis 3 sur 8 »), avec **Arrêter**. On peut lui parler pendant ce temps. Si Florilège se ferme, la mission reprend à la prochaine ouverture, là où elle en était.
+
+À la fin : **Garder en fleur** (une note dans la carte, reliée aux cartes d'où elle vient), **Voir ses cartes**, **Au bouquet**, ou **Laisser**. Une date du résultat qui n'est dans aucune carte lue est signalée. « Mes missions » les montre toutes (les douze dernières).
+
+*État : fait le 25 déc. ; vérifié par les essais. Avec le modèle du téléphone, compter plusieurs minutes. Pas encore essayé.*
+
+### 🟠 Ce que Flora guette
+- **un sujet** : « dis-moi quand je reparle du piano ». Quand une carte neuve en parle, Flora le dit dans **Les nouvelles de Flora**, avec la fois d'avant ;
+- **un rythme** : « chaque semaine, fais-moi un bilan » (ou chaque mois). Le moment venu, elle propose la mission dans ses nouvelles ; elle ne la lance pas seule.
+
+« Mes veilles » les montre ; **✕** en arrête une. Flora ne guette que la carte (ni le web, ni la météo, ni l'heure), et seulement quand Florilège est ouvert.
+
+*État : fait le 25 déc. ; vérifié par les essais. Pas encore essayé.*
+
+### 🟠 Flora apprend
+Flora garde dans le téléphone, en clair, ce qui lui sert à mieux répondre :
+- **ce qu'on lui dit** : « retiens que mon voisin s'appelle Hubert ». Quand elle entend une chose durable dans la conversation (un nom, un lieu, une façon de lui parler), elle propose de la retenir, dans ses nouvelles ; sans accord, elle ne garde rien ;
+- **les façons de dire** : « quand je dis « la routine », rassemble mes notes du matin » ;
+- **les mots qui se valent** : « char veut dire voiture ». Elle les apprend aussi seule, quand un mot ne donne rien et qu'un autre trouve ;
+- **les gestes acceptés** : la prochaine demande semblable s'en inspire. La même phrase, acceptée deux fois avec le même geste, devient un réflexe : proposé aussitôt, sans attendre l'IA ;
+- **les refus et les corrections** : elle évite de refaire la même erreur.
+
+« Qu'est-ce que tu as appris ? » montre tout, avec **✕** pour oublier une chose et **Tout oublier**. « Oublie que… » marche aussi. Tout est dans la sauvegarde.
+
+*État : fait le 25 déc. ; vérifié par les essais. Pas encore essayé.*
+
+### 🟠 Ce que Flora fait sans demander
+Flora demande toujours. Après six **Oui** de suite pour le même geste, elle propose, dans ses nouvelles, de ne plus demander pour celui-là. Seulement les gestes qui se défont (aller voir, montrer, faire venir, plier…) : jamais effacer, écrire, relier, ranger ni ouvrir.
+
+« Qu'est-ce que tu fais sans demander ? » montre la liste ; **✕** reprend un geste, « demande-moi toujours » les reprend tous.
+
+*État : fait le 25 déc. ; vérifié par les essais. Pas encore essayé.*
+
+### 🟠 Le wiki de Flora
+Ce que Flora sait faire est écrit en pages courtes ; elle n'ouvre que celles qui servent à la demande. Dire « ton wiki » pour les voir. Toucher une page : la lire, **Endormir** (elle ne s'en sert plus) ou **Réveiller**. Une quinzaine dorment au départ : des façons de faire à essayer (Digression, Une fleur du soir, Très bref, Comparer deux époques…).
+
+En ajouter une : « ajoute une page : Le matin. Quand je parle de ma routine, cherche mes notes du matin. » Elle s'ouvre quand on emploie ses mots. « Retire la page le matin » l'enlève.
+
+*État : fait le 25 déc. ; vérifié par les essais. Pas encore essayé.*
+
+### 🟠 Les pièces de Flora
+Le harnais de Flora est fait de pièces qu'on allume et qu'on éteint : chercher d'avance, retenir, réflexes, missions, veilles, se relire… Dire « tes pièces » : ● allumée, ○ éteinte ; toucher pour changer. **Tout remettre comme au départ** est en bas. Les pièces de départ dépendent de l'IA (en ligne, ou sur le téléphone).
+
+« Qu'est-ce que tu avais sous les yeux ? » dit ce que Flora a lu pour sa dernière réponse : pages, cartes, recherches, temps passé. « On repart à neuf » efface la conversation de sa mémoire, pas ce qu'elle a appris.
+
+*État : fait le 25 déc. ; vérifié par les essais. Pas encore essayé.*
 
 ### 🟠 Planter un message de Flora
 Toucher un message de Flora fait paraître ⧉ (copier) et ✿ (le planter dans l'espace, maintenant). Après un résumé, Flora propose elle-même de le planter ; à propos d'une carte (« note ça à côté »), elle le plante juste dessous.
