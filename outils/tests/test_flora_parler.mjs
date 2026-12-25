@@ -31,12 +31,18 @@ const voulu = {
   'erreurs': ['est-ce que tu te trompes des fois ?', 'je peux-tu te faire confiance', 'es-tu fiable ?'],
   'prive': ['qui lit mes affaires ?', 'est-ce que tu envoies mes notes quelque part ?', 'c\'est-tu privé ?', 'est-ce que ça reste entre nous ?'],
   'reseau': ['est-ce que tu marches sans internet ?'],
-  'oui': ['pourquoi tu me demandes toujours oui ?', 'est-ce que tu changes des affaires sans me le dire ?'],
+  'oui': ['pourquoi tu me demandes toujours oui ?'],
+  'dos': ['est-ce que tu changes des affaires sans me le dire ?', 'est-tu capable de changer des affaires dans mon dos'],
   'horsDePortee': ['peux-tu envoyer un courriel à ma sœur ?', 'sais-tu dessiner ?'],
-  'pouvoir:filles': ['c\'est quoi tes filles ?', 'c\'est qui les filles'],
+  'pouvoir:filles': ['c\'est quoi tes filles ?'], 'sesFilles': ['c\'est qui, tes filles', 'laquelle de tes filles m\'aiderait ?'],
   'pouvoir:filles/sert': ['à quoi ça sert, tes filles ?'],
   'pouvoir:bouquet': ['c\'est quoi un bouquet ?'],
   'pouvoir:accueillir': ['qu\'est-ce que tu sais faire avec mes photos ?', 'est-ce que tu peux lire mes conversations ?'],
+  // à l'oral, comme ça vient
+  'jaser': ['j\'aime pas ça les menus, on peut-tu juste se parler ?'], 'fermee': ['quand l\'app est fermée, tu m\'écoutes-tu ?'], 'annuler': ['pis si je change d\'idée ?', 'si j\'efface une carte par erreur ?'],
+  'verifier': ['comment je fais pour savoir si c\'est vrai ?'], 'meilleure': ['t\'es meilleure dans quoi ?'], 'nature': ['es-tu une vraie personne ?', 't\'es-tu un robot'], 'retient': ['ce que je te dis, tu le retiens-tu ?'],
+  'change': ['ça a-tu changé de quoi dans ma carte ?'], 'source': ['t\'as pris ça où ?', 'd\'où tu sors ça'], 'autresIA': ['es-tu comme siri ?', 'c\'est quoi l\'avantage de toi sur google'], 'prix': ['tu coûtes-tu de quoi', 'c\'est-tu gratuit ?'], 'perdre': ['si je perds mon téléphone, tu perds-tu tout ?'],
+  'pouvoir:missions': ['les missions, ça mange quoi en hiver ?'], 'pouvoir:guetter': ['y as-tu moyen que tu me fasses signe si un sujet revient ?'],
   'marche:filles': ['est-ce que ça marche, tes filles ?'],
 };
 for (const [v, l] of Object.entries(voulu)) for (const d of l) assert.equal(quoi(d), v, `« ${d} »`);
@@ -51,7 +57,14 @@ assert.equal(suite('et quoi d\'autre ?'), 'encore'); assert.equal(suite('ok, quo
 assert.equal(suite('qu\'est-ce que tu sais faire d\'autre ?'), 'encore');
 assert.equal(suite('ça me servirait à quoi ?'), 'pouvoir:filles/sert'); assert.equal(suite('donne-moi un exemple'), 'pouvoir:filles/vrai'); assert.equal(suite('je comprends pas'), 'pouvoir:filles/vrai');
 assert.equal(suite('comment je te demande ça ?'), 'pouvoir:filles/demander'); assert.equal(suite('pis avec mes photos ?'), 'pouvoir:accueillir'); assert.equal(suite('ça marche tu pour vrai ?'), 'marche:filles');
-assert.equal(suite('bof'), 'bof'); assert.equal(suite('retrouve ma note sur le levain'), null); assert.equal(suite('comment je fais pour relier deux cartes ?'), null, 'la fiche du guide, plus précise'); assert.equal(suite('montre-moi le chien'), null);
+assert.equal(suite('laquelle m\'aiderait, moi j\'oublie tout ce que je veux faire'), 'sesFilles'); assert.equal(suite('fait que me commander une pizza, oublie ça ?'), 'horsDePortee');
+assert.equal(suite('bof'), 'bof'); assert.equal(suite('ok vas-y'), 'encore'); assert.equal(suite('donne-moi un exemple avec mes affaires à moi'), 'mien:filles'); assert.equal(suite('pis si chu tanné au milieu ?'), 'arreter');
+assert.equal(suite('la deuxième, ça me servirait à quoi ?'), 'pouvoir:raconter/sert');
+assert.equal(P.comprendre('ok tu me parlais de toi, continue', { etat: { tour: 0, dits: {}, fin: 'x' } }).quoi, 'encore', 'après un détour');
+// une question à la petite IA : seulement si on s'adresse à elle
+assert.ok(P.peutEtreDElle('toi, dors-tu des fois ?')); assert.ok(!P.peutEtreDElle('faut-tu brasser le compost souvent ?')); assert.ok(!P.peutEtreDElle('peux-tu me retrouver ma note sur le pain ?')); assert.ok(!P.peutEtreDElle('retrouve mon rêve, toi'));
+assert.ok(P.estDElle('A') && P.estDElle(' A.') && !P.estDElle('B') && !P.estDElle('') && !P.estDElle('Autre'));
+assert.equal(P.auMieux('fait que me commander une pizza, oublie ça ?').quoi, 'horsDePortee'); assert.equal(P.auMieux('toi, dors-tu des fois ?').quoi, 'flou'); assert.equal(suite('retrouve ma note sur le levain'), null); assert.equal(suite('comment je fais pour relier deux cartes ?'), null, 'la fiche du guide, plus précise'); assert.equal(suite('montre-moi le chien'), null);
 
 // ── répondre : jamais deux fois la même chose ──
 let e = P.lire({ getItem: () => null }), dits = [];
@@ -81,6 +94,10 @@ const m = new Map(), st = { getItem: k => m.get(k) ?? null, setItem: (k, v) => m
 P.garder({ ...e, essai: 'rassemble ce qui parle de « levain »' }, st);
 assert.equal(P.accepter('ok, vas-y', st), 'rassemble ce qui parle de « levain »'); assert.equal(P.accepter('ok, vas-y', st), '', 'une seule fois');
 P.garder({ ...e, essai: 'x' }, st); assert.equal(P.accepter('non merci', st), ''); assert.equal(P.accepter('oui', st), '', 'autre chose a été dit : l\'essai est tombé');
+
+assert.equal(P.accepter('qu\'est-ce que tu sais sur mon levain, toi ?', st), 'qu\'est-ce que j\'ai sur mon levain ?'); assert.equal(P.accepter('qu\'est-ce que tu sais faire ?', st), '');
+P.garder({ ...e, dernier: 'relier' }, st); assert.equal(P.accepter('ok essaye-le avec mon cadeau pis ma note du pain', st), 'relie mon cadeau pis ma note du pain');
+P.garder({ ...e, dernier: 'raconter' }, st); assert.equal(P.accepter('essaie ça avec le jardin', st), 'raconte-moi l\'histoire de le jardin'.replace('de le', 'du'));
 
 // ── un sujet de sa carte ──
 const cartes = ['Levain trop liquide', 'Nourrir le levain', 'Le levain de Camille', 'Courges au four', 'Les courges', 'Souper chez Hubert', 'Hubert au quai', 'Appel Hubert'].map((titre, i) => ({ id: 'c' + i, type: 'note', titre }));

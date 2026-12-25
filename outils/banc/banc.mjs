@@ -2,7 +2,7 @@
 // (flora-scene.js), une carte inventée (monde.mjs) et une vraie IA. Il dit combien
 // de demandes réussissent, et montre celles qui ratent.
 //
-//   node banc.mjs --modele=chemin.gguf [--lot=a,b,c,d,e,f,g] [--fois=2] [--seul=id,id] [--part=1/2] [--fils=2] [--sortie=fichier.json]
+//   node banc.mjs --modele=chemin.gguf [--lot=a,b,c,d,e,f,g,h] [--fois=2] [--seul=id,id] [--part=1/2] [--fils=2] [--sortie=fichier.json]
 //                 [--sens=vecteurs.gguf (avec --avec=sens)] [--sans=piece,piece] [--avec=piece] [--consigne] [--mission=dossier:levain] [--fille=relieuse:sujet]
 //
 // --sans et --avec éteignent ou allument des pièces du harnais (flora-pieces.js) : c'est
@@ -20,7 +20,8 @@ const { SCENARIOS_C } = await import('./scenarios-c.mjs');   // écrit à l'aveu
 const { SCENARIOS_D } = await import('./scenarios-d.mjs');   // écrit à l'aveugle, jugé, puis ouvert pour en tirer des règles
 const { SCENARIOS_E } = await import('./scenarios-e.mjs');   // écrit à l'aveugle, jugé (18/40), puis ouvert
 const { SCENARIOS_F } = await import('./scenarios-f.mjs');   // écrit à l'aveugle, jugé (11/40), puis ouvert : pour juger encore, en faire écrire un autre
-const { SCENARIOS_G } = await import('./scenarios-g.mjs').catch(() => ({ SCENARIOS_G: [] }));   // des conversations sur elle (« tours »)
+const { SCENARIOS_G } = await import('./scenarios-g.mjs');   // des conversations sur elle (« tours ») ; ouvert le 25 déc.
+const { SCENARIOS_H } = await import('./scenarios-h.mjs').catch(() => ({ SCENARIOS_H: [] }));   // d'autres, écrites à l'aveugle après les règles tirées de g
 
 const opt = Object.fromEntries(process.argv.slice(2).map(a => { const m = a.match(/^--([\w-]+)(?:=(.*))?$/); return m ? [m[1], m[2] ?? true] : [a, true]; }));
 const APP = new URL(opt.app ? 'file://' + opt.app + '/' : '../../docs/app/', import.meta.url);
@@ -165,7 +166,7 @@ if (opt.mission) {
   console.log(JSON.stringify(lire(st)[0], null, 1)); process.exit(0);
 }
 const seuls = opt.seul ? String(opt.seul).split(',') : null;
-const liste = [...SCENARIOS, ...SCENARIOS_C, ...SCENARIOS_D, ...SCENARIOS_E, ...SCENARIOS_F, ...SCENARIOS_G].filter(s => (!opt.lot || String(opt.lot).split(",").includes(s.lot)) && (!seuls || seuls.includes(s.id)));
+const liste = [...SCENARIOS, ...SCENARIOS_C, ...SCENARIOS_D, ...SCENARIOS_E, ...SCENARIOS_F, ...SCENARIOS_G, ...SCENARIOS_H].filter(s => (!opt.lot || String(opt.lot).split(",").includes(s.lot)) && (!seuls || seuls.includes(s.id)));
 const [part1, parts] = String(opt.part || '1/1').split('/').map(Number);   // pour jouer des moitiés en parallèle
 const fois = Number(opt.fois || 2), res = [];
 // --fille=metier:sujet : une fille de Flora, sa marche et sa récolte

@@ -377,8 +377,10 @@ export function demarrerCerveau({
     if (avecSoi) {
       const per = periodeDans(dit, quand);
       let sens = parler.comprendre(dit, { etat: avecSoi, ouverte, per });
-      // on parlait d'elle, et les mots ne disent pas si c'en est encore : un chiffre, demandé à la petite IA
-      if (!sens && local && ouverte && !per && dit.split(/\s+/).length <= 16 && !parler.sujetPropre(dit).length) { const q = parler.aiguillage(); try { sens = q.lire(await p.envoyer([{ role: 'user', content: q.question(dit, dernierMot.content) }], {})); } catch (_) { /* une demande comme une autre */ } }
+      // les mots ne suffisent pas : est-ce d'elle qu'on parle ? Une lettre, demandée à la petite IA ; et si oui, elle dit qu'elle n'a pas compris
+      if (!sens && local && parler.peutEtreDElle(dit, { ouverte, per })) { try { if (parler.estDElle(await p.envoyer([{ role: 'user', content: parler.questionDElle(dit, ouverte ? dernierMot.content : '') }], {}))) sens = parler.auMieux(dit, { etat: avecSoi, ouverte }); } catch (_) { /* une demande comme une autre */ } }
+      // « t'as pris ça où ? » : la carte que sa dernière réponse nomme
+      if (sens?.quoi === 'source') sens.carte = (String(dernierMot?.content || '').match(/« [^»]{3,120} »(?: \([^)]{4,40}\))?/) || [''])[0];
       if (!sens && !local && ouverte && !per && dit.split(/\s+/).length <= 16 && !parler.sujetPropre(dit).length) sens = { quoi: 'suite' };
       if (sens) {
         let regard = null; try { regard = scene?.regard?.(); } catch (_) { /* rien */ }
@@ -390,7 +392,7 @@ export function demarrerCerveau({
           garderTrace({ quand, dit: court(dit, 200), pages: ['Parler d\'elle'], lectures: [], cartes: 0, appels: 0, courte: true, taille: 0, ms: Date.now() - debutTour, modele: '' });
           dire(r.texte); changer('repos'); return;
         }
-        mem.deSoi = true; deSoi = parler.pourIA({ sujet });   // en ligne, l'IA en parle elle-même, avec ses mots sous les yeux
+        mem.deSoi = true; deSoi = parler.pourIA({ sujet, sens });   // en ligne, l'IA en parle elle-même, avec ses mots sous les yeux
       }
     }
 
