@@ -408,6 +408,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String pastille() { return Pastille.basculer(MainActivity.this); }
         @JavascriptInterface public boolean pastilleActive() { return Pastille.active; }
         @JavascriptInterface public String partages() { return prendrePartages(); }
+        @JavascriptInterface public String reserve(String geste, String arg) { return Reserve.geste(getApplicationContext(), geste, arg); }
         @JavascriptInterface public boolean dossierChoisi() { return Dossier.arbre(MainActivity.this) != null; }
         @JavascriptInterface public void choisirDossier() { runOnUiThread(() -> Dossier.choisir(MainActivity.this)); }
         @JavascriptInterface public void ecrireSauvegarde(String json) { new Thread(() -> Dossier.ecrireSauvegarde(MainActivity.this, json)).start(); }

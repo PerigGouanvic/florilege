@@ -62,6 +62,7 @@ import { lireLegendes, texteLegende } from './legendes.js?v=1';
 import * as lemmes from './lemmes-dehors.js?v=2';
 import * as bouquet from './bouquet.js?v=20261214-1600';
 import { initBouquetVue } from './bouquet-vue.js?v=20261214-1600';
+import * as doi from './doi.js?v=1';   // les DOI à coller un à un
 import * as dictees from './correction.js?v=20261217-1305';   // la correction de ce qui est dicté
 import * as airesFlora from './aires-flora.js?v=1';   // la phrase et les aires (l'espace les branche dans florilege.js)
 import * as jardinsPorte from './jardins-porte.js?v=1';   // l'axe X d'une vie, dessiné à part
@@ -1081,6 +1082,8 @@ export const A_ECRIRE = [
   { cle: 'sommaire', mot: 'Demander un sommaire', texte: 'Fais-moi un sommaire court de cette conversation (150 mots au plus) : où on en était, où on s\'en va. Sans préambule.', ia: true },
   // le bouquet ouvert (bouquet.js) : rien n'est envoyé, il reste ouvert jusqu'à Vider
   { cle: 'bouquet', mot: 'Coller le bouquet', texte: () => bouquet.texteCollable(bouquet.lire()), si: () => !bouquet.estVide(bouquet.lire()) },
+  // les DOI (doi.js) : le champ est retenu, le premier s'y colle, les autres suivront d'eux-mêmes
+  { cle: 'doi', mot: 'Coller les DOI ici', geste: () => doi.geste('ici'), si: () => doi.attend() },
 ];
 function recevoirSaisie(o) {
   const ia = !!(o.url && sessionsAilleurs.serviceDe(o.url));
@@ -1111,6 +1114,7 @@ ecouter('flora:choix', ({ source, cle } = {}) => {
   if (source !== 'saisie' || cle === 'rien') return;
   const x = A_ECRIRE.find(y => y.cle === cle);
   if (!x) return;
+  if (x.geste) { x.geste(); return; }
   const texte = typeof x.texte === 'function' ? x.texte() : x.texte;
   if (!texte) { ajouter({ de: 'flora', texte: 'Le bouquet est vide : je n\'ai rien à écrire.' }); return; }
   let ok = false;
@@ -1120,6 +1124,37 @@ ecouter('flora:choix', ({ source, cle } = {}) => {
     ajouter({ de: 'flora', texte: x.cle === 'bouquet' ? 'Je n\'ai pas pu écrire là : le bouquet est copié, colle-le.' : 'Je n\'ai pas pu écrire là : la phrase est copiée, colle-la.' });
   }
 });
+
+// Des DOI reçus d'un seul coup (doi.js) : dits, partagés, copiés, pris par la pastille. Une liste
+// est gardée sans demander ; false : ce n'en est pas une, ou l'application ne sait pas les garder.
+export function recevoirDois(texte, { force = false } = {}) {
+  if (!force && !(doi.possible() && doi.estListe(texte))) return false;
+  const l = doi.dans(texte);
+  if (!l.length) return false;
+  const r = doi.garder(l);
+  if (!r && !force) return false;   // pas gardée : ce texte suit son chemin ordinaire, rien n'est perdu
+  ajouter({ de: 'flora', texte: doi.direRecus(r) });
+  return true;
+}
+function parlerDois(texte) {
+  if (doi.estListe(texte)) return recevoirDois(texte, { force: true });
+  const c = doi.comprendre(texte);
+  if (!c) return false;
+  if (c.geste === 'garder') {   // « garde les DOI » : ceux du presse-papiers, sinon de ce que je viens de lire
+    let presse = '';
+    try { presse = window.FloraBulle?.pressePapiers?.() || ''; } catch (_) { /* rien */ }
+    const lu = lire('florilege-flora-ecran', {})?.texte || '';
+    if (!recevoirDois(presse, { force: true }) && !recevoirDois(lu, { force: true })) ajouter({ de: 'flora', texte: 'Je ne vois pas de DOI à garder. Copie la liste, puis redis-le-moi.' });
+    return true;
+  }
+  const r = doi.geste(c.geste, c.arg);
+  if (c.geste === 'vider' && r) ajouter({ de: 'flora', texte: 'C\'est fait : je n\'ai plus aucun DOI.' });
+  else if (c.geste === 'site') ajouter({ de: 'flora', texte: doi.direSite(r) });
+  else montrerDois(r);
+  return true;
+}
+const montrerDois = r => direChoix({ texte: doi.direEtat(r), choix: doi.choixEtat(r), source: 'doi', annonce: false });
+ecouter('flora:choix', ({ source, cle } = {}) => { if (source === 'doi') montrerDois(doi.geste(cle)); });
 
 // Ce que Flora a lu dans le lasso de sa pastille (Pastille.java, Liseuse.java) : une seule carte
 // (Perig, 14 déc. : « il y a plusieurs fonctionnalités qui se disputent mon attention »), et le
@@ -1145,6 +1180,7 @@ function recevoirLasso(o) {
     try { localStorage.setItem('florilege-flora-ecran', JSON.stringify({ url: o.url, titre: o.titre, app: o.app, texte: o.texte, quand: Date.now() })); } catch (_) { /* trop grand */ }
     emettre('flora:ecran', { url: o.url, titre: o.titre, app: o.app, texte: o.texte });
   };
+  if (!o.vu && recevoirDois(o.texte)) return;   // une liste de DOI : gardée, c'est toute la réponse
   // des fleurs marquées, prises au lasso : les planter, plutôt que dire le passage (c'est déjà une seule carte)
   if (!o.vu && proposerFleurs(o.texte, ou)) { garderEcran(); return; }
   ajouter({ de: 'passage', etat: 'attente', texte: o.texte, titre: o.titre || '', app: o.app || '', url: o.url || '', vu: !!o.vu, copie: !!o.copie,
@@ -1579,6 +1615,7 @@ function lirePressePapiers() {
   if (nom && !vuDansPressePapiers('image:' + nom)) mettreDeCote({ de: 'adresse', intro: 'Tu as copié une image', image: nom, texte: '' }, 'presse:image:' + nom);
   let texte = null;
   try { texte = window.FloraBulle?.pressePapiers?.(); } catch (_) { return; }
+  if (doi.possible() && doi.estListe(texte)) { if (!vuDansPressePapiers('doi:' + doi.dans(texte).join(' ').slice(0, 400))) recevoirDois(texte); return; }
   const url = (texte || '').match(/https?:\/\/[^\s<>"']+/)?.[0]?.replace(/[.,;:!?)\]»]+$/, '');
   if (!url || vuDansPressePapiers(url)) return;
   mettreDeCote({ de: 'adresse', intro: 'Tu as copié', url, texte: url }, 'presse:' + url);
@@ -2200,6 +2237,7 @@ export function initFlora({ appuiLong = () => {}, lasso = null, pied = '', seule
     nouvelleAppli.repondreSeule().then(direChoix);
     return true;
   });
+  intercepter(parlerDois, { premier: true });
   if (seule) {
     initSaisie(); bulle.classList.add('seule', 'visible');
     // ouverte, la bulle seule a tout lu

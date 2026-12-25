@@ -876,6 +876,17 @@ Un bouquet est du contexte déjà choisi : des extraits de ta carte, datés, dan
 
 *État : fait le 14 déc. (Perig : « le concept de bouquet s'impose dès maintenant ») ; pas essayé. Première cueillette : par Flora (le cerveau doit savoir l'action : « Flora cherche et lit dans ta carte »). Pas encore : le signe sur la pastille par-dessus l'écran, qui change d'aspect et se touche hors de Florilège (la vue du bouquet ne s'ouvre que dans l'espace) ; cueillir à la main ou par le temps ; plusieurs bouquets ; le bouquet gardé comme carte.*
 
+### 🟠 Des DOI à coller un à un
+Pour un service qui va chercher un document à partir de son DOI, un seul à la fois : donner toute la liste à Flora d'un coup, elle colle les DOI l'un après l'autre.
+- **Donner la liste** : **Partager › Florilège** ; ou la copier puis ouvrir Flora ; ou lâcher la pastille sur le bouton Copier du message ; ou la lui écrire. Trois DOI au moins, avec ou sans leurs titres. Flora dit combien elle en garde ; un DOI déjà reçu n'est pas repris. Une liste reçue ne devient pas une carte. « Garde les DOI » prend ceux d'un texte plus long, copié ou entouré.
+- **Coller** : dans le navigateur, dès qu'un champ qui se nomme DOI est vide, elle y met le suivant et dit combien il en reste. Un seul par passage ; c'est toi qui envoies. Au retour sur la page, le suivant est là ; si la page garde l'ancien DOI dans sa case, toucher la case le remplace. Elle ne touche jamais à un texte qui n'est pas d'elle, ni à la barre d'adresse.
+- **Dire le site** : « Flora, pour la suite, le site sera exemple.org », écrit ou dicté. Elle s'en souvient et ne colle plus que là ; le redire avec une autre adresse le remplace, « oublie le site des DOI » revient à tous les champs DOI. Le site reste dans le téléphone.
+- **Un champ qu'elle ne reconnaît pas** : lâcher la pastille dessus, **Coller les DOI ici**, une seule fois ; l'endroit est retenu.
+- **Le tampon** : chaque DOI collé y passe, une fois vérifié qu'il est bien arrivé. « Où en sont les DOI ? » montre ce qui attend et les derniers collés, avec **Remettre le dernier** et **Arrêter** (ou **Reprendre**) ; « remets 10.… », « remets tous les DOI », « vide les DOI ».
+- Si un champ refuse, ou se vide tout seul trois fois de suite, Flora s'arrête et le dit ; rien n'est perdu.
+
+*État : fait le 25 déc. (Perig : « Elle reçoit des dizaines de doi d'un seul coup. Elle en colle un à la fois quand elle reconnait un champ de saisie qui s'y prête ») ; vérifié sur des pages simulées, pas essayé sur le téléphone. Demande la nouvelle application et la permission « Flora (lasso) ».*
+
 ### 🟠 L'assistant du téléphone
 Choisir Florilège comme application d'assistance (Réglages du téléphone › Applications par défaut). Le geste de l'assistant ouvre Flora en bas de l'écran, **la case de saisie ouverte et le clavier sorti**, et le téléphone **écoute aussitôt** (en français) : les mots viennent dans la case au fur et à mesure. On peut chercher ses mots : un arrêt ne finit pas la note, l'écoute reprend. Après une **pause de silence** (5 s au départ), la phrase entière est **plantée tout de suite**, une note datée de maintenant ; Flora dit « Noté. ».
 
