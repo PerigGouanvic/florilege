@@ -51,10 +51,15 @@ Flora montre elle-même ce qu'elle sait faire, une chose à la fois : **Flora �
 
 ## Se déplacer dans l'espace
 
-### 🟢 Glisser et pincer
+### 🟡 Glisser et pincer
 Le temps descend : le passé en haut, le présent en bas. Un doigt fait glisser l'espace ; deux doigts qui s'écartent ou se rapprochent approchent ou éloignent la vue. Les dates apparaissent pendant qu'on bouge et s'effacent à l'arrêt.
 
-*État : en usage. Le 22 déc. (Perig : des cartes en double, d'autres qui disparaissent selon le zoom) : les petites images restaient à une ancienne place après un déplacement ; corrigé et réessayé le même jour (« je ne vois plus de dédoublement »).*
+- **Le doigt tient la carte qu'il touche**, qu'elle soit avancée ou reculée : elle fait le même chemin que lui, et grossit comme l'écart des deux doigts. Poser le doigt ne fait rien bouger.
+- Deux doigts posés sur deux cartes : c'est celle du premier doigt qui est tenue. De part et d'autre d'une petite carte, c'est elle.
+- Dans le vide, la carte la plus proche du doigt donne la mesure.
+- Pour passer derrière une carte, continuer d'écarter : elle devient transparente, puis les doigts tiennent la suivante, plus loin.
+
+*État : en usage ; le doigt qui tient la carte, fait le 25 déc., n'est pas encore essayé. Avant, le geste se mesurait à la profondeur de la dernière carte visitée : une carte avancée filait sous le doigt et grossissait trop, une carte reculée traînait. Le 22 déc. (Perig : des cartes en double, d'autres qui disparaissent selon le zoom) : les petites images restaient à une ancienne place après un déplacement ; corrigé et réessayé le même jour (« je ne vois plus de dédoublement »).*
 
 ### 🟠 Voir à travers
 Une carte se lit jusqu'au plein écran. Plus près, elle devient transparente, et l'on voit ce qu'il y a derrière sans passer dessous ; le doigt passe à travers. Sur un téléphone, c'est la largeur de l'écran qui compte d'abord : une carte commence à s'effacer quand elle touche les deux bords. Les conversations aussi : leur fenêtre se lit en plein écran, et s'efface au-delà.
@@ -148,7 +153,7 @@ Le bouton **Largeur** propose une largeur d'après la densité des cartes.
 ### 🟡 Z au hasard
 **Flora › tout › Outils › Hasard** (Z au hasard) donne à chaque carte une profondeur au hasard, pour voir l'effet de la profondeur ; un second toucher remet tout à zéro.
 
-*État : essayé ; la vue a des hoquets en profondeur.*
+*État : essayé ; la vue avait des hoquets en profondeur. Une cause est corrigée le 25 déc. (voir « Glisser et pincer ») ; à réessayer pour savoir s'il en reste.*
 
 ## Ce qui entre dans l'espace
 

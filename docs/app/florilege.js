@@ -1418,13 +1418,16 @@ function construireHalo(u) {
   scene.add(halo);
 }
 
+let zProfond = 0;   // la carte la plus reculée (sans les plis)
 function remplirPositions() {
   origine = vue.y;
   maille.position.y = origine;
   if (halo) halo.position.y = origine;
   lignes.position.y = origine;
   const a = aPos.array;
+  zProfond = 0;
   for (let i = 0; i < N; i++) {
+    zProfond = Math.min(zProfond, S[i].z - (S[i].dzPli || 0));
     a[i * 3] = S[i].x; a[i * 3 + 1] = S[i].y - origine; a[i * 3 + 2] = S[i].z;
     aEchelle.array[i] = S[i].echelle;
     aIncl.array[i] = S[i].incl || 0;
@@ -1935,7 +1938,7 @@ function versEcran(x, y, z) {
 // que pendant qu'on bouge, puis s'efface.
 const Z_GRILLE = -6, PAS_X_GRILLE = 48;
 const surTissu = { y: 0, dz: 0, incl: 0 };
-function dessinerReperes(yBas, yHaut, pxu) {
+function dessinerReperes(yBas, yHaut, pxu, yMilieu = vue.y) {
   const pos = geoLignes.attributes.position.array, col = geoLignes.attributes.color.array;
   let n = 0;
   const plisY = plisEnY(), plisX = plisEnX(), surTissuX = { y: 0, dz: 0, incl: 0 };
@@ -2008,7 +2011,7 @@ function dessinerReperes(yBas, yHaut, pxu) {
   // le pas des repères suit l'échelle réellement affichée au milieu de l'écran
   // (en temps plissé ou au rythme, une heure n'a pas partout la même hauteur)
   const demiPas = 60 / pxu;
-  const msParPx = Math.max(1, (tDe(vue.y - demiPas) - tDe(vue.y + demiPas)) / 120);
+  const msParPx = Math.max(1, (tDe(yMilieu - demiPas) - tDe(yMilieu + demiPas)) / 120);
   // et pas plus de LIGNES_MAX périodes sur toute la tranche examinée : pendant le voyage de
   // la caméra, elle couvre des années vues en perspective, et l'heure du milieu de l'écran
   // traçait des centaines de lignes (Perig, 7 déc. : « beaucoup de lignes superflues »)
@@ -2267,6 +2270,73 @@ function pointDuPlan(px, py) {
   return rayon.ray.intersectPlane(plan, p) ? p : null;
 }
 
+// ─── Le doigt tient la carte qu'il touche (25 déc. 2026) ─────────────────
+// Glisser et pincer se mesurent sur un plan, celui de vue.z. Il restait à la profondeur de la
+// dernière carte visitée : une carte avancée filait plus vite que le doigt et grossissait bien
+// plus que l'écart des doigts ; une carte reculée traînait. Au toucher, le plan passe maintenant
+// à la profondeur de la carte touchée. La caméra ne bouge pas : seul change l'endroit de son
+// axe qu'on appelle « le point regardé ».
+let ancre = -1;   // la carte tenue (-1 : aucune, le plan reste où il est)
+let prendreAussitot = false;   // touchée pendant que la tête tournait encore : prise dès que c'est possible
+// de l'œil au plan z, le long de l'axe de la vue (négatif : le plan est derrière l'œil)
+function distAuPlan(z) {
+  const c = Math.cos(vue.incl) * Math.cos(vue.tour);
+  return Math.abs(c) < 0.1 ? NaN : vue.dist + (vue.z - z) / c;
+}
+function ancrerA(z) {
+  if (regard.actif) return false;   // la tête est tournée : l'axe de la vue n'est pas celui de l'œil
+  const d = distAuPlan(z), k = d - vue.dist;
+  if (!(d > 0.02)) return false;
+  vue.x -= k * Math.cos(vue.incl) * Math.sin(vue.tour) / ex; vue.y += k * Math.sin(vue.incl);
+  vue.z = z; vue.dist = d;
+  placerCamera();
+  return true;
+}
+// La carte à tenir pour ce point : celle qui est dessous, ou, dans le vide, la plus proche à
+// l'écran. auDela : seulement plus loin de l'œil que ce plan (on vient de passer celui-là).
+function carteATenir(px, py, dansLeVide = true, auDela = null) {
+  const f = auDela === null && fenetreSous(px, py);
+  if (f) return f.i;
+  let meilleur = -1, taille = 0, voisine = -1, pres = Infinity;
+  for (let k = 0; k < visibles.n; k++) {
+    const i = visibles.i[k], r = rectEcran(i);
+    if (!r || traversee(r)) continue;
+    if (auDela !== null && !(distAuPlan(S[i].z) > distAuPlan(auDela) + 0.01)) continue;
+    const d = Math.hypot(Math.max(r.x - px, 0, px - r.x - r.w), Math.max(r.y - py, 0, py - r.y - r.h));
+    if (d === 0) { if (r.h > taille) { taille = r.h; meilleur = i; } }
+    else if (d < pres) { pres = d; voisine = i; }
+  }
+  return meilleur >= 0 || !dansLeVide ? meilleur : voisine;
+}
+function tenir(i) {
+  prendreAussitot = i >= 0 && regard.actif;
+  ancre = i >= 0 && ancrerA(S[i].z) ? i : -1;
+  return ancre >= 0;
+}
+function prendreEnfin(px, py) { if (prendreAussitot && !regard.actif) tenir(carteATenir(px, py)); }
+// Avant chaque pas d'un pincement (ou de la molette) : la carte tenue est traversée, ou sortie de
+// l'écran : on tient la suivante, plus loin. S'il n'y en a pas, le plan des cartes ordinaires :
+// sans cela, on buterait sur la hauteur de la carte qu'on vient de passer.
+function garderPrise(px, py) {
+  if (regard.actif) return;
+  prendreEnfin(px, py);
+  if (ancre >= 0 && S[ancre]) {
+    const r = rectEcran(ancre);
+    if (r && !traversee(r) && r.x < innerWidth && r.x + r.w > 0 && r.y < innerHeight && r.y + r.h > 0) return;
+  }
+  const suivante = carteATenir(px, py, true, vue.z);
+  if (suivante >= 0) { tenir(suivante); return; }
+  const base = zDefaut * AVANCE;
+  if (distAuPlan(base) > vue.dist && ancrerA(base)) ancre = -1;
+}
+// Les deux doigts de part et d'autre d'une carte trop petite pour eux : c'est elle qu'on tient
+function tenirEntre(p, q) {
+  for (const c of [p, { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 }, q]) {
+    const i = carteATenir(c.x, c.y, false);
+    if (i >= 0) { if (i !== ancre) tenir(i); return; }
+  }
+}
+
 let distMax = 1e6;
 function vueEnsemble() {
   if (!N) return { x: 0, y: 0, z: 0, dist: 60 };
@@ -2327,12 +2397,22 @@ const vitesse = { x: 0, y: 0 };
 let geste = null;
 const el = renderer.domElement;
 
-function borner() {
-  vue.dist = Math.min(Math.max(vue.dist, 0.35), distMax);
+function borner(avant = vue.dist) {   // avant : la distance d'avant ce geste ; la borne arrête, elle ne ramène pas
+  // au plus loin : la hauteur de l'œil, quel que soit le plan tenu (sinon la vue sauterait en
+  // changeant de carte) ; au plus près : une petite carte reculée se laisse approcher et traverser
+  const loin = distMax + (vue.dist - distAuPlan(0) || 0);
+  const pres = 0.35 * (ancre >= 0 && S[ancre] ? Math.min(1, S[ancre].echelle) : 1);
+  vue.dist = Math.min(Math.max(vue.dist, Math.min(pres, avant)), Math.max(loin, avant));
 }
+let molette = null;   // où et quand elle a tourné : au même endroit, d'affilée, on garde sa prise
 function zoomerAutour(px, py, facteur) {
+  const t = performance.now();
+  if (!molette || t - molette.t > 400 || Math.hypot(px - molette.x, py - molette.y) > 6) { molette = { x: px, y: py }; tenir(carteATenir(px, py)); }
+  molette.t = t;
+  garderPrise(px, py);
   const avant = pointDuPlan(px, py), ex0 = ex;
-  vue.dist *= facteur; borner(); placerCamera();
+  const d0 = vue.dist;
+  vue.dist *= facteur; borner(d0); placerCamera();
   const apres = pointDuPlan(px, py);
   if (avant && apres) { vue.x += avant.x / ex0 - apres.x / ex; vue.y += avant.y - apres.y; }
   placerCamera();
@@ -3051,6 +3131,7 @@ function poserDoigt(e) {
   const pose = !!q1 && !(geste && geste.deplacee) && Math.hypot(q1.x - premierDoigt.x, q1.y - premierDoigt.y) < PAIRE_BOUGE;
   if (doigts.size === 1) {
     geste = { debut: performance.now(), x: e.clientX, y: e.clientY, bouge: 0, dernier: performance.now() };
+    tenir(carteATenir(e.clientX, e.clientY));
     // un doigt posé sur une fenêtre à roulette : il la fait défiler
     const f = fenetreSous(e.clientX, e.clientY);
     // une sœur venue, tenue par son en-tête : on la déplace (Perig, 7 déc. : c'est à la
@@ -3090,6 +3171,7 @@ function poserDoigt(e) {
     if (geste && geste.fenetre) geste.fenetre.finGlisse();
     if (geste && geste.glisseX) { finirGlisseX(geste.glisseX); elConsigne.textContent = CONSIGNE_SAISIE; }
     geste = null;
+    if (doigts.size === 2) tenirEntre(...doigts.values());   // (le premier doigt d'abord)
   }
   // deux doigts : peut-être un toucher de deux cartes, pour les lier
   oublierPaire();
@@ -3163,6 +3245,7 @@ el.addEventListener('pointermove', e => {
     geste.bouge += Math.hypot(e.clientX - d.x, e.clientY - d.y); geste.dernier = maintenant;
     d.x = e.clientX; d.y = e.clientY;
   } else if (doigts.size === 1) {
+    prendreEnfin(d.x, d.y);
     const avant = pointDuPlan(d.x, d.y), apres = pointDuPlan(e.clientX, e.clientY);
     if (avant && apres) {
       const dx = (avant.x - apres.x) / ex, dy = avant.y - apres.y;
@@ -3210,9 +3293,10 @@ el.addEventListener('pointermove', e => {
       placerCamera();
       return;
     }
-    const a = pointDuPlan(m0.x, m0.y), ex0 = ex;
+    garderPrise(m0.x, m0.y);
+    const a = pointDuPlan(m0.x, m0.y), ex0 = ex, dAvant = vue.dist;
     if (l1 > 0 && l0 > 0) vue.dist *= l0 / l1;
-    borner(); placerCamera();
+    borner(dAvant); placerCamera();
     const b = pointDuPlan(m1.x, m1.y);
     if (a && b) { vue.x += a.x / ex0 - b.x / ex; vue.y += a.y - b.y; }
     placerCamera();
@@ -3256,6 +3340,10 @@ function finDoigt(e) {
     if (performance.now() - geste.dernier > 80) vitesse.x = vitesse.y = 0;
   }
   if (doigts.size > 0) { vitesse.x = vitesse.y = 0; geste = null; }
+  if (doigts.size === 1) {   // un des deux doigts est levé : l'autre glisse avec la carte qu'il touche
+    const [q] = doigts.values(), i = carteATenir(q.x, q.y, false);
+    if (i >= 0) tenir(i);
+  }
   if (doigts.size === 0 && saisie >= 0) garderProfondeurs();
 }
 el.addEventListener('pointerup', finDoigt);
@@ -3281,6 +3369,7 @@ function reglerProfondeur(i, prof, garder = true) {
   aEchelle.array[i] = sp.echelle;
   envoyerPart(aEchelle, i, 1);
   aPos.array[i * 3 + 2] = sp.z;
+  zProfond = Math.min(zProfond, sp.z - (sp.dzPli || 0));
   envoyerPart(aPos, i * 3, 3);
   if (garder) { sp.reglee = true; aGarder = true; }
   derniereVue = '';
@@ -3326,10 +3415,12 @@ function toucher(px, py) {
   if (p) volerVers({ x: p.x / ex, y: p.y, dist: vue.dist / 3.5 }, 700);
 }
 function plusProche(px, py, rayonPx) {
-  const p = pointDuPlan(px, py);
-  if (!p || !N) return -1;
-  const pxu = innerHeight / 2 / (vue.dist * TAN);
-  const marge = rayonPx / pxu + H;
+  if (!N) return -1;
+  // la tranche de temps sous le doigt, du plan des cartes ordinaires au plus reculé
+  const a = pointA(px, py, 0), b = pointA(px, py, zProfond);
+  if (!a && !b) return -1;
+  const y0 = Math.min(...[a, b].filter(Boolean).map(p => p.y)), y1 = Math.max(...[a, b].filter(Boolean).map(p => p.y));
+  const marge = rayonPx * 2 * TAN * Math.max(vue.dist, distAuPlan(zProfond) || 0) / innerHeight + H;
   let meilleur = -1, d2 = rayonPx * rayonPx;
   const essayer = i => {
     const e = versEcran(S[i].x * ex, S[i].y, S[i].z);
@@ -3338,8 +3429,8 @@ function plusProche(px, py, rayonPx) {
     if (d < d2) { d2 = d; meilleur = i; }
   };
   for (const i of importantes) essayer(i);
-  const k1 = Math.min(chercher(p.y + marge), chercher(p.y - marge) + 4000);
-  for (let k = chercher(p.y - marge); k < k1; k++) essayer(ordreY[k]);
+  const k0 = chercher(y0 - marge), k1 = Math.min(chercher(y1 + marge), k0 + 4000);
+  for (let k = k0; k < k1; k++) essayer(ordreY[k]);
   return meilleur;
 }
 
@@ -3359,12 +3450,19 @@ function balayer(maintenant) {
   const cle = `${vue.x},${vue.y},${vue.z},${vue.dist},${vue.incl},${regard.actif},${regard.fov},${modeTemps},${innerWidth},${innerHeight},${N}`;
   if (cle === derniereVue && imageNo % 15) return;   // vue immobile : on garde le dernier balayage
   derniereVue = cle;
-  // de quelle tranche de temps l'écran a-t-il besoin ?
-  const pxu = innerHeight / 2 / (vue.dist * TAN);
-  let yBas, yHaut;
+  // De quelle tranche de temps l'écran a-t-il besoin ? Pour les cartes : celle du plan le plus
+  // reculé, où le champ est le plus large. Pour les dates : celle du plan des cartes ordinaires
+  // (allumées, elles sont sur le plan de la vue). Ni l'une ni l'autre ne dépend de la carte
+  // tenue : la toucher ne fait rien apparaître ni disparaître.
+  const dRep = temps.actif ? vue.dist : Math.max(0.35, distAuPlan(0) || vue.dist);
+  const yRep = vue.y + (dRep - vue.dist) * Math.sin(vue.incl);
+  const pxu = innerHeight / 2 / (dRep * TAN);
+  const demiA = d => d * TAN * 1.15 + H;
+  let yBas, yHaut, yBasRep, yHautRep;
   if (vue.incl < 0.01) {
-    const demi = innerHeight / 2 / pxu * 1.15 + H;
+    const demi = demiA(Math.max(vue.dist, distAuPlan(zProfond) || 0));
     yBas = vue.y - demi; yHaut = vue.y + demi;
+    yBasRep = vue.y - demiA(dRep); yHautRep = vue.y + demiA(dRep);
     // la tête tournée vers une sœur au loin : ce que montrent les quatre coins de l'écran,
     // posés sur le plan le plus profond (là où le champ est le plus large) ; avant, tout le
     // temps était examiné à chaque image (mesures de Perig, 7 déc. : 5 ms par image)
@@ -3375,17 +3473,21 @@ function balayer(maintenant) {
         if (!q) { lo = -Infinity; hi = Infinity; break; }
         lo = Math.min(lo, q.y); hi = Math.max(hi, q.y);
       }
-      yBas = lo - 2 * H; yHaut = hi + 2 * H;
+      yBas = yBasRep = lo - 2 * H; yHaut = yHautRep = hi + 2 * H;
     }
   } else {
-    const h = pointDuPlan(innerWidth / 2, 0), b = pointDuPlan(innerWidth / 2, innerHeight);
-    yHaut = h ? Math.max(h.y, vue.y) + 5 : Infinity;   // l'horizon est visible : tout le passé
-    yBas = b ? b.y - 5 : vue.y - vue.dist;
+    const tranche = z => {
+      const h = pointA(innerWidth / 2, 0, z), b = pointA(innerWidth / 2, innerHeight, z);
+      return [b ? b.y - 5 : yRep - dRep, h ? Math.max(h.y, yRep) + 5 : Infinity];   // l'horizon est visible : tout le passé
+    };
+    [yBasRep, yHautRep] = tranche(temps.actif ? vue.z : 0);
+    const [b, h] = tranche(zProfond);
+    yBas = Math.min(yBasRep, b); yHaut = Math.max(yHautRep, h);
   }
   // préchargement dans la direction du mouvement
   const vy = vol ? 0 : vitesse.y * 0.5;
-  if (vy > 0) yHaut += vy; else yBas += vy;
-  compter('repères', () => dessinerReperes(yBas, yHaut, pxu));
+  if (vy > 0) { yHaut += vy; yHautRep += vy; } else { yBas += vy; yBasRep += vy; }
+  compter('repères', () => dessinerReperes(yBasRep, yHautRep, pxu, yRep));
 
   visibles.n = 0;
   mesures.enEcran = 0; mesures.manquantes = 0;
@@ -4121,13 +4223,15 @@ function boucle(maintenant) {
     if (Math.hypot(vitesse.x, vitesse.y) < vue.dist * 0.01) vitesse.x = vitesse.y = 0;
   }
   if (N && !vol) {
-    // ne pas se perdre dans le vide : on reste à portée de ce qui est posé
-    const demi = vue.dist * TAN;
+    // ne pas se perdre dans le vide : on reste à portée de ce qui est posé (mesuré au plan des
+    // cartes ordinaires, pas à celui de la carte tenue : sinon la vue sauterait en la prenant)
+    const d0 = distAuPlan(0) || vue.dist, k = d0 - vue.dist, demi = Math.max(0.35, d0) * TAN;
+    const cx = k * Math.cos(vue.incl) * Math.sin(vue.tour) / ex, cy = k * Math.sin(vue.incl);   // du point regardé à ce plan
     const yPasse = S[ordreY[N - 1]].y, yRecent = Math.min(0, S[ordreY[0]].y);
-    const y = Math.min(Math.max(vue.y, yRecent - demi), yPasse + demi);
-    if (y !== vue.y) { vue.y = y; vitesse.y = 0; }
-    const x = Math.min(Math.max(vue.x, X_GAUCHE - demi / ex), X_DROITE + demi / ex);
-    if (x !== vue.x) { vue.x = x; vitesse.x = 0; }
+    const y = Math.min(Math.max(vue.y + cy, yRecent - demi), yPasse + demi) - cy;
+    if (Math.abs(y - vue.y) > 1e-9) { vue.y = y; vitesse.y = 0; }
+    const x = Math.min(Math.max(vue.x - cx, X_GAUCHE - demi / ex), X_DROITE + demi / ex) + cx;
+    if (Math.abs(x - vue.x) > 1e-9) { vue.x = x; vitesse.x = 0; }
   }
   if (N && Math.abs(vue.y - origine) > 2e4) remplirPositions();
   if (regard.actif) derniereVue = '';
@@ -4330,6 +4434,7 @@ const boutons = {
     if (attente) return;
     attente = requestAnimationFrame(() => {
       attente = 0;
+      ancrerA(0);
       const tCentre = tDe(vue.y), echelleAvant = vueEnsemble().dist;
       if (modeTemps !== 'resserre') {
         modeTemps = 'resserre'; boutons.plisser.textContent = 'Temps resserré'; boutons.plisser.classList.remove('actif');
@@ -4353,6 +4458,7 @@ boutons.jeu.addEventListener('change', () => {
 boutons.tout.addEventListener('click', () => volerVers({ ...vueEnsemble(), incl: vue.incl }));
 const MODES = { resserre: ['droit'], droit: ['rythme'], rythme: ['resserre'] };   // le bouton passe de l'un à l'autre
 boutons.plisser.addEventListener('click', () => {
+  ancrerA(0);
   const tCentre = tDe(vue.y), echelleAvant = vueEnsemble().dist;
   modeTemps = MODES[modeTemps][0];
   boutons.plisser.textContent = { droit: 'Temps droit', resserre: 'Temps resserré', rythme: 'Temps au rythme' }[modeTemps];
@@ -4378,6 +4484,7 @@ function reposerLeTemps(tCentre, echelleAvant) {
 // ou un ballet : on attend la minute suivante.
 function avancerLePresent() {
   if (Date.now() - tMaintenant < 60e3 || doigts.size || vol || ballet.actif()) return;
+  ancrerA(0);   // l'œil ne bouge pas : « au présent » se mesure au plan des cartes ordinaires
   const yAvant = vue.y, auPresent = Math.abs(vue.y) < vue.dist * TAN;
   const tCentre = tDe(vue.y), echelleAvant = vueEnsemble().dist;
   tMaintenant = Date.now();
@@ -6672,6 +6779,7 @@ const sceneFlora = brancherScene({
 // tout en bas, à la même hauteur, sans l'IA et sans demander. Rend ce que la scène attend.
 async function allerAuPresent() {
   avancerLePresent();
+  ancrerA(0);
   const y = present.yPresent(vue.dist * TAN);
   flora.ouvrir(false);
   if (!vol && Math.abs(vue.y - y) < vue.dist * TAN * 0.05) { montrerMessage('Tu es déjà au présent.', 2500); return { ok: true, message: 'Tu y étais déjà.' }; }

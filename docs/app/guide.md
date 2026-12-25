@@ -26,7 +26,7 @@ C'est ce que tu lis en ce moment : je te montre ce que je sais faire, une chose 
 ## Se déplacer dans l'espace
 
 ### Glisser et pincer
-Ici, le temps descend : le passé en haut, le présent en bas. Glisse un doigt pour te déplacer. Écarte deux doigts pour t'approcher, rapproche-les pour reculer. Les dates paraissent quand tu bouges.
+Ici, le temps descend : le passé en haut, le présent en bas. Glisse un doigt pour te déplacer. Écarte deux doigts pour t'approcher, rapproche-les pour reculer. La carte que tu touches reste sous ton doigt, qu'elle soit tout près ou loin derrière ; dans le vide, c'est la plus proche qui te suit. Continue d'écarter et tu passes derrière elle. Les dates paraissent quand tu bouges.
 
 ### Voir à travers
 Approche-toi d'une carte : tu la lis jusqu'à ce qu'elle remplisse l'écran. Plus près, elle devient transparente, et tu vois ce qu'il y a derrière. Ton doigt passe à travers, vers ce qui est dessous. Une conversation aussi : tu la lis en plein écran, puis elle s'efface.
@@ -62,7 +62,7 @@ Pour rapprocher deux moments éloignés, dis-moi entre quoi et quoi : je plie le
 Dans **⋯ › tout › Voir**, des curseurs règlent l'espace : sa largeur, la densité des cartes placées par le sens, la hauteur d'une nuit, la vitesse des fenêtres qui accourent, la profondeur de départ. Le téléphone les garde. **Largeur** te propose une largeur d'après tes cartes.
 
 ### Z au hasard
-Pour sentir ce que fait la profondeur : **⋯ › tout › Outils › Hasard** avance ou recule chaque carte au hasard. Touche-le encore pour tout remettre à zéro.
+Pour sentir ce que fait la profondeur : **⋯ › tout › Outils › Hasard** avance ou recule chaque carte au hasard. Glisse et pince : la carte sous ton doigt te suit, à sa profondeur. Touche-le encore pour tout remettre à zéro.
 
 ## Ce qui entre dans l'espace
 

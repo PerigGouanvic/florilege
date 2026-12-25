@@ -37,7 +37,7 @@ assert.doesNotMatch(guideMd, /\/home\/|@[\w-]+\.\w+|100\.\d+\.\d+\.\d+/);
 // assemblé : la couleur vient du manuel ; l'empreinte change avec le texte
 const a = assembler(guideMd, manuelMd);
 assert.equal(a.fiches.length, m.sections.flatMap(s => s.entrees).length);
-assert.equal(a.fiches.find(f => f.titre === 'Glisser et pincer').couleur, 'vert');
+assert.equal(a.fiches.find(f => f.titre === 'Installer l\'application').couleur, 'vert');
 assert.equal(a.fiches.find(f => f.titre === 'Flora regarde une vidéo').couleur, 'rouge');
 assert.ok(a.fiches.every(f => f.couleur), 'chaque fiche a sa couleur');
 assert.notEqual(empreinte('a'), empreinte('b'));
