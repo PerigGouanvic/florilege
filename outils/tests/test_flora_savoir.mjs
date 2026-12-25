@@ -10,7 +10,7 @@ const md = readFileSync(new URL('../../docs/app/flora-wiki.md', import.meta.url)
 globalThis.fetch = async () => ({ ok: true, text: async () => md });
 const S = await import('../../docs/app/flora-savoir.js');
 const { emettre, ecouter, enregistrerScene } = await import('../../docs/app/flora-contrat.js');
-const A = await import('../../docs/app/flora-apprend.js?v=1');
+const A = await import('../../docs/app/flora-apprend.js?v=2');
 const ICI = new Date(2026, 11, 10, 14, 20).getTime();
 const egal = (f, t, v) => assert.deepEqual(S['demande' + f](t, ICI), v, `${f} : « ${t} »`);
 

@@ -3,7 +3,7 @@
 // essai : outils/tests/test_flora_outils.mjs.
 
 import { periodeDe } from './flora-periodes.js?v=1';
-import { contenu, racine, plat } from './flora-apprend.js?v=1';
+import { contenu, racine, plat } from './flora-apprend.js?v=2';
 
 const J = 864e5;
 const f0 = n => Number(n).toLocaleString('fr-CA', { maximumFractionDigits: 6 }).replace(/\u00a0/g, ' ');

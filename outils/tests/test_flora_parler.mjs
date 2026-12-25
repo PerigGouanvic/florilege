@@ -61,10 +61,8 @@ assert.equal(suite('laquelle m\'aiderait, moi j\'oublie tout ce que je veux fair
 assert.equal(suite('bof'), 'bof'); assert.equal(suite('ok vas-y'), 'encore'); assert.equal(suite('donne-moi un exemple avec mes affaires à moi'), 'mien:filles'); assert.equal(suite('pis si chu tanné au milieu ?'), 'arreter');
 assert.equal(suite('la deuxième, ça me servirait à quoi ?'), 'pouvoir:raconter/sert');
 assert.equal(P.comprendre('ok tu me parlais de toi, continue', { etat: { tour: 0, dits: {}, fin: 'x' } }).quoi, 'encore', 'après un détour');
-// une question à la petite IA : seulement si on s'adresse à elle
+// s'adresse-t-on à elle ?
 assert.ok(P.peutEtreDElle('toi, dors-tu des fois ?')); assert.ok(!P.peutEtreDElle('faut-tu brasser le compost souvent ?')); assert.ok(!P.peutEtreDElle('peux-tu me retrouver ma note sur le pain ?')); assert.ok(!P.peutEtreDElle('retrouve mon rêve, toi'));
-assert.ok(P.estDElle('A') && P.estDElle(' A.') && !P.estDElle('B') && !P.estDElle('') && !P.estDElle('Autre'));
-assert.equal(P.auMieux('fait que me commander une pizza, oublie ça ?').quoi, 'horsDePortee'); assert.equal(P.auMieux('toi, dors-tu des fois ?').quoi, 'flou'); assert.equal(suite('retrouve ma note sur le levain'), null); assert.equal(suite('comment je fais pour relier deux cartes ?'), null, 'la fiche du guide, plus précise'); assert.equal(suite('montre-moi le chien'), null);
 
 // ── répondre : jamais deux fois la même chose ──
 let e = P.lire({ getItem: () => null }), dits = [];
@@ -104,4 +102,13 @@ const cartes = ['Levain trop liquide', 'Nourrir le levain', 'Le levain de Camill
 const scene = { dernieres: () => cartes };
 assert.equal(P.sujetDeLaCarte(scene), 'levain'); assert.equal(P.sujetDeLaCarte(scene, { fixee: 'c3' }), 'courges', 'ce qu\'elle regarde d\'abord'); assert.equal(P.sujetDeLaCarte(null), '');
 assert.match(P.pourIA({ sujet: 'levain' }), /« levain »/); assert.ok(P.pourIA().length < 6500);
+// la même question deux fois de suite : pas la même réponse
+{
+  let x = P.repliquer({ quoi: 'prive' }, {}, { local: true }); const un = x.texte;
+  x = P.repliquer({ quoi: 'prive' }, x.etat, { local: true, ouverte: true }); assert.notEqual(x.texte, un); assert.match(x.texte, /serveur/);
+  x = P.repliquer({ quoi: 'annuler' }, {}, { local: true }); const deux = x.texte;
+  assert.match(P.repliquer({ quoi: 'annuler' }, x.etat, { local: true, ouverte: true }).texte, /avec d'autres mots/);
+  assert.equal(P.repliquer({ quoi: 'annuler' }, x.etat, { local: true }).texte, deux, 'plus tard, la même question reçoit la même réponse');
+}
+
 console.log(`flora-parler : tout passe (${POUVOIRS.length} pouvoirs, ${TOURS.length} tours)`);

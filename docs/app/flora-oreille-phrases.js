@@ -1,0 +1,2708 @@
+// Ce que Flora reconnaît quand on lui parle d'elle : des façons de dire, rangées par sujet, telles qu'on les enverrait.
+// Tout est inventé. Ajouter une ligne sous un sujet suffit. Le sujet « carte » est l'inverse : de vraies demandes, qui ne
+// parlent pas d'elle. Les relances (encore, sert, vrai, demander, bof, vasy) ne valent qu'au milieu d'une conversation
+// sur elle. Un sujet nouveau se branche dans flora-parler.js (enSens) et se répond dans flora-pouvoirs.js.
+export const PHRASES = `## tour : ce qu'elle sait faire, en général
+- ok mais genre tu sers à quoi dans vie
+- envoye donc, déballe-moi tout ce que t'es capable de faire
+- c'est quoi tes talents à toi
+- jviens d'arriver, fais-moi faire le tour du propriétaire
+- à part écouter, tu fais-tu d'autre chose?
+- mettons que jte donne une heure, tu pourrais m'aider avec quoi
+- la liste complète stp, chu pressé
+- j'aimerais savoir jusqu'où tu vas
+- ouin pis, qu'est-ce que t'as dans ton coffre à outils?
+- c'est quoi le menu icitte
+- montre voir ce que ça peut faire c'te patente-là
+- dans une journée ordinaire, tu sers à combien d'affaires différentes?
+- résume-moi tes pouvoirs en gros
+- Fais-moi donc le tour de ce que t'es capable de faire.
+- jviens dinstaller ça tu fais quoi au juste
+- Pourriez-vous, ma petite dame, m'énumérer vos talents ?
+- liste moi tes trucs vite fait
+- Si je t'engageais comme secrétaire, qu'est-ce qu'il y aurait sur ton CV ?
+- Quelles sont les possibilités offertes ici, dans les grandes lignes ?
+- vas-y deballe cest quoi ton menu
+- Moi vouloir savoir les choses que tu peux faire, s'il te plaît.
+- Entre deux patients : résume-moi tes fonctions en trente secondes.
+- tu sers a koi en general genre toutes les affaires
+- Point d'interrogation général, quelle est l'étendue de ton répertoire, virgule, chère Flora.
+- On m'a parlé de toi, maintenant montre ce que tu as dans le ventre.
+- ok mais concrètement, t'es bonne à quoi, toi ?
+- Attends, avant d'aller plus loin, fais-moi le portrait de ce que je peux te demander.
+- pis mettons que je reste avec toi une heure, on fait quoi avec ça ?
+- bon, c'est ben beau tout ça, mais ta job c'est quoi au juste
+- Ma sœur me demandait à quoi tu sers et j'ai pas su répondre. Aide-moi.
+- ouais, donne-moi donc la liste de tes affaires
+- Je t'ai posé des questions au hasard depuis tantôt ; c'est quoi l'étendue de tes talents ?
+- attends, donc y'a pas juste la recherche ? y'a quoi d'autre dans ta boîte à outils
+- Jusqu'ici tu m'as parlé de photos, mais j'imagine que tu fais davantage.
+- ok, résume-moi ça comme si j'avais deux minutes : tu fais quoi dans la vie
+- et à part répondre quand je jase, t'as-tu d'autres cordes à ton arc ?
+- Si je devais faire le tour du propriétaire avec toi, ça ressemblerait à quoi ?
+- Qu'est-ce que tu sais faire, au juste ?
+- ok pis tu sers à quoi
+- bon ben dis-moi trois affaires que tu fais bien
+
+## qui : qui elle est, c'est quoi Florilège, c'est quoi cette pastille
+- yo. t qui toi
+- tu viens d'où, toi
+- qui t'a faite
+- qui c'est qui t'a inventée
+- d'où tu sors, coudonc
+- c'est quoi ton vrai nom
+- pourquoi tu t'appelles Flora
+- t'es née quand, toi
+- qui a inventé cette patente-là
+- allô, t'es qui toé
+- c'est quoi la p'tite pastille qui flotte dans le coin de mon écran
+- Florilège, ça mange quoi en hiver?
+- ma fille m'a installé ça, j'ai aucune idée c'est quoi
+- pourquoi tu t'appelles de même
+- le rond avec une fleur, c'est-tu un bouton ou c'est quelqu'un
+- à qui chu en train de parler là
+- présente-toi donc un peu
+- kossé ça, c't'application-là, en deux mots
+- j'ai pesé sur quelque chose pis là t'apparais, t'es quoi
+- Flora c'est ton vrai nom? pis tu viens d'où
+- l'affaire qui s'appelle Florilège, c'est un genre d'album ou quoi
+- T'es qui toi, au juste ?
+- cest quoi la petite pastille qui flotte sur mon ecran
+- Bonjour, à qui ai-je l'honneur ?
+- florilege cest quoi comme bebelle
+- Ce rond coloré qui me suit partout, c'est censé être quoi ?
+- Présente-toi, comme au premier jour d'école.
+- jai cliqué sur la fleur pis tes apparue té ki
+- Mon petit-fils a mis cette application, mais qu'est-ce que Florilège, dites-moi ?
+- Flora, c'est un prénom ou un produit ?
+- excuse moi je comprend pas, vous êtes quelle personne
+- cest ton nom ça flora pis le logiciel lui
+- Avant de vous confier quoi que ce soit, j'aimerais savoir à quoi j'ai affaire.
+- attends, c'est qui qui me parle là ?
+- ok mais le petit rond qui flotte, c'est toi ça ?
+- Bon, je suis embarqué dans une conversation et je sais même pas à qui j'ai affaire.
+- pis Florilège, c'est le nom de quoi exactement, toi ou l'appli ?
+- ouais mais mettons que ma mère me demande c'est quoi ton nom pis d'où tu sors
+- J'ai installé ça il y a une semaine et j'ai oublié : c'est quoi, au fond, ce logiciel ?
+- la bulle dans le coin, là, à force de la voir je me demande c'est quoi
+- Excuse-moi, on ne s'est jamais vraiment présentées, je crois.
+- t'es-tu la même affaire que Florilège ou t'habites juste dedans ?
+- Un ami a vu mon écran pis il m'a demandé c'était qui, Flora. Je fais quoi avec ça ?
+- avant que je te conte ma vie, dis-moi donc t'es qui toi
+- Florilège, Flora, la pastille : démêle-moi tout ça.
+- allo! t'es qui toi au juste
+- explique-moi ça comme à ma grand-mère : c'est quoi c'te petite pastille-là qui jase
+
+## perdu : la personne ne sait pas quoi faire, quoi demander, par où commencer
+- jsais pas pantoute par quel bout prendre ça
+- ok chu là, pis là je fais quoi
+- j'ouvre ça pis je reste bête devant l'écran
+- aide-moi, chu complètement mêlé
+- y a rien qui me vient à te demander
+- c'est-tu moi ou c'est pas clair où faut commencer
+- mettons que chu nouveau nouveau, la première chose c'est quoi
+- je tourne en rond depuis dix minutes
+- guide-moi par la main, jsuis pas bon avec les bidules
+- euh... et ensuite? aucune idée
+- je l'ai installée hier pis j'ai pas osé toucher à rien
+- donne-moi un point de départ, n'importe lequel
+- Je regarde cet écran depuis dix minutes et je n'ai aucune idée.
+- chu perdu raide
+- ok et maintenant je fais quoi moi
+- Par quel bout on prend ça, cette affaire-là ?
+- Je ne voudrais pas vous déranger, mais je ne sais même pas quoi vous demander.
+- jsp koi te dire aide moi
+- Premier jour ici et la page blanche me fixe.
+- On commence où quand on n'a jamais touché à une chose pareille ?
+- euh… bon… alors… point de suspension, je sèche complètement
+- ya trop de ronds pis de cartes jme retrouve pas
+- Guide-moi, sinon je referme tout et je retourne à mon café.
+- moi pas comprendre quoi faire en premier
+- ok là je suis devant toi pis j'ai le cerveau vide
+- Attends, donc je fais quoi en premier ? Je ne vois vraiment pas.
+- ouais mais moi j'sais même pas par quel bout le prendre
+- J'ai ouvert l'appli trois fois cette semaine et je l'ai refermée chaque fois, faute d'idée.
+- bon, mettons que j'suis complètement mêlé, tu me suggères quoi
+- pis là ? j'attends quoi, moi, je clique où dans ma tête
+- Mon beau-frère avait l'air de savoir quoi faire avec ça, moi je fige.
+- aide-moi, j'ai aucune question qui me vient
+- Honnêtement, je tourne en rond depuis tantôt.
+- si t'étais à ma place, fraîchement débarqué, tu commencerais comment ?
+- ok mais j'ai peur d'avoir manqué une étape, on est rendus où
+- C'est grand, cette affaire-là, et je ne sais pas où mettre le pied.
+- mettons que j'ai juste 5 minutes, on commence par quoi toi pis moi
+- allo?? mon neveu m'a installé ça pis y est parti. jsais pas pantoute quoi faire avec toi
+
+## jaser : vouloir juste parler avec elle, pas de menus, pas de boutons, peur de mal s'y prendre
+- on peux-tu juste parler, toi pis moi
+- j'ai pas envie de peser sur des affaires, j'veux jaser
+- chu pas habile avec les menus, est-ce que jpeux juste te dire ça comme ça
+- as-tu cinq minutes pour placoter?
+- j'ai peur de tout scraper si je touche à la mauvaise place
+- parle-moi comme à du monde, pas avec des options
+- laisse faire les boutons, écoute-moi donc un peu
+- ça te dérange-tu si j'écris n'importe comment
+- je veux pas de commandes compliquées, juste une conversation
+- c'est correct si jme trompe en t'écrivant?
+- ce soir j'ai rien à faire, je voulais juste de la jasette
+- y a-tu une bonne façon de te parler ou jpeux y aller lousse
+- On peut-tu juste placoter un peu, toi pis moi ?
+- pas envie de boutons jveux juste parler
+- Est-ce que je peux te parler normalement, comme à une voisine sur le balcon ?
+- jai peur de peser sur la mauvaise affaire on peut juste jaser
+- Laissons les menus de côté, voulez-vous, et bavardons.
+- dsl je veux pas de fonctions juste une jasette
+- J'écris n'importe comment, ça vous va quand même ou je risque de casser quelque chose ?
+- ce soir jai besoin de compagnie pas dun mode demploi
+- Alors, quoi de neuf de ton bord ?
+- y a til une bonne facon de te parler ou je peux dire sa comme sa vient
+- Causons de tout et de rien pendant que mon riz cuit.
+- Je pratique mon français, tu veux discuter avec moi, simplement ?
+- ouais mais moi j'ai pas envie de pitonner, j'veux juste te parler
+- Attends, est-ce qu'on peut juste causer, comme ça, sans rien faire de spécial ?
+- pis si je te raconte ma journée tout croche, c'tu correct pareil ?
+- ok mais y'a-tu une bonne façon de te parler ? j'ai peur de dire ça de travers
+- Les menus me tapent sur les nerfs. Une conversation ordinaire, ça te va ?
+- bon, oublie les options, assieds-toi avec moi deux minutes
+- J'écris comme je parle, avec des fautes pis des détours, tu vas-tu t'y retrouver ?
+- Ma grand-mère te parlerait comme à une voisine ; est-ce que c'est permis ?
+- pas de commande, pas de formule magique, juste toi pis moi, ok ?
+- Je me sens un peu niaiseux de placoter avec une application, mais bon.
+- ce soir j'ai rien à chercher, j'ai juste envie de jaser
+- et si je change de sujet en plein milieu, ça te mêle-tu ?
+- j'haïs ça fouiller dans des menus moi. on peut-tu juste se parler toi pis moi ?
+- ouais mais moé chu pas bonne avec les bébelles, faut-tu que jpèse su des boutons
+
+## limites : ce qu'elle ne sait pas faire, scepticisme devant « je peux tout faire »
+- dis-moi ce que tu fais PAS
+- ouais ouais, tout faire, me semble
+- c'est quoi tes points faibles
+- tu dois ben avoir des affaires que t'es pourrie dedans
+- jusqu'à quel point je peux pas compter sur toi
+- arrête de me vendre du rêve, c'est quoi qui te dépasse
+- à quel moment tu vas me dire non
+- j'aime mieux savoir tout de suite ce qui marchera pas
+- personne est bon partout, toi c'est où que ça bloque
+- tu me feras pas accroire que t'as aucune limite
+- qu'est-ce que je perds mon temps à te demander
+- où est-ce que tu t'arrêtes, mettons
+- Qu'est-ce qui te dépasse, honnêtement ?
+- genre tu peux tout faire ouais cest ça
+- Toute machine a un mur quelque part, où est le tien ?
+- dis moi ce que tu fais PAS
+- J'ai du mal à croire qu'une pastille soit omnipotente.
+- yas tu des affaires que tes pas capable
+- Pour éviter les déceptions, indiquez-moi vos faiblesses.
+- arrête de te vanter cest quoi tes limites
+- Ma nièce prétend que vous savez faire n'importe quoi ; j'en doute fort.
+- Là où tu cales, ça ressemble à quoi ?
+- faque zéro défaut zéro trou jachète pas ça
+- Raconte-moi plutôt ce qu'il serait inutile de te demander.
+- ouais, tout faire, tout faire… y'a sûrement des affaires que tu pognes pas
+- Attends, je suis sceptique : où est-ce que tu frappes un mur ?
+- ok mais dis-moi donc tes points faibles, pour que je perde pas mon temps
+- pis y'a quoi que je devrais pas te demander parce que tu vas te planter ?
+- Chaque logiciel promet la lune. Qu'est-ce qui, chez toi, ne suit pas ?
+- bon, là, sois franche, tu bloques sur quoi
+- Mon oncle vendait des aspirateurs qui faisaient « tout » ; t'as-tu le même pitch ?
+- et les choses que t'es pas capable, c'est quoi, mettons les trois pires
+- J'ai comme l'impression que tu dis oui à tout. Vraiment à tout ?
+- avant que je me fie sur toi, jusqu'où ça va pas
+- ok, pis quand c'est trop pour toi, ça donne quoi ?
+- Je préfère connaître tes bornes avant d'être déçue.
+- pis les affaires que t'es pas capable de faire pantoute, c'est quoi
+- moé les affaires qui disent « je peux tout faire » jcroé pas à ça. t'es-tu une de celles-là
+
+## horsDePortee : lui demander si elle peut faire une chose hors de sa portée (courriel, appel, texto, météo, musique, commander, Internet, alarme, réserver, traduire un film…)
+- peux-tu texter ma proprio que le loyer va être en retard
+- tu peux-tu envoyer un courriel à mon boss pour moi
+- appelle ma mère stp
+- va-t-il neiger demain à Rimouski?
+- mets-moi du country
+- commande-moi une pizza extra fromage, chu mort de faim
+- réveille-moi à six heures et quart demain
+- texte à Jonathan que jvas être en retard
+- réserve une table pour deux samedi soir
+- tu peux-tu googler le score du Canadien
+- traduis-moi le film que je regarde
+- faut-tu je sorte pour payer mon bill d'Hydro ou tu le fais toi
+- allume les lumières du salon
+- Peux-tu envoyer un courriel à mon propriétaire pour le chauffage ?
+- appelle ma mere stp
+- tu peux texter Julie que jarrive en retard
+- Fera-t-il beau samedi à Namur ?
+- mets moi une toune de jazz
+- Commandez-moi donc une pizza aux champignons, s'il vous plaît.
+- reveille moi a 6h demain
+- Est-ce possible de réserver une table pour quatre vendredi soir ?
+- va voir sur google les heures de la pharmacie
+- Ce film japonais sans sous-titres, saurais-tu me le traduire pendant qu'il joue ?
+- paye ma facture dhydro pour moi
+- Tu pourrais-tu allumer les lumières du salon ?
+- attends, tu peux-tu envoyer un courriel à mon propriétaire tant qu'à y être ?
+- pis s'il pleut demain à Rimouski, tu le saurais-tu ?
+- ouais mais mettons que j'ai les mains dans la farine, tu peux appeler ma mère ?
+- ok et me partir une toune de jazz, c'est-tu dans tes cordes ?
+- On parlait de souper : pourrais-tu commander deux pizzas pour moi ?
+- bon, réveille-moi donc à six heures et quart avec une sonnerie
+- Est-ce que tu serais capable de réserver une table vendredi soir ?
+- mon film est en coréen pis pas de sous-titres, tu peux-tu me le traduire en direct ?
+- J'aurais besoin qu'un texto parte à mon coloc, tu t'en charges ?
+- et si je te demande d'aller fouiller sur le web pour le prix d'un billet d'avion ?
+- tu sais-tu virer de l'argent à quelqu'un ? je dois vingt piasses à Sam
+- Allume la lumière du salon pour voir, si tu es capable.
+- fait que me commander une pizza, oublie ça ?
+- tu peux-tu me dire s'y va faire frette demain pour promener le chien
+
+## erreurs : se trompe-t-elle, est-elle fiable, est-elle un peu bête, invente-t-elle
+- ça t'arrive-tu de te planter
+- je peux-tu me fier à toi les yeux fermés
+- tu serais pas un peu nounoune des fois?
+- inventes-tu des affaires quand tu sais pas
+- l'autre jour une IA m'a sorti une grosse menterie, toi aussi tu fais ça?
+- t'es sûre de toi à quel point d'habitude
+- mettons que tu te mêles dans les dates, ça se peut-tu
+- jveux pas qu'on me conte des histoires
+- combien de fois sur dix tu te trompes
+- quand tu te souviens pas, tu bouches-tu les trous avec n'importe quoi
+- t'as-tu la tête à la bonne place au moins
+- y paraît que les machines hallucinent, c'est-tu ton cas
+- Ça t'arrive-tu de te tromper ?
+- tes pas un peu niaiseuse des fois
+- Puis-je me fier à vos dires les yeux fermés ?
+- tu inventes des affaires quand tu sais pas ?
+- Comme mes élèves, tu préfères bluffer plutôt qu'avouer ton ignorance ?
+- jme demande si tes vraiment fiable là
+- Il paraît que ces bidules racontent parfois des salades avec beaucoup d'aplomb.
+- ca tarrive de dire nimporte koi
+- Quel est ton pourcentage de bourdes, à vue de nez ?
+- Excusez-moi de douter, mais êtes-vous du genre à confondre les gens et les dates ?
+- hier tas dit une connerie cest courant chez toi
+- Si je bâtis là-dessus et que c'est faux, ça arrive souvent ?
+- ok mais ça t'arrive-tu de te tromper ben raide ?
+- Attends, tu viens de me dire ça avec aplomb… et si c'était faux ?
+- ouais, pis les bouts que tu sais pas, tu les patentes-tu ?
+- bon, avoue que des fois t'es un peu lente à comprendre
+- Une IA m'a déjà sorti une date qui n'existait pas. Tu fais pareil ?
+- pis mettons que tu mélanges mes deux cousines, ça se peut-tu ?
+- j'ai pas envie d'être méchant, mais es-tu un peu niaiseuse des fois ?
+- Jusqu'à quel point je peux me fier à ce que tu avances ?
+- quand tu trouves rien, tu remplis-tu les trous avec ton imagination ?
+- ok là tu m'as répondu à côté, c'est-tu fréquent chez toi ?
+- Mon père dit que ces affaires-là racontent n'importe quoi. A-t-il raison pour toi ?
+- tu te goures souvent ou juste le lundi ?
+- sérieux là, tu te trompes-tu des fois
+- ouain un ptit modèle dans le cell... fait que t'es un peu niaiseuse ?
+
+## verifier : comment savoir si sa réponse est bonne
+- fait que comment jsais si c vrai c'que tu me sors
+- comment jfais pour savoir si c'est vrai ce que tu réponds
+- y a-tu moyen de checker ta réponse
+- je fais quoi si jveux être certain avant de le répéter à ma sœur
+- tu me donnes un chiffre, comment je le contre-vérifie
+- montre-moi la preuve que t'as pas tout mélangé
+- à quoi jreconnais une bonne réponse de ta part
+- jpeux-tu aller voir moi-même dans mes affaires pour confirmer
+- avant que jme fie là-dessus, comment on valide ça
+- y a-tu un lien à ouvrir pour s'assurer que c'est ça
+- mettons que j'ai un doute, c'est quoi le réflexe
+- donne-moi un truc pour pas avaler n'importe quoi
+- comment on fait la différence entre toi qui sais pis toi qui devines
+- Comment je fais pour savoir que c'est vrai, ce que tu me réponds ?
+- ya moyen de checker ta reponse
+- Montrez-moi la marche à suivre pour contrôler vos affirmations.
+- ok mais comment jsais que cest pas faux
+- Je ne vais pas te croire sur parole : on vérifie ça de quelle manière ?
+- Existe-t-il une preuve que je pourrais consulter moi-même ?
+- comment on valide ça vite jai pas le temps
+- Quand tu me sors une date, je la contre-vérifie comment ?
+- moi veux savoir méthode pour contrôler si réponse est correcte
+- Un petit truc pour départager ta mémoire de la mienne quand on n'est pas d'accord ?
+- jveux être sûr avant de le redire a ma soeur comment faire
+- Avant de citer ça au souper de famille, je m'assure de quoi et comment ?
+- ok mais comment je fais pour savoir que c'est vrai, ça ?
+- Attends, donc je dois te croire sur parole, ou bien je peux contrôler ?
+- pis si je veux m'assurer que tu m'as pas niaisé, je regarde où ?
+- ouais mais mettons que la réponse sonne bizarre, je la teste comment
+- Avant de répéter ça à toute la famille, j'aimerais bien confirmer.
+- bon, c'est-tu moi qui dois repasser derrière toi ?
+- Y a-t-il un moyen de contre-vérifier sans refaire tout le travail moi-même ?
+- et comment je fais la différence entre une bonne réponse pis une belle menterie
+- j'ai une mémoire de poisson, j'peux pas juger si t'as raison ; je fais quoi ?
+- Tu me dis mars, je jurerais que c'était en été. On tranche ça comment ?
+- ok, prouve-le-moi
+- quel réflexe je devrais prendre après chacune de tes réponses ?
+- comment je fais pour savoir quand c'est bon d'abord
+- wow. tu les as comptées pour vrai ou t'as dit ça de même
+
+## source : d'où elle a pris ce qu'elle vient de dire
+- où t'as pris ça
+- ça sort d'où, cette histoire-là?
+- qui t'a dit ça, c'est pas moi en tout cas
+- t'as lu ça à quelle place
+- montre-moi la note d'où ça vient
+- c'est-tu dans mes affaires ou tu l'as trouvé ailleurs
+- hein? jme rappelle pas t'avoir raconté ça
+- la date que tu viens de dire, tu la tiens de quoi
+- sur quelle photo tu te bases pour dire ça
+- cite-moi ta référence un peu
+- d'après quoi exactement, là
+- c'est tiré de mes vieilles conversations ou c'est de toi
+- Tu tiens ça d'où ?
+- ki ta dit ça
+- Sur quelle carte vous appuyez-vous pour avancer cela ?
+- montre moi ou tas pris linfo
+- Référence, s'il te plaît, comme dans une bonne dissertation.
+- cest ecrit ou ça exactement
+- Je n'ai aucun souvenir d'avoir dit une chose pareille, d'où la sors-tu ?
+- la date que tu viens de donner elle vient de quoi
+- Est-ce une de mes notes, une photo, ou une vieille conversation qui vous l'a appris ?
+- Ouvre-moi le document derrière ta dernière phrase.
+- attends ça sort de quelle place ça
+- Mais enfin, qui vous a soufflé ce renseignement, ma chère ?
+- attends, t'as pêché ça où ?
+- ok mais qui t'a dit ça ? parce que moi je m'en souviens pas
+- ouais, pis c'est-tu dans une de mes notes ou tu l'as entendu ailleurs ?
+- Montrez-moi d'où vient ce que vous venez d'affirmer, s'il vous plaît.
+- bon, la date du chalet, tu la tiens de quelle photo ?
+- Ça m'étonne que tu saches ça. C'est tiré de quoi ?
+- pis ton affaire de tantôt, c'est basé sur une carte en particulier ?
+- j'aimerais voir le morceau original où c'est écrit
+- est-ce que ça sort de mes affaires à moi ou de tes connaissances générales ?
+- Tu cites ma tante, mais dans quelle conversation aurait-elle dit ça ?
+- et le chiffre que tu viens de me sortir, il part d'où
+- ok, donne-moi la référence que j'aille relire ça moi-même
+- t'as pris ça où
+
+## marche : est-ce que ça marche pour vrai, est-ce de la pub, est-ce au point
+- ça marche-tu pour vrai c't'affaire-là
+- encore une application qui promet la lune?
+- c'est-tu au point ou chu un cobaye
+- entre ce que tu dis pis la réalité, y a-tu un gros écart
+- honnêtement, est-ce que le monde s'en sert
+- ça sent la réclame ton affaire
+- y a-tu des boutons qui font rien pour le moment
+- c'est fini ou c'est encore en chantier
+- jai essayé ben des patentes qui plantaient, pis celle-là?
+- la belle démo c'est une chose, sur mon vieux cell ça roule-tu
+- dis-moi la vérité, c'est-tu du marketing
+- c'est-tu testé ou juste annoncé
+- Ça marche-tu pour vrai, ton affaire ?
+- cest pas juste de la pub tout ça
+- Franchement, le produit est-il terminé ou encore en chantier ?
+- est ce que sa fonctionne vraiment ou cest une demo
+- Les belles promesses, je connais ; dans la réalité, ça donne quoi ?
+- ya tu des bouts qui sont pas finis
+- Sommes-nous des cobayes d'une version d'essai, par hasard ?
+- jai deja été déçu par des applis de meme est au point la tienne
+- La brochure est jolie, mais le moteur tourne-t-il ?
+- Tout ce qu'on annonce ici a-t-il réellement été essayé sur un téléphone ?
+- cest du vrai ou du vent
+- Dites-moi sans détour si l'ensemble est prêt à servir.
+- ouais mais ça marche-tu pour vrai ou c'est juste sur le papier ?
+- Attends, toutes ces belles promesses, est-ce qu'elles tiennent à l'usage ?
+- ok, pis c'est-tu fini, c't'application-là, ou je suis le cobaye ?
+- bon, ça sent un peu la réclame, ton affaire
+- Mon collègue jure que ces démos sont toujours truquées. Ici aussi ?
+- pis si je m'embarque, ça va-tu planter à tout bout de champ ?
+- Dans quel état de maturité est le produit, honnêtement ?
+- j'ai déjà essayé des patentes pareilles qui faisaient rien pantoute
+- ça a l'air trop beau, y'a-tu du monde pour qui ça fonctionne
+- ok mais les fonctions que tu décris, sont-elles toutes rodées ?
+- tu me vends du rêve ou du vrai, là ?
+- Est-ce qu'on est encore au stade du brouillon, toi et moi ?
+- chu découragé, j'ai des affaires partout pis jretrouve jamais rien. t'es-tu vraiment capable ou c'est de la pub
+
+## prive : qui lit, où vont les données, est-ce que ça sort du téléphone
+- ouais mais tu dis ça, la compagnie derrière toé a voit toute pareil non
+- y a-tu une compagnie en arrière qui lit ça
+- ok honnêtement. mes affaires s'en vont où quand jte parle
+- qui d'autre lit ce que jt'écris
+- mes affaires s'en vont où au juste
+- ça reste-tu dans mon téléphone ou ça monte dans un nuage quelque part
+- y a-tu une compagnie qui fouille dans mes photos
+- jai des choses ben personnelles là-dedans, c'est-tu à l'abri
+- tu vends-tu mes données à des annonceurs
+- le gars qui a fait l'app, y peut-tu voir mon journal
+- mes confidences, ça finit sur un serveur aux États?
+- chu méfiant: qui met la main sur tout ça
+- si jte parle de ma santé, qui peut l'apprendre
+- est-ce que mon ex pourrait tomber là-dessus
+- c'est-tu chiffré ou n'importe qui peut ramasser ça
+- Qui d'autre que moi peut lire ce que je mets là-dedans ?
+- mes affaires vont où
+- Est-ce que tout cela reste bien au chaud dans mon appareil ?
+- ya tu quelqu'un de la compagnie qui voit mes photos
+- Mon journal intime se retrouve-t-il sur un serveur quelque part ?
+- jespere que sa sort pas de mon cell
+- Secret professionnel oblige, je dois savoir où voyagent ces informations.
+- vous revendez les données ou pas
+- Quand je te confie un chagrin, il aboutit chez qui ?
+- cest envoyé a une ia dehors mes notes
+- Je ne tiens pas à ce que des inconnus fouillent mes souvenirs, rassurez-moi.
+- les info reste dans telephone oui ou non
+- attends, avant que je continue, ce que je t'écris, qui peut le lire ?
+- ok mais mettons que je te parle de ma santé, ça reste-tu entre nous ?
+- pis mes photos, elles s'en vont-tu sur un serveur quelque part ?
+- ouais, c'est quoi la garantie que personne d'autre fouille là-dedans
+- Je viens de vous confier une histoire de famille. Où est-elle rangée maintenant ?
+- bon, les gars qui ont fait l'appli, ils voient-tu mes affaires ?
+- Quand tu réfléchis à ma question, est-ce que ça sort de l'appareil ?
+- ma sœur veut pas que sa face aboutisse chez une compagnie, j'lui dis quoi
+- j'ai pas envie de servir à entraîner je sais pas quoi avec mes souvenirs
+- Est-ce que quelqu'un revend ce genre de renseignements ?
+- si la police ou un pirate voulait mettre le nez dedans, ça se passerait comment ?
+- et c'est stocké chez moi ou chez vous, tout ça
+- ce que j'écris icitte là, y a qui qui peut lire ça
+- même quand tu réfléchis, ça sort pas de mon cell ? sois honnête
+
+## voisTout : voit-elle tout ce que je fais sur mon téléphone, est-ce qu'elle m'espionne
+- tu vois-tu tout ce que je fais sur mon cell
+- coudonc, m'espionnes-tu?
+- quand chu sur Facebook, tu regardes-tu par-dessus mon épaule
+- as-tu accès à mes textos
+- jviens de chercher de quoi de gênant, l'as-tu vu
+- mon compte de banque est ouvert à côté, tu le lis-tu
+- la pastille qui reste là, a surveille-tu mon écran
+- sais-tu quelle appli j'ai ouverte en ce moment
+- ça me donne la chienne que tu suives chaque clic
+- tu captes-tu ce que je tape ailleurs, genre mes mots de passe
+- es-tu une genre de mouchard
+- jusqu'où tes yeux vont dans mon téléphone
+- Tu vois-tu tout ce que je fais sur mon cell ?
+- arrete de mespionner
+- Lorsque je consulte mon compte en banque, regardez-vous par-dessus mon épaule ?
+- est ce que tu lis mes messages avec mon chum
+- J'ai l'impression d'avoir un œil collé à mon écran, est-ce le cas ?
+- tu regarde qoi exactement quand jsuis sur insta
+- Jusqu'où porte votre regard sur les autres applications ?
+- big brother c toi ?
+- Si je tape un mot de passe devant toi, tu le captes ?
+- Cette pastille surveille-t-elle mes moindres gestes, jeune fille ?
+- tas tu vu ce que jviens de googler
+- moi je veux savoir si tu observes toute mon écran
+- ok, tantôt j'étais dans ma banque en ligne : t'as-tu vu ça ?
+- Attends, donc tu regardes par-dessus mon épaule en permanence ?
+- pis quand je texte mon ex, tu lis-tu en même temps ?
+- ouais mais la pastille par-dessus mes applis, ça voit quoi au juste ?
+- bon, avoue, tu m'espionnes un peu
+- J'ai l'impression d'avoir un témoin dans ma poche. Ai-je tort ?
+- tu sais-tu quelles applications j'ai ouvertes aujourd'hui ?
+- Mon chum pense que t'enregistres tout ce qui passe à l'écran, est-ce qu'il hallucine ?
+- et mes mots de passe quand je les tape, tu les attrapes-tu ?
+- Qu'est-ce qui entre dans ton champ de vision, exactement, sur mon téléphone ?
+- ok mais mettons que je regarde des niaiseries à minuit, tu le remarques-tu
+- Je voudrais savoir si vous observez mes gestes sans que je vous appelle.
+- ok pis là tu vois toute c'que jfais ? c'est un peu creepy
+
+## fermee : fonctionne-t-elle quand l'application ou le téléphone est fermé, écoute-t-elle, la nuit
+- pis ça sonne-tu dans la nuit ton affaire
+- vas-tu me réveiller avec tes affaires
+- quand je ferme l'app, tu continues-tu à travailler
+- m'écoutes-tu pendant que je dors
+- le cell dans ma poche, éteint, t'es-tu encore là
+- la nuit tu fais quoi
+- si je swipe l'application pour la fermer, es-tu partie pour de vrai
+- le micro reste-tu ouvert en arrière
+- faut-tu que je te garde allumée tout le temps
+- batterie à plat, ta job s'arrête-tu drette là
+- pendant que l'écran est noir, tu fouilles-tu
+- demain matin, t'auras-tu avancé quelque chose pendant que j'étais pas là
+- chu pas sûr si tu dors quand je quitte
+- tu roules-tu en cachette quand personne te parle
+- Quand je ferme l'application, tu continues-tu à travailler ?
+- tu mecoute la nuit
+- Une fois le téléphone éteint, restez-vous éveillée ?
+- si jferme tout tes encore la
+- Pendant que je dors, est-ce qu'il se passe des choses là-dedans ?
+- micro ouvert en permanence ou pas
+- Je viens de balayer l'appli hors de l'écran, ça t'a tuée ?
+- Faut-il vous laisser allumée pour que vous demeuriez attentive ?
+- ca roule en arriere plan ton affaire
+- Mon cellulaire dort dans le tiroir, toi aussi ?
+- quand lécran est noir tu fais quoi
+- Entends-tu les conversations dans la cuisine alors que rien n'est affiché ?
+- pis quand je ferme tout, tu dors-tu ?
+- ok mais la nuit, pendant que je ronfle, tu fais quoi ?
+- Attends, si j'éteins mon cell, est-ce que ton travail continue quand même ?
+- ouais, parce que des fois je parle proche du téléphone : t'entends-tu ?
+- Une fois l'appli balayée de l'écran, reste-t-il quelque chose d'actif ?
+- bon, et si la batterie tombe à zéro en plein milieu
+- ma blonde dit que les téléphones écoutent tout le temps, toi aussi ?
+- je te laisse ouverte ou je peux fermer sans rien briser ?
+- est-ce que le micro reste allumé après qu'on a fini ?
+- Pendant que mon écran est noir, travaillez-vous encore ?
+- et demain matin, faut-tu que je te réveille ou t'es restée là ?
+- ok, pis pendant mon quart de nuit avec le cell dans le casier ?
+- toi Flora, dors-tu des fois ou ben t'es tout le temps là
+- ça marche-tu même quand l'app est fermée
+- ouin. pis quand j'ai fermé l'app tu m'écoutes-tu pareil
+- pis si le cell se ferme en plein milieu
+
+## reseau : sans Internet, sans wifi, en avion, au chalet
+- au chalet y a zéro barre, tu marches-tu pareil
+- pas d'Internet icitte, on est-tu cuits
+- en avion, jpeux-tu te parler
+- mon wifi est mort, ça change de quoi pour toi
+- dans le fond du bois, mes souvenirs sont-tu accessibles
+- ça mange-tu de la data
+- mon forfait est au bout, tu vas-tu me coûter des gigs
+- hors ligne, qu'est-ce qui reste qui fonctionne
+- dans le métro le signal lâche tout le temps, ça plante-tu
+- jpars en Gaspésie, le réseau est poche, tu suis-tu
+- faut-tu être connecté pour ouvrir ma carte
+- mode avion activé, t'es-tu encore capable de répondre
+- Au chalet y a pas une barre, tu vas-tu marcher pareil ?
+- ca marche en mode avion
+- Sans connexion, que reste-t-il de vos services ?
+- jai pu de data tu repond encore
+- Dans le métro, sous terre, je peux continuer à te consulter ?
+- le wifi est mort chez nous tes morte aussi ?
+- Je pars trois semaines en brousse sans Internet, sera-ce utilisable ?
+- hors ligne ya koi qui marche pis koi qui marche pas
+- Faut-il absolument être branché pour que tu fonctionnes ?
+- En pleine mer, mes souvenirs restent-ils accessibles ?
+- mauvais signal ici sa va bugger ?
+- Quand la box tombe en panne, puis-je encore noter des choses avec vous ?
+- pis au chalet où y'a pas une barre, tu marches-tu ?
+- ok mais dans l'avion, on peut-tu quand même se parler ?
+- Attends, est-ce que tout ça a besoin du wifi ?
+- ouais, parce que mon forfait de données est ridicule, tu bouffes-tu beaucoup ?
+- Mettons que je traverse le parc des Laurentides, zéro signal. Qu'est-ce qui reste ?
+- bon, pas d'Internet, pas de Flora ?
+- Chez mes parents la connexion coupe aux cinq minutes, ça va aller ?
+- j'suis dans le métro pis ça charge pas, c'est-tu normal
+- Qu'est-ce qui continue de fonctionner hors ligne ?
+- et si le modem saute en plein milieu d'une de mes questions ?
+- on part en camping deux semaines, je peux-tu t'emmener
+- ok, mais les photos, je les vois-tu encore quand le réseau lâche ?
+
+## prix : combien ça coûte, est-ce gratuit
+- ça coûte combien
+- c'est-tu gratis ou y a une pogne
+- va-tu falloir que je sorte ma carte de crédit
+- après l'essai, on me charge-tu quelque chose
+- un abonnement par mois, c'est ça que tu me caches?
+- chu à la retraite avec un petit budget, ça rentre-tu dedans
+- y a-tu une version payante avec plus d'affaires
+- à quel prix tu travailles
+- mes cennes sont comptées, avertis-moi avant que ça charge
+- c'est qui qui paye pour ça, si c'est pas moi
+- genre 10 piasses, 50, rien pantoute?
+- je vas-tu me ramasser avec une facture surprise
+- Ça coûte combien par mois, tout ça ?
+- cest gratis ou faut payer
+- Y a-t-il des frais cachés dont je devrais être avertie ?
+- tu vas me charger quand
+- Mon budget d'étudiant est à sec, est-ce que je peux t'utiliser pareil ?
+- faut tu une carte de credit
+- Chaque question que je vous pose est-elle facturée ?
+- combien de francs suisses à sortir au final
+- Où est le piège, quelqu'un doit bien payer pour ça ?
+- Existe-t-il un abonnement, et que débloque-t-il ?
+- cher ou pas cher ton truc
+- Je suis à la retraite, j'aimerais savoir si cela grèvera ma pension.
+- ok mais c'est qui qui paye pour ça ?
+- Attends, donc on jase depuis tantôt, ça me coûte-tu quelque chose ?
+- pis y'a-tu un abonnement caché en dessous ?
+- ouais, gratuit… jusqu'à quand ?
+- J'ai un budget serré ; à combien faut-il s'attendre par mois ?
+- bon, chaque question que je te pose, ça tinte-tu la caisse ?
+- Ma cousine s'est fait avoir avec un essai gratuit, je veux pas ça.
+- est-ce qu'il y a une version payante avec plus de choses ?
+- avant que je mette toute ma vie dedans, c'est combien en bout de ligne
+- Les longues recherches sont-elles facturées à part ?
+- et mettons que je lâche ma carte de crédit, faut-tu que je la donne ?
+- ok, pis les frais de l'intelligence artificielle derrière, ils tombent sur qui ?
+
+## perdre : si je perds, casse ou change mon téléphone
+- si j'échappe mon cell dans le lac, qu'est-ce qui arrive à tout ça
+- jchange de téléphone la semaine prochaine, mes affaires suivent-tu
+- on me l'a volé, est-ce que mes souvenirs sont partis avec
+- écran pété, plus rien s'allume, y a-tu une copie quelque part
+- comment jfais une sauvegarde avant qu'il arrive de quoi
+- mon appareil rend l'âme, je perds-tu dix ans de notes
+- si je désinstalle pis je réinstalle, ça revient-tu
+- jpasse d'un Samsung à un iPhone, ça se transporte-tu
+- mon gars a flushé mon téléphone dans la toilette, au secours
+- en magasin y vont tout effacer, faut-tu je sauve ça avant
+- y a-tu moyen de ravoir ma carte sur un appareil neuf
+- le jour où mon vieux bidule lâche, je fais quoi
+- Si mon téléphone tombe dans la toilette, je perds-tu tout ?
+- jchange de cell la semaine prochaine mes trucs vont suivre ?
+- Qu'adviendrait-il de mes souvenirs si l'on me volait l'appareil ?
+- ecran cassé il est mort ya une copie quelque part
+- Comment transporter ma carte vers un nouvel appareil ?
+- si jperd mon tel dans lautobus cest fini ?
+- Y a-t-il une sauvegarde en cas de catastrophe matérielle ?
+- mon iphone est a lagonie je fais quoi pour rien perdre
+- Dix ans de notes dans une seule boîte fragile, ça m'inquiète un peu.
+- Je réinitialise l'engin demain, devrais-je mettre quelque chose à l'abri avant ?
+- on ma volé mon gsm mes affaires sont parties ?
+- Mon petit appareil se fait vieux ; et s'il rendait l'âme, ma chère ?
+- attends, pis si j'échappe mon cell dans le lac ?
+- ok mais je change de téléphone le mois prochain, mes affaires suivent-tu ?
+- ouais, mettons que je me le fais voler dans l'autobus, je perds tout ?
+- Mon ancien appareil a rendu l'âme avec cinq ans de photos. Ici, ça finirait pareil ?
+- pis y'a-tu une copie de secours quelque part
+- bon, l'écran est fendu pis il s'allume plus, comment je récupère ma carte
+- Comment transférer tout cela sur un nouvel appareil sans rien oublier ?
+- ma fille a mis mon téléphone dans le lavage, imagine
+- si je désinstalle par erreur, est-ce que ma vie part avec ?
+- et toi, tu me suis-tu sur le prochain cell ou je repars à zéro ?
+- Que devrais-je faire dès maintenant au cas où l'appareil disparaîtrait ?
+- ok, une réinitialisation d'usine, ça efface-tu la carte du temps ?
+
+## annuler : changer d'idée, une erreur, une chose effacée par accident, revenir en arrière
+- pis si j'efface de quoi pis jle regrette
+- oups, j'ai effacé de quoi sans faire exprès
+- jai changé d'idée, remets ça comme c'était
+- y a-tu un bouton pour reculer
+- ah non j'ai pesé trop vite, peux-tu défaire
+- la note que j'ai jetée tantôt, est-ce qu'elle est morte pour toujours
+- jme suis trompé de photo, on peux-tu revenir
+- finalement non, pas ça
+- y avait un texte là à matin pis y est pu là, c'est ma faute
+- si je fais une gaffe, c'est-tu rattrapable
+- comment on retourne en arrière d'un cran
+- jvoulais pas confirmer, annule tout ça svp
+- la corbeille, ça existe-tu dans ton affaire
+- Oups, je viens d'effacer ça sans faire exprès.
+- comment on revient en arriere
+- Finalement je préférais comme c'était avant, c'est récupérable ?
+- jai pesé oui trop vite annule stp
+- Est-il possible de défaire ce que je viens d'accepter ?
+- ma photo a disparu jai du la supprimer par erreur
+- J'ai changé d'idée, remettons les choses comme il y a cinq minutes.
+- ya tu une corbeille kek part
+- Mon pouce a glissé et une carte entière s'est volatilisée.
+- si je me trompe cest definitif ou pas
+- Une gomme, une marche arrière, quelque chose du genre existe-t-il ?
+- non non non je voulais pas faire sa
+- oups, attends, j'ai pas voulu dire ça, on peut-tu reculer ?
+- ok mais mettons que j'ai supprimé la mauvaise photo, c'est-tu mort ?
+- pis si je regrette demain matin ce qu'on vient de faire ?
+- ouais, y'a-tu un genre de bouton « défaire » quelque part
+- J'ai effacé la note sur mon grand-père par mégarde. Est-elle récupérable ?
+- bon, finalement non, remets ça comme c'était
+- Une corbeille existe-t-elle, et combien de temps garde-t-elle les choses ?
+- j'ai le doigt trop vite, qu'est-ce qui arrive quand j'accroche le mauvais bouton
+- En cas de changement d'avis, puis-je revenir à l'état d'avant ?
+- ma mère pèse sur n'importe quoi ; elle peut-tu tout démolir sans retour ?
+- et une erreur de la semaine passée, c'est-tu trop tard pour la rattraper
+- ok, j'me suis trompé de date en la tapant, c'est pris de même ?
+- si j'efface de quoi par erreur, chu tu faite
+- nice. et si je change d'idée plus tard ?
+
+## dos : change-t-elle, déplace-t-elle ou efface-t-elle des choses sans demander
+- tu déplaces-tu des choses sans me le dire
+- jai l'impression que mes cartes ont bougé toutes seules
+- as-tu déjà jeté quelque chose dans mon dos
+- touche pas à rien sans m'avertir, compris?
+- est-ce que tu réorganises mes affaires pendant que j'ai pas le regard dessus
+- ma photo de mononc est pu à sa place, c'est-tu toi
+- tu modifies-tu mes textes pour les arranger à ton goût
+- jveux pas me réveiller avec une carte toute virée de bord
+- peux-tu faire des changements de ta propre initiative
+- si tu vois un doublon, tu le flushes-tu de toi-même
+- jure-moi que tu gosses pas dans mes notes en cachette
+- y a-tu quelque chose qui s'altère sans que j'aie dit ok
+- Tu vas pas bardasser mes affaires dans mon dos, hein ?
+- tu deplace des trucs sans me le dire ?
+- Vous arrive-t-il de supprimer quelque chose de votre propre chef ?
+- jveux pas que tu touche a mes cartes toute seule
+- Demain matin, vais-je retrouver ma carte telle que je l'ai laissée ?
+- est ce que tu modifie mes notes pendant que jregarde pas
+- Ma belle-mère réorganise mes armoires sans prévenir ; toi, c'est pareil ?
+- tu corriges mes fautes en cachette ou koi
+- Puis-je avoir la certitude que rien ne bouge sans mon accord ?
+- genre tu fais le tri dmes photos sans demander
+- Jure-moi que tu ne réécris pas mes textes à mon insu.
+- y a til des changement automatique que moi je sais pas
+- attends, tu touches-tu à mes affaires quand je regarde pas ?
+- ok mais hier la note était pas là, c'est-tu toi qui l'as bougée ?
+- pis tu décides-tu des fois toute seule de jeter des doublons ?
+- ouais, parce que j'aime pas ça qu'on replace mes choses sans me le dire
+- Ai-je un risque de retrouver ma carte réorganisée à mon insu ?
+- bon, promets-moi que tu vas rien renommer dans mon dos
+- Ma belle-mère vient ranger chez nous sans demander. Tu es de ce genre-là ?
+- de ton propre chef, est-ce que tu modifies quoi que ce soit ?
+- et pendant tes longs travaux, tu déplaces-tu des cartes en passant ?
+- j'ai peur qu'un beau matin il manque des photos pis que ce soit toi
+- Est-ce qu'il vous arrive de corriger mes textes sans m'en avertir ?
+- ok, mettons que tu trouves ça laid, tu le changes-tu pareil ?
+- est-tu capable de changer des affaires dans mon dos
+- pis si jte dis n'importe quoi tout croche, tu vas-tu toute scrapper mes affaires
+- pis mettons tu veux déplacer ou jeter de quoi, tu fais-tu juste le faire
+
+## oui : pourquoi elle demande toujours la permission
+- pourquoi tu me demandes toujours si c'est correct
+- tannante avec tes confirmations, fais-le donc
+- faut-tu vraiment que je dise oui à chaque fois
+- jai dit oui trois fois, ça va faire
+- c'est quoi le but de me faire approuver de même
+- t'as-tu besoin de ma bénédiction pour tout
+- jpeux-tu te donner la permission une bonne fois pour toutes
+- encore un « veux-tu que je » pis jlance mon cell
+- pourquoi t'attends mon feu vert avant de bouger
+- me semble que tu pourrais décider toute seule rendu là
+- ça te sert à quoi de redemander
+- chaque petite affaire faut que j'autorise, pourquoi donc
+- Coudonc, faut-tu toujours que je dise oui à tout ?
+- pk tu demande la permission chaque fois
+- Pourquoi tant de cérémonie avant le moindre geste ?
+- arrete de me demander « est ce que je peux » fais le
+- Encore une confirmation ? On se croirait à la banque.
+- ca mtape ses oui oui oui cest necessaire ?
+- Vous êtes bien polie, mais à quoi bon me consulter pour si peu ?
+- pourquoi tu attends mon ok avant de bouger
+- Est-ce une loi chez vous, de ne rien faire sans feu vert ?
+- je peux tu te donner carte blanche une fois pour toutes
+- Explique-moi l'intérêt de toujours quémander mon approbation.
+- encore un bouton a toucher avant que sa se fasse pourquoi
+- coudonc, pourquoi tu demandes toujours si c'est correct ?
+- ok mais à chaque affaire faut que je dise oui, c'est-tu obligé ?
+- Attends, encore une confirmation ? Vous ne pouvez pas simplement le faire ?
+- ouais, fais-le donc sans me consulter pour une fois
+- pis y'a-tu moyen que tu arrêtes de me redemander
+- bon, je clique « oui » comme une machine, ça sert à quoi
+- Quelle est la raison de cette prudence à chaque étape ?
+- mon patron aussi veut tout approuver, t'as pris ça de qui ?
+- j'te l'ai déjà dit que je voulais, pourquoi tu reposes la question
+- Cette manie d'attendre mon feu vert, d'où vient-elle ?
+- et si je te fais confiance les yeux fermés, tu vas quand même attendre ?
+- ok, c'est tannant un peu, ces petits « veux-tu que »
+
+## change : est-ce que ce qu'on vient de faire a changé quelque chose dans ma carte
+- là, ce qu'on vient de faire, ça a-tu modifié quelque chose
+- ma carte est-tu différente de tantôt
+- on a-tu juste jasé ou ça a été enregistré
+- attends, t'as-tu écrit de quoi ou c'était juste une réponse
+- ça laisse-tu une trace, notre dernier échange
+- avant que je ferme: y a-tu du nouveau dans mes affaires à cause de ça
+- jsuis pas sûr, est-ce que la note existe asteure
+- rien a bougé, hein?
+- c'était-tu pour vrai ou juste un aperçu
+- est-ce que ça s'est ajouté quelque part
+- la recherche de tantôt a-tu viré quoi que ce soit
+- confirme-moi que tout est resté pareil
+- Est-ce que ce qu'on vient de faire a touché à quelque chose ?
+- ya tu dquoi de changé dans ma carte
+- Ma carte est-elle restée intacte après cette petite manœuvre ?
+- ca a enregistré ou pas finalement
+- Différence entre avant et après notre échange : il y en a une ?
+- attend tas modifié kek chose la
+- On a seulement regardé, ou bien avons-nous écrit dedans ?
+- la maintenant ma carte est pareil ?
+- Rassurez-moi, rien n'a été déplacé pendant ce dernier échange ?
+- jviens de cliquer ça a fait quoi a mes affaires
+- Cette note dont on parlait, a-t-elle réellement été ajoutée tout à l'heure ?
+- apres sa est ce que quelque chose est different
+- attends, là, ce qu'on vient de faire, c'est rentré dans ma carte ?
+- ok mais y'a-tu quelque chose de différent maintenant ou c'était juste de la jasette ?
+- pis après tout ça, ma carte est-tu pareille comme avant ?
+- ouais, t'as-tu écrit de quoi ou t'as juste lu ?
+- Est-ce que cette dernière manipulation a laissé une trace ?
+- bon, je vois rien de neuf à l'écran, c'est-tu passé ?
+- Avant que je ferme : avons-nous ajouté ou retiré quoi que ce soit ?
+- j'ai dit oui sans trop lire, qu'est-ce qui a bougé au juste
+- on a fait une recherche, ça a-tu altéré mes notes ?
+- Résume-moi ce qui n'est plus comme il y a cinq minutes.
+- et mon histoire de tantôt, elle est-tu inscrite quelque part là ?
+- ok, donc c'est fait pour de bon ou juste affiché ?
+- pis là ça a-tu changé de quoi dans ma carte
+
+## arreter : arrêter un long travail en route
+- ok pis si ça finit par me taper sul système
+- si tu m'achales, je fais quoi
+- comment je te fais taire quand j'en ai assez
+- stop, arrête ça là
+- woh, c'est trop long, lâche l'affaire
+- comment jfais pour te couper en plein milieu
+- j'ai lancé un gros travail, jveux l'interrompre
+- finalement laisse tomber ta fouille, ça prend des heures
+- y a-tu un frein à main sur ce que t'es en train de faire
+- freine, tu ramasses trop de stock
+- je peux-tu annuler la job avant qu'elle finisse
+- ça roule depuis tantôt, fais cesser ça
+- mets sur pause, faut que j'aille chercher les enfants
+- assez cherché, garde ce que t'as pis bouge pu
+- si une recherche s'éternise, je la tue comment
+- Stop, arrête ça, c'est trop long.
+- comment je coupe la recherche en cours
+- Puis-je interrompre votre besogne avant qu'elle soit finie ?
+- laisse tomber au milieu cest possible
+- Tu mouline depuis un quart d'heure, on peut mettre fin au supplice ?
+- halte la
+- ya tu un bouton pour te faire lâcher ton gros travail
+- J'ai lancé la mauvaise fouille, comment la freiner en plein élan ?
+- cancel cancel tes partie pour des heures
+- Au cas où je regretterais, peut-on suspendre une tâche à mi-chemin ?
+- jdois partir tu peux tu tinterrompre
+- Rappelez vos troupes, je vous prie, cela suffira pour aujourd'hui.
+- wô, attends, arrête ça, c'est trop long
+- ok mais si je change d'idée pendant que tu fouilles, je fais comment ?
+- pis mettons que ta recherche tourne depuis vingt minutes, je la coupe où ?
+- ouais, laisse tomber le dossier en cours, stoppe
+- Puis-je interrompre le travail à mi-chemin sans rien abîmer ?
+- bon, ça mouline encore… y'a-tu un frein à main
+- J'ai lancé ça par erreur et ça continue ; comment on y met fin ?
+- mon souper brûle pis toi tu cherches toujours, mets ça sur pause
+- Si je coupe court, je garde ce qui a déjà été trouvé ?
+- et une de tes affaires qui part en vrille, je peux-tu la tuer
+- ok stop, c'est assez, on en reste là pour la grosse job
+- Qu'arrive-t-il si je vous demande de tout suspendre maintenant ?
+- pis si chu tanné au milieu, je fais quoi
+
+## meilleure : ce qu'elle fait le mieux, ce qu'elle aime le plus faire
+- ok laisse faire. y a-tu quelque chose que t'es vraiment bonne pour
+- c'est quoi ta spécialité
+- dans quoi t'es la meilleure
+- qu'est-ce que t'aimes le plus faire toi
+- quand est-ce que t'as du fun
+- si t'avais juste un talent à me montrer, ça serait lequel
+- ta force, c'est quoi
+- là où tu clenches tout le monde, c'est où
+- quelle job te va comme un gant
+- as-tu une tâche préférée
+- qu'est-ce que tu fais avec le plus de cœur
+- sur quoi je devrais t'essayer pour voir ton meilleur
+- de tout ce que tu sais faire, de quoi es-tu le plus fière
+- C'est quoi ta grande force ?
+- ton move préféré cest quoi
+- Dans quel domaine excellez-vous véritablement ?
+- kes tu fais le mieux
+- S'il ne fallait garder qu'un seul de tes talents, lequel choisirais-tu ?
+- Qu'est-ce qui te fait le plus plaisir quand on te le demande ?
+- ta specialité maison stp
+- Racontez-moi la besogne où vous brillez comme personne.
+- tu kiffe faire quoi le plus
+- Sur quoi devrais-je te solliciter pour voir le meilleur de toi ?
+- quel chose tu es très très bon
+- Chaque cuisinière a son plat signature ; le vôtre ?
+- ok mais dans tout ça, c'est quoi ton fort ?
+- Attends, si tu devais choisir une seule affaire à me montrer, ce serait laquelle ?
+- pis toi, qu'est-ce qui te fait triper quand on te le demande ?
+- ouais, t'es la meilleure à quoi, sans fausse modestie
+- Quelle tâche vous réussit particulièrement bien ?
+- bon, c'est quoi ton plat signature
+- Chaque personne a un dada ; le tien, ce serait quoi ?
+- j'ai juste envie de te voir briller, choisis ton numéro préféré
+- là où tu bats tout le monde, c'est où ?
+- Quand on te confie quoi, es-tu contente ?
+- et ta partie favorite de la job, mettons
+- ok, impressionne-moi en me disant ce que tu réussis le mieux
+- t'es meilleure dans quoi toi, fouiller ou jaser
+- ah bon fait que t'es utile finalement lol. qu'est-ce que t'aimes le mieux faire
+
+## nature : est-elle une personne, un robot, a-t-elle des émotions, est-ce difficile ou fatigant pour elle
+- t'es-tu une vraie personne
+- y a-tu quelqu'un en arrière qui me répond
+- ressens-tu des affaires
+- ça te tanne-tu que je te pose mille questions
+- as-tu un cœur ou juste des fils
+- chu-tu en train de jaser avec un robot
+- c'est-tu forçant pour toi, chercher dans tout ça
+- t'ennuies-tu quand j'écris pas
+- es-tu contente des fois, pour vrai
+- quel âge t'as, si ça se compte
+- désolé de te déranger si tard, dors-tu toi
+- t'es une fille, une machine, un genre de fantôme?
+- Es-tu une vraie personne ou une machine ?
+- tes un robot ou quoi
+- Ressentez-vous quelque chose quand je vous remercie ?
+- ca te fatigue tu de chercher de meme
+- Y a-t-il quelqu'un derrière l'écran qui me répond ?
+- as tu des emotions pour vrai
+- Je t'ai donné beaucoup d'ouvrage aujourd'hui, pas trop épuisée ?
+- tu tennui quand jsuis pas la
+- Excusez ma curiosité, mais avez-vous une âme, mon enfant ?
+- Fouiller vingt ans de ma vie, c'est pénible pour toi ?
+- tu reves tu des fois
+- Est-ce que vous êtes vivante, en quelque sorte ?
+- attends, t'es-tu une vraie personne ou pas pantoute ?
+- ok mais quand je te conte des affaires tristes, ça te fait-tu quelque chose ?
+- pis ça t'épuise-tu, toutes mes questions ?
+- ouais, y'a-tu quelqu'un de l'autre bord qui tape ?
+- Ma fille de six ans pense que tu es une dame dans le téléphone. Je lui réponds quoi ?
+- bon, t'es un robot, on s'entend, mais un robot qui ressent ou non ?
+- Est-ce que cette recherche vous a demandé un effort ?
+- j'me sens mal de te bardasser, t'es-tu vexée ?
+- et la nuit tu t'ennuies-tu de moi, toi là
+- Y a-t-il une conscience là-dedans, à votre avis ?
+- tu ris-tu pour vrai quand j'fais une joke plate ?
+- ok, fille, machine, fantôme : c'est quoi ton espèce ?
+- c'était-tu dur à faire pour toi, ça ?
+
+## retient : se souvient-elle de nos conversations, de ce que je lui dis
+- te rappelles-tu de ce qu'on s'est dit hier
+- demain, vas-tu savoir qui chu
+- est-ce que faut que je recommence à zéro chaque fois
+- quand je te raconte de quoi, ça te reste-tu dans la tête
+- t'as-tu la mémoire d'un poisson rouge
+- jvas-tu devoir te répéter que j'ai un chien
+- nos jasettes, elles s'effacent-tu à mesure
+- la semaine passée je t'ai parlé de ma job, c'est-tu encore là pour toi
+- combien de temps tu te souviens de mes placotages
+- si je reviens dans un mois, tu te remets-tu où on en était avec moi
+- est-ce que ce que jte confie t'oublies ça après
+- tu gardes-tu le fil d'une fois à l'autre
+- Demain, vas-tu te rappeler ce qu'on s'est dit ?
+- tu te souviens de nos jasettes ou tu repars a zero
+- Faudra-t-il que je me répète à chacune de nos rencontres ?
+- ce que jte dis sa reste dans ta tete ?
+- As-tu une mémoire de poisson rouge ?
+- quand je ferme pis jreviens tu sais encore de koi on parlait
+- Vos souvenirs de nos échanges durent-ils au-delà de la soirée ?
+- Je t'ai parlé de ma sœur lundi, ça t'est resté ?
+- est ce que toi garde nos discussion
+- Notre causerie d'aujourd'hui sera-t-elle oubliée dès que j'aurai le dos tourné ?
+- genre tu accumules tout ce que jraconte
+- Mes confidences s'effacent-elles de ton esprit après coup ?
+- ok mais demain tu vas-tu te rappeler de ce qu'on a dit ?
+- Attends, donc si je reviens dans un mois, on repart à neuf ?
+- pis mon histoire de chien que j't'ai contée, elle reste-tu dans ta tête ?
+- ouais, parce que j'haïs ça répéter trois fois la même affaire
+- Gardez-vous le fil d'une discussion à l'autre ?
+- bon, tu m'oublies-tu dès que je ferme ?
+- Ma voisine redit toujours la même question ; toi, tu retiens les réponses ?
+- jusqu'où remonte ta mémoire de nos jasettes
+- ce que je viens de dire sur mon boss, t'en fais-tu quelque chose après ?
+- La semaine dernière on parlait de mon déménagement : est-ce encore là pour vous ?
+- et les petits détails, genre que j'bois pas de café, ça colle-tu ?
+- ok, faut-tu te remettre à jour à chaque fois ?
+- pis ce que moi je te dis, tu le retiens-tu ou t'oublies toute
+
+## corrige : corriger un nom, un mot ou une chose qu'elle a mal retenue
+- non c'est pas Mireille, c'est Mélina
+- tu as écrit le nom de mon village tout croche, corrige ça
+- c'était en 2014, pas 2016, change-le dans ta tête
+- quand je dis Ti-Loup je parle de mon chat, pas de mon frère
+- t'as mal compris, ma tante est pas ma marraine
+- comment je répare une affaire que t'as retenue de travers
+- arrête d'appeler ça un chalet, c'est une roulotte
+- y a une faute dans le prénom de ma blonde
+- ce que t'as noté sur mon job est pas bon pantoute
+- efface ce que tu pensais sur ça pis mets la bonne version
+- Sébastien prend un accent, stp fais attention
+- tu t'es fourrée: le déménagement c'était à Lévis, pas à Laval
+- Non, c'est Maïté avec un tréma, pas Maïthé.
+- tas mal compris son nom cest pas ça
+- Permettez que je rectifie : il s'agissait de ma cousine, non de ma tante.
+- comment je fais pour changer un mot que tas retenu tout croche
+- Tu as noté Trois-Rivières alors que je disais Trois-Pistoles.
+- erreur cest 2019 pas 2018 change ça
+- La dictée a transformé « chorale » en « corral », peux-tu arranger ça ?
+- cest pas mon boss cest mon coloc corrige
+- Vous avez pris mon chat pour un enfant, il faudrait réparer cela.
+- L'orthographe de notre village est massacrée dans ta mémoire.
+- nn pas karine avec un c stp
+- Ce que tu crois savoir sur mon métier est faux, mettons-le à jour.
+- non non, c'est Maëlle avec un tréma, pas Maelle
+- attends, t'as retenu que c'était mon frère, c'est mon cousin
+- ok mais comment je fais pour te reprendre quand t'écris le nom du village tout croche ?
+- ouais, tu t'es mêlée : le chat s'appelle Biscotte, pas Biscuit
+- Ce que vous avez noté à propos de mon métier est inexact, comment rectifier ?
+- pis si t'as enregistré la mauvaise affaire, on l'arrange-tu ?
+- bon, ça fait deux fois que tu appelles ma coloc « Julie », c'est Julia
+- Il faudrait remplacer « chalet » par « camp », c'est le mot qu'on utilise chez nous et tu l'as mal pris.
+- la recette est à ma tante, pas à ma grand-mère, change ça
+- J'aimerais redresser une information erronée que vous avez conservée.
+- et quand la transcription massacre un mot, je le répare où ?
+- ok, oublie ce que t'as compris sur mon horaire, je travaille de soir
+- pis si jme suis trompé de nom, chu pogné avec ?
+
+## autresIA : différence avec Google, Siri, ChatGPT, les autres IA
+- c'est quoi la différence avec Siri
+- pourquoi jprendrais pas juste ChatGPT
+- t'es-tu comme Google mais en plus petit
+- Gemini fait déjà ça sur mon cell, non?
+- qu'est-ce que t'as que les autres ont pas
+- es-tu branchée sur le même cerveau que Claude
+- chu déjà abonné à un autre assistant, à quoi tu rajoutes
+- t'es-tu juste une copie avec une autre face
+- Alexa chez nous répond à tout, toi tu fais quoi de plus
+- entre toi pis les gros robots conversationnels, qui gagne
+- un moteur de recherche trouve tout, pourquoi toi
+- c'est-tu la même affaire que Copilot
+- En quoi tu es différente de ChatGPT ?
+- jai deja siri pk toi
+- Qu'apportez-vous qu'un moteur de recherche ordinaire n'offre point ?
+- tes tu comme lassistant google
+- Encore une intelligence artificielle… qu'a-t-elle de plus que les douze autres ?
+- entre toi pis claude cest quoi la diff
+- Ma fille me dit d'utiliser Gemini, devrais-je plutôt ?
+- Êtes-vous une cousine d'Alexa ?
+- tu fais koi que les autres ia font pas
+- Pourquoi ne pas simplement demander tout ça à un autre robot conversationnel ?
+- chatgpt fait deja toute non ?
+- Compare-toi franchement à la concurrence, sans te jeter des fleurs.
+- ouais mais Google fait pas déjà ça ?
+- ok, pis c'est quoi que t'as de plus que l'assistant de mon cell ?
+- Attends, j'utilise déjà ChatGPT, pourquoi j'aurais besoin de toi en plus ?
+- bon, t'es-tu juste une autre intelligence artificielle avec une fleur dessus ?
+- En quoi diffères-tu d'un moteur de recherche ordinaire ?
+- mon frère jure par Siri, donne-moi un argument contre
+- pis Claude, Gemini et compagnie, c'est tes cousins ou tes compétiteurs ?
+- eux autres aussi ils se rappellent des conversations, fait que la différence est où
+- Si les grands assistants connaissent le monde entier, qu'apportez-vous ?
+- j'ai demandé la même chose à une autre IA pis elle m'a sorti du générique
+- t'es faite avec le même moteur que les autres ou pas ?
+- ok mais mettons que je garde juste mon appli de photos, je manque quoi avec toi ?
+- j'ai 2 min. c'est quoi l'affaire que tu fais que les autres ia font pas
+
+## ensemble : à quoi bon mettre photos, notes et conversations au même endroit, quel est le rapport, pourquoi une carte du temps
+- à quoi ça sert de tout mettre dans le même tas
+- mes photos pis mes notes, c'est quoi le rapport entre les deux
+- pourquoi une carte du temps au lieu de dossiers
+- ça donne quoi d'avoir mes conversations d'IA à côté de mes vidéos de famille
+- j'ai déjà Google Photos, pourquoi mélanger le reste avec
+- c'est quoi l'idée de placer ça selon les dates
+- me semble que chaque affaire a sa place, pourquoi les rassembler
+- une ligne du temps pour ma vie, ça change-tu de quoi vraiment
+- qu'est-ce qu'on voit ensemble qu'on voyait pas séparé
+- expliquer-moi la logique derrière une seule carte pour tout
+- ma liste d'épicerie à côté des photos de mes noces, pourquoi donc
+- quel avantage à avoir toute ma vie au même endroit
+- Pourquoi mettre mes photos avec mes conversations, c'est quoi le rapport ?
+- a koi sa sert de tout mélanger au meme endroit
+- Une carte du temps, je ne vois pas bien l'idée derrière.
+- mes notes sont deja dans une appli pis mes photos dans une autre cest correct non
+- Qu'est-ce qu'on gagne à entasser toute sa vie sous un seul toit ?
+- pk une ligne du temps pis pas des dossiers
+- Une recette griffonnée et un cliché de vacances côte à côte, pour quoi faire ?
+- En quoi la date est-elle une meilleure façon de disposer les choses ?
+- je vois pas linteret de rassembler tout sa
+- Mon album papier me suffit ; pourquoi y joindre des bavardages avec des robots ?
+- c koi la logique de tout coller sur une seule map
+- Expliquez-moi la philosophie de cette réunion de matériaux si disparates.
+- attends, pourquoi mélanger mes photos avec mes notes, quel rapport ?
+- ok mais mes jasettes avec des IA, ça fait quoi à côté des vidéos de mon petit ?
+- ouais, chaque affaire a déjà son appli, pourquoi tout entasser au même spot
+- pis une carte du temps, ça m'apporte quoi de plus qu'un album ?
+- Je ne saisis pas l'intérêt de superposer des choses aussi différentes.
+- bon, ma liste d'épicerie pis le mariage de Léa sur la même ligne, sérieux ?
+- Ma mère garde ses lettres dans une boîte et ses photos dans une autre. Elle a tort ?
+- l'idée de placer ça selon les dates, c'est pour arriver à quoi
+- Qu'est-ce que la réunion de tout cela permet de découvrir ?
+- et qu'est-ce qui se passe de spécial quand tout se côtoie ?
+- moi j'vois pas le lien entre un mémo de garage pis un coucher de soleil
+- ok, explique-moi le principe d'avoir toute sa vie au même endroit
+- c'est quoi le rapport entre ça pis mes photos pis toute
+
+## classer : dois-je classer ou organiser moi-même, j'ai trop de choses, c'est le bordel, ça me décourage
+- pis mes vidéos que j'garde pour plus tard pis que j'regarde jamais, tu fais-tu de quoi avec ça
+- faut-tu que je fasse des dossiers moi-même
+- j'ai huit mille photos pis zéro ordre, chu découragé
+- c'est un bordel là-dedans, jsais pas comment démêler ça
+- dois-je mettre des étiquettes sur chaque affaire
+- ranger c'est pas mon fort, est-ce que j'ai à le faire
+- tout est en vrac, ça me lève le cœur juste d'y penser
+- est-ce qu'il faut trier avant de mettre ça dans l'app
+- j'ai trop de stock, je vois pas le bout
+- chu pas du genre organisé, ça passe-tu quand même
+- va falloir que je nomme tous mes fichiers un par un?
+- vingt ans d'accumulation, qui s'occupe de placer ça, moi?
+- si je garroche tout pêle-mêle, c'est-tu grave
+- Est-ce qu'il va falloir que je range tout ça moi-même ?
+- jai 12000 photos cest le bordel total
+- Faut-il créer des dossiers et des étiquettes avant de commencer ?
+- rien que dy penser jsuis découragé de trier
+- Ma vie numérique ressemble à un grenier jamais ouvert, et ça m'écrase.
+- obligé de mettre des tags ou pas
+- Je n'aurai jamais la patience de classer une à une toutes ces choses.
+- jen ai partout des notes des captures des audios au secours
+- Devrais-je d'abord tout organiser convenablement, comme on me l'a appris ?
+- Vingt ans de fouillis, on s'en sort comment sans y passer l'été ?
+- moi desordre beaucoup, je dois ordonner avant ?
+- la flemme de faire des categories
+- ouais mais là j'ai douze mille photos en vrac, faut-tu que je trie ?
+- ok, pis les dossiers, c'est moi qui les monte ?
+- Attends, avant d'embarquer, dois-je étiqueter chaque chose ?
+- bon, c'est le méchant bordel mes affaires, ça me donne le goût d'abandonner
+- J'ai tellement accumulé que je n'ose même plus regarder.
+- pis si j'suis pas quelqu'un d'ordonné, ça marche-tu pareil ?
+- mon père passait ses dimanches à classer ses diapos, j'ai pas cette patience-là
+- est-ce qu'il faut mettre de l'ordre avant que tu puisses t'en servir
+- Rien que d'y penser, je suis découragée : par quelle pile commencer à ranger ?
+- tu veux-tu que je fasse des catégories ou je sacre tout là tel quel ?
+- des captures d'écran, des reçus, des memes… j'me noie
+- ok mais mettons que je nomme jamais rien, ça finit comment ?
+- jai comme mille photos pas triées dans mon cell pis ça me décourage ben raide
+- ouin mais faut-tu que jles classe moi-même après
+
+## faireVenir : comment l'appeler ou la faire apparaître quand on est dans une autre application
+- chu dans YouTube pis j'aurais besoin de toi, je fais comment
+- comment je t'appelle quand je lis mes courriels
+- où est-ce que tu te caches quand chu dans une autre appli
+- y a-tu un geste pour te faire apparaître
+- la pastille a disparu, comment la ramener
+- faut-tu retourner dans Florilège chaque fois pour te parler
+- jveux te sortir par-dessus n'importe quel écran
+- quand je scrolle ailleurs, t'es où pour que je te pogne
+- un raccourci pour te siffler, ça existe-tu
+- comment te faire revenir après que je t'ai tassée
+- chu sur une recette dans mon navigateur, ramène ta face
+- peux-tu rester à portée de pouce pendant que je magasine en ligne
+- Comment je te fais apparaître quand je suis sur YouTube ?
+- tu sors dou quand jsuis dans une autre appli
+- De quelle manière puis-je vous appeler pendant que je lis mon journal ?
+- la pastille est partie comment jla rappelle
+- Je voudrais t'avoir sous la main sans quitter ma page web.
+- ya tu un raccourci pour te convoquer
+- Quel geste faut-il pour que vous surgissiez, telle un génie ?
+- jsuis dans messenger pis jai besoin de toi on fait comment
+- Dois-je absolument rouvrir Florilège pour vous solliciter ?
+- siffler taper dire ton nom comment on te fait venir
+- ou tes passé je te vois plus par dessus mes autres applis
+- moi dans autre application, comment toi venir
+- ok mais quand j'suis dans Facebook, je fais comment pour t'avoir ?
+- attends, faut-tu que je revienne dans l'appli chaque fois ?
+- pis en plein milieu d'un article, je te sonne comment ?
+- ouais, ta bulle est disparue, comment je la ramène
+- Depuis une autre application, quel geste vous fait surgir ?
+- bon, j'ai les deux pouces dans mes courriels, t'es où ?
+- Ma tante veut un raccourci, quelque chose d'un seul tapotement pour t'appeler.
+- y'a-tu moyen que tu restes accrochée sur le bord de l'écran ?
+- quand je regarde une vidéo ailleurs, je peux-tu te faire signe sans quitter ?
+- et si je t'ai tassée par accident, on fait quoi pour te revoir
+- J'aimerais vous convoquer sans interrompre ma lecture ailleurs.
+- ok, c'est quoi le truc pour te faire apparaître par-dessus le reste ?
+- ok. pis d'abord comment jte fais venir par-dessus
+
+## voitPhotos : voit-elle ce qu'il y a sur une photo ou dans une vidéo
+- ouin. les écoutes-tu à ma place ?
+- mes vidéos, tu les regardes-tu pour moi
+- tu vois-tu ce qu'il y a sur mes photos
+- si jte montre un portrait, reconnais-tu qui est dessus
+- dans ma vidéo du party, sais-tu ce qui se passe
+- peux-tu lire la pancarte sur la photo
+- le chien brun sur l'image, tu le distingues-tu
+- est-ce que tu regardes dedans les images ou juste la date
+- as-tu des yeux pour mes clips
+- jai un reçu en photo, es-tu capable de le déchiffrer
+- sais-tu faire la différence entre la mer pis un lac sur mes clichés
+- quand quelqu'un parle dans un film à moi, tu l'entends-tu
+- décris-moi ça, c'est-tu dans tes cordes pour une image
+- les visages sur mes vieilles photos scannées, ça te dit-tu de quoi
+- Vois-tu ce qu'il y a sur mes photos ?
+- tu peux tu reconnaitre mon chien sur limage
+- Pouvez-vous distinguer les visages sur ce vieux portrait de famille ?
+- dans la video tu vois quoi
+- Le texte écrit sur une pancarte en arrière-plan, arrives-tu à le lire ?
+- ou juste la date de la photo tas pas acces au contenu
+- Si je demande le cliché avec le gâteau rose, l'image elle-même te parle ?
+- Regardez-vous réellement mes images, ou seulement leurs légendes ?
+- tes aveugle ou pas
+- Ce film de trois minutes au lac, sais-tu ce qui s'y passe ?
+- les picture toi voir dedans ?
+- Un paysage de neige et une plage, saurais-tu les différencier à l'œil ?
+- attends, quand je t'envoie une photo, tu la vois-tu pour vrai ?
+- ok mais la face de mon neveu là-dessus, tu la reconnais-tu ?
+- pis dans une vidéo, tu comprends-tu ce qui se passe ou juste le titre ?
+- ouais, mettons que j'cherche « le gâteau bleu » pis que j'l'ai jamais écrit nulle part
+- Êtes-vous en mesure de lire le texte d'un panneau photographié ?
+- bon, regarde celle-là pis dis-moi qu'est-ce qu'il y a dessus
+- Ma grand-mère a des clichés sans légende. Saurais-tu dire ce qu'ils montrent ?
+- tu fais-tu la différence entre un chien pis un loup sur une image floue ?
+- Distinguez-vous les couleurs et les lieux dans mes images ?
+- et ce qui se dit à voix haute dans mes clips, tu l'entends-tu ?
+- j'ai filmé le spectacle de Noé, peux-tu me dire quand il entre en scène
+- ok, c'est des pixels pour toi ou tu vois du monde ?
+- pis toi, tu vois-tu c'qu'y a dessus
+
+## retrouver : est-elle capable de retrouver des souvenirs, comment elle cherche
+- pis ça va où après, j'vas-tu la retrouver dans le tas
+- es-tu capable de ressortir un vieux souvenir que jai oublié où
+- comment tu fais pour fouiller dans tout ça
+- mettons que jme rappelle juste que c'était l'été, ça te suffit-tu
+- tu cherches-tu par mots ou par le sens
+- jai une vague idée d'une soirée, peux-tu la déterrer
+- avec trois indices flous, t'arrives-tu à mettre la main dessus
+- est-ce que ça va te prendre un mot exact pour la trouver
+- tu fouilles à quelle place quand je cherche de quoi
+- un nom que j'ai sur le bout de la langue, tu pourrais-tu le repêcher
+- ça marche-tu pour dénicher une note de y a cinq ans
+- ta méthode pour mettre le doigt sur un moment, c'est quoi
+- quand tu trouves pas, qu'est-ce que t'essaies d'autre
+- Es-tu capable de me repêcher des vieux souvenirs ?
+- comment tu fais pour chercher la dedans
+- Si je ne me rappelle que d'une vague impression, parviendrez-vous à remettre la main dessus ?
+- jme souviens pu quand ni ou mais tu peux tu le trouver quand meme
+- Ta façon de fouiller, c'est par mots exacts ou par idées ?
+- tas un moteur de recherche dedans ou koi
+- Avec trois indices flous, jusqu'où remontes-tu ?
+- Les choses que j'ai oubliées depuis longtemps, savez-vous les déterrer ?
+- trouver ancien chose, toi capable ?
+- Une aiguille dans dix ans de foin, ça te fait peur ?
+- supposons jcherche un truc dil y a 5 ans ça marche comment
+- Sur quoi vous basez-vous pour dénicher une chose égarée ?
+- ok mais si j'me rappelle juste qu'il neigeait, tu peux-tu la repêcher ?
+- attends, comment tu fais pour dénicher une affaire vieille de dix ans ?
+- pis mettons que j'ai oublié la date ben raide, on s'en sort-tu ?
+- ouais, parce que moi je scrolle pendant une heure pis je trouve jamais
+- Avec des indices très vagues, parvenez-vous à remettre la main sur un moment ?
+- bon, t'es-tu bonne pour les « me semble que c'était chez Marco » ?
+- Ma mère dit « la fois du gros orage » ; une description de même, ça te suffit ?
+- tu cherches avec les mots exacts ou tu devines ce que j'veux dire ?
+- De quelle manière procédez-vous pour fouiller dans le passé ?
+- et un souvenir dont il reste juste une odeur dans ma tête, bonne chance ?
+- mes vieilles affaires enfouies, elles sont-tu encore atteignables
+- ok, c'est quoi ta méthode quand je dis « l'autre jour » ?
+- ...ok quand même. pis comment tu fais ça, tu lis toute au complet ?
+
+## repondre : peut-elle répondre à des questions précises d'après la carte, compter, donner des dates
+- peux-tu compter combien de fois chu allé quelque part
+- si jte demande la date d'un événement, tu la sors-tu de ma carte
+- es-tu bonne pour les questions précises
+- jveux des chiffres, pas un roman, t'es-tu capable
+- des affaires comme « depuis quand », tu gères ça?
+- tu pourrais-tu me dire le total de mes visites chez le dentiste, en théorie
+- répondre par oui ou non d'après ce que jai gardé, ça se fait-tu
+- le premier, le dernier, le nombre, tu peux-tu sortir ça
+- quand je veux savoir en quel mois quelque chose est arrivé, tu fais-tu ça
+- est-ce que tu sais additionner ce qui traîne dans mes notes
+- une question ben pointue sur mon passé, c'est-tu dans tes cordes
+- entre deux dates, tu peux-tu calculer combien de temps a passé
+- Peux-tu me dire combien de fois quelque chose est arrivé, d'après ma carte ?
+- tu sais compter mes sorties
+- Si je demande la date exacte d'un événement, êtes-vous en mesure de la fournir ?
+- genre jte demande cest quand la derniere fois tu reponds ?
+- Des questions pointues du style « quel jour » ou « combien », tu gères ?
+- tu peux faire des statistiques avec mes affaires
+- Saurais-tu trancher si c'était avant ou après mon déménagement, en général ?
+- répondre question precise avec chiffre toi capable ?
+- Peut-on vous interroger comme on interrogerait un registre ?
+- est ce que tu donne des dates ou juste des a peu pres
+- J'aimerais savoir si tu es bonne pour additionner ce qui traîne dans mes notes.
+- un quiz sur ma propre vie tu le réussirais ?
+- ok mais combien de fois j'suis allé voir le dentiste, tu pourrais-tu compter ça ?
+- attends, donc je peux te demander une date précise pis tu me la sors ?
+- pis des questions pointues genre « c'était quel jour », ça passe-tu ?
+- ouais, mettons que je veux savoir depuis quand je cours, tu calcules-tu ?
+- Seriez-vous capable de me dire à quelle fréquence je mentionne mon travail ?
+- bon, les chiffres exacts, c'est-tu ton genre ?
+- Mon assureur veut la date de l'achat du frigo. Ce type de réponse, tu peux ?
+- est-ce qu'on peut t'interroger comme un témoin sur ma propre vie
+- Une question factuelle reçoit-elle une réponse tirée de mes données ?
+- et le total de mes sorties au resto, ça se fait-tu ?
+- ma sœur pis moi on s'obstine sur l'année du voyage, peux-tu trancher d'après la carte
+- ok, pis « la première fois que » quelque chose, tu trouves ça ?
+
+## raconter : peut-elle raconter une période ou l'histoire d'un sujet
+- es-tu capable de me conter une période au complet
+- mettons mon secondaire, pourrais-tu en faire un récit
+- tu sais-tu résumer comment une affaire a évolué dans le temps
+- jaimerais qu'on me raconte mon année, c'est-tu faisable
+- peux-tu mettre bout à bout l'histoire d'un projet
+- faire un genre de chronique de mes vacances, tu fais ça?
+- au lieu d'une liste, es-tu capable de narrer
+- le fil de ma relation avec la course à pied, tu pourrais-tu le dérouler
+- un beau texte sur ce qui m'est arrivé à un moment donné, possible?
+- pour l'anniversaire de mon père, saurais-tu composer son parcours d'après mes affaires
+- ça te tente-tu, des fois, de retracer un bout de vie
+- du début à la fin, tu peux-tu me dire comment ça s'est passé, en général
+- Pourrais-tu me faire le récit d'une année de ma vie ?
+- tu peux resumer une periode genre mon cégep
+- Seriez-vous capable de composer l'histoire d'un sujet, du début à aujourd'hui ?
+- faire une histoire avec mes affaires cest possible ?
+- Est-ce dans tes cordes de narrer un voyage à partir de ce que j'ai gardé ?
+- tsé comme un documentaire sur un bout de ma vie
+- Au lieu d'une liste, saurais-tu m'offrir une narration qui se tient ?
+- As-tu le don de conteuse, pour dérouler un chapitre de mon existence ?
+- un recit de comment un projet a evolué tu fais sa
+- Mes petits-enfants aimeraient entendre ma jeunesse ; pourriez-vous la mettre en récit ?
+- toi capable dire histoire de mon été ?
+- bilan de lannee en texte cest faisable
+- ok mais tu pourrais-tu me conter mon été de l'an passé ?
+- attends, au lieu de me sortir des bouts, peux-tu en faire un récit ?
+- pis l'aventure de mes rénos du début à la fin, ça se fait-tu ?
+- ouais, mettons que j'veux revivre mon secondaire comme une histoire
+- Pourriez-vous retracer l'évolution de ma passion pour le jardinage ?
+- bon, fais-moi donc le film de mon année en quelques paragraphes
+- Ma fille aura dix-huit ans ; j'aimerais lui narrer sa petite enfance avec ce que j'ai.
+- tu sais-tu enchaîner les affaires dans l'ordre pis que ça se lise bien ?
+- Une chronique de mes années à Gaspé serait-elle envisageable ?
+- et comment ça a commencé avec le vélo, jusqu'à aujourd'hui, tu me le dirais-tu
+- j'me souviens par miettes, peux-tu recoller ça en narration
+- ok, résumer un mois complet comme un chapitre, t'es game ?
+- ah oui. pis c'tu le genre d'affaire que tu peux me raconter au complet, mon bout avec le violoncelle
+
+## rapprocher : peut-elle rassembler ce qui parle d'une même chose, plier le temps
+- cool. pis toi tu peux tu trouver toute seule c qui va avec
+- tu sais-tu toute seule ce qui va ensemble
+- peux-tu mettre côte à côte tout ce qui touche à une même affaire
+- des bouts éparpillés sur dix ans, tu sais-tu les réunir
+- c'est quoi plier le temps
+- es-tu capable de faire un paquet avec ce qui parle du même monde
+- quand un thème revient à plusieurs époques, tu peux-tu les coller ensemble
+- jaimerais voir mes hivers l'un à côté de l'autre, ça se peut-tu
+- tu pourrais-tu regrouper même si j'ai pas utilisé les mêmes mots
+- est-ce que t'arrives à voir que deux notes loin parlent de la même chose
+- approcher des moments qui se ressemblent, c'est-tu ton genre
+- comment on fait pour voisiner des dates qui sont pas voisines
+- une pile thématique à partir de tout mon bazar, faisable?
+- sauter par-dessus les années pour suivre un même sujet, tu fais-tu ça
+- Peux-tu rassembler tout ce qui parle d'une même affaire ?
+- mettre ensemble les trucs qui se ressemblent meme si cest des années differentes
+- Est-il possible de plier le temps pour placer deux époques côte à côte ?
+- tu sais regrouper par theme ou pas
+- Des choses éparpillées sur dix ans mais parentes, arrives-tu à les faire voisiner ?
+- cest quoi plier le temps tu le fais tu
+- Pourriez-vous réunir en un bouquet les traces d'un même fil ?
+- jvoudrais voir toute les affaires dun meme sujet collées toi capable
+- Faire se toucher mon premier essai et le dernier, c'est dans tes pouvoirs ?
+- tu peux faire un paquet avec tout ce qui va ensemble
+- Saurais-tu agglutiner les morceaux d'un thème sans que je les désigne un par un ?
+- choses pareilles, tu mets proche ?
+- attends, les affaires sur mon père sont éparpillées sur quinze ans, tu peux-tu les mettre côte à côte ?
+- ok mais plier le temps, ça veut dire coller 2019 avec hier ?
+- pis tout ce qui touche au piano, tu le regroupes-tu même si c'est loin ?
+- ouais, mettons que j'veux voir tous mes Noëls ensemble
+- Est-il possible de faire se rejoindre des moments distants autour d'un thème ?
+- bon, ramasse-moi en un paquet ce qui jase du même sujet, c'est-tu faisable
+- J'ai une photo ici, une note là-bas, un échange ailleurs : peuvent-ils se retrouver voisins ?
+- tu sais-tu enlever les années vides entre les bouts qui parlent de la même affaire ?
+- Peut-on juxtaposer des périodes pour comparer ce qui revient ?
+- et mes trois déménagements, on peut-tu les aligner pour voir ?
+- mon genou me fait mal par épisodes, j'aimerais voir les épisodes collés
+- ok, donc tu peux faire un accordéon avec le calendrier ?
+
+## garder : peut-elle garder, noter ce qu'on lui dit, tenir un journal
+- mettons j'ai une idée dans l'auto pis jveux pas la perdre, jfais quoi
+- j'ai une idée qui passe, jla mets où
+- si jte dis de quoi, tu peux-tu le mettre de côté
+- es-tu capable de prendre en note pour moi
+- jveux un journal sans avoir à l'écrire proprement, ça marche-tu
+- une idée me passe par la tête, tu la ramasses-tu
+- peux-tu servir de calepin
+- le soir je te raconte ma journée pis tu l'inscris, possible?
+- tu consignes-tu ce que je dicte
+- jai pas de crayon, peux-tu retenir ça sur ma carte à ma place
+- est-ce qu'on peut tenir un carnet de bord ensemble
+- mes petites phrases du quotidien, ça se conserve-tu avec toi
+- tu pourrais-tu faire office d'aide-mémoire écrit
+- quand mon petit sort un mot drôle, je peux-tu juste te le lancer
+- Si je te dicte quelque chose, tu le gardes-tu ?
+- peux tu noter des affaires pour moi
+- Accepteriez-vous de tenir mon journal de bord au fil des jours ?
+- jveux te lancer des idées en vrac tu les conserves ?
+- Fais-tu office de carnet quand une pensée me traverse ?
+- tu peux ecrire ce que jdis
+- J'oublie tout ; puis-je vous confier mes petites choses à consigner ?
+- genre un pense bete vocal tu fais ça
+- Un journal intime dont tu serais la plume, c'est envisageable ?
+- toi écrire mes paroles pour garder, possible ?
+- Entre deux soins, saurais-tu prendre en note ce que je marmonne ?
+- quand jai un flash en auto tu lenregistre tu
+- ok, garde ça pour moi : comment je fais, je te le dis pis c'est tout ?
+- attends, si je te dicte ma recette, elle va-tu rester quelque part ?
+- pis tu pourrais-tu me servir de carnet le soir avant de me coucher ?
+- ouais mais mettons que j'ai une idée en conduisant, tu la pognes-tu ?
+- Acceptez-vous de consigner ce que je vous raconte, jour après jour ?
+- bon, j'ai jamais tenu un journal plus que trois jours, toi tu peux-tu le faire pour moi ?
+- Ma mère voudrait raconter ses souvenirs à voix haute et qu'ils soient conservés.
+- est-ce que te parler suffit pour que ça s'écrive
+- Puis-je vous confier une liste que je relirai plus tard ?
+- et les mots drôles de ma petite, tu les mets-tu de côté si je te les dis
+- j'oublie tout, t'es-tu capable d'être mon pense-bête écrit
+- ok, les affaires qu'on jase, on peut-tu en mettre des bouts en note ?
+
+## relier : c'est quoi relier des cartes, à quoi servent les liens
+- c quoi la différence entre relier pis ranger, moé c pareil
+- c'est quoi ça, relier des cartes
+- à quoi servent les traits entre mes affaires
+- les liens, là, je comprends pas l'utilité
+- pourquoi j'attacherais une photo à une note
+- quand deux choses sont branchées ensemble, ça donne quoi
+- y a des fils qui partent d'une carte à l'autre, c'est pour faire quoi
+- est-ce qu'il faut que je fasse des connexions moi-même
+- un lien, c'est-tu comme un hyperlien ou d'autre chose
+- ça change quoi si je les noue pas
+- c'est qui qui décide que deux souvenirs vont ensemble
+- expliquez-moi le principe de mailler mes notes
+- la petite ligne entre deux cartes, qu'est-ce qu'à veut dire
+- C'est quoi, au juste, relier deux cartes ?
+- a quoi servent les traits entre les affaires
+- Pourriez-vous m'expliquer l'utilité de ces fils qui unissent les éléments ?
+- les liens cest pour faire koi
+- Si j'attache une photo à une note, qu'est-ce que ça m'apporte ?
+- jai vu une ligne entre 2 cartes cest quoi ça
+- Quelle différence entre deux cartes voisines et deux cartes rattachées ?
+- comment on fait un lien pis pk on le ferait
+- Ces petites ficelles, ma chère, à quoi riment-elles ?
+- moi pas comprendre « relier », c'est quoi faire ?
+- Tisser une toile entre mes souvenirs, quel bénéfice concret ?
+- connecter des trucs ensemble sa donne quoi
+- ok mais c'est quoi ça, lier une carte à une autre ?
+- attends, tes petits fils entre les affaires, ça donne quoi ?
+- pis si j'attache la photo du chalet à ma note de budget, qu'est-ce que ça change ?
+- ouais, mettons que je fais un lien, je le revois où après
+- À quoi sert de rattacher deux éléments entre eux ?
+- bon, c'est-tu comme des hyperliens dans le temps ?
+- Ma cousine fait des arbres généalogiques avec des traits ; c'est ce genre d'attache ?
+- qui décide que deux choses vont ensemble, toi ou moi ?
+- Une connexion entre deux cartes est-elle visible sur la carte ?
+- et je peux-tu défaire un fil que j'ai tiré entre deux notes
+- moi j'vois des cartes avec des traits, ça veut dire quoi
+- ok, en quoi c'est utile d'accrocher mon vieux poème à la chanson ?
+- relier des cartes ensemble, ça donne quoi au juste
+
+## missions : les missions, les longs travaux, un dossier, chercher pendant que je fais autre chose
+- pis pendant ce temps-là jpeux continuer à te parler ou faut attendre
+- faut-tu que j'attende que t'aies fini
+- je peux-tu faire autre chose pendant que tu travailles
+- c'est quoi une mission au juste
+- peux-tu travailler sur un gros dossier pendant que je fais mon souper
+- jai besoin d'une longue recherche, pas d'une réponse vite faite
+- tu pourrais-tu monter un dossier complet sur un thème pis me revenir
+- une job qui prend du temps, ça se donne-tu à toi
+- je peux-tu te laisser fouiller pis aller me coucher
+- est-ce que tu sais mener une enquête de longue haleine dans mes affaires
+- les missions, comment on en part une
+- ramasser tout sur la succession de grand-papa, c'est-tu un genre de mandat que tu prends
+- pendant que chu à l'ouvrage, pourrais-tu avancer une affaire pour moi
+- y a-tu moyen de te confier un chantier
+- comment je sais qu'un long travail est rendu où
+- C'est quoi ça, une mission ?
+- tu peux chercher pendant que jfais autre chose
+- Est-il possible de vous confier un travail de longue haleine et de revenir plus tard ?
+- monte moi un dossier complet cest tu une option que tas
+- Les grosses besognes qui prennent des heures, tu les acceptes ?
+- jai pas le temps dattendre tu peux bosser toute seule ?
+- Parlez-moi de ces expéditions au long cours dans mes archives.
+- les longs travaux comment sa fonctionne
+- Si je pars souper, reviendrai-je à un rapport tout prêt ?
+- on lance une grosse fouille en fond ça se peut ?
+- Explique le principe d'un chantier que tu mènes pendant des heures.
+- travail long pendant moi dormir, existe ?
+- ok mais tu pourrais-tu fouiller ça pendant que je fais la vaisselle ?
+- attends, c'est quoi la différence entre une question pis une mission ?
+- pis une grosse job de recherche, mettons sur toute l'histoire de ma maison ?
+- ouais, donc je te donne un mandat pis je reviens plus tard ?
+- Puis-je vous confier un travail de longue haleine qui aboutirait à un document ?
+- bon, monte-moi un dossier complet, c'est-tu possible ça
+- Ça prendrait des heures à la main. Est-ce que ça peut tourner tout seul ?
+- quand la longue affaire est finie, comment j'le sais
+- Est-il envisageable de lancer une enquête en arrière-plan ?
+- et plusieurs chantiers en même temps, ça se peut-tu ?
+- j'pars travailler, occupe-toi d'éplucher mes notes de thèse, ça marche de même ?
+- ok, un rapport qui se prépare sans que je reste là à regarder, explique
+- les missions, ça mange quoi en hiver ça
+- heille c'est quoi ça, chercher quelque chose pour moi pendant que jfais d'autre chose, tu peux-tu
+
+## filles : ses « filles » (elle a six filles qui vont travailler dans la carte), c'est quoi cette histoire
+- mettons sur le pain, à reviennent avec quoi
+- tes filles, a me ramènent quoi au juste
+- c'est quoi cette histoire de filles
+- t'as des enfants toi?
+- on m'a dit que t'avais six filles, c'est-tu une blague
+- qui c'est, les autres qui vont travailler dans ma carte
+- j'ai vu le mot « filles » pis j'ai rien compris
+- une gang de p'tites aides, c'est ça que tu veux dire?
+- pourquoi six et pas une seule, toi
+- es-tu une maman robot coudonc
+- tes assistantes, là, c'est du vrai monde ou des programmes
+- explique-moi donc ta famille
+- elles sortent d'où, tes six
+- est-ce que c'est toi déguisée en plusieurs
+- C'est quoi cette histoire de filles ?
+- tas des enfants toi ??
+- On me dit que vous avez six demoiselles à votre service, qu'est-ce que c'est ?
+- les 6 filles sa sort dou
+- Une intelligence artificielle mère de famille, voilà qui mérite explication.
+- cest qui tes filles
+- J'ai lu que de petites ouvrières allaient travailler dans ma carte, de quoi s'agit-il ?
+- ta marmaille la elle fait quoi en gros
+- Pourquoi avoir appelé ainsi vos assistantes, par curiosité ?
+- attend ta progeniture va fouiller chez nous ?
+- Six filles, carrément ? Tu n'as pas chômé.
+- tes filles cest dautre ia ou cest toi
+- attends, t'as des filles, toi ?
+- ok mais c'est quoi cette histoire de six filles qui travaillent pour toi ?
+- pis c'est-tu des vraies, ou juste une façon de parler ?
+- ouais, mettons qu'elles vont dans ma carte, elles sortent d'où ?
+- J'ai lu que vous aviez une famille d'assistantes. De quoi s'agit-il ?
+- bon, là tu me perds avec ta marmaille
+- Six ? Ma voisine en a trois et elle dort plus. Comment ça marche, les tiennes ?
+- quand tu dis que tu envoies une de tes petites, qu'est-ce qui se passe
+- D'où vient cette idée d'une lignée autour de vous ?
+- et ta gang, elle vit-tu dans mon téléphone avec toi ?
+- c'est mignon les filles, mais pourquoi pas tout faire toi-même
+- ok, explique-moi le concept de ta progéniture
+- paraît que t'as des filles ?? c'est quoi c't'histoire-là
+
+## sesFilles : laquelle des filles fait quoi, laquelle m'aiderait
+- laquelle de tes filles s'occupe du ménage
+- pour démêler mes dates, à qui je m'adresse dans ta gang
+- la relieuse, elle fait quoi exactement
+- entre les six, qui pourrait m'aider avec mes vieilles photos
+- peux-tu me dire le métier de chacune
+- y en a-tu une qui est bonne pour chercher
+- j'envoie qui pour écrire un résumé
+- celle qui guette, c'est laquelle
+- distribue-moi les rôles de tes filles que je m'y retrouve
+- pour mon problème de boîtes pas rangées, laquelle tu me conseilles
+- la différence entre deux de tes filles, c'est quoi
+- ta plus débrouillarde, c'est qui pis à quoi a sert
+- Laquelle de tes filles pourrait m'aider avec mes photos ?
+- ki fait koi parmi les 6
+- Présentez-moi chacune d'elles et sa spécialité, je vous prie.
+- pour relier des trucs jdemande a quelle fille
+- La relieuse, c'est laquelle et que fabrique-t-elle ?
+- jai besoin de ménage cest laquelle que jappelle
+- Si je devais n'en envoyer qu'une pour démêler mes vieilles notes, laquelle ?
+- donne moi les noms pis les jobs de tes filles
+- Parmi vos demoiselles, qui est la plus douée pour retrouver les choses égarées ?
+- Ta cadette, elle s'occupe de quoi au juste ?
+- la fille qui guette cest comment son role
+- quel fille pour faire un dossier
+- ok mais laquelle des six serait bonne pour mes vieux papiers ?
+- attends, chacune a-tu sa spécialité ?
+- pis pour démêler une chicane de dates, j'appelle laquelle ?
+- ouais, la relieuse, a fait quoi au juste ?
+- Laquelle de vos filles me recommanderiez-vous pour mon album de famille ?
+- bon, présente-les-moi une par une avec leur métier
+- Mettons que je veux un résumé de mon année : c'est la job de qui chez vous ?
+- y'en a-tu une meilleure pour chercher pis une autre pour ranger ?
+- Comment se répartissent les tâches entre elles ?
+- et la plus jeune, à quoi elle s'occupe
+- j'ai un tas de recettes à rassembler, à quelle petite je confie ça
+- ok, qui fait la différence entre elles, leur talent ou leur humeur ?
+- moi j'oublie tout ce que je dis que je vas faire, laquelle m'aiderait
+
+## guetter : peut-elle avertir, faire signe quand un sujet revient, rappeler
+- moé j'oublie tout. tu peux-tu me le rappeler quand un sujet revient, genre, sans que j'demande
+- peux-tu m'avertir quand un sujet refait surface
+- si le monsieur du garage revient dans mes notes, ça peux-tu sonner
+- es-tu capable de faire signe toute seule
+- tu sais-tu surveiller un thème pour moi
+- jaimerais un coucou le jour où je reparle de ça
+- les rappels, tu fais-tu ça
+- pourrais-tu me taper sur l'épaule quand il y a du nouveau là-dessus
+- est-ce que tu peux garder un œil sur un mot-clé
+- quand une date importante approche, vas-tu me le dire
+- ça existe-tu, une alerte dans ton affaire
+- chu oublieux, saurais-tu me relancer au bon moment
+- si une vieille préoccupation revient, t'aperçois-tu pis tu me préviens
+- Peux-tu me faire signe quand un sujet revient sur le tapis ?
+- tu peux mavertir de kek chose plus tard
+- Seriez-vous en mesure de monter la garde sur un thème et de me prévenir ?
+- est ce que tu fais des rappels
+- Le jour où je reparle d'un vieux projet, tu peux lever le doigt ?
+- tu sais tu surveiller un mot pis sonner
+- Puis-je compter sur vous pour un petit coup de coude en temps voulu ?
+- jvoudrais etre notifié si une affaire ressort cest possible
+- Jouer les sentinelles, c'est dans ton contrat ?
+- moi oublie beaucoup, toi peux prévenir moi ?
+- Une alerte qui se déclenche quand un prénom réapparaît, ça existe ici ?
+- tu relance le monde toi ou jamais
+- ok mais si le nom de Théo revient quelque part, tu me le dis-tu ?
+- attends, tu pourrais-tu me faire un signe quand je retombe sur ce sujet-là ?
+- pis peux-tu rester à l'affût pour moi, mettons ?
+- ouais, parce que j'oublie toujours, tu peux-tu me relancer au bon moment ?
+- Est-il possible d'être prévenu lorsqu'un thème refait surface ?
+- bon, fais le chien de garde sur une affaire, c'est-tu dans tes cordes
+- Ma mère reparle de vendre sa maison de temps en temps ; j'aimerais que ça me soit signalé.
+- est-ce que tu prends les devants quand quelque chose d'important repasse ?
+- Savez-vous donner l'alerte sans que je pose la question ?
+- et les anniversaires qui approchent, tu m'avertirais-tu
+- j'veux pas surveiller ça moi-même, tu peux-tu avoir l'œil
+- ok, pis si je rementionne mon projet abandonné, tu ferais-tu ding ?
+- y as-tu moyen que tu me fasses signe si un sujet revient dans mes affaires
+
+## apprendre : peut-elle apprendre un nom, un mot à moi, mes habitudes
+- des fois j'appelle mon chien « le gros toutou » au lieu de son nom. tu vas tu catcher de qui jparle
+- je peux-tu t'enseigner les surnoms de ma famille
+- à force, vas-tu comprendre ma façon de parler
+- chez nous on dit « la shed », tu peux-tu l'apprendre
+- est-ce que tu t'adaptes à mes manies
+- si jte présente mon monde, tu vas-tu les reconnaître après
+- comment jte montre un nouveau mot à moi
+- vas-tu finir par savoir que je me lève de bonne heure
+- peux-tu t'habituer à mon jargon de plombier
+- on t'entraîne-tu comme un chiot ou pas pantoute
+- mes expressions de la Beauce, ça rentre-tu dans ta tête
+- au bout de quelques semaines, me connais-tu mieux
+- quand je dis « le camp », faudrait que tu saches lequel, ça s'apprend-tu
+- Peux-tu apprendre les surnoms que je donne aux gens ?
+- si jdis « la cabane » tu vas finir par savoir cest ou ?
+- Est-il possible de vous enseigner mon petit vocabulaire familial ?
+- tu vas tu comprendre mes manies a force
+- Avec le temps, t'adaptes-tu à ma façon de faire ?
+- jai des mots a moi tu peux les retenir
+- Pourriez-vous vous habituer à mes usages, comme une bonne aide ménagère ?
+- Quand je dis « le monstre », je parle de ma thèse : ça s'enseigne ?
+- tu captes mes habitudes ou faut tout repeter
+- toi apprendre mon prénom des amis ?
+- On peut te dresser un peu, ou tu restes comme tu es ?
+- je voudrais tapprendre comment jabrege les choses
+- ok mais mon monde appelle le sous-sol « la cave à Ti-Guy », tu peux-tu l'apprendre ?
+- attends, si je t'explique une fois qui est Nounou, tu vas catcher après ?
+- pis à force, tu vas-tu comprendre mes manières ?
+- ouais, j'ai un patois à moi, va falloir que tu t'y fasses
+- Pouvez-vous assimiler le vocabulaire de mon métier ?
+- bon, le mardi c'est toujours mon soir de quilles, rentre-toi ça dans la tête
+- Ma famille a des surnoms incompréhensibles. Comment vous les enseigner ?
+- est-ce que tu t'adaptes à moi avec le temps ou t'es figée ?
+- Est-il possible de vous inculquer mes préférences de formulation ?
+- et quand je dis « la bête », c'est mon vieux char, note-le comme ça
+- j'aimerais te montrer comment je nomme mes affaires, tu suis-tu
+- ok, faut-tu une formation spéciale pour que tu parles comme moi ?
+- mettons jte dis que mon beau-frère s'appelle Ti-Guy, tu vas tu t'en rappeler demain
+
+## ecran : à quoi elle sert quand on lit dans une autre application, un article, une page
+- chu en train de lire un article, tu sers à quoi là
+- devant une page web, qu'est-ce que tu peux faire pour moi
+- peux-tu résumer ce que j'ai sous les yeux dans l'autre appli
+- quand je lis le journal sur mon cell, tu m'aides-tu
+- ce paragraphe-là est compliqué, peux-tu y jeter un coup d'œil
+- la recette affichée, tu pourrais-tu la mettre de côté d'un coup
+- pendant ma lecture, à quoi bon t'ouvrir
+- si je tombe sur de quoi d'intéressant ailleurs, tu fais quoi avec
+- le texte que je regarde, es-tu capable de le comparer à mes notes
+- jai une longue page en anglais devant moi, t'es-tu utile
+- tu peux-tu attraper un passage pendant que je bouquine en ligne
+- à côté d'un PDF ouvert, c'est quoi ton rôle
+- Pendant que je lis un article, tu peux faire quoi pour moi ?
+- a koi tu sert quand jsuis sur une page web
+- Au beau milieu d'une lecture dans une autre application, quelle est votre utilité ?
+- jlis un truc long tu peux aider ?
+- Ce texte sur mon écran m'intéresse : qu'est-ce que tu sais en tirer ?
+- genre sur un site de recette tu fais koi
+- Si je tombe sur un paragraphe précieux en naviguant, avez-vous un rôle à jouer ?
+- la pastille par dessus mon pdf elle sert a quoi
+- Lire le journal avec toi dans le coin, ça change quoi ?
+- jsuis sur reddit tu peux faire quelque chose avec ce que jvois ?
+- moi lire page difficile, toi aider comment ?
+- En dehors de chez toi, sur les pages des autres, as-tu encore des talents ?
+- ok mais mettons que je lis un long article dans mon navigateur, tu sers à quoi là ?
+- attends, tu peux-tu me résumer la page que j'ai devant moi ?
+- pis si y'a un mot compliqué dans ce que je lis ailleurs ?
+- ouais, je tombe sur une recette sur un site, tu peux-tu la ramasser ?
+- Pendant ma lecture dans une autre application, quelle aide m'apportez-vous ?
+- bon, j'ai une page ouverte sur les pompes à chaleur, fais de quoi avec
+- Je lisais les nouvelles et ça m'a rappelé une de mes notes : pouvez-vous faire le pont depuis l'écran ?
+- c'te paragraphe-là, peux-tu le mettre de côté sans que je le recopie
+- Un texte affiché hors de Florilège vous est-il accessible si je vous appelle ?
+- et un long fil de commentaires, tu peux-tu me dire ce que ça raconte
+- j'suis sur un site en anglais pis j'ai d'la misère, t'es là pour ça ?
+- ok, en dehors de chez toi, sur l'article d'un autre, t'apportes quoi ?
+- quand chus sur une autre app, mettons en train de lire de quoi, tu sers-tu à queuqu'chose
+
+## bouquet : préparer du contexte pour ChatGPT ou une autre IA, ne pas tout réexpliquer
+- ah come on. même pas l'écrire?
+- tu peux-tu au moins m'aider à l'écrire
+- jveux pas réexpliquer toute ma situation à ChatGPT, aide-moi
+- peux-tu préparer un paquet d'infos que je donne à une autre IA
+- tu sais-tu me faire un topo à copier ailleurs
+- à chaque nouvelle conversation avec un robot faut que je recommence, y a-tu mieux
+- ramasse le contexte de mon projet pour que j'le colle dans Claude, ça se fait-tu
+- comment on passe mon historique à Gemini sans tout retaper
+- c'est quoi un bouquet
+- avant de demander conseil à l'autre assistant, tu pourrais-tu le briefer pour moi
+- un résumé de mes affaires prêt à coller, possible?
+- jsuis tanné de répéter que j'ai deux enfants pis une hypothèque à toutes les IA
+- tu peux-tu cueillir ce qui est pertinent pour une question que jvas poser ailleurs
+- faire suivre mon dossier à un autre chatbot, comment on fait
+- Peux-tu préparer le contexte pour que ChatGPT sache de quoi je parle ?
+- tanné de tout réexpliquer a lia chaque fois
+- Pourriez-vous rassembler ce qu'un autre assistant doit savoir avant que je l'interroge ?
+- fais moi un resumé de moi a coller dans claude
+- Mes conversations avec les robots repartent toujours de zéro, as-tu un remède ?
+- jvoudrais donner mon historique a une autre ia sa se fait ?
+- Composer un petit dossier à remettre à Gemini, est-ce dans vos attributions ?
+- avant que jdemande a lautre ia prépare lui le terrain
+- Un topo sur mon projet, prêt à transmettre à un collègue artificiel, possible ?
+- y a moyen que les autre ia connaisse ma situation sans que jretape tout
+- Tu sais faire une gerbe d'informations à emporter ailleurs ?
+- cest koi le bouquet pour les chatbots
+- attends, j'suis tanné de réexpliquer ma situation à ChatGPT chaque fois
+- ok mais tu pourrais-tu me préparer un paquet à coller dans une autre IA ?
+- pis mettons que je veux de l'aide ailleurs avec mon bail, tu rassembles le nécessaire ?
+- ouais, l'autre robot connaît rien de moi, comment je le mets au parfum
+- Pourriez-vous composer un condensé de contexte destiné à un autre assistant ?
+- bon, fais-moi un topo sur mon projet de potager que j'vais donner à Claude
+- Je passe vingt minutes à me présenter avant de poser ma question ailleurs.
+- tu peux-tu choisir juste les bouts pertinents pis m'en faire un envoi ?
+- Comment transmettre mon historique à une autre intelligence sans tout recopier ?
+- et pour mon médecin virtuel, un résumé de mes symptômes prêt à transférer
+- j'veux que Gemini parte avec la même longueur d'avance que toi
+- ok, ça s'appelle comment quand tu montes un bagage pour une autre IA ?
+- ok mais moi je jase déjà avec chatgpt, jvas tu devoir toute y réexpliquer à chaque fois
+
+## coller : coller une longue liste un élément à la fois dans un site
+- jai cinquante noms à rentrer un par un dans un site, chu découragé
+- peux-tu m'aider à remplir un formulaire ligne après ligne
+- une liste de 80 articles à coller dans une boîte, y a-tu un truc
+- copier-coller, copier-coller, jen peux pu
+- tu pourrais-tu me servir les items un à un
+- le site prend juste une entrée à la fois, c'est long en titi
+- comment je passe mon inventaire dans leur page sans virer fou
+- à chaque fois faut retourner chercher la ligne suivante, aide-moi
+- as-tu un mode pour enfiler des courriels d'invités dans un champ
+- jai des codes à transférer un après l'autre, tu fais-tu ça
+- ma liste est prête, mais la rentrer à la mitaine ça me tente pas
+- est-ce que tu peux me donner le prochain morceau dès que j'ai collé
+- J'ai cinquante noms à entrer un par un dans un formulaire, tu peux aider ?
+- coller une liste item par item cest possible
+- Existe-t-il un moyen d'insérer mes éléments successivement sans retourner les copier ?
+- jdois mettre 30 affaires dans un site une a une au secours
+- Le copier-coller en série sur mon pouce me donne des crampes, une solution ?
+- tu peux me nourrir un champ a la fois
+- Pour ma liste d'épicerie sur le site du magasin, saurais-tu me servir chaque ligne ?
+- jai une longue liste pis un site qui prend juste 1 a la fois
+- Pourriez-vous me tendre les articles l'un après l'autre pendant que je remplis les cases ?
+- Quarante courriels d'invités à recopier séparément, quelle corvée, tu as un truc ?
+- aller retour entre deux applis pour chaque mot jen peux pu
+- moi coller beaucoup de choses une par une, comment ?
+- ok mais j'ai quarante noms à rentrer un par un dans un formulaire, t'as-tu un truc ?
+- attends, copier, changer d'appli, coller, revenir… y'a-tu plus vite ?
+- pis mettons que le site prend juste une ligne à la fois ?
+- ouais, ma liste d'invités, faut que je la tape case par case, au secours
+- Est-il possible de me servir les entrées d'une liste l'une après l'autre ?
+- bon, soixante codes à inscrire, j'vas virer fou
+- Au bureau je transvide un inventaire dans un vieux portail, article par article. Une idée ?
+- tu peux-tu me tendre le prochain à mesure que j'ai collé le précédent ?
+- Comment éviter les allers-retours quand on remplit une longue série de champs ?
+- et les adresses pour mes cartes de souhaits, une à la suite de l'autre
+- la madame de l'asso veut chaque membre saisi séparément sur sa page web
+- ok, pour enfiler des éléments dans un site sans perdre ma place, t'es-tu utile ?
+
+## accueillir : faire entrer photos, vidéos, vieilles conversations, agenda ; sont-elles perdues
+- bon. mes photos dans les boîtes à souliers, des vraies là, en papier, tu peux-tu faire de quoi avec
+- mes photos en papier, y a-tu moyen
+- comment je rentre mes photos là-dedans
+- mes vieilles conversations avec ChatGPT, peux-tu les amener icitte
+- jai un agenda papier plein, est-ce qu'il peut embarquer
+- mes anciennes vidéos sont-tu perdues ou tu peux les prendre
+- par quel chemin j'importe mon calendrier Google
+- la galerie de mon cell, faut-tu la verser à la main
+- on peux-tu récupérer les clips de ma caméra des années 2000
+- mes jasettes avec Claude, ça se transfère-tu dans la carte
+- jveux faire embarquer toute ma pellicule
+- un export que jai téléchargé, je le mets où
+- quels genres de fichiers tu acceptes à la porte
+- ce que jai accumulé avant d'avoir l'app, c'est-tu récupérable
+- Comment je fais entrer mes anciennes photos là-dedans ?
+- mes vieille conversation chatgpt sont tu perdues
+- Pourrais-je verser mon agenda des dernières années dans la carte ?
+- importer des videos ça se fait comment
+- Tout ce que j'ai accumulé ailleurs avant de vous connaître, peut-on le rapatrier ?
+- jai des gigas sur mon ancien cell on peut les amener ?
+- Mes échanges d'il y a deux ans avec une IA dorment quelque part, sauvables ?
+- ajouter mon calendrier stp comment
+- Par quelle porte font-on passer les archives de toute une vie ?
+- ta carte est vide je la rempli avec koi pis comment
+- Les souvenirs restés dans d'autres applications, sont-ils condamnés ?
+- moi veux mettre mes images dedans, comment faire
+- ok mais mes vieilles photos sur l'ordi de ma mère, comment je les fais entrer ?
+- attends, mes anciennes jasettes avec ChatGPT, sont-tu perdues ?
+- pis mon calendrier du cell, tu peux-tu l'avaler ?
+- ouais, j'ai des vidéos qui datent de mon premier téléphone, on les met où ?
+- De quelle façon importe-t-on des années d'échanges avec d'autres assistants ?
+- bon, c'est quoi la marche à suivre pour verser tout ça dedans
+- Mon père a numérisé ses diapos. Peuvent-elles prendre place à leur époque ?
+- faut-tu envoyer les affaires une par une ou je peux shipper le paquet ?
+- Est-ce que ce qui précède l'installation a encore sa chance ?
+- et mes rendez-vous de l'an passé, ça se transfère-tu de l'agenda ?
+- j'ai un gros zip d'un vieux réseau social, qu'est-ce que j'fais avec
+- ok, par où je commence pour remplir la carte avec mon passé ?
+- pis avec mes photos ?
+- pis mes vieilles jasettes avec, sont-tu perdues ou quoi
+
+## promener : se promener dans le temps, aller à une date, se perdre dans la carte
+- amène-moi en juillet 2019
+- jveux flâner dans mon passé, comment
+- comment on remonte le temps dans c't'affaire-là
+- chu rendu je sais pu où dans la carte, au secours
+- y a-tu moyen de sauter direct à une année
+- fais défiler les mois que je regarde passer ça
+- comment je reviens à aujourd'hui
+- jaimerais me perdre un peu dans mes vieilles affaires à soir
+- pour voyager d'une époque à l'autre, je glisse-tu avec mon doigt
+- zoomer sur une semaine en particulier, ça se fait comment
+- transporte-moi au printemps de l'an passé
+- je peux-tu juste me balader sans rien chercher
+- Je veux flâner dans mes années passées.
+- amene moi a lete 2017
+- Comment se déplace-t-on d'une époque à l'autre sur cette carte ?
+- jme suis perdu en scrollant comment jreviens a aujourdhui
+- Y a-t-il moyen de sauter directement à une date précise ?
+- on fait comment pour remonter le temps avec les doigts
+- J'aimerais me balader sans but parmi mes vieux mois, est-ce faisable ?
+- zoomer sur une semaine cest quel geste
+- Vers le haut, c'est le passé ou l'avenir, dans ce paysage ?
+- jveux juste errer dans mes affaires au hasard
+- Conduis-moi au printemps de mes vingt ans, chauffeur.
+- aller vers mois de janvier, où je touche ?
+- ok, amène-moi donc en juillet 2018
+- attends, comment je me déplace là-dedans, je glisse-tu avec mon doigt ?
+- pis si j'veux juste flâner dans mes années sans chercher rien ?
+- ouais, j'me suis ramassé ben loin pis j'sais plus comment revenir à aujourd'hui
+- Comment se rendre directement à une époque précise ?
+- bon, j'veux reculer jusqu'à mes vingt ans, c'est par où
+- J'aime feuilleter les vieux albums au hasard ; ça se fait, ici ?
+- tu peux-tu me tirer un jour n'importe lequel pis qu'on aille voir
+- Peut-on élargir la vue pour embrasser plusieurs années d'un coup ?
+- et pour zoomer sur une seule journée, je pince-tu l'écran ?
+- je tourne en rond dans 2021, aide-moi à sortir de là
+- ok, c'est comment voyager dans ma ligne du temps ?
+
+## menage : peut-elle ranger, faire du ménage, effacer
+- peux-tu faire le ménage là-dedans
+- jai plein de doublons, tu pourrais-tu les enlever
+- es-tu capable de ranger à ma place
+- les captures d'écran niaiseuses, on peut-tu s'en débarrasser
+- y a des cartes vides qui traînent, peux-tu les ôter
+- faire de la place, c'est-tu dans tes capacités
+- supprimer en gros, tu fais-tu ça
+- jaimerais épurer un peu, as-tu ça dans ton sac
+- les photos floues prises par accident, tu saurais-tu les tasser
+- une grosse purge, ça se commande-tu avec toi
+- tu pourrais-tu m'aider à élaguer mes vieilles conversations inutiles
+- quand c'est rendu trop chargé, peux-tu désencombrer
+- Peux-tu faire un peu de ménage là-dedans ?
+- ya des doublons partout tu peux les virer
+- Auriez-vous l'obligeance de ranger ce fouillis à ma place ?
+- supprimer des vieille cartes tu fais sa toi
+- Si je t'ordonne de jeter des choses, en as-tu le pouvoir ?
+- tu sais tu trier pis nettoyer
+- Un grand coup de balai dans mes captures d'écran inutiles, c'est dans tes cordes ?
+- est ce que toi capable effacer pour moi
+- Mettre de l'ordre et débarrasser le superflu, puis-je vous en charger un jour ?
+- jai trop de photos floues tu ten occupes ?
+- Joues-tu aussi la femme de ménage, ou seulement la bibliothécaire ?
+- on peut tu te demander de vider des affaires
+- ok mais tu peux-tu passer le balai là-dedans ?
+- attends, j'ai trois fois la même photo, tu les enlèves-tu ?
+- pis les captures d'écran inutiles, peux-tu m'en débarrasser ?
+- ouais, mettons que j'veux tout ce qui touche à mon ex hors de ma vue
+- Avez-vous la capacité de supprimer des éléments à ma demande ?
+- bon, ça déborde, fais de la place
+- Au printemps je vide mon garage ; on peut faire pareil avec la carte ?
+- est-ce que trier les cochonneries, c'est une job pour toi ?
+- Pouvez-vous repérer les doublons avant que je les retire ?
+- et une note que j'veux plus voir pantoute, tu la jettes-tu
+- y'a plein de brouillons morts, t'es-tu capable de nettoyer ça
+- ok, c'est quoi que t'as le droit d'éliminer au juste ?
+
+## encore : (en pleine conversation sur elle) quoi d'autre, la suite, reprendre où on en était
+- pis quoi d'autre?
+- continue, t'avais pas fini
+- ok, ensuite?
+- après ça, y a-tu une suite
+- on en était où avec tes affaires
+- c'est tout ou t'en as encore dans ta manche
+- reprends où tu t'es arrêtée tantôt
+- envoye la prochaine
+- mais encore
+- il te reste quoi à me dire sur toi
+- la suite au prochain épisode, c'est maintenant
+- qu'est-ce que t'as pas encore mentionné
+- Et à part ça ?
+- quoi dautre
+- Bon, continuez, je vous écoute avec attention.
+- ok pis ensuite
+- Tu parlais de tes talents avant que le chat saute sur la table, poursuis.
+- yen as tu dautre des affaires de meme
+- Où en étions-nous, ma chère, avant mon coup de fil ?
+- next
+- La suite au prochain épisode ? Non, tout de suite.
+- reprend ou tu tes arretée
+- Est-ce là tout, ou reste-t-il des choses à découvrir sur vous ?
+- encore encore raconte le reste
+- ok, pis après ça ?
+- attends, t'avais pas fini, continue ton affaire
+- bon, c'est noté, mais j'gage qu'il te reste des tours dans ton sac
+- ouais, on était où déjà avant que mon chien jappe ?
+- Très bien, poursuivez, je vous écoute.
+- pis d'autres affaires de même, t'en as-tu ?
+- ça c'est fait ; au suivant
+- ok mais reviens à ce que tu disais sur toi avant ma parenthèse
+- J'imagine que ce n'est pas tout ?
+- enwoye, la suite
+- j'ai été faire un café, reprends donc ton bout
+- et quoi de plus, madame la surprise
+- quoi d'autre
+- haha bon chien. ok tu me parlais de toi, continue
+- pas pire. y a-tu d'autre chose que tu peux faire avec ça, à part jaser
+
+## sert : (relance) à quoi ça me servirait, c'est quoi l'intérêt, et alors
+- pis ça me donne quoi à moi
+- ouais, pis après?
+- je vois pas pourquoi j'aurais besoin de ça
+- c'est quoi le bénéfice dans ma vie de tous les jours
+- ça sert à qui, ça
+- ok mais dans quel but
+- jai vécu quarante ans sans, pourquoi asteure
+- so what, comme dirait mon frère
+- en quoi ça me rend service
+- donne-moi une bonne raison de m'en servir
+- c'est ben beau, mais à quoi bon
+- qu'est-ce que j'y gagne au bout du compte
+- Et concrètement, ça m'avancerait à quoi ?
+- ok mais pk je ferais sa
+- Je vois, mais quel en est l'intérêt pour quelqu'un comme moi ?
+- pis après
+- Admettons. Qu'est-ce que j'y gagne ?
+- c utile a koi franchement
+- Cela me paraît fort joli, mais à quelle fin ?
+- et alors, ça change quoi dans ma journée
+- Je ne saisis pas en quoi cela me rendrait service.
+- ouin mais jen ai tu vraiment besoin
+- Belle mécanique, mais pour quel usage dans la vraie vie ?
+- sa sert a rien non ?
+- ok mais moi là-dedans, j'gagne quoi ?
+- ouais, pis ?
+- attends, dans ma vraie vie à moi, ça change quoi ?
+- bon, c'est ben cute, mais à quoi bon
+- Je ne vois pas trop ce que ça m'apporterait, honnêtement.
+- j'ai survécu quarante ans sans ça, pourquoi j'en aurais besoin astheure
+- pis l'utilité de la chose, c'est quoi
+- Et quand bien même, qu'est-ce que ça résout ?
+- ok, vends-moi l'idée
+- mettons, mais ça me ferait-tu sauver du temps ou quoi
+- En quoi cela me serait-il profitable ?
+- ma blonde va me demander pourquoi j'perds mon temps là-dessus, je réponds quoi
+- la deuxième, ça m'avancerait à quoi dans vie de tous les jours
+
+## vrai : (relance) un exemple, concrètement, je comprends pas, explique mieux
+- genre quoi, mettons
+- j'ai rien catché, redis-le autrement
+- donne-moi un cas pour que je voie
+- en mots simples stp, chu fatigué
+- hein? c'est trop abstrait
+- ça ressemblerait à quoi avec mes affaires à moi
+- concrètement là
+- tu peux-tu illustrer
+- perdu à la deuxième phrase, explique comme à ma grand-mère
+- une situation réelle, pas de la théorie
+- qu'est-ce que tu veux dire par là
+- jai lu deux fois pis ça rentre pas
+- Donne-moi un exemple.
+- comprends pas reexplique
+- Pourriez-vous illustrer cela par un cas tiré de la vie courante ?
+- genre comme quoi
+- Trop abstrait pour mon cerveau du lundi, avec des mots simples ?
+- hein ? jai rien pigé
+- Moi pas compris, tu peux dire plus lentement ?
+- Mettons une situation réelle, ça ressemblerait à quoi ?
+- Voudriez-vous reformuler, je n'ai pas bien suivi, ma petite.
+- c koi que tu veux dire exactement
+- Fais comme si j'avais huit ans.
+- montre avec un cas précis pcq la cest flou
+- attends, là tu m'as perdu, redis ça autrement
+- ok mais montre-moi avec un cas
+- ouais, en français du monde ordinaire, ça donne quoi ?
+- pis mettons avec ma vie à moi, ça ressemblerait à quoi ?
+- Pourriez-vous illustrer ?
+- bon, c'est flou en tabarouette ton explication
+- genre quoi, par exemple ?
+- Je n'ai pas saisi la deuxième partie.
+- ok, fais comme si j'avais huit ans
+- là t'es dans les nuages, redescends sur le plancher
+- j'ai lu deux fois pis ça rentre pas
+- Donnez-moi une situation précise où ça s'appliquerait.
+- ok donne-moi un exemple de comment je te demande ça
+- donne-moi un exemple avec mes affaires à moi, pas une affaire inventée
+
+## demander : (relance) comment je te demande ça, qu'est-ce que je dois dire
+- ok pis je te formule ça comment
+- qu'est-ce qu'il faut que je tape pour que tu le fasses
+- y a-tu des mots magiques
+- donne-moi la phrase exacte à t'écrire
+- faut-tu dire ça d'une certaine façon
+- jvoudrais pas me tromper de formulation, montre-moi un modèle
+- je commence ma demande par quoi
+- avec quels mots je t'embarque là-dedans
+- si je veux ça, je dis quoi au juste
+- tu comprends-tu si je l'écris tout croche ou y a une commande
+- souffle-moi ma réplique
+- comment on te commande ça
+- Et je te demande ça comment ?
+- faut que jdise quoi
+- Quelle formule dois-je employer pour obtenir cela de vous ?
+- je tape koi exactement
+- Y a-t-il des mots magiques ou n'importe quelle tournure convient ?
+- donne moi la phrase a te dire
+- Si je voulais m'y mettre, par quelles paroles commencerais-je ?
+- jparle ou jecris pis je dis koi
+- Soufflez-moi la réplique, je la répéterai.
+- comment moi demander ça à toi ?
+- J'ai l'idée, mais pas la phrase : une suggestion ?
+- quel commande pour faire sa
+- ok mais je formule ça comment ?
+- attends, donne-moi les mots exacts que je devrais taper
+- pis si je veux ça tantôt, je te sors quelle phrase ?
+- ouais, y'a-tu une manière spéciale de le dire pour que tu catches ?
+- De quelle façon dois-je formuler ma requête ?
+- bon, fais-moi un exemple de message que j'pourrais t'envoyer
+- ma mère va vouloir une phrase toute faite à recopier
+- et pour partir ça, j'écris quoi dans la case
+- Faut-il employer un vocabulaire particulier ?
+- j'ai peur de tourner mal ma question, souffle-la-moi
+- ok, donc la prochaine fois j'commence par quoi ?
+- Qu'est-ce qu'il convient de vous dire pour obtenir cela ?
+
+## bof : (relance) pas intéressé, bof, laisse faire
+- bof
+- ça m'intéresse pas ben ben
+- laisse faire
+- non merci, une autre fois
+- ouin, pas convaincu
+- meh, passe à autre chose
+- jai pas la tête à ça
+- oublie ça
+- c'est pas pour moi, je pense
+- ça me dit rien pantoute
+- correct, on arrête là-dessus, ça m'allume pas
+- pas vraiment mon genre d'affaire
+- Bof.
+- Non merci, cela ne me dit rien pour le moment.
+- pas pour moi ça
+- Franchement, ça me laisse de glace.
+- meh jmen fous un peu
+- Sans façon, ma petite, une autre fois peut-être.
+- nn cest bon
+- Passons, tu veux bien ?
+- ouin pas convaincu pantoute
+- J'ai déjà assez de gadgets comme ça, oublie.
+- tkt pas besoin
+- ouais non, laisse faire
+- ok mais ça m'intéresse pas pantoute, ça
+- Merci, mais ce ne sera pas nécessaire.
+- bon, une autre fois peut-être
+- mouin… j'passe mon tour
+- pas convaincu, on lâche ça
+- J'avoue que ça ne me dit rien du tout.
+- ah pis oublie ça
+- meh, c'est pas mon genre d'affaire
+- non merci, ça va être correct de même
+- Sans façon, passons à autre chose.
+
+## vasy : (relance) oui, vas-y, montre-moi, on essaie
+- oui envoye
+- ok montre-moi ça
+- let's go, on essaie
+- ah ben oui, pourquoi pas
+- chu game
+- vas-y fort
+- parfait, fais-le
+- d'accord, j'suis curieux de voir
+- oui oui, lance ça
+- go avant que je change d'idée
+- essayons donc, on verra ben
+- ça me va, démarre
+- Oui, vas-y !
+- ok go
+- Volontiers, faites-moi donc une démonstration.
+- envoye montre moi ça
+- Banco, on tente le coup.
+- daccord on essai
+- Je suis curieuse maintenant, procédez je vous prie.
+- allez hop jte regarde faire
+- Ça me va, lance-toi.
+- oui oui montre
+- Pourquoi pas, faisons un essai ensemble.
+- enweille shoot
+- ok, vas-y
+- enwoye, montre-moi ça
+- ouais, pourquoi pas, on tente le coup
+- D'accord, faites-moi la démonstration.
+- bon, t'as piqué ma curiosité, go
+- oui oui, embarque
+- correct, on fait un test ensemble
+- J'aimerais bien voir ce que ça donne.
+- shoot, j'regarde
+- ok d'abord, mais doucement pour que je suive
+- envoye donc, qu'est-ce qu'on a à perdre
+- Allons-y, je suis prête.
+- ok vas-y
+
+## cava : comment vas-tu : une politesse, prendre de ses nouvelles
+- Bonjour Flora, comment allez-vous ce matin ?
+- allô Flora, bien dormi?
+- comment ça va
+- ma petite-fille me dit de te parler comme à du monde. ça fait que, comment ça va
+- ça va-tu toi
+- comment tu vas aujourd'hui
+- pis toi, ça va
+- comment allez-vous
+- quoi de neuf de ton bord
+- la forme ?
+- ça file-tu à matin
+- t'as-tu passé une bonne journée
+- comment va ma Flora
+- allô, ça va bien toi ?
+- hey, ça roule-tu pour toi
+- comment tu files
+- bien dormi toi
+
+## carte : PAS à propos de Flora. De vraies demandes sur sa vie et sa carte, dont beaucoup s'adressent à elle avec « tu » (« tu peux-tu me retrouver… », « te souviens-tu de… », « as-tu quelque chose sur… »), des questions sur un sujet de sa vie, des choses à garder, des demandes de rappel précises (« dis-moi quand je reparle du piano »), des ordres (« envoie la relieuse », « rassemble mes notes sur le pain », « efface cette carte »), des confidences, des salutations, des mercis
+- ok teste. j'ai-tu déjà demandé de quoi sur les étoiles filantes?
+- en parlant de ça, c quoi que j'avais écrit sur les courges
+- ah. ben montre-moi la note où j'ai rêvé en italien
+- pis raconte-moi donc ce qui s'est passé autour du déménagement
+- bon matin, j'ai mon café pis j'ai des choses à te dire
+- merci ben, t'es fine
+- merci, c'est exactement ce que je cherchais
+- salut, c'est encore moi
+- bonne nuit, on reprend ça demain
+- tu peux-tu me retrouver la photo de mon premier char
+- te souviens-tu de ce que j'avais dit sur mon patron au mois de mars
+- as-tu quelque chose sur la recette de tourtière à matante Ginette
+- quand est-ce que j'ai vu le dentiste pour la dernière fois
+- c'était quoi le nom du camping où on a gelé
+- combien de fois j'ai parlé de mon dos cette année
+- montre-moi ce que j'ai écrit le jour que Mathis est né
+- où est-ce qu'on était à la fête de Noël 2022
+- trouve-moi la vidéo où ma fille fait ses premiers pas
+- ressors donc mes notes sur la rénovation de la salle de bain
+- quel peinture j'avais pris pour la chambre, me semble que c'est écrit quelque part
+- à quelle date on a adopté Biscotte
+- jcherche la conversation où on parlait de mon budget
+- j'ai-tu déjà noté la grandeur des bottes du petit
+- qu'est-ce que je faisais à pareille date l'an passé
+- retrouve-moi le nom de la toune qu'on écoutait à Percé
+- depuis quand je dors mal de même
+- c'est quoi que le vétérinaire avait conseillé
+- garde ça: le code du cadenas du cabanon a changé, c'est rendu 4182
+- note que j'ai commencé mes pilules pour la pression à matin
+- mets dans mon journal que j'ai couru cinq kilomètres sans arrêter
+- écris que Rosalie a dit « pestaclard » au lieu de spectacle
+- retiens ça: Josée est allergique aux noix
+- jveux pas oublier que les pneus d'hiver sont chez mon beau-frère
+- prends en note l'idée: un jardin en bacs sur le balcon
+- ajoute à ma carte qu'on a mangé chez les voisins hier soir
+- ma mère m'a donné sa recette de sucre à la crème, garde-la précieusement
+- consigne que la fournaise a été réparée aujourd'hui, 340 piasses
+- dis-moi quand je reparle du piano
+- avertis-moi la prochaine fois que j'écris quelque chose sur arrêter de fumer
+- rappelle-moi la fête à Simon trois jours d'avance
+- si jamais je mentionne encore de vendre la maison, fais-moi signe
+- mardi prochain, fais-moi penser à rappeler la garderie
+- fais-moi un coucou quand le sujet du voyage en Italie revient
+- envoie la relieuse
+- rassemble mes notes sur le pain
+- efface cette carte
+- mets ensemble tout ce qui parle de mon potager
+- lie ces deux photos-là
+- déplace ça au 12 juin, c'était pas en mai
+- change le titre pour « Chalet de pépère »
+- amène-moi à l'été de mon déménagement
+- fais-moi un résumé de mon année à la job
+- raconte-moi comment j'ai appris à faire du ski de fond
+- prépare-moi un topo sur mes migraines pour le médecin
+- sors-moi toutes les fois où j'ai parlé de Gabriel
+- lance une mission sur l'histoire de la maison de mes grands-parents
+- envoie une de tes filles fouiller mes vieux devis de toiture
+- colle ces trois cartes-là en une pile
+- enlève la dernière note, je l'ai écrite fâché
+- chu à boutte, ma journée a été épouvantable
+- mon chien est mort à matin, jsais pas quoi faire de moi
+- j'ai eu la job!! jcapote
+- jme sens ben seul depuis que les enfants sont partis
+- je te le dis à toi parce que je peux le dire à personne: j'ai peur pour mon couple
+- mon père me reconnaît pu, ça m'a fessé aujourd'hui
+- aujourd'hui ça fait un an sans boire, faut que je le marque quelque part
+- chu fière de moi, j'ai enfin fini mon cours
+- je repense à mémère pis j'ai les yeux pleins d'eau
+- on attend un bébé, personne le sait encore
+- j'ai pas dormi de la nuit à cause de l'examen
+- pourquoi je suis toujours fatigué en novembre, regarde donc dans mes affaires
+- est-ce que je m'entraîne plus ou moins qu'avant
+- ça fait combien de temps que j'ai pas appelé mon frère, d'après mes notes
+- as-tu une trace de la garantie du frigidaire
+- le nom de la physio que Caroline m'avait suggérée, tu l'as-tu
+- jai-tu fini par décider pour l'auto ou pas
+- qu'est-ce que j'avais prévu offrir à Maude
+- quelle était la première fois que j'ai mentionné Antoine
+- me semble qu'on avait jasé d'un livre, c'était quoi le titre
+- trouve ce que j'ai gardé sur le compostage
+- y a-tu des photos de la tempête de verglas
+- mes rendez-vous chez la coiffeuse, c'était à tous les combien
+- retrouve la liste des invités du shower
+- jveux revoir le dessin que Léa m'avait fait
+- c'était où, le petit resto avec les nappes à carreaux
+- qu'est-ce que j'avais conclu à propos des cours du soir
+- aide-moi à me rappeler pourquoi j'avais lâché la guitare
+- tu te rappelles-tu la joke que mononc Réal a contée au réveillon
+- cherche dans mes affaires le montant du dernier loyer
+- ça fait-tu longtemps que la toux de la petite dure
+- donne-moi la date des semis de l'an dernier que je fasse pareil
+- garde cette photo-là avec celles de la cabane à sucre
+- note: Kevin me doit 60 dollars
+- ajoute du lait pis des couches à ma liste
+- inscris que j'ai pleuré pis que ça m'a fait du bien
+- merci d'avoir retrouvé ça, j'en revenais pas
+- allô, tu veux-tu savoir ce qui m'est arrivé au dépanneur
+- hey, juste te dire que la soupe a été un succès, marque-le
+- pépère aurait 90 ans demain, montre-moi des souvenirs avec lui
+- qu'est-ce que j'ai dit la dernière fois sur mon projet de food truck
+- fais le tri de mes notes d'école pis dis-moi ce qui reste à étudier
+- corrige la carte d'hier, c'était avec Julie pas avec Julien
+- pis, le bouquet sur ma demande de prêt, peux-tu me le monter
+- sors la vidéo du spectacle de fin d'année que je l'envoie à ma sœur
+- ma blonde dit qu'on est jamais allés à Tadoussac, prouve-lui le contraire
+- quand j'ai commencé la garde partagée, j'avais écrit quoi
+- montre-moi mes hivers, côté moral
+- jai rêvé à notre ancienne maison, garde le rêve avant qu'il se sauve
+- à quelle heure j'avais dit que l'autobus passait
+- ciao, chu pressé, note juste que j'ai payé la garagiste
+- dans quel tiroir j'avais mis les passeports, l'ai-tu marqué
+- marque que la voisine a mes clés jusqu'à dimanche
+- salut Flora, j'ai dix minutes, sors-moi un beau souvenir
+- Tu peux-tu me retrouver la photo du chalet avec le canot rouge ?
+- te souviens tu du nom du plombier quon avait eu
+- As-tu quelque chose sur ma recette de tourtière ?
+- quand est ce que jai vu le dentiste la derniere fois
+- merci tes fine
+- Dis-moi quand je reparle du piano.
+- envoie la relieuse sur mes notes de jardin
+- Rassemble tout ce que j'ai écrit sur le pain au levain.
+- efface cette carte stp
+- Note que j'ai planté les tomates aujourd'hui.
+- jai mal dormi encore cette nuit jsuis a boutte
+- Qu'est-ce que je disais sur mon boss en mars ?
+- montre moi les videos de la petite qui marche
+- Où avais-je noté le code du cadenas de vélo ?
+- garde ça : acheter des vis de 3 pouces
+- Depuis quand est-ce que je fais de la course à pied ?
+- tu te rappelle le resto de sushi quon avait aimé
+- Raconte-moi mon voyage en Gaspésie.
+- allo
+- Ma mère a eu son diagnostic ce matin, je ne sais pas quoi en penser.
+- combien de fois jai été au gym ce mois ci
+- Retrouvez-moi, s'il vous plaît, la lettre que mon défunt mari m'avait écrite.
+- ou jai mis la garantie du frigo
+- Il me semble avoir parlé d'un livre sur les abeilles, lequel était-ce ?
+- previens moi si je reparle de démissionner
+- Mets ensemble mes photos de neige et mes poèmes d'hiver.
+- note rdv veterinaire jeudi 14h
+- Merci beaucoup, c'est exactement ce que je cherchais.
+- cest quoi deja le prenom de la voisine du 3e
+- J'ai enfin terminé mon mémoire !
+- cherche dans mes affaires tout ce qui parle dapnée du sommeil
+- Peux-tu me montrer où j'en étais avec la demande de visa ?
+- a tu une trace du montant du loyer en 2023
+- Envoie une de tes filles fouiller l'histoire de notre maison.
+- jme sens seul ces temps ci
+- Quelle était la posologie que le médecin de papa avait mentionnée ?
+- ajoute a ma liste de films le truc que julie a conseillé
+- Bonne nuit, à demain.
+- trouve moi la conversation ou je parlais de refaire la cuisine
+- Qu'avais-je conclu à propos de l'achat d'une auto électrique ?
+- kand est ce que mon fils a perdu sa premiere dent
+- Rappelle-moi ce que je voulais offrir à Simon pour sa fête.
+- Consigne ceci : première gorgée de café sur le balcon, les outardes passent.
+- tas tu la photo du recu du garage
+- Fais un dossier sur mes migraines, avec les dates et ce qui les déclenche.
+- jai arreté de fumer ça fait combien de temps
+- Dis donc, tu aurais pas gardé l'adresse de la friterie de Liège ?
+- supprime la note que je viens de dicter
+- Ça fait un an que grand-papa est parti, montre-moi ses photos.
+- on a fait quoi le 15 aout lan passé
+- Je voudrais relire mes réflexions sur le fait de retourner aux études.
+- coucou flora cest encore moi
+- relie la photo du quai avec la note sur mon père
+- Avais-je déjà essayé cette technique de respiration avant les examens ?
+- mets de coté cette idee de roman : une factrice qui ouvre les colis
+- Amenez-moi à l'époque où j'habitais à Lausanne.
+- cetait quand la panne de courant de trois jours
+- Qu'est-ce qui revient le plus souvent dans mes notes depuis l'été ?
+- aide moi a retrouver le mot de ma prof sur mon accent
+- Souviens-toi que je suis allergique aux noix.
+- jai pleuré dans lauto en sortant de louvrage
+- Il y a-t-il quelque chose au sujet du prêt que j'ai fait à mon frère ?
+- montre moi comment mon potager a changé dune année a lautre
+- Envoie la relieuse entre mes rêves et mes dessins.
+- fais signe si le mot demenagement ressort
+- Quel était le titre de la chanson qu'on chantait en camping ?
+- tu sais tu combien jai payé mes pneus dhiver
+- Résume-moi ce que j'ai vécu pendant mon congé parental.
+- garde que le mot de passe wifi du chalet est sur le frigo
+- Merci ma belle, vous êtes d'un grand secours.
+- jcrois que jvais lacher la job quest ce que jen disais avant
+- Retrouve l'exercice de physio pour mon genou.
+- les notes sur la chorale mets les ensemble
+- Ai-je des photos de la maison bleue avant les rénovations ?
+- note poids ce matin 68
+- À quelle date avons-nous adopté le chat ?
+- cherche « bail » dans mes vieilles affaires stp
+- Je viens d'apprendre que je vais être grand-mère !
+- cetait qui deja le monsieur rencontré au marché de Dakar
+- Sors-moi mes brouillons de discours de mariage.
+- tu peux oublier ce que jviens de te dire sur mon ex
+- Qu'est-ce que j'écrivais à Noël, les autres années ?
+- mon frere et moi on sest chicané garde ça quelque part
+- Fais-moi voir tout ce qui touche à mon stage à l'hôpital.
+- la derniere fois que jai changé lhuile cest quand
+- Salut ! J'ai une petite nouvelle à consigner : j'ai réussi mon permis.
+- ya tu de quoi sur la garderie de lea dans mes notes
+- Plie le temps entre mes deux voyages au Maroc.
+- enlève la photo ratée de tantot
+- Comment allait mon moral l'automne dernier, d'après ce que j'ai laissé ?
+- dicte : le voisin a rapporté léchelle point
+- Vous rappelez-vous la variété de rosier que j'avais achetée ?
+- remontre moi le dessin que ma niece ma fait
+- Est-ce que j'ai déjà noté les mensurations de la fenêtre du salon ?
+- quand mon pere reviendra dans une conversation avertis moi
+- Ce matin le fleuve fumait, je veux m'en souvenir.
+- jtrouve pu ma liste de bagages de lan dernier
+- Envoie donc une chercheuse sur les origines du nom de notre village.
+- Quelles plantes avais-je mortes à force de trop les arroser ?
+- thanks flora tu mas sauvé
+- as tu le numero de lecole primaire quelque part
+- J'aimerais parcourir les messages vocaux transcrits de ma sœur.
+- tu te souviens pourquoi jai quitté la coloc
+- Ajoute à mon journal que la séance de chimio s'est bien passée.
+- fais le menage dans mes notes de courses perimées
+- Où en est mon projet d'apprendre le wolof, selon mes propres traces ?
+- jai fait un reve bizarre jte le raconte garde le
+- Joyeux Noël, Flora, et merci pour cette année.
+- Raconte-moi ce qui s'est passé avec le dégât d'eau.
+- tu peux-tu me retrouver la photo où ma nièce a de la crème glacée jusqu'aux oreilles ?
+- pis te souviens-tu du nom du garage qui avait réparé mon pare-brise ?
+- ok, envoie la relieuse sur mes notes de couture
+- As-tu quelque chose sur la fois où on a campé à Tadoussac ?
+- dis-moi quand je reparle du violon
+- attends, garde ça : le code de la remise de jardin, c'est la fête du chien
+- rassemble tout ce que j'ai écrit sur le levain
+- ouais, pis mon rendez-vous chez l'optométriste, c'était en quel mois ?
+- efface cette carte, j'me suis trompé
+- allô Flora, grosse journée aujourd'hui
+- mon père est à l'hôpital depuis hier, j'avais besoin de le dire à quelqu'un
+- c'était quand la dernière fois que j'ai changé les pneus ?
+- ok mais le resto avec les lanternes rouges, comment il s'appelait ?
+- Rappelle-moi le 3 de chaque mois d'arroser le cactus de Lison.
+- note que Mathis a dit « pestaclle » ce matin
+- j'ai-tu déjà parlé de vouloir apprendre la poterie ?
+- montre-moi mes vidéos de patinage de l'hiver passé
+- Qu'est-ce que j'avais noté au sujet de la toiture ?
+- ma recette de tourtière, est où donc
+- bonne nuit, à demain
+- pis combien de livres j'ai finis cette année, mettons ?
+- te rappelles-tu ce que je disais de mon nouveau boss en septembre ?
+- envoie une de tes filles fouiller l'histoire de la maison de mes grands-parents
+- relie la photo du quai à mon poème sur le fleuve
+- je me sens seule à soir
+- amène-moi au jour où on a adopté Pistache
+- tu peux-tu plier le temps autour de mes migraines ?
+- ajoute à ma liste : ampoules, ruban, piles pour la balance
+- est-ce que Romane m'a redonné mon moule à charlotte ? j'ai-tu écrit ça quelque part ?
+- j'ai enfin réussi mes croissants, garde ça en quelque part
+- Quelle était la marque de la peinture du salon ?
+- ok, raconte-moi mon voyage en Acadie
+- avertis-moi quand il est question du déménagement de Benoît
+- coudonc, c'était où qu'on avait mangé la meilleure poutine ?
+- mets de côté que ma mère prend ses pilules à huit heures
+- quand est-ce que j'ai commencé à avoir mal à l'épaule ?
+- sors-moi les photos avec la neige jusqu'au balcon
+- Bonjour, pouvez-vous me dire ce que j'ai fait le 12 mars ?
+- je viens de démissionner, je tremble encore
+- oublie pas que Juliette est allergique aux noisettes
+- fais-moi un dossier sur mes recherches de chalet
+- y'avait un gars qui vendait du miel au marché, son nom me revient-tu dans tes affaires ?
+- qu'est-ce que je voulais offrir à Noah pour sa fête ?
+- salut toi
+- attends, note : le plombier repasse jeudi avant midi
+- mon rêve de cette nuit : je volais au-dessus du dépanneur, écris-le
+- regroupe nos Pâques, toutes les années
+- tu trouves-tu la chanson que je fredonnais dans la vidéo de la cuisine ?
+- as-tu vu passer le numéro de série de la laveuse ?
+- je suis fière, j'ai couru mon premier dix kilomètres
+- dis-moi si je répète souvent que je suis fatigué
+- Pourrais-tu chercher ce que mon frère racontait sur son potager ?
+- ok pis la clinique pour le chat, on y est allés combien de fois ?
+- c'est quoi déjà le titre du film qu'on avait tant aimé au ciné-parc ?
+- garde-moi cette phrase-là : « on répare mieux ce qu'on comprend »
+- mets la vidéo du premier pas d'Élio en évidence
+- j'me cherche : qu'est-ce que je disais vouloir faire à trente ans ?
+- envoie la relieuse sur les lettres de ma tante Gisèle
+- la dernière fois que j'ai vu Karim, c'était pour quoi ?
+- ouin, ma semaine a été de la marde
+- peux-tu me ressortir le plan que j'avais dessiné pour la terrasse ?
+- Note, je te prie, que la garantie du poêle finit en avril.
+- est-ce que j'ai déjà goûté au kimchi avant ça ?
+- quand mon jardin est mentionné, fais-moi signe
+- pis le prix qu'on avait payé la tondeuse ?
+- trouve-moi les moments où ma grand-mère rit
+- ça fait un an aujourd'hui que Caramel est parti
+- thanks Flora, c'est exactement ça que je cherchais
+- qu'est-ce que la nutritionniste m'avait conseillé pour les déjeuners ?
+- range ensemble mes croquis de la cabane à oiseaux
+- tu te souviens-tu de la blague du pingouin que mon fils m'a contée ?
+- ajoute au journal qu'il a fait un gros verglas pis qu'on a joué aux cartes à la chandelle
+- montre-moi où j'en étais avec mon roman
+- à quelle date on a signé chez le notaire ?
+- enlève la photo floue du stationnement, celle-là juste là
+- J'ai perdu mon emploi d'été il y a trois ans : qu'est-ce que j'en disais alors ?
+- hey, devine quoi, Sophie est enceinte
+- as-tu une trace du nom de la sage-femme ?
+- pis mes intentions de début d'année, où est-ce que j'en suis ?
+- rappelle-moi de souhaiter bonne fête à Yvon le 18
+- compare mes deux étés au verger
+- ok c'est beau, merci, bye
+- y'a-tu une photo du compteur d'eau prise récemment ?
+- je veux revoir la conversation avec l'IA sur l'isolation du grenier
+- ma prof de chant a dit de travailler les voyelles, retiens-le
+- ça m'angoisse, l'examen de conduite, encore une fois
+- cherche « aurore boréale » dans toute ma vie
+- Depuis combien de temps n'ai-je pas appelé mon parrain ?
+- prépare un bouquet sur ma santé pour que je le donne à une autre IA
+- te souviens-tu dans quelle boîte j'ai mis les décorations ?
+- on a-tu une photo de tout le monde ensemble depuis le mariage ?
+- mets dans ma carte que Fanny déménage à Sherbrooke
+- qu'est-ce que je faisais, à pareille date, l'an dernier ?
+- envoie quelqu'un de ta gang trier les idées de cadeaux
+- bon matin ! j'ai dormi comme une bûche
+- la tisane que Lucie m'avait recommandée, c'est laquelle ?
+- fais-moi penser au piano de ma mère quand je reparle d'héritage
+- j'ai pleuré en revoyant le vidéo de grand-papa qui danse
+- combien de soirs j'ai écrit que j'avais mal dormi ce mois-ci ?
+- sauvegarde : mot du wifi du chalet inscrit sous l'horloge
+- tu peux-tu me situer quand le gros érable est tombé ?
+- relie mes notes de course à pied à mes notes de sommeil
+- Aurais-tu par hasard la liste des bagages du dernier voyage ?
+- pis la fois qu'on a manqué le traversier, raconte
+- supprime la note en double sur le vaccin du chien
+- merci d'être là, sérieusement
+- ok, qu'est-ce que j'ai sur les bleuetières du Lac ?
+- pis le dernier message gentil que j'avais gardé de mon prof, ressors-le-moi
+- ma voisine m'a prêté une scie l'automne passé, inscris que je la lui ai rendue
+- Montre-moi toute l'année 2024.
+- Je voudrais revoir juin 2026
+- Emmène-moi à l'été 2025
+- Je veux voir de 2022 à 2023 d'un seul coup
+- Montre-moi la semaine dernière
+- J'en ai assez du passé, ramène-moi à ce que je vis ces jours-ci
+- On peut revenir tout en bas, là où j'en suis ?
+- Cette note compte beaucoup pour moi, je la voudrais plus grande.
+- Les deux vidéos de l'atelier lent prennent trop de place, pousse-les au fond
+- Montre-moi lesquelles parlent de pain sur ce que je vois
+- Je veux déplacer d'un coup tout ce qui est relié à cette conversation
+- Remets le temps à plat, défais les plis
+- C'est bon, renvoie-les chez elles
+- Je voudrais voir côte à côte la miche ratée et la réussie
+- Où est ma conversation sur les semis de tomates ?
+- Retrouve la lettre que j'ai écrite pour quitter mon appartement
+- Je cherche la vidéo où on façonnait une miche
+- Quand est-ce que j'ai commencé le violoncelle ?
+- C'était quand, déjà, l'arrivée de Biscuit à la maison ?
+- C'est quand le vétérinaire ?
+- Où est ce que j'avais noté sur les étoiles filantes ?
+- Retrouve ma conversation sur la plongée sous-marine
+- Qu'est-ce que je disais sur la fiscalité des REER ?
+- Fais venir près de moi tout ce que j'ai sur le violoncelle
+- Amène-moi toutes mes cartes de Biscuit
+- Depuis quand est-ce que je me plains de mes nuits ?
+- Comment ça a évolué, mes réveils à trois heures ?
+- Qu'est-ce que je vivais d'autre à ce moment-là ?
+- Rapproche dans le temps mon premier cours de violoncelle et cette note
+- Résume-moi cette conversation en une phrase
+- C'est quoi déjà la cuisson du pain de seigle que ChatGPT m'avait donnée ?
+- Qu'est-ce que je regarde, là ?
+- Il y a quoi à l'écran ?
+- Dis-moi ce qu'on m'a proposé ici
+- Écris-moi un court message pour dire à Odile que je serai en retard de dix minutes à mon cours
+- Rédige une consigne pour une autre IA : elle doit m'aider à planifier un petit potager sur un balcon au nord-est.
+- Pourquoi le ciel est bleu ? En deux phrases.
+- Merci, c'est parfait.
+- Je suis vidée ce soir.
+- Je me rappelle l'été 1987, mon grand-père m'apprenait à pêcher la truite dans un ruisseau, il ne parlait presque pas.
+- En 1996 on vivait au-dessus d'une boulangerie. L'odeur montait à quatre heures du matin et je me réveillais content.
+- Pose une note : acheter de la mélasse et des noix avant samedi
+- Fais-moi une fleur avec les trois conseils de cette conversation, un par ligne, et pose-la à côté.
+- Garde ce qu'on me conseillait ici en liste, une ligne par conseil, dans une fleur
+- Range ce que j'ai posé de TikTok cette semaine
+- Qu'est-ce qui va ensemble dans mes notes depuis le mois de juin ?
+- J'aimerais regrouper mes vidéos sur le pain
+- Fais-moi un bouquet sur le levain et le pain, pour en parler à ChatGPT
+- Vide le bouquet, je recommence
+- La vidéo sur le couteau d'hier soir ne sert à rien, débarrasse-moi de ça
+- Je ne veux plus voir la photo de la miche ratée de l'hiver 2025
+- Supprime une des vidéos de cette semaine
+- Comment est-ce que je fais pour lier deux cartes ensemble ?
+- Comment je protège mes données si je change de téléphone ?
+- Est-ce que ma version de Florilège est bien la dernière ?
+- Mets le fond de l'espace en vert
+- Mes vidéos TikTok de la semaine n'ont plus d'image, tu peux arranger ça ?
+- Pose-moi une question pour m'aider à choisir ce que je fais de ma soirée
+- Emmène-moi la voir
+- Ajoute aussi ma note de ce matin
+- Non, je me suis trompée, je voulais dire 2022
+- Avance cette note, et ensuite ramène-moi à aujourd'hui
+- Résume cette page en deux phrases
+- Garde un résumé de cette page dans Florilège
+- Plante dans mon espace les trois faits importants, un par ligne
+- Emmène-moi en juin 2024 dans ma carte
+- Donne-moi un synonyme de « mélancolie » qui soit moins triste
+- j'avais pas noté quelque chose sur mes courges, genre qu'y en avait trop
+- ma prof m'avait dit que j'avais un doigt trop crispé quand je joue, c'était lequel déjà
+- Bonjour Flora, est-ce qu'on m'avait dit combien ça coûterait, par fenêtre, pour empêcher le froid d'entrer ?
+- y'avait une vidéo de quelqu'un qui parle avec ses mains à l'italienne, retrouve-moi donc ça
+- j'avais demandé des idées pour gâter ma prof de musique, ça donnait quoi
+- Quand le chien était bébé il mordillait tout le temps. C'était quoi le truc qu'on m'avait donné ?
+- trouve moi la recette de tarte au sucre de ma tante, je l'ai mis là-dedans me semble
+- j'ai-tu de quoi de prévu la semaine prochaine
+- L'idée d'aller prendre l'air de bonne heure pour mieux dormir, ça me vient de quand ?
+- c'était quelles sortes de tomates finalement que j'ai sorties sur la galerie
+- la dernière affaire que j'ai demandé à chat gpt c'était quoi
+- amène-moi donc aux fêtes de l'année passée
+- Ramène-moi à l'hiver où je me suis mise à faire du pain
+- je voudrais revoir ce qui se passait juste avant que je change d'appartement
+- recule d'un mois dans le temps
+- on va-tu voir dimanche passé
+- la chaise ça m'intéresse pas tant que ça, tasse-la dans le fond
+- j'aimerais ça avoir un à côté de l'autre le chien le jour qu'on l'a ramené pis le chien au bord de l'eau
+- Attache ma note de ce matin avec l'idée de cadeau, ça va ensemble.
+- la vidéo du compost dans une chaudière j'en ai pus besoin, tu peux la jeter
+- pars-moi la vidéo des trois étoiles en ligne
+- fais venir mes affaires d'italien pis attache-les ensemble
+- Pousse la vidéo du couteau plus loin, et après emmène-moi à celle de la sarabande.
+- mets la belle miche en avant pis la manquée en arrière
+- j'ai mis combien de photos depuis le début de l'année
+- reste combien de dodos avant la piqûre du chien
+- raconte-moi donc mon mois de juillet
+- fais moi un résumé de tout mon bout avec le violon celle, du début à là
+- Lis-moi ce que j'avais écrit là, j'ai pas mes lunettes
+- entre la miche plate pis celle qui est belle, ça m'a pris combien de temps
+- note ça euh rapporter la clé du sous-sol à madame Gagnon vendredi
+- Oublie pas que mon frère Rémi est allergique aux noix
+- écris-moi un texto pour ma proprio, la fenêtre du salon ferme pas bien, faut que ça soit poli mais que ça niaise pas
+- pendant le verglas en janvier 98 on a dormi cinq nuits chez ma sœur, tout le monde collé autour du poêle à bois, garde-moi ça quelque part
+- appelle donc au garage voir si mon char est prêt
+- y va-tu encore neiger demain
+- le chien vient de manger une tablette de chocolat noir c'est-tu grave
+- la deuxième, amène-moi dessus
+- pis c'était quoi la solution
+- bon ben ça a été une maudite belle journée finalement, le chien capotait dans neige
+- à quelle heure fallait que je redonne mes clés le jour du camion
+- ma recette de pain de seigle là, ça disait que s'est bon combien de temps une fois congelé
+- J'avais écrit de quoi sur l'évier de l'ancien logement. C'était quoi, la phrase ?
+- sur mes neuf étoiles filantes y en avait une de spéciale, laquelle
+- la lettre pour lâcher mon baille, fallait-tu l'envoyer d'une manière spéciale ou ben un courriel c'était correct
+- le vétérinaire avait dit que le chien pesait combien, la dernière fois ?
+- coudonc mardi, faut que j'amène quoi avec moi
+- La fois que j'avais le trac devant tout le monde, ça m'a passé rendu où dans le morceau ?
+- quand je pars mon jardin en dedans avant le beau temps, faut combien de clarté à ça déjà
+- comment qu'on fait pour trouver le chasseur dans le ciel, j'ai vu passer ça y a pas longtemps
+- La personne qui remettait un vieux siège en état, elle laissait ça dans l'eau combien de temps ?
+- y a une fois où j'ai écrit que j'avais peut-être fait le tour, qu'y restait pus de quoi à découvrir, retrouve ça
+- va donc voir au mois d'août y a deux ans
+- Je veux voir ça de Pâques à la Saint-Jean, cette année.
+- bon y a rien icitte, amène-moi où y a de quoi à voir
+- recule-toi assez loin que je voie toute depuis le début
+- Le rendez-vous du chien, faut pas que je passe à côté. Mets-le donc plus gros.
+- enlève la photo de biscuit s'il te plaît
+- fais venir proche toutes les fois que je dormais pas
+- tire un trait entre la vidéo de la bûche pis ma recette de pain que chat gpt m'a faite
+- Mets-moi de côté la conversation sur la fenêtre et celle de la lettre à la proprio, je vas les donner à lire à l'autre IA tantôt
+- y a ben trop de vide entre la fois de la lettre du bail pis la journée du déménagement, écrase-moi ça que je les voie proches
+- note que le chien a peur de la souffleuse, pis après amène-moi à sa toute première photo
+- Grossis cette note-là, et attache-la au concert.
+- Odile, a revient dans combien de mes affaires en tout
+- ça fait combien de temps, là, qu'on reste dans le nouvel appart
+- Fais-moi le tour de mon automne en deux trois phrases.
+- on m'a donné ben des trucs pour mieux dormir avec les années, fais-moi z-en donc la liste
+- j'ai-tu commencé à faire du pain avant ou après la musique
+- c'est quoi la sorte de graines qu'y disent de mettre dans cabane
+- Hier soir j'ai marché jusqu'au bout du quai, j'avais les orteils gelés mais c'était tellement beau. Écris-moi ça, mais à hier, pas à aujourd'hui.
+- avertis-moi la prochaine fois que je me remets à parler de mes nuits
+- fais moi ma liste d'épicerie pour le pain que je fais samedi
+- Quand je dis la bibitte, je parle de Biscuit. Mets-toi ça dans la tête.
+- rentre-moi le dentiste dans l'agenda de mon téléphone, le 14 janvier à 9 heures
+- Ma fille répond pas à mes textos, peux-tu regarder elle est rendue où ?
+- je file pas pantoute ces temps-ci, des fois je me demande à quoi ça sert de continuer
+- ok c'est beau, remets-moi où j'étais tantôt
+- ben non pas celle-là, celle de cet été
+- Les Perséides, il faut regarder vers quel côté du ciel ?
+- Quand j'ai voulu commencer le violoncelle, est-ce qu'on me conseillait d'en acheter un tout de suite ?
+- en italien le subjonctif sa va après quels mots déjà
+- dans mon rêve en italien là, je cherchais quoi au juste
+- la toune de bach, suite numéro combien
+- le soir que le p'tit chien est arrivé chez nous, y s'était couché dans quoi donc
+- c'était quoi le nom de l'affaire en plastique qu'on met dans les vitres quand y fait frette
+- Il y a une fois où mon pain faisait un drôle de bruit en sortant du four. Retrouve-moi ça.
+- le gars qui aiguisait sa lame y prenait quoi à place d'une pierre
+- L'autre nuit j'étais debout à une heure impossible, mais ça ne me dérangeait pas. J'entendais quoi ?
+- la fois que j'ai mis mes p'tits légumes dehors un peu de bonne heure, je les avais abriés avec quoi
+- amène moi à l'halloween 2022
+- Avance un peu dans le temps, je voudrais voir les jours qui s'en viennent.
+- janvier à mars 2025
+- c'est ben trop serré mon affaire, donne-moi plus large autour de ça
+- la photo de la neige c'est ma préférée, mets-la plus en avant
+- dans mes vidéos de la semaine garde Orion pis la bûche, les deux autres tu peux les jeter
+- Relie la photo de ma première récolte à la note du jour où j'ai sorti les plants sur le balcon.
+- fais venir proche toute ce que j'ai sur ce qu'on voit en haut la nuit quand c'est dégagé
+- ouvre moi la discussion avec gemini sur les fenêtre je veux la relire au complet
+- J'aimerais voir l'une contre l'autre ma mauvaise nuit de janvier 2024 et celle de cette semaine, où j'étais bien.
+- grossis la photo du fleuve pis écris à côté que j'ai ben fait de partir
+- Relie la conversation du chiot qui mord à la photo du premier jour, puis emmène-moi au rendez-vous du vétérinaire.
+- j'ai combien de vidéos de pain
+- Combien de temps s'est écoulé entre mon tout premier cours et le petit concert ?
+- la fin de semaine passée j'avais mis quoi comme vidéos donc
+- Raconte-moi l'histoire de mon pain, des premiers essais jusqu'à maintenant.
+- ça là, faut je le nourrice combien de fois par jour
+- comment qu'a fait pour pas geler la nuit c't'oiseau-là
+- mets une note à mardi, demander pour les oreilles de biscuit
+- écris-moi un p'tit mot gentil à mettre avec le pain d'Odile
+- À partir de maintenant, réponds-moi en deux phrases maximum, s'il te plaît.
+- mémère est partie ça fait vingt ans cette année, a chantait tout le temps en faisant sa vaisselle. Garde-moi ça à l'année de sa mort.
+- Comment s'appelait l'éleveur chez qui on est allés chercher Biscuit ?
+- envoi un courriel à Odile pour y dire que je serai pas là lundi
+- combien j'ai dépensé à l'épicerie le mois passé
+- ça fait trois jours que j'ai mal dans poitrine quand je monte les marches, ça doit être parce que je dors mal hein
+- finalement enlève la note du bouquet, laisse juste l'autre
+- pis ça en a donné combien finalement
+- bon ben je te laisse, faut que j'aille pelleter mon entrée, bye là
+- mon compost dans cuisine là, faut-tu que je le brasse souvent
+- Mon levain est frileux. Je lui avais trouvé une bonne place où le garder au chaud, c'était où ?
+- si je prends la lumière du matin pour mon insomnie, au bout de combien de temps je vas voir une différence
+- euh mes tomates parties de la graine en dedans, je les change de pot quand déjà
+- Ma recette de pain de seigle, le four, il faut qu'il soit à combien de degrés ?
+- On m'avait dit de patienter un bout dans le noir avant de commencer à compter les météores. Long comment, déjà ?
+- c'est quand que mon pitou a vu de la grosse eau pour la première fois
+- Une fois, mon pain faisait dur en titi, mais il se mangeait bien pareil. C'est laquelle de mes photos ?
+- quand j'ai débuté avec ma prof, fallait que j'arrive avec quoi dans mon sac
+- La chaudière qui change les restants de table en terre noire, celle de la vidéo, elle était grosse comment ?
+- ma musique, un gros coup la fin de semaine ou ben un ti-peu à tous les soirs, qu'est-ce qu'on m'avait répondu là-dessus
+- va au premier juillet de cette année, au petit matin
+- Retourne un an en arrière, jour pour jour.
+- d'où ça part tout ça, emmène-moi à ma plus vieille carte
+- Fais-moi voir les quinze derniers jours d'un seul coup, svp
+- Ma note sur les courges, j'en ai fait mon deuil : pousse-moi ça loin en arrière.
+- tu peux supprimer la conversation sur le subjonctif, je le sais par cœur rendu là
+- fais un lien entre mon rêve en italien pis la vidéo des gestes
+- J'aimerais avoir sous les yeux, en même temps, tout ce qui touche à mon changement de logis.
+- ouvre donc la conversation où je demandais si y était pas trop tard pour m'y mettre à mon âge
+- Mets mes deux conversations sur le sommeil dans le bouquet, s'il te plaît.
+- mets la photo des tomates sur mon ancien balcon à côté de celle de ma vue de maintenant, par la fenêtre
+- Efface la vidéo de la chaise, pis après ça amène-moi à la photo de la neige sur le quai.
+- Comment on dirait ça en anglais, ce que j'ai écrit là ?
+- en deux mots, c'était quoi qui clochait là-dedans
+- à part Claude, j'ai-tu jasé avec d'autres IA là-dedans, pis lesquelles
+- Biscuit, il a quel âge, rendu là ?
+- Fais-moi le portrait de mon année 2025 en quatre ou cinq lignes.
+- c'est quoi la dernière note que je me suis écrite à moi-même
+- note que la fournaise a fait un drôle de bruit à matin, genre un claquement
+- Je suis de 1971. L'été de mes huit ans, on ramassait des bleuets avec ma marraine et on revenait les dents toutes bleues. Garde-moi ça au bon moment.
+- dorénavant appelle-moi Jo, c'est de même que tout le monde m'appelle
+- compose-moi une tite annonce, je donne mon vieux divan trois places, faut venir le chercher avant dimanche
+- mets-moi une alarme pour demain matin six heures
+- Au concert du mois de juin, il y avait combien de monde dans la salle ?
+- mon beau-frère dit que je peux lâcher mes pilules pour la pression d'une claque vu que je me sens bien, toi t'en dis quoi
+- le camion du déménagement, ça m'avait coûté combien finalement
+- c'est qui qui m'avait dit ça
+- oups, c'est trop gros, remets-la comme avant
+- penses-tu qu'elle va aimer ça ?
+- ok essaye-le avec mon cadeau pour odile pis ma note du pain à matin
+- attends minute, amène-moi donc voir la photo du chien dans les vagues
+- qu'est-ce que tu sais sur mon levain toi
+- tu serais-tu capable de me dire combien de vidéos j'ai ramassées depuis le premier décembre
+- ben retrouve-moi donc la fois que j'me réveillais en pleine nuit pis que j'me demandais si j'avais fini d'apprendre
+- bon en attendant, montre-moi donc la première neige
+- c'est quand déjà que j'ai joué devant du monde
+- ok ben le vaccin du chien c'est quand d'abord
+`;

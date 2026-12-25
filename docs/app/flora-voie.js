@@ -8,7 +8,7 @@
 //         proposees, piece, finir(texte, geste, choix), sur([, geste, args]), trouverPour(phrase, page, période, …),
 //         demander(question), nommees, essais }
 // Essais : outils/tests/test_flora_cerveau.mjs, et le banc (outils/banc).
-import { plat, racine } from './flora-apprend.js?v=1';
+import { plat, racine } from './flora-apprend.js?v=2';
 import { motsDAvance, calculer } from './flora-outils.js?v=1';
 import { periodeDans } from './flora-periodes.js?v=1';
 import { jour, court } from './flora-consigne.js?v=1';

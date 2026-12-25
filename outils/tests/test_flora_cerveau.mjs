@@ -642,4 +642,37 @@ enregistrerScene(scene);
   assert.ok(wiki.poursuit('Ajoute aussi ma note de ce matin')); assert.ok(!wiki.poursuit('Range mes notes'));
 }
 
+// ── on parle d'elle : l'oreille, la question à toucher, et le doute (flora-oreille.js) ──
+{
+  const wiki = await import('../../docs/app/flora-wiki.js'), { EN_MOTS } = await import('../../docs/app/flora-pouvoirs.js?v=1');
+  const pages = wiki.lirePages((await import('node:fs')).readFileSync(new URL('../../docs/app/flora-wiki.md', import.meta.url), 'utf8'));
+  const converser = async (dits, { local = true, rep = () => 'Bien.' } = {}) => {
+    const st = stockage(), demandes = [], textes = [];
+    enregistrerScene({ regard: () => ({ n: 2, visibles: [], fixee: null }), chercher: () => [], spica: () => null, lire: async () => null });
+    const c = demarrerCerveau({ stockage: st, lirePages: async () => pages, guideEntier: async () => null, fabriquerPrise: () => ({ nom: 'essai', local, envoyer: async ms => { demandes.push(ms.map(m => m.content).join('\n')); return rep(ms); } }) }), j = journal();
+    for (const d of dits) { const n = demandes.length; emettre('flora:dire', { texte: d }); await c.attendre(); const m = j.de('flora:message').filter(x => !x.systeme).at(-1); textes.push({ texte: m.texte, reponses: m.reponses || [], appels: demandes.length - n, demande: demandes.at(-1) || '' }); }
+    c.arreter(); j.arreter(); enregistrerScene(null);
+    return { textes, memoire: JSON.parse(st.getItem('florilege-flora-memoire-v1') || '{}') };
+  };
+  // aucune règle ne connaît cette tournure : l'oreille, sans un seul appel à la petite IA
+  let r = await converser(['si mon cell tombe dans l\'eau, tu perds-tu toute ma vie']);
+  assert.match(r.textes[0].texte, /Sauvegarde/); assert.equal(r.textes[0].appels, 0);
+  // elle hésite : elle demande, avec des réponses à toucher ; touchée, elle répond et retient la phrase
+  const P = await import('../../docs/app/flora-parler.js?v=1'), O = await import('../../docs/app/flora-oreille.js?v=1'); await O.charger();
+  const entend = d => P.comprendre(d, {}) ? null : P.parOreille(d), hesite = ['tu fais quoi avec ça toi', 'toi pis tes affaires de machine, ça se passe comment', 'dis-moi donc, c\'est quoi ton histoire à toi avec mes choses'].find(d => entend(d)?.sur === 'oui' && entend(d).sens.quoi === 'preciser');
+  assert.ok(hesite, 'une phrase où elle hésite');
+  r = await converser([hesite]); const b = r.textes[0].reponses;
+  assert.match(r.textes[0].texte, /Tu me demandes .+, ou .+ \?$/); assert.ok(b.length >= 2 && b.every(x => Object.values(EN_MOTS).some(m => m.toLowerCase() === x.toLowerCase())), b.join());
+  r = await converser([hesite, b[1], hesite]);
+  assert.doesNotMatch(r.textes[1].texte, /Tu me demandes/); assert.equal(r.memoire.tournures[0].dit, hesite); assert.doesNotMatch(r.textes[2].texte, /Tu me demandes/, 'la deuxième fois, elle sait');
+  // en ligne : l'IA parle, avec de quoi parler d'elle sous les yeux, même dans le doute
+  const doute = ['combien de temps ça prend ton affaire', 'les affaires de même, ça finit-tu par finir', 'c\'est long ces patentes-là'].find(d => entend(d)?.sur === 'peut-être'); assert.ok(doute, 'une phrase douteuse');
+  r = await converser([doute], { local: false }); assert.match(r.textes[0].demande, /Il se peut qu'on te parle de toi/);
+  // sur le téléphone, dans le doute, elle cherche d'abord dans la carte ; rien : elle demande si on parlait d'elle
+  let vaine = '';
+  for (vaine of ['c\'est quoi le nom de la patente', 'c\'est quoi le nom de l\'affaire', 'c\'est quoi le nom du bidule en arrière', 'c\'est quoi la marque de la bébelle', 'c\'est quoi le but de la patente', 'c\'est quoi le nom de ton patenteux']) { if (entend(vaine)?.sur !== 'peut-être') continue; r = await converser([vaine, 'je parle de toi']); if (/^Je ne trouve rien/.test(r.textes[0].texte)) break; }
+  assert.match(r.textes[0].texte, /^Je ne trouve rien là-dessus dans ta carte\. Si tu me demandais plutôt .+, dis « je parle de toi »\. /);
+  assert.doesNotMatch(r.textes[1].texte, /Je ne trouve/); assert.equal(r.textes[1].appels, 0); assert.equal(r.memoire.tournures[0].dit, vaine);
+}
+
 console.log('flora-cerveau : tout passe');

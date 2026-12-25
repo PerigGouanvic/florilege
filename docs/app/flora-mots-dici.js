@@ -3,7 +3,7 @@
 // mal le français du Québec, et la dictée l'écrit au son.
 //
 // Chaque ligne est un groupe : tous ses mots se valent pour chercher. Essai : outils/tests/test_flora_reponses.mjs.
-import { plat, racine } from './flora-apprend.js?v=1';
+import { plat, racine } from './flora-apprend.js?v=2';
 
 const GROUPES = `
 frette, froid, gele

@@ -7,7 +7,7 @@
 // Une petite IA lit mal une longue liste en répondant, mais elle choisit bien d'un chiffre.
 // Rien n'est demandé quand les mots suffisent. Essai : outils/tests/test_flora_trouver.mjs.
 import { chercherMieux } from './flora-outils.js?v=1';
-import { plat, contenu } from './flora-apprend.js?v=1';
+import { plat, contenu } from './flora-apprend.js?v=2';
 import { motsDIci } from './flora-mots-dici.js?v=1';
 
 const court = (t, n) => { const s = String(t || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s; };

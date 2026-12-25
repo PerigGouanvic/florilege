@@ -7,7 +7,7 @@
 //
 // Logique seule : flora-cerveau.js vérifie le geste (verifier) et le propose comme les autres.
 // Essai : outils/tests/test_flora_court.mjs.
-import { plat } from './flora-apprend.js?v=1';
+import { plat } from './flora-apprend.js?v=2';
 import { raconte } from './flora-wiki.js?v=1';
 
 const court = (t, n) => { const s = String(t || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s; };

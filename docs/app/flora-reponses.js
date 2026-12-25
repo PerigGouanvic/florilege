@@ -10,7 +10,7 @@
 //   agenda, combienDe, items, demandeQuand, demandeLecture.
 //
 // Logique seule : flora-cerveau.js cherche les cartes, vérifie et propose. Essai : outils/tests/test_flora_reponses.mjs.
-import { plat, contenu, racine } from './flora-apprend.js?v=1';
+import { plat, contenu, racine } from './flora-apprend.js?v=2';
 
 const court = (t, n) => { const s = String(t || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s; };
 const bord = dit => ` ${plat(dit)} `;

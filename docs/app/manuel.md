@@ -613,10 +613,13 @@ Lui parler d'elle comme à quelqu'un, dès qu'on arrive, sans menu ni mode : « 
 - **Elle suit la conversation** : « ça » est ce dont on vient de parler ; elle ne redit pas ce qu'elle a déjà dit, et « et quoi d'autre ? » apporte autre chose.
 - **Elle propose d'essayer** avec un sujet pris dans la carte, celui qu'on regarde d'abord : « Je te rassemble ce qui parle de « levain » ? ». « Oui », « ok, vas-y », et elle le fait (un geste qui change la vue ou la carte demande encore son **Oui**).
 - Une vraie demande, au milieu, est traitée comme telle ; on peut revenir à elle ensuite.
-- Sur le téléphone, ses répliques sont écrites (`flora-pouvoirs.js`) : le petit modèle parlait mal de lui-même et s'inventait des pouvoirs. Il ne sert qu'à reconnaître une question que les mots n'ont pas suffi à comprendre. En ligne, l'IA parle elle-même, avec ces répliques sous les yeux. Sans IA, les répliques marchent aussi, sans l'essai.
+- **Elle reconnaît ta façon de dire** : quelques règles d'abord, puis une « oreille » (`flora-oreille.js`) qui compare la phrase à 2 500 façons de dire rangées par sujet (`flora-oreille-phrases.js` ; y ajouter une ligne suffit). Aucun réseau, un instant.
+- **Quand elle hésite, elle demande** : « Tu me demandes si je me trompe, où vont tes affaires, ou si ça coûte quelque chose ? », avec les réponses à toucher (ou « la deuxième »). Elle retient alors ta phrase ; ça se voit et s'efface dans « qu'est-ce que tu as appris ? » (voir **Flora apprend**).
+- **Quand elle a cherché dans la carte et n'a rien trouvé**, alors que tu parlais peut-être d'elle, elle le dit : réponds « je parle de toi ».
+- Sur le téléphone, ses répliques sont écrites (`flora-pouvoirs.js`) : le petit modèle parlait mal de lui-même et s'inventait des pouvoirs. En ligne, l'IA parle elle-même, avec ces répliques sous les yeux. Sans IA, les répliques marchent aussi, sans l'essai.
 - La pièce **Parler d'elle** l'éteint (voir **Les pièces de Flora**).
 
-*État : fait le 25 déc. (Perig : « ce que je veux, c'est simplement discuter avec Flora de ça »). @@G@@ Avec une IA en ligne, rien n'est mesuré. Pas encore essayé.*
+*État : fait le 25 déc. (Perig : « ce que je veux, c'est simplement discuter avec Flora de ça »). Dans le téléphone, jugée sur trente phrases qu'elle n'avait jamais vues, dites comme on parle, elle en réussit 17 ; en relisant ses réponses une à une, 12 sont vraiment bonnes, et 3 de plus posent la bonne question. Avant l'oreille, sur trente autres : 6. Elle comprend donc encore de travers plus d'une fois sur deux quand la tournure est neuve. Avec une IA en ligne, qui converse librement, rien n'est mesuré. Pas encore essayé.*
 
 ### 🟠 Les réponses à toucher
 Quand Flora pose une question, ses réponses possibles sont des boutons sous son message : **Oui**, **Non**, ou ce qu'elle propose (« les photos », « les vidéos »…). En toucher une la lui dit, comme si on l'avait écrite ; on peut toujours écrire autre chose. L'IA les donne ; si elle oublie, Flora les tire de la question. Une fois la réponse donnée, la carte se replie (voir **Les cartes qui se replient**).
@@ -748,6 +751,7 @@ Flora garde dans le téléphone, en clair, ce qui lui sert à mieux répondre :
 - **ce qu'on lui dit** : « retiens que mon voisin s'appelle Hubert ». Quand elle entend une chose durable dans la conversation (un nom, un lieu, une façon de lui parler), elle propose de la retenir, dans ses nouvelles ; sans accord, elle ne garde rien ;
 - **les façons de dire** : « quand je dis « la routine », rassemble mes notes du matin » ;
 - **les mots qui se valent** : « char veut dire voiture ». Elle les apprend aussi seule, quand un mot ne donne rien et qu'un autre trouve ;
+- **les phrases que tu lui expliques** : quand elle demande « ceci, ou cela ? » en parlant d'elle, ta réponse lui apprend ce que ta phrase voulait dire ;
 - **les gestes acceptés** : la prochaine demande semblable s'en inspire. La même phrase, acceptée deux fois avec le même geste, devient un réflexe : proposé aussitôt, sans attendre l'IA ;
 - **les refus et les corrections** : elle évite de refaire la même erreur.
 

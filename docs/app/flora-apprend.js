@@ -21,10 +21,10 @@
 import { periodeDans } from './flora-periodes.js?v=1';
 
 export const CLE = 'florilege-flora-memoire-v1';
-export const FAITS_MAX = 150, REGLES_MAX = 60, GESTES_MAX = 200, LECONS_MAX = 60, MOTS_MAX = 120;
+export const FAITS_MAX = 150, REGLES_MAX = 60, GESTES_MAX = 200, LECONS_MAX = 60, MOTS_MAX = 120, TOURNURES_MAX = 100;
 export const REFLEXE_DES = 2;    // la même phrase, acceptée tant de fois avec le même geste
 
-export const vide = () => ({ v: 1, faits: [], regles: [], mots: [], gestes: [], lecons: [], ecartes: [] });
+export const vide = () => ({ v: 1, faits: [], regles: [], mots: [], gestes: [], lecons: [], ecartes: [], tournures: [] });
 export function lire(stock = globalThis.localStorage) {
   try {
     const m = JSON.parse(stock.getItem(CLE) || 'null');
@@ -281,8 +281,15 @@ export function pourIA(m, phrase, { faits = true, exemples = true, lecons = true
 }
 
 // ── oublier ──────────────────────────────────────────────────────────────────
+// ── les tournures ──
+// une phrase sur elle qu'elle n'avait pas comprise, et ce qu'elle voulait dire (flora-parler.js)
+export function ajouterTournure(m, sujet, dit, maintenant = Date.now()) {
+  const p = plat(dit), l = (m.tournures || []).filter(x => plat(x.dit) !== p);
+  return { ...m, tournures: [...l, { id: 't' + maintenant.toString(36), dit: String(dit).slice(0, 200), sujet, quand: maintenant }].slice(-TOURNURES_MAX) };
+}
+
 export function oublier(m, id) {
-  const sorte = { f: 'faits', r: 'regles', m: 'mots', g: 'gestes', l: 'lecons' }[String(id)[0]];
+  const sorte = { f: 'faits', r: 'regles', m: 'mots', g: 'gestes', l: 'lecons', t: 'tournures' }[String(id)[0]];
   if (!sorte) return m;
   const parti = m[sorte].find(x => x.id === id);
   const n = { ...m, [sorte]: m[sorte].filter(x => x.id !== id) };

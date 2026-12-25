@@ -12,9 +12,10 @@
 //   repliquer(sens, etat, { sujet, local, couleurs, fiches }) → { texte, essai, etat }
 //   accepter(dit, stock) → la phrase de l'essai proposé, si elle vient de dire « vas-y »
 // Essais : outils/tests/test_flora_parler.mjs, et le lot g du banc.
-import { plat, contenu, racine } from './flora-apprend.js?v=1';
+import { plat, contenu, racine } from './flora-apprend.js?v=2';
 import { motsDAvance } from './flora-outils.js?v=1';
-import { POUVOIRS, TOURS, FIN_DU_TOUR, SUR_ELLE } from './flora-pouvoirs.js?v=1';
+import { POUVOIRS, TOURS, FIN_DU_TOUR, SUR_ELLE, EN_MOTS } from './flora-pouvoirs.js?v=1';
+import { entendre, dejaExpliquee } from './flora-oreille.js?v=1';
 
 export const CLE = 'florilege-flora-parler-v1';   // { tour, dits: { pouvoir: [façons] }, dernier, essai, fin }
 const NEUF = { tour: 0, dits: {}, dernier: '', essai: '', fin: '' };
@@ -112,6 +113,14 @@ const facon = p => FACONS.find(([, re]) => re.test(p))?.[0] || '';
 export function comprendre(dit, { etat = null, ouverte = false, per = null } = {}) {
   const p = bord(dit), n = p.trim().split(' ').length;
   if (!p.trim() || n > 34) return null;
+  // elle vient de demander « ceci, ou cela ? »
+  const touche = etat?.choix?.find(s => EN_MOTS[s] && plat(EN_MOTS[s]) === p.trim()); if (touche) return explique(touche, etat);
+  if (ouverte && etat?.choix && n <= 7) {
+    const d = etat.choix.length - 1, k = / (?:premiere?|oui|ouais|un|1) /.test(p) ? 0 : / (?:deuxieme|seconde?|deux|2) /.test(p) ? 1 : / (?:troisieme|trois|3|derniere?) /.test(p) ? d : -1;
+    if (k >= 0 && k <= d) return explique(etat.choix[k], etat);
+  }
+  // « Si tu me demandais plutôt…, dis “je parle de toi” »
+  if (etat?.choix && n <= 9 && / (?:parl\w+ de toi|de toi que je|toi que je parl\w+) /.test(p)) return explique(etat.choix[0], etat);
   if (/ mange quoi en hiver /.test(p)) per = null;   // « ça mange quoi en hiver ? » ne parle pas de l'hiver
   const o = oral(p), a = re => re.test(p) || re.test(o), x = quelPouvoir(dit), propre = per ? ['période'] : sujetPropre(dit), ordre = ORDRE_DONNE.test(p) || ORDRE_DONNE.test(o);
   const long = ['missions', 'filles'].includes(x || (ouverte && etat?.dernier));
@@ -166,36 +175,61 @@ export function comprendre(dit, { etat = null, ouverte = false, per = null } = {
   return null;
 }
 
-// Les mots n'ont pas suffi. Est-ce à elle qu'on parle d'elle ? « tu », « toi », sans ordre donné, sans date, ou la
-// suite d'une conversation sur elle : alors un chiffre, demandé à la petite IA (aiguillage).
+// Les règles n'ont pas suffi. S'adresse-t-on à elle ? « tu », « toi », sans ordre donné, sans date, ou la suite d'une
+// conversation sur elle.
 const RAPPEL = / (?:(?:te|t en) (?:souviens|rappelles) tu|tu te (?:souviens|rappelles)|te rappelles tu|(?:peux|pourrais|veux|sais|saurais) tu (?:me |m |nous )?(?:le |la |les |en )?(?:retrouv|cherch|dire|montr|racont|resum|rassembl|rapproch|amen|emmen|trouv|relire|lire|rappel|regard|sort|efface|enlev|ecri|not|gard|met|ajout|reli|fai|aid|expliqu|chang)\w*|(?:as|aurais) tu (?:\w+ )?(?:quelque chose|de quoi|une? |des |mes |ma |mon )|(?:tu|t) (?:as|es|aurais) (?:\w+ )?(?:garde|note|vu passer|trouve|une? (?:note|photo|video|carte))) /;
-export function peutEtreDElle(dit, { ouverte = false, per = null } = {}) {
+export function peutEtreDElle(dit, { ouverte = false, per = null, sansTu = false } = {}) {
   const p = bord(dit), o = oral(p), n = p.trim().split(' ').length;
-  if (per || n > 26 || ORDRE_DONNE.test(p) || ORDRE_DONNE.test(o)) return false;
+  if (per || n > 34 || ORDRE_DONNE.test(p) || ORDRE_DONNE.test(o)) return false;
   if (RAPPEL.test(p) && !ouverte) return false;
   // « faut-tu », « c'est-tu », « j'ai-tu » : ce « tu »-là n'est personne
   const q = p.replace(/ ((?:faut|fallait|j \w+|c est|c etait|(?:ca|il|elle|on|je|ils) (?:\w+ )?\w+)) tu /g, ' $1 ');
-  return ouverte || / (?:tu|t|toi|te|tes|ton|ta) /.test(q);
+  return ouverte || sansTu || / (?:tu|t|toi|te|tes|ton|ta) /.test(q);
 }
-// Un petit modèle ne sait pas choisir entre vingt sujets (essayé : il répond toujours les deux mêmes) ; entre deux, oui.
-export const questionDElle = (dit, avant = '') => `Flora est l'assistante d'une application, Florilège, où une personne garde ses notes, ses photos et ses conversations.
-${avant ? `Flora vient de dire : « ${court(avant, 220)} »\n` : ''}La personne écrit : « ${court(dit, 300)} »
-
-De quoi parle cette phrase ?
-A. De Flora elle-même : ce qu'elle est, ce qu'elle sait faire, comment elle marche, si on peut s'y fier.
-B. D'autre chose : la vie de la personne, ses notes, un service demandé.
-
-Réponds par une seule lettre.`;
-// On parle d'elle (la petite IA l'a dit), et les règles n'ont rien reconnu : l'indice le plus proche, sinon elle dit que c'est flou.
-export function auMieux(dit, { etat = null, ouverte = false } = {}) {
-  const p = bord(dit), x = quelPouvoir(dit), f = facon(p) || facon(oral(p));
-  if (DEHORS.test(p)) return { quoi: 'horsDePortee' };
-  if (/ (?:sort|sortent|partent|envoy\w*|lit|lisent|voient|prive\w*|secrets?|serveurs?|internet) /.test(p) && !/ (?:photos?|courriels?) /.test(p)) return { quoi: 'prive' };
-  if (x && !/ (?:mes|ma|mon) (?:filles?|missions?|soeurs?) /.test(p)) return { quoi: 'pouvoir', pouvoir: x, facon: f };
-  if (f && ouverte && etat?.dernier) return { quoi: 'pouvoir', pouvoir: etat.dernier, facon: f };
-  return { quoi: 'flou' };
+// L'oreille (flora-oreille.js) : ce que les règles n'ont pas reconnu. { sens, sujet, sur } : sur vaut 'oui' quand c'est net,
+// 'peut-être' dans le doute (elle cherche alors dans la carte, et demande si on parlait d'elle quand elle n'y trouve rien) ;
+// null quand on parle d'autre chose. La petite IA du téléphone ne sait pas trancher (mesuré : elle répond toujours la même
+// lettre), d'où ces seuils, choisis avec outils/oreille/mesurer.mjs.
+const COMMENT_FAIRE = /^ (?:(?:pis|et|ok|bon|la) )*(?:comment|ou) (?:est ce )?(?:que |qu )?(?:je|j|on) /;
+export const RELANCES = new Set(['encore', 'sert', 'vrai', 'demander', 'bof', 'vasy']);
+export function parOreille(dit, { etat = null, ouverte = false, per = null, tournures = [] } = {}) {
+  const su = dejaExpliquee(dit, tournures); if (su) return { sens: enSens(su, '', etat), sujet: su, choix: [su], sur: 'oui' };
+  let l = entendre(dit).filter(([s, x]) => x > 0 && (ouverte || !RELANCES.has(s)));
+  const tout = l.reduce((s, x) => s + x[1], 0), carte = (l.find(x => x[0] === 'carte')?.[1] || 0) / (tout || 1);
+  l = l.filter(x => x[0] !== 'carte'); if (!l.length) return null;
+  // sans « tu » (« on peut-tu juste jaser », « c'est-tu payant »), il faut qu'elle soit bien plus sûre
+  const tu = peutEtreDElle(dit, { ouverte });
+  if (carte > (tu ? 0.55 : 0.3) || !(tu || peutEtreDElle(dit, { sansTu: true }))) return null;
+  const reste = tout * (1 - carte), [[premier, a], [, b] = [, 0]] = l, net = a / reste;
+  const f = facon(bord(dit)) || facon(oral(bord(dit))), choix = l.slice(0, 3).filter(([s, x]) => EN_MOTS[s] && x > a / 3).map(x => x[0]);
+  // elle venait de demander « ceci, ou cela ? », et on répond avec d'autres mots
+  const parmi = ouverte && etat?.choix && l.find(x => etat.choix.includes(x[0]) && x[1] >= a / 2);
+  if (parmi) return { sens: explique(parmi[0], etat), sujet: parmi[0], choix: [parmi[0]], sur: 'oui' };
+  // net : elle répond. Sinon elle demande (« Tu me demandes ceci, cela, ou… ? ») ; trop vague : elle le dit
+  const sens = net >= 0.4 || a > 2.2 * b ? enSens(premier, f, etat) : net >= 0.12 && choix.length > 1 ? { quoi: 'preciser', choix, dit } : { quoi: 'flou' };
+  // une phrase qui ne s'adresse pas à elle (« ça me pèse, tout ce fouillis ») ne lui vaut pas une question
+  // et « comment je fais une sauvegarde ? » veut la fiche du guide
+  const sure = !per && !(!ouverte && COMMENT_FAIRE.test(bord(dit))) && (tu ? carte < (ouverte ? 0.4 : 0.22) : carte < 0.08 && !/^(?:preciser|flou)$/.test(sens.quoi));
+  return { sens, sujet: premier, choix, sur: sure ? 'oui' : 'peut-être' };
 }
-export const estDElle = r => /^\W*A\b/.test(String(r || '').replace(/<[^>]*>/g, ''));
+// on vient de lui dire ce que voulait dire une phrase : elle répond, et la retient
+const explique = (sujet, etat) => ({ ...enSens(sujet, '', etat), ...(etat.choixDit ? { appris: [sujet, etat.choixDit] } : {}) });
+// elle a cherché dans la carte et n'a rien trouvé : peut-être lui parlait-on d'elle
+export const siCEtaitElle = o => EN_MOTS[o.sujet] ? `Si tu me demandais plutôt ${EN_MOTS[o.sujet]}, dis « je parle de toi ».` : '';
+export const enDoute = (etat, o, dit) => ({ ...etat, choix: [o.sujet], choixDit: dit });
+// « ce que je sais faire, si ça coûte quelque chose, ou si je me trompe »
+// et les mêmes, à toucher sous sa question (« Les réponses à toucher »)
+export const aToucher = r => (r.etat.choix || []).map(s => EN_MOTS[s][0].toUpperCase() + EN_MOTS[s].slice(1));
+export const enChoix = l => `${l.slice(0, -1).map(s => EN_MOTS[s]).join(', ')}, ou ${EN_MOTS[l.at(-1)]}`;
+// un sujet de l'oreille, comme les règles l'auraient dit
+export function enSens(sujet, f = '', etat = null) {
+  if (lePouvoir(sujet)) return { quoi: 'pouvoir', pouvoir: sujet, facon: f };
+  if (sujet === 'marche') return { quoi: 'pourVrai' };
+  if (sujet === 'vasy') return { quoi: 'encore' };
+  if (['sert', 'vrai', 'demander'].includes(sujet)) return { quoi: 'pouvoir', pouvoir: etat?.dernier || '', facon: sujet };
+  return { quoi: sujet };
+}
+
 
 // ── un sujet de sa carte, pour essayer : un mot qui revient, celui qu'elle regarde d'abord ──
 const BANALS = new Set('trois quatre cinq sept huit neuf quinze vingt trente cent mille heure heures minute minutes seconde secondes janvier fevrier mars avril juin juillet aout septembre octobre novembre decembre lundi mardi mercredi jeudi vendredi samedi dimanche tiktok video videos photo photos image images conversation note notes rendez question reponse comment pourquoi quand avec dans pour sans jour jours matin soir semaine annee premier premiere dernier derniere nouveau nouvelle petit petite grand grande faire fait faut avoir etre deja entre apres avant depuis pendant session sessions claude chatgpt gemini perplexity youtube partage lien liens vraiment idee idees chose choses encore toujours'.split(' '));
@@ -226,9 +260,10 @@ export function debutDeFiche(texte, max = 420) {
   let t = ''; for (const s of l) { if (t && t.length + s.length > max) break; t += (t ? ' ' : '') + s; }
   return t;
 }
-export function repliquer(sens, etat0 = {}, { sujet = '', local = false, couleurs = {}, fiches = {}, essayer = true, sansIA = false } = {}) {
-  const etat = { ...NEUF, ...etat0, dits: { ...(etat0.dits || {}) }, essai: '' };
-  const fini = t0 => { const dire = sansIA && !etat.sansIA; if (dire) etat.sansIA = true; const texte = dire ? `${t0} ${SUR_ELLE.sansIA}` : t0; return { texte, essai: etat.essai, etat: { ...etat, fin: marque(texte) } }; };
+export function repliquer(sens, etat0 = {}, { sujet = '', local = false, couleurs = {}, fiches = {}, essayer = true, sansIA = false, ouverte = false } = {}) {
+  const etat = { ...NEUF, ...etat0, dits: { ...(etat0.dits || {}) }, essai: '', choix: null, choixDit: '' };
+  // la même question deux fois de suite : pas la même réponse
+  const fini = t0 => { if (ouverte && marque(t0) === etat0.fin) t0 = SUR_ELLE[`${sens.quoi}Encore`] || SUR_ELLE.dejaDit; const dire = sansIA && !etat.sansIA; if (dire) etat.sansIA = true; const texte = dire ? `${t0} ${SUR_ELLE.sansIA}` : t0; return { texte, essai: etat.essai, etat: { ...etat, fin: marque(texte) } }; };
   const deja = (nom, f) => (etat.dits[nom] || []).includes(f), noter = (nom, f) => { if (!deja(nom, f)) etat.dits[nom] = [...(etat.dits[nom] || []), f]; };
   // proposer d'essayer, une fois par pouvoir, avec un sujet de sa carte
   const offre = nom => {
@@ -254,9 +289,10 @@ export function repliquer(sens, etat0 = {}, { sujet = '', local = false, couleur
     case 'erreurs': return fini(local ? SUR_ELLE.erreursLocale : SUR_ELLE.erreurs);
     case 'prive': return fini(local ? SUR_ELLE.priveLocale : SUR_ELLE.priveEnLigne);
     case 'reseau': return fini(local ? SUR_ELLE.reseauLocale : SUR_ELLE.reseauEnLigne);
+    case 'preciser': etat.choix = sens.choix; etat.choixDit = sens.dit || ''; return fini(`Je veux être sûre de bien comprendre. Tu me demandes ${enChoix(sens.choix)} ?`);
     case 'flou': { const n = etat.flou || 0; etat.flou = n + 1; return fini(n % 2 ? SUR_ELLE.flouEncore : SUR_ELLE.flou); }
     case 'source': return fini(sens.carte ? SUR_ELLE.source.replace('{carte}', sens.carte) : SUR_ELLE.sansSource);
-    case 'limites': case 'horsDePortee': case 'oui': case 'sesFilles': case 'dos': case 'jaser': case 'fermee': case 'annuler': case 'verifier': case 'arreter': case 'meilleure': case 'nature': case 'retient': case 'change': case 'autresIA': case 'prix': case 'perdre': return fini(SUR_ELLE[sens.quoi]);
+    case 'limites': case 'horsDePortee': case 'oui': case 'voisTout': case 'corrige': case 'ensemble': case 'classer': case 'faireVenir': case 'voitPhotos': case 'pourVrai': case 'cava': case 'sesFilles': case 'dos': case 'jaser': case 'fermee': case 'annuler': case 'verifier': case 'arreter': case 'meilleure': case 'nature': case 'retient': case 'change': case 'autresIA': case 'prix': case 'perdre': return fini(SUR_ELLE[sens.quoi]);
   }
   const nom = sens.pouvoir || etat.dernier || 'retrouver', x = lePouvoir(nom);
   etat.dernier = nom;

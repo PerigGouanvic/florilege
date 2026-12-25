@@ -20,6 +20,7 @@
 
 import { lireManuel, texte as texteDuManuel } from './manuel.js?v=2';
 import * as parler from './flora-parler.js?v=1';
+import { charger as chargerOreille } from './flora-oreille.js?v=1';
 import { ecouter } from './flora-contrat.js';
 import { demande as demandeDuBloc, TITRES_SCENES } from './guide-bloc.js?v=4';
 import * as bloc from './visite-bloc.js?v=3';   // la visite dans le bloc du guide, chez la personne (22 déc.)
@@ -523,9 +524,9 @@ function intercepter(texte) {
   if (c?.quoi === 'guide') { sommaire(guide); return true; }
   // sans IA, on parle quand même d'elle : ses répliques sont écrites (flora-parler.js)
   if (!api.aUnCerveau()) {
-    const etat = parler.lire(), sens = parler.comprendre(texte, { etat, ouverte: !!etat.fin });
+    const etat = parler.lire(), ouverte = !!etat.fin, o = parler.comprendre(texte, { etat, ouverte }) ? null : parler.parOreille(texte, { etat, ouverte }), sens = o ? (o.sur === 'oui' ? o.sens : null) : parler.comprendre(texte, { etat, ouverte });
     if (sens) {
-      const r = parler.repliquer(sens, etat, { essayer: false, sansIA: true, couleurs: Object.fromEntries(guide.fiches.map(f => [f.titre, f.couleur])), fiches: Object.fromEntries(guide.fiches.map(f => [f.titre, f.texte])) });
+      const r = parler.repliquer(sens, etat, { essayer: false, sansIA: true, ouverte, couleurs: Object.fromEntries(guide.fiches.map(f => [f.titre, f.couleur])), fiches: Object.fromEntries(guide.fiches.map(f => [f.titre, f.texte])) });
       parler.garder(r.etat); dire(r.texte, []);
       return true;
     }
@@ -564,6 +565,7 @@ function peindreBoutonEssais() {
 // Branché par flora.js (initFlora), dans la carte et dans la bulle seule.
 //   { direChoix, intercepter, copier, fermerCommandes, aUnCerveau, seule, ouvrir }
 export async function brancher(a) {
+  chargerOreille();   // sans IA, Flora parle quand même d'elle : son oreille doit être prête
   api = a;
   ecouter('flora:choix', ({ source, cle, mot }) => {
     if (source !== SOURCE) return;

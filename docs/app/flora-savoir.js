@@ -17,7 +17,8 @@
 // brancher() les relie à la bulle, avec ou sans la carte.
 
 import { emettre, ecouter, laScene, CLES } from './flora-contrat.js';
-import * as apprend from './flora-apprend.js?v=1';
+import * as apprend from './flora-apprend.js?v=2';
+import { EN_MOTS } from './flora-pouvoirs.js?v=1';
 import * as wiki from './flora-wiki.js?v=1';
 import * as pieces from './flora-pieces.js?v=2';
 import * as confiance from './flora-confiance.js?v=1';
@@ -173,8 +174,8 @@ export function brancher({ intercepter, direChoix, remplacerChoix, dire, planter
   }
   function leSavoir(id) {
     const m = lire(), c = apprend.combien(m);
-    if (!c.faits && !c.regles && !c.mots && !c.gestes) return dire('Rien encore. Dis-moi « retiens que… », et je le garderai avec tes mots. J\'apprends aussi de ce que tu acceptes et de ce que tu refuses.');
-    const l = [...m.faits].reverse().map(f => [f.id, f.texte]).concat(m.regles.map(r => [r.id, `Quand tu dis « ${r.dis} » : ${r.fais}`]), m.mots.map(x => [x.id, `« ${x.a} » = « ${x.b} »`]));
+    if (!c.faits && !c.regles && !c.mots && !c.gestes && !m.tournures?.length) return dire('Rien encore. Dis-moi « retiens que… », et je le garderai avec tes mots. J\'apprends aussi de ce que tu acceptes et de ce que tu refuses.');
+    const l = [...m.faits].reverse().map(f => [f.id, f.texte]).concat(m.regles.map(r => [r.id, `Quand tu dis « ${r.dis} » : ${r.fais}`]), m.mots.map(x => [x.id, `« ${x.a} » = « ${x.b} »`]), (m.tournures || []).map(x => [x.id, `Quand tu dis « ${court(x.dit, 80)} », tu me demandes ${EN_MOTS[x.sujet] || 'de parler de moi'}`]));
     liste(`${l.length ? 'Voici ce que je sais de toi, avec tes mots. ✕ : je l\'oublie, et je ne le repropose pas.' : 'Tu ne m\'as encore rien dit de toi.'}${c.gestes ? `\n\nJ'ai aussi appris de ${n0(c.gestes, 'demande')} que tu as acceptée${c.gestes > 1 ? 's' : ''}${c.reflexes ? `, dont ${n0(c.reflexes, 'réflexe')} (je te le propose sans attendre)` : ''}.` : ''} Tout reste dans ton téléphone.`,
       [...l.slice(0, 40).flatMap(([i, t]) => [['aller:' + i, court(t, 140)], ['x:' + i, '✕']]), ...(c.gestes ? [['pied:gestes', 'Ce que tu acceptes']] : []), ['pied:tout', 'Tout oublier']], 'savoir', id);
   }
@@ -318,7 +319,7 @@ export function brancher({ intercepter, direChoix, remplacerChoix, dire, planter
     const c = String(cle || ''), k = c.indexOf(':'), quoi = k < 0 ? c : c.slice(0, k), v = k < 0 ? '' : c.slice(k + 1);
     if (source === 'savoir') {
       if (quoi === 'x') { const avant = lire(); garder(apprend.oublier(avant, v)); return; }
-      if (quoi === 'aller') { const m = lire(), f = [...m.faits, ...m.regles, ...m.mots, ...m.gestes].find(x => x.id === v); if (f) dire(`Gardé le ${jour(f.quand)}${f.de === 'accepte' ? ', quand je te l\'ai proposé' : ''}.`); return; }
+      if (quoi === 'aller') { const m = lire(), f = [...m.faits, ...m.regles, ...m.mots, ...m.gestes, ...(m.tournures || [])].find(x => x.id === v); if (f) dire(`Gardé le ${jour(f.quand)}${f.de === 'accepte' ? ', quand je te l\'ai proposé' : ''}.`); return; }
       if (c === 'pied:gestes') return lesGestes(id);
       if (c === 'pied:savoir') return leSavoir(id);
       if (c === 'pied:tout') { direChoix({ texte: 'Oublier tout ce que j\'ai appris de toi ? Ça ne se défait pas.', choix: [['effacer', 'Tout oublier'], ['non', 'Non']], source: 'savoir' }); return; }

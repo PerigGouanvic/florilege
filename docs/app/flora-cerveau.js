@@ -32,7 +32,7 @@ import { annonceGeste } from './present.js?v=2';
 import { SANS_CARTE, DU_HARNAIS } from './flora-catalogue.js?v=1';
 import { consigne, contexte, lecture, nettoyer, date, jour, court, ligneCarte } from './flora-consigne.js?v=1';
 import * as wiki from './flora-wiki.js?v=1';
-import * as apprend from './flora-apprend.js?v=1';
+import * as apprend from './flora-apprend.js?v=2';
 import * as confiance from './flora-confiance.js?v=1';
 import { allumee, lireChoix as lirePieces } from './flora-pieces.js?v=2';
 import { calculer, chercherMieux, motsDAvance, nomsPropres } from './flora-outils.js?v=1';
@@ -42,6 +42,7 @@ import * as sures from './flora-reponses.js?v=1';
 import { voieCourte, questionALaPage, laSorte, lesSortesDites, lesSortes, CECI } from './flora-voie.js?v=1';
 import { periodeDans } from './flora-periodes.js?v=1';
 import * as parler from './flora-parler.js?v=1';
+import * as oreille from './flora-oreille.js?v=1';
 import { creerMissions } from './flora-mission.js?v=1';
 import { creerFilles, JARDIN } from './flora-filles.js?v=1';
 import { ajouterVeille } from './flora-veilles.js?v=1';
@@ -373,24 +374,30 @@ export function demarrerCerveau({
     // ── on parle d'elle, de ce qu'elle sait faire : une conversation, pas un menu (flora-parler.js) ──
     const avecSoi = dit && !entretien && !correction && piece('causer') ? parler.lire(stockage) : null, dernierMot = mem.tours.at(-1);
     const ouverte = !!(local ? avecSoi?.fin && dernierMot?.role === 'assistant' && parler.marque(dernierMot.content) === avecSoi.fin : mem.deSoi);
-    let deSoi = ''; mem.deSoi = false;
+    let deSoi = '', enCas = '', enDoute = null, encore = false; mem.deSoi = false;
     if (avecSoi) {
       const per = periodeDans(dit, quand);
       let sens = parler.comprendre(dit, { etat: avecSoi, ouverte, per });
-      // les mots ne suffisent pas : est-ce d'elle qu'on parle ? Une lettre, demandée à la petite IA ; et si oui, elle dit qu'elle n'a pas compris
-      if (!sens && local && parler.peutEtreDElle(dit, { ouverte, per })) { try { if (parler.estDElle(await p.envoyer([{ role: 'user', content: parler.questionDElle(dit, ouverte ? dernierMot.content : '') }], {}))) sens = parler.auMieux(dit, { etat: avecSoi, ouverte }); } catch (_) { /* une demande comme une autre */ } }
+      // les règles n'ont rien reconnu : l'oreille, qui connaît des milliers de façons de dire (flora-oreille.js)
+      if (!sens) {
+        await oreille.charger();
+        const o = parler.parOreille(dit, { etat: avecSoi, ouverte, per, tournures: apprend.lire(stockage).tournures });
+        if (o?.sur === 'oui') sens = o.sens;
+        else if (o && local) enDoute = o;
+        else if (!local && (o || (ouverte && !per))) { encore = !!o; enCas = `Il se peut qu'on te parle de toi. Si c'est le cas, voici de quoi répondre ; sinon, ignore ce qui suit et occupe-toi de la demande.\n${parler.pourIA({})}`; }
+      }
+      if (sens?.appris) apprend.garder(apprend.ajouterTournure(apprend.lire(stockage), ...sens.appris, quand), stockage);
       // « t'as pris ça où ? » : la carte que sa dernière réponse nomme
       if (sens?.quoi === 'source') sens.carte = (String(dernierMot?.content || '').match(/« [^»]{3,120} »(?: \([^)]{4,40}\))?/) || [''])[0];
-      if (!sens && !local && ouverte && !per && dit.split(/\s+/).length <= 16 && !parler.sujetPropre(dit).length) sens = { quoi: 'suite' };
       if (sens) {
         let regard = null; try { regard = scene?.regard?.(); } catch (_) { /* rien */ }
         const sujet = parler.sujetDeLaCarte(scene, regard);
         if (local) {
-          const g = await guideEntier().catch(() => null), r = parler.repliquer(sens, avecSoi, { sujet, local, essayer: !!scene, couleurs: Object.fromEntries((g?.fiches || []).map(f => [f.titre, f.couleur])), fiches: Object.fromEntries((g?.fiches || []).map(f => [f.titre, f.texte])) });
+          const g = await guideEntier().catch(() => null), r = parler.repliquer(sens, avecSoi, { sujet, local, ouverte, essayer: !!scene, couleurs: Object.fromEntries((g?.fiches || []).map(f => [f.titre, f.couleur])), fiches: Object.fromEntries((g?.fiches || []).map(f => [f.titre, f.texte])) });
           parler.garder(r.etat, stockage);
           garder('user', memo); garder('assistant', r.texte); mem.pages = []; mem.proposees = []; garderMem();
           garderTrace({ quand, dit: court(dit, 200), pages: ['Parler d\'elle'], lectures: [], cartes: 0, appels: 0, courte: true, taille: 0, ms: Date.now() - debutTour, modele: '' });
-          dire(r.texte); changer('repos'); return;
+          dire(r.texte, parler.aToucher(r)); changer('repos'); return;
         }
         mem.deSoi = true; deSoi = parler.pourIA({ sujet, sens });   // en ligne, l'IA en parle elle-même, avec ses mots sous les yeux
       }
@@ -456,6 +463,8 @@ export function demarrerCerveau({
     // ── la voie courte : la page et les cartes suffisent, sans la grande question (flora-voie.js) ──
     if (dit && local && piece('court') && !entretien && !enReponse && !correction) {
       const finir = (texte, v, choix = []) => {
+        const ouElle = enDoute && /^Je ne trouve (?:rien|pas)[^.]*\. /.test(texte) ? parler.siCEtaitElle(enDoute) : '';
+        if (ouElle) { texte = texte.replace('. ', `. ${ouElle} `); parler.garder(parler.enDoute(avecSoi, enDoute, dit), stockage); }
         garder('user', memo); garder('assistant', [texte, v && ligneAction(v)].filter(Boolean).join('\n')); mem.pages = cles; retenirParlees(texte, nommees);
         mem.proposees = v ? [].concat(v.args.ids || v.args.id || []).slice(0, 12) : [];
         mem.depuis = [...(mem.depuis || []), court(dit, 600)].slice(-20); garderMem();
@@ -561,7 +570,8 @@ export function demarrerCerveau({
     messages.push(...mem.tours.slice(local ? -TOURS_LOCAL : -TOURS_MAX));
     const vu = contexte(scene, quand, posee, local ? { max: 1900, visiblesMax: 12 } : {});
     const joint = [vu.texte];
-    if (deSoi) joint.push(deSoi);
+    if (deSoi || enCas) joint.push(deSoi || enCas);
+    if (enCas) mem.deSoi = encore;   // on est passé à autre chose : la conversation sur elle est finie
     if (per) joint.push(`Dans ce qu'elle dit, « ${per.mots} » : du ${jour(per.debut)} au ${jour(per.fin)}.`);
     if (parlees.length && !davance?.r.cartes?.length) joint.push('Les cartes dont vous venez de parler, dans l\'ordre (« la première », « la deuxième »…) :\n' + parlees.map((c, k) => `${k + 1}. ${ligneCarte(c)}`).join('\n'));
     if (davance) joint.push((davance.a.action === 'guide' ? 'Florilège a ouvert ton guide pour toi :\n' : 'Florilège a déjà regardé dans sa carte pour toi :\n') + davance.r.pourIA + (davance.r.cartes?.length || davance.a.action === 'guide' ? '\nRéponds avec cela ; ne cherche de nouveau que si la réponse n\'y est pas.' : ''));

@@ -104,6 +104,17 @@ export const TOURS = [
 ];
 export const FIN_DU_TOUR = 'On a fait le tour de l\'essentiel. Le reste, ce sont des détails qui viendront en se servant de la carte. Dis-moi plutôt ce que tu aimerais retrouver, ou ce qui t\'énerve : on partira de là.';
 
+// Entre deux sujets, elle demande : « Tu veux savoir où vont tes affaires, ou si je me trompe ? »
+export const EN_MOTS = {
+  tour: 'ce que je sais faire', qui: 'qui je suis', perdu: 'par où commencer', jaser: 'si on peut juste se parler', cava: 'comment je vais', limites: 'ce que je ne sais pas faire', horsDePortee: 'si je sais faire ça', erreurs: 'si je me trompe', verifier: 'comment savoir si c\'est vrai',
+  source: 'où j\'ai pris ça', marche: 'si ça marche pour vrai', prive: 'où vont tes affaires', voisTout: 'si je vois tout ce que tu fais', fermee: 'ce que je fais quand Florilège est fermé', reseau: 'si ça marche sans réseau', prix: 'si ça coûte quelque chose',
+  perdre: 'ce qui arrive si tu perds ton téléphone', annuler: 'si on peut revenir en arrière', dos: 'si je change des choses sans te le dire', oui: 'pourquoi je te demande la permission', change: 'si quelque chose a changé dans ta carte', arreter: 'si tu peux m\'arrêter en route',
+  meilleure: 'ce que je fais le mieux', nature: 'si je suis une personne', retient: 'si je me souviens de ce que tu dis', corrige: 'comment me corriger', autresIA: 'ce qui me distingue des autres IA', ensemble: 'à quoi bon tout mettre ensemble', classer: 's\'il faut que tu classes',
+  faireVenir: 'comment m\'appeler', voitPhotos: 'si je vois tes photos', sesFilles: 'laquelle de mes filles fait quoi', retrouver: 'comment je retrouve les choses', repondre: 'si je réponds à des questions précises', raconter: 'si je peux te raconter une période', rapprocher: 'comment je rassemble des cartes',
+  garder: 'si je garde ce que tu me dis', relier: 'à quoi servent les liens', missions: 'les longs travaux que je peux faire', filles: 'qui sont mes filles', guetter: 'si je peux te faire signe', apprendre: 'si j\'apprends de toi', ecran: 'à quoi je sers hors de Florilège',
+  bouquet: 'comment préparer des cartes pour une autre IA', coller: 'comment je colle une liste', accueillir: 'comment faire entrer tes affaires', promener: 'comment te promener dans le temps', menage: 'si je peux ranger ou effacer',
+};
+
 // Ce qui se demande sur elle, et qui n'est pas un pouvoir.
 export const SUR_ELLE = {
   qui: 'Je suis Flora. Je vis dans Florilège, une carte où ta vie est posée dans l\'ordre du temps : le présent en bas, le passé au-dessus. Je connais ce qu\'il y a dedans, et tu peux m\'en parler comme à quelqu\'un.',
@@ -112,6 +123,7 @@ export const SUR_ELLE = {
   erreurs: 'Oui, je me trompe, et souvent. Je comprends de travers surtout quand tu parles d\'une chose avec d\'autres mots que ceux de la carte. Quand je doute, je te cite la carte, et tu peux aller voir. Rien ne change sans ton oui, alors une erreur ne casse rien.',
   erreursLocale: 'Oui, je me trompe, et souvent. En ce moment je pense avec la petite tête du téléphone, et je rate encore plus d\'une demande sur deux, surtout quand tu parles d\'une chose avec d\'autres mots que ceux de la carte. Quand je doute, je te cite la carte. Rien ne change sans ton oui, alors une erreur ne casse rien.',
   priveLocale: 'Ta carte reste dans ton téléphone. En ce moment, je pense aussi dans ton téléphone : ce que tu me dis n\'en sort pas. Si tu fais vectoriser tes conversations, par contre, leur texte passe par OpenRouter, et je te le demande avant.',
+  priveEncore: 'Il n\'y a pas de compte à ouvrir, ni de serveur où ta carte se ramasserait : elle est écrite dans ton téléphone, et la sauvegarde va dans un dossier que tu choisis. Ce qui sort, c\'est ce que je demande à une IA quand je pense en ligne, et les adresses que je vais voir pour retrouver l\'image d\'un lien.',
   priveEnLigne: 'Ta carte reste dans ton téléphone. Mais en ce moment je pense en ligne : ce que tu me dis, et les cartes que je lis pour te répondre, passent par OpenRouter. Au départ, la confidentialité est stricte : seulement des fournisseurs qui ne gardent rien. Si tu préfères, je peux penser dans le téléphone ; ça se change dans les outils.',
   reseauLocale: 'Oui. En ce moment je pense dans ton téléphone : pas besoin de réseau pour me parler, ni pour ouvrir ta carte.',
   reseauEnLigne: 'Ta carte s\'ouvre sans réseau, mais moi, en ce moment, je pense en ligne : sans réseau, je ne peux pas te répondre. Je peux aussi penser dans le téléphone ; ça se règle dans les outils, et il faut télécharger un modèle une fois.',
@@ -119,6 +131,8 @@ export const SUR_ELLE = {
   dos: 'Non. C\'est ta carte : avant de changer quoi que ce soit, je te le demande, et j\'attends ton oui. Si tu me dis toujours oui pour le même geste, je te propose de ne plus demander pour celui-là, et tu peux refuser. Jamais pour effacer.',
   perdu: 'Tu n\'as rien à apprendre par cœur. Parle-moi de quelque chose que tu as vécu ou gardé, même vaguement, et je pars de là.',
   laisse: 'D\'accord, on laisse ça.',
+  cava: 'Ça va bien, merci. Et toi, ta journée ?',
+  dejaDit: 'Là-dessus, je t\'ai dit ce que je sais. Dis-moi ce qui te chicote, avec d\'autres mots, et je te réponds là-dessus.',
   jaser: 'Oui, on peut juste se parler. Écris-moi comme ça te vient : pas de menu à fouiller, pas de commande à retenir. Il m\'arrive de comprendre de travers. Dans ce cas-là, redis-le autrement, et on continue.',
   fermee: 'Non. Quand Florilège est fermé, je ne guette pas, je ne travaille pas et je ne t\'écoute pas ; je reprends quand tu l\'ouvres. Il y a deux exceptions, et seulement si tu les as permises dans les réglages du téléphone : je note l\'adresse et le titre des conversations avec une IA que tu ouvres dans ton navigateur, avec une photo de la page, et je vois quand l\'une d\'elles t\'a répondu. Le micro ne s\'ouvre que quand tu appelles l\'assistant.',
   annuler: 'Tu peux changer d\'idée. Une carte effacée attend dans la corbeille : dis-moi « ramène ce que j\'ai effacé », et elle retourne à sa place. Un lien se défait aussi : le bouton Défaire paraît tout de suite après, et plus tard tu me demandes de le défaire. Et ce que j\'ai fait venir devant toi repart quand tu dis « range ».',
@@ -133,6 +147,13 @@ export const SUR_ELLE = {
   perdre: 'Ta carte vit dans ton téléphone, alors s\'il disparaît, elle disparaît avec lui, sauf si tu en as une copie ailleurs. Dans ⋯ › tout › Outils › Sauvegarde, tu choisis un dossier, et j\'y copie tout au fur et à mesure. De temps en temps, mets ce dossier en lieu sûr, hors du téléphone.',
   flou: 'Je pense que tu me parles de moi, mais je ne suis pas sûre de ta question. Demande-la-moi autrement ? Je peux te dire ce que je fais, ce que je ne sais pas faire, où vont tes affaires, ou comment revenir en arrière.',
   flouEncore: 'Celle-là, je n\'ai pas de bonne réponse à te donner, et j\'aime mieux le dire que d\'inventer. On peut l\'essayer pour vrai : dis-moi une chose que tu as gardée et que tu voudrais retrouver.',
+  voisTout: 'Non. Hors de Florilège, je ne lis ton écran que si tu me touches. Il y a deux exceptions, et seulement si tu m\'as donné la permission : dans ton navigateur, je note l\'adresse et le titre d\'une conversation avec une IA, avec une photo de la page ; et quand tu m\'as confié une liste à coller, je cherche la case vide. Tout ça reste dans ton téléphone.',
+  corrige: 'Ça se corrige. Demande-moi « qu\'est-ce que tu as appris ? » : tu vois tout ce que j\'ai retenu, et tu effaces ce qui est faux. Ensuite, redis-le-moi comme il faut.',
+  ensemble: 'Ce qui les relie, c\'est le jour. La photo, la note et la conversation d\'un même soir se retrouvent côte à côte, et l\'une te rappelle l\'autre. Dans trois applications séparées, elles ne se croiseraient jamais.',
+  classer: 'Tu n\'as rien à classer. Chaque chose se pose toute seule au moment où elle est arrivée ; une photo, à l\'heure où tu l\'as prise. Fais-en entrer un paquet et laisse-le là, même en désordre. Après, tu me demandes, et c\'est moi qui cherche.',
+  faireVenir: 'Touche ma pastille. Elle reste par-dessus tes autres applications, une fois que tu l\'as permise dans ⋯ › tout › Outils › Pastille. Un toucher ouvre notre conversation ; deux touchers, et je lis l\'écran. Si je ne te sers pas, je deviens un trait d\'or au bord : touche-le, et je reviens.',
+  voitPhotos: 'Pas vraiment. Je connais l\'heure d\'une photo et ce que tu en as écrit, mais je ne vois pas ce qu\'il y a dessus. D\'une vidéo, je connais la description. Si une photo compte pour toi, dis-moi deux mots dessus, et je pourrai la retrouver.',
+  pourVrai: 'Une partie, oui. Te promener dans ta carte, garder ce que tu me dis, relier deux cartes : ça marche. Le reste est jeune : ça a passé des essais, pas encore la vraie vie. Essaie-moi sur une chose que tu as vraiment perdue, tu verras vite.',
   sesFilles: 'La relieuse trouve des cartes qui se répondent. La glaneuse relève ce que tu voulais faire et qui attend encore, avec tes mots : si tu oublies tes projets en route, c\'est elle qu\'il te faut. La désherbeuse cherche les doubles, la lectrice écrit l\'histoire d\'un sujet, la marcheuse rapporte des rencontres, et l\'arpenteuse regarde ce qui revient d\'année en année.',
   sansSource: 'Je ne t\'ai pas nommé de carte, alors ne t\'y fie pas trop. Redemande-le-moi avec un mot de la carte, et je te dirai laquelle.',
   source: 'Dans {carte}. Va la lire : c\'est elle qui a raison, pas moi.',

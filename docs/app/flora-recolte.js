@@ -12,7 +12,7 @@
 import { ecouter, emettre, laScene, CLES } from './flora-contrat.js';
 import * as filles from './flora-filles.js?v=1';
 import * as pieces from './flora-pieces.js?v=2';
-import { plat } from './flora-apprend.js?v=1';
+import { plat } from './flora-apprend.js?v=2';
 import { periodeDans } from './flora-periodes.js?v=1';
 import { jour, court } from './flora-consigne.js?v=1';
 

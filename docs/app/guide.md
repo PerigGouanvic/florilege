@@ -238,7 +238,7 @@ Tiens une carte reliée (appui long) et glisse-la de côté : tout son maillage 
 Pour que je te réponde, colle ta clé OpenRouter dans **⋯ › tout › Outils**. Je ne la montre plus jamais, et elle reste dans ton téléphone. Choisis le modèle et la confidentialité, puis écris-moi en 💬.
 
 ### Discuter avec Flora de ce qu'elle sait faire
-Tu n'as pas besoin de ce guide pour savoir ce que je fais : demande-le-moi, comme ça te vient. « Qu'est-ce que tu sais faire ? », « et quoi d'autre ? », « ça me servirait à quoi ? », « est-ce que tu te trompes ? ». Je te réponds en quelques phrases, une chose à la fois, et je te propose d'essayer avec un sujet de ta carte. Dis « ok, vas-y », et je le fais. Si ça ne te dit rien, dis « bof », et on parle d'autre chose.
+Tu n'as pas besoin de ce guide pour savoir ce que je fais : demande-le-moi, comme ça te vient. « Qu'est-ce que tu sais faire ? », « et quoi d'autre ? », « ça me servirait à quoi ? », « est-ce que tu te trompes ? ». Je te réponds en quelques phrases, une chose à la fois, et je te propose d'essayer avec un sujet de ta carte. Dis « ok, vas-y », et je le fais. Si ça ne te dit rien, dis « bof », et on parle d'autre chose. Quand je ne suis pas sûre d'avoir compris, je te demande si c'est ceci ou cela : touche la bonne réponse, et je retiens ta façon de le dire.
 
 ### Les réponses à toucher
 Quand je te pose une question, tes réponses possibles sont des boutons sous mon message : **Oui**, **Non**, ou ce que je te propose. Touche-en une, c'est comme si tu me l'écrivais. Tu peux toujours m'écrire autre chose. Une fois que tu as répondu, ma carte se replie.
