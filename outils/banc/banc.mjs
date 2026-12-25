@@ -3,7 +3,10 @@
 // de demandes réussissent, et montre celles qui ratent.
 //
 //   node banc.mjs --modele=chemin.gguf [--lot=a|b] [--fois=2] [--seul=id,id] [--part=1/2] [--fils=2] [--sortie=fichier.json]
+//                 [--sans=piece,piece] [--avec=piece] [--consigne]
 //
+// --sans et --avec éteignent ou allument des pièces du harnais (flora-pieces.js) : c'est
+// ainsi qu'on sait ce que chacune apporte. --consigne montre ce que l'IA reçoit.
 // Par défaut l'IA est un fichier GGUF joué dans la machine (node-llama-cpp, à installer
 // à part : npm i node-llama-cpp) ; Gemma 4 E2B est le modèle du téléphone. Avec
 // --openrouter=nom/du-modele et la clé dans OPENROUTER_CLE, c'est la prise en ligne.
@@ -27,6 +30,11 @@ const { demarrerCerveau } = await import(new URL('flora-cerveau.js', APP));
 const { extraire, lireJson } = await import(new URL('flora-cerveau-actions.js', APP));
 const guide = await import(new URL('guide.js', APP)).catch(() => null);
 const { reduire } = await import(new URL('flora-ia-locale.js', APP));
+// le harnais modulaire (absent des versions d'avant le 25 déc. 2026, que --app sait encore jouer)
+const wiki = await import(new URL('flora-wiki.js', APP)).catch(() => null);
+const pieces = await import(new URL('flora-pieces.js', APP)).catch(() => null);
+const catalogue = await import(new URL('flora-catalogue.js', APP)).catch(() => null);
+const pagesWiki = wiki ? wiki.lirePages(readFileSync(new URL('flora-wiki.md', APP), 'utf8')) : null;
 
 // ── le monde et sa scène ──
 const monde = fabriquerMonde();
@@ -44,6 +52,7 @@ const scene = brancherScene({
   pointDuPlan: (x, y) => ({ y: y === 0 ? vue.debut : vue.fin }), tDe: y => y, rectEcran: i => { const k = vue.i.indexOf(i); return k < 0 ? null : vue.rects[k]; },
   volerVers: async () => {}, cadrerSpica: () => ({}), cadrerPeriode: () => ({}), chercherMots: monde.chercherMots, versoDe: monde.versoDe, machineDe: monde.machineDe,
   lireConversation: monde.lireConversation, avancer: is => is.length, plier: () => ({ ok: true, message: '' }), deplier: () => true, rassembler: () => {}, disperser: () => {},
+  liens: () => [], relier: () => true, delier: () => true, ouvrir: () => true, laVue: () => ({}),
   allerAuPresent: async () => ({ ok: true }), effacer: async () => ({ ok: true }), ranger: async () => ({ ok: true }), selectionner: () => ({ ok: true }),
 });
 const laVraieScene = contrat.laScene();
@@ -94,11 +103,13 @@ async function jouer(sc, ia, graine) {
   const st = magasin();
   if (sc.avant) st.setItem(contrat.CLES.conversation, JSON.stringify({ resume: '', tours: sc.avant.map(([q, t]) => ({ role: q === 'flora' ? 'assistant' : 'user', content: (q === 'florilege' ? '(Florilège) ' : '') + remplir(t) })) }));
   if (sc.ecran) st.setItem('florilege-flora-ecran', JSON.stringify({ ...ECRANS[sc.ecran], quand: MAINTENANT - 60000 }));
+  for (const [liste, v] of [[opt.sans, false], [opt.avec, true]]) if (liste && pieces) for (const p of String(liste).split(',')) pieces.regler(p, v, st);
   const appels = [], ev = [];
   const cerveau = demarrerCerveau({
     stockage: st, maintenant: () => MAINTENANT,
-    fabriquerPrise: () => ({ nom: ia.nom, envoyer: async ms => { const tr = {}, t0 = Date.now(); let rep; try { rep = await ia.envoyer(ms, tr); } catch (e) { appels.push({ ...tr, erreur: e.message }); throw e; } appels.push({ ...tr, ms: Date.now() - t0, rep, question: ms.at(-1).content.slice(-300) }); return rep; } }),
+    fabriquerPrise: () => ({ nom: ia.nom, local: !opt.openrouter, envoyer: async ms => { const tr = {}, t0 = Date.now(); let rep; if (opt.consigne) console.log(ms.map(m => `── ${m.role}\n${m.content}`).join('\n') + '\n═══'); try { rep = await ia.envoyer(ms, tr); } catch (e) { appels.push({ ...tr, erreur: e.message }); throw e; } appels.push({ ...tr, ms: Date.now() - t0, rep, question: ms.at(-1).content.slice(-300) }); return rep; } }),
     lireGuide: async mots => guide.pourIA(guideCharge, mots),
+    ...(pagesWiki ? { lirePages: () => wiki.assembler(pagesWiki) } : {}),
   });
   const arrets = ['flora:message', 'flora:proposition'].map(t => contrat.ecouter(t, d => ev.push({ t, ...d })));
   if (sc.poser) contrat.emettre('flora:posee', { cible: { type: 'spica', id: monde.id(sc.poser) } });
@@ -108,9 +119,11 @@ async function jouer(sc, ia, graine) {
   arrets.forEach(f => f()); cerveau.arreter();
   const prop = ev.filter(e => e.t === 'flora:proposition').at(-1);
   const dits = ev.filter(e => e.t === 'flora:message' && e.de === 'flora');
-  const LECT = Object.keys(contrat.LECTURES).map(x => x.toLowerCase());
+  const LECTURES = catalogue?.LECTURES || contrat.LECTURES, LECT = Object.keys(LECTURES).map(x => x.toLowerCase());
   const lectures = appels.map(a => extraire(a.rep || '').brut).filter(b => b && LECT.includes(b.nom.toLowerCase()))
-    .map(b => ({ action: Object.keys(contrat.LECTURES).find(k => k.toLowerCase() === b.nom.toLowerCase()), args: lireJson(b.args) }));
+    .map(b => ({ action: Object.keys(LECTURES).find(k => k.toLowerCase() === b.nom.toLowerCase()), args: lireJson(b.args) }));
+  // ce que Florilège a cherché d'avance compte comme lu : l'IA l'avait sous les yeux
+  try { for (const l of JSON.parse(st.getItem('florilege-flora-trace') || '{}').lectures || []) if (l.avance) lectures.push(l); } catch (_) { /* pas de trace */ }
   const r = { action: prop?.action || null, args: prop?.args || null, resume: prop?.resume || '', texte: dits.map(d => d.texte).join('\n'), reponses: dits.at(-1)?.reponses || [], lectures, appels };
   let manques;
   try { manques = sc.attend(r, monde); } catch (e) { manques = ['attente en erreur : ' + e.message]; }

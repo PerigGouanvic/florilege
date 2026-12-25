@@ -108,11 +108,18 @@ export function trouver(pages, nom) {
 // Un motif est-il dans la phrase ? Des mots entiers, à la suite ; le dernier peut n'être qu'un début.
 const contient = (phrase, { mot, debut }) => debut ? ` ${phrase}`.includes(` ${mot}`) : ` ${phrase} `.includes(` ${mot} `);
 // le poids d'un motif trouvé : plus il est long, plus il est sûr
-const poids = l => l.reduce((s, c) => s + (c.drapeau ? 1.2 : 0.6 + 0.6 * c.mot.split(' ').length), 0);
+const poids = l => l.reduce((s, c) => s + (c.drapeau ? (c.drapeau === 'bulle' ? 4 : 1.2) : 0.6 + 0.6 * c.mot.split(' ').length), 0);
 export function note(page, phrase, drapeaux = new Set()) {
   const trouves = page.quand.filter(l => l.every(c => c.drapeau ? drapeaux.has(c.drapeau) : contient(phrase, c))).map(poids).sort((a, b) => b - a);
   // le meilleur motif compte entier, les suivants de moins en moins
   return trouves.reduce((s, x, k) => s + x / (k + 1), 0);
+}
+
+// les mots de la phrase qui ont ouvert cette page (« rassemble », « débarrasse-moi ») : la tournure, pas le sujet
+export function motsDeTournure(pages, phrase) {
+  const p = plat(phrase), w = p.split(' ');
+  return [...new Set(pages.flatMap(x => x.quand).filter(l => l.every(c => c.drapeau || contient(p, c))).flat().filter(c => c.mot)
+    .flatMap(c => c.debut && !c.mot.includes(' ') ? w.filter(y => y.startsWith(c.mot)) : c.mot.split(' ')))].join(' ');
 }
 
 // Choisir les pages d'une demande → [{ page, score }], les plus sûres d'abord.
@@ -147,9 +154,15 @@ export function choisir(pages, { message = '', avant = '', drapeaux = new Set(),
 }
 
 // ── dire une page à l'IA ─────────────────────────────────────────────────────
-export function dire(page, { exemples = 2 } = {}) {
+// lu : ce que Florilège a déjà regardé pour cette demande : 'trouvé', 'rien', ou '' (pas encore).
+// Un exemple dont la demande est « (trouvé) » ou « (rien) » ne sert qu'à ce moment-là, et celui
+// qui commence par regarder ne sert plus.
+const REGARDE = /^ACTION (?:chercher|echos|periode|lire|ailleurs|relies|compter|guide) /;
+export function dire(page, { exemples = 3, lu = '' } = {}) {
+  const l = page.exemples.filter(e => lu ? e.dit === `(${lu})` || !/^\(/.test(e.dit) && !REGARDE.test(e.repond) : e.dit !== '(rien)');
+  if (lu) l.sort((a, b) => /^\(/.test(b.dit) - /^\(/.test(a.dit));
   return `## ${page.nom}\n${page.texte}`
-    + page.exemples.slice(0, exemples).map(e => `\nExemple. Elle : « ${e.dit} » Toi :\n${e.repond}`).join('');
+    + l.slice(0, exemples).map(e => `\nExemple. ${/^\(/.test(e.dit) ? (e.dit === '(rien)' ? 'Quand rien n\'est trouvé' : 'Une fois trouvé') + ', toi :' : `Elle : « ${e.dit} » Toi :`}\n${e.repond}`).join('');
 }
 // la liste des autres pages : l'IA peut en demander une (lecture « page »)
 export function sommaire(pages, ouvertes = []) {

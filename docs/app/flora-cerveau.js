@@ -89,6 +89,7 @@ export function repondCourt(dit, dernier) {
     || /^(?:non|plutot|je voulais dire|je parlais|pas celle|pas celui)\b/.test(w.join(' ')) && w.length <= 12
     || /^(?:oui|non|ok|d accord|vas y|la|le|les|celle|celui|celles|plutot|aussi|et|l autre|toutes?|aucune)\b/.test(w.join(' ')) && w.length <= 4;
 }
+const CECI = / (?:cette|cet|celle ci|celui ci|celles ci|ici|ce moment|ce jour|cette epoque|a ce moment la) /;
 const OUI = /^(?:(?:oui|ok|d accord|vas y|go|allez|bien sur|parfait|s il te plait|stp|volontiers|fais le|on y va|allons y|merci|accepte|exactement|c est ca)(?: |$))+$/;
 const NON = /^(?:(?:non|pas ca|laisse|laisse faire|annule|merci|pas maintenant|refuse|non merci)(?: |$))+$/;
 
@@ -102,6 +103,32 @@ export function offreGeste(texte) {
   return OFFRE.test(q) && !/\b(?:laquelle|lequel|lesquel\w*|quand|ou bien|ou plutot|quel\w*|comment|combien)\b/.test(q);
 }
 
+// les cartes que ce texte nomme, par leur titre (ou son début, coupé à un mot)
+export function nommeesDans(texte, cartes) {
+  const p = ` ${apprend.plat(texte)} `, l = [...new Map((cartes || []).map(c => [c.id, c])).values()];
+  return l.filter(c => {
+    if (String(texte).includes(c.id)) return true;
+    const w = apprend.plat(String(c.titre || '').replace(/#\S+/g, ' ')).split(' ').filter(Boolean);
+    return w.length && (w.length > 1 || w[0].length > 5) && p.includes(` ${w.slice(0, 5).join(' ')} `);
+  });
+}
+// Le geste est offert, sa ligne ACTION manque, mais tout est dit (le verbe, la carte nommée, la
+// période) : Florilège écrit la ligne, sans redemander à l'IA. Jamais pour effacer ni pour écrire.
+export function completer(texte, cartes, scene, maintenant) {
+  if (!scene || !offreGeste(texte)) return null;
+  const s = String(texte).split('\n').filter(l => !/^\s*CHOIX\b/.test(l)).join('\n').trim();
+  const q = apprend.plat(s.split(/(?<=[.!?…:])\s+|\n+/).pop()), ici = nommeesDans(s, cartes), ids = ici.map(c => c.id), per = periodeDans(q, maintenant);
+  const a = /\b(?:efface|jette|supprime|garde|pose|plante|depose|mets|range|ouvre)\b/.test(q) ? null
+    : /\b(?:emmene|amene|montre|cadre)\b/.test(q) && per ? ['cadrer', { debut: jour(per.debut), fin: jour(per.fin) }]
+    : /\b(?:emmene|amene|ramene)\b/.test(q) && /\b(?:present|maintenant|en bas)\b/.test(q) ? ['allerAuPresent', {}]
+    : /\b(?:rassemble|fais venir)\b/.test(q) && ids.length ? ['rassembler', { ids }]
+    : /\brelie\b/.test(q) && ids.length > 1 ? ['relier', { ids }]
+    : /\b(?:entoure|montre)\b/.test(q) && ids.length > 1 ? ['montrer', { ids }]
+    : /\b(?:emmene|amene|montre)\b/.test(q) && ids.length === 1 ? ['voler', { id: ids[0] }] : null;
+  const v = a && verifier(a[0], a[1], scene, { maintenant });
+  return v && !v.erreur ? v : null;
+}
+
 // Une période dite en toutes lettres se compte ici, pas dans l'IA : si la phrase n'en contient
 // qu'une, elle remplace celle que l'IA a calculée. (« avant 2024 », « de 2023 à 2025 » : on lui laisse.)
 export function recaler(a, per, dit, scene, maintenant) {
@@ -112,11 +139,18 @@ export function recaler(a, per, dit, scene, maintenant) {
   return v.erreur ? a : v;
 }
 
-// L'IA n'a rien dit d'utilisable : Florilège répond lui-même, avec ce qui a été trouvé.
-export function aDefaut(nommees, essais) {
-  const l = [...new Map(nommees.map(c => [c.id, c])).values()].slice(0, 4);
+// L'IA n'a rien dit d'utilisable : Florilège répond lui-même, avec le geste évident de la page
+// ouverte, ou ce qui a été trouvé.
+const EVIDENTS = { disperser: 'Je les renvoie à leur place ?', allerAuPresent: 'Je t\'emmène au présent ?', revenir: 'Je te ramène où tu étais ?', deplier: 'Je déplie le temps ?' };
+export function aDefaut(nommees, essais, { page = null, per = null, scene = null, maintenant = Date.now() } = {}) {
+  const g = page?.gestes?.length === 1 || EVIDENTS[page?.gestes?.[0]] ? page.gestes[0] : null;
+  const faire = scene && (EVIDENTS[g] ? [EVIDENTS[g], g, {}] : g === 'cadrer' && per ? ['Je t\'y emmène ?', 'cadrer', { debut: jour(per.debut), fin: jour(per.fin) }] : null);
+  const v = faire && verifier(faire[1], faire[2], scene, { maintenant });
+  if (v && !v.erreur) return { texte: faire[0], action: v };
+  const venir = page?.gestes?.[0] === 'rassembler', l = [...new Map(nommees.map(c => [c.id, c])).values()].slice(0, venir ? 12 : 4);
   if (!l.length) return { texte: essais.length ? 'Je n\'ai pas trouvé ce que tu cherches dans ta carte. Dis-le-moi avec un autre mot ?' : 'Je n\'ai pas su répondre. Dis-le-moi autrement ?' };
-  const texte = `Voici ce que j'ai trouvé : ${l.map(c => `« ${court(c.titre, 60)} »${Number.isFinite(c.t) ? ` (${jour(c.t)})` : ''}`).join(', ')}.`;
+  const dites = l.slice(0, 4).map(c => `« ${court(c.titre, 60)} »${Number.isFinite(c.t) ? ` (${jour(c.t)})` : ''}`).join(', ');
+  const texte = `Voici ce que j'ai trouvé : ${dites}${l.length > 4 ? `, et ${l.length - 4} de plus` : ''}.`;
   return { texte, action: l.length === 1 ? { action: 'voler', args: { id: l[0].id }, resume: `Aller voir « ${court(l[0].titre, 40)} »` } : { action: 'rassembler', args: { ids: l.map(c => c.id) }, resume: `Rassembler près de toi ${l.length} éléments` } };
 }
 
@@ -260,13 +294,21 @@ export function demarrerCerveau({
       return r;
     };
     let davance = null;
-    if (dit && scene && !entretien && !enReponse && !correction && piece('avance')) {
-      const q = choisies.find(x => !x.page.toujours && !x.repli)?.page, v = q && pages.find(x => x.avance);
-      const qui = q?.lectures.includes('periode') && per ? { action: 'periode', args: { debut: per.debut, fin: per.fin } } : null;
-      const mots = !qui && v ? motsDAvance(dit, { ignorer: per?.mots || '' }) : [];
-      if (qui) davance = { a: qui, r: await lireLa(qui) };
-      else if (mots.length) {
-        const m = mots.join(' '), a = v.lectures[0] === 'echos' ? { action: 'echos', args: { texte: m } } : { action: 'chercher', args: { mots: m } };
+    const premiere = choisies.find(x => !x.page.toujours && !x.repli)?.page || null;
+    if (dit && !entretien && !enReponse && !correction && premiere && piece('avance')) {
+      const mots = motsDAvance(dit, { ignorer: `${per?.mots || ''} ${wiki.motsDeTournure(pages, dit)}` }), m = mots.join(' '), L = premiere.lectures;
+      // « cette conversation », « ce moment-là » : la carte qu'elle fixe, si elle ne nomme rien d'autre
+      const ceci = CECI.test(` ${apprend.plat(dit)} `), celle = scene && regard?.fixee && (!mots.length || ceci) ? regard.fixee : null;
+      const a = L[0] === 'guide' ? { action: 'guide', args: { mots: m || dit } }
+        : !scene ? null
+        : L.includes('periode') && per ? { action: 'periode', args: { debut: per.debut, fin: per.fin } }
+        : L[0] === 'compter' && m ? { action: 'compter', args: { mots: m } }
+        : ['lire', 'ailleurs', 'relies'].includes(L[0]) && celle ? { action: L[0], args: { id: celle } }
+        : L.includes('lire') && celle && ceci ? { action: 'lire', args: { id: celle } }
+        : L[0] === 'echos' && celle && !m ? { action: 'echos', args: { id: celle } }
+        : L[0] === 'echos' && m ? { action: 'echos', args: { texte: m } }
+        : pages.some(x => x.avance) && m ? { action: 'chercher', args: { mots: m } } : null;
+      if (a) {
         const t = a.action === 'chercher' && piece('elargir') ? chercherMieux(scene, m, { autres: apprend.autresMots(sait, m), max: local ? 8 : 12 }) : undefined;
         davance = { a, r: await lireLa(a, t) };
       }
@@ -279,7 +321,7 @@ export function demarrerCerveau({
     // voyage donc avec la demande, dans le dernier message de la personne.
     const ceQuElleSait = !entretien && dit ? apprend.pourIA(sait, dit, { faits: piece('memoire'), exemples: piece('exemples'), lecons: piece('lecons'), budget: local ? 600 : 1800 }) : '';
     const messages = [{ role: 'system', content: consigne({
-      carte: !!scene, pages, pieces: piece, sans: new Set([!piece('missions') && 'mission', !piece('veilles') && 'veille'].filter(Boolean)),
+      carte: !!scene, pages, lu: !davance ? '' : davance.r.rien || !davance.r.cartes?.length && davance.a.action !== 'guide' ? 'rien' : 'trouvé', pieces: piece, sans: new Set([!piece('missions') && 'mission', !piece('veilles') && 'veille'].filter(Boolean)),
       sommaire: !entretien && piece('sommaire') ? wiki.sommaire(toutes, pages) : [], plus: ceQuElleSait, resume: mem.resume,
     }) + (entretien ? consignesEntrevue(entrevue) : '') }];
     messages.push(...mem.tours.slice(local ? -TOURS_LOCAL : -TOURS_MAX));
@@ -288,7 +330,7 @@ export function demarrerCerveau({
     if (per) joint.push(`Dans ce qu'elle dit, « ${per.mots} » : du ${jour(per.debut)} au ${jour(per.fin)}.`);
     const parlees = piece('parlees') ? (mem.parlees || []) : [];
     if (parlees.length && !davance?.r.cartes?.length) joint.push('Les cartes dont vous venez de parler, dans l\'ordre (« la première », « la deuxième »…) :\n' + parlees.map((c, k) => `${k + 1}. ${ligneCarte(c)}`).join('\n'));
-    if (davance) joint.push('Florilège a déjà regardé dans sa carte pour toi :\n' + davance.r.pourIA + (davance.r.cartes?.length ? '\nSi cela suffit, réponds avec ces cartes, sans chercher de nouveau.' : ''));
+    if (davance) joint.push((davance.a.action === 'guide' ? 'Florilège a ouvert ton guide pour toi :\n' : 'Florilège a déjà regardé dans sa carte pour toi :\n') + davance.r.pourIA + (davance.r.cartes?.length || davance.a.action === 'guide' ? '\nRéponds avec cela ; ne cherche de nouveau que si la réponse n\'y est pas.' : ''));
     let joints = '';
     if (pageVue) {
       const e = pageVue;
@@ -338,7 +380,9 @@ export function demarrerCerveau({
     const echange = [], trace = { appels: 0, taille: messages.reduce((n, m) => n + m.content.length, 0) };
     const demander = () => { trace.appels++; return p.envoyer([...messages, ...echange], trace); };
     const redire = (rep, quoi) => echange.push({ role: 'assistant', content: rep || '…' }, { role: 'user', content: '(Florilège) ' + quoi });
-    const faites = new Set(lectures.map(x => ligneAction(x))), memoLectures = davance ? [{ ligne: ligneAction(davance.a), memoire: davance.r.memoire }] : [];
+    // la même recherche, dite à peine autrement, est la même
+    const cleLecture = x => x.args.mots || x.args.texte ? `${x.action} ${apprend.racines(x.args.mots || x.args.texte).sort().join(' ')}` : ligneAction(x);
+    const faites = new Set(lectures.map(cleLecture)), memoLectures = davance ? [{ ligne: ligneAction(davance.a), memoire: davance.r.memoire }] : [];
     let lu = null, dernierTexte = '', erreurs = 0, corrections = 0, lues = 0;
     for (;;) {
       let rep;
@@ -356,6 +400,8 @@ export function demarrerCerveau({
         memo = memo + '\n\n' + blocExtraits;
       }
       lu = lire(rep);
+      // après une reprise, une petite IA ne redonne souvent que la fin : on garde ce qu'elle avait dit de mieux
+      if (erreurs && !lu.erreur && !lu.action?.lecture && dernierTexte.length > lu.texte.length * 1.6 + 20 && !annonceGeste(dernierTexte)) lu = { ...lu, texte: dernierTexte };
       if (lu.texte) dernierTexte = lu.texte;
       // un geste mal écrit : une seule seconde chance, en disant l'erreur à l'IA
       if (lu.erreur) {
@@ -364,18 +410,22 @@ export function demarrerCerveau({
       }
       // une lecture : faite aussitôt, rendue à l'IA, qui reprend (trois au plus)
       if (lu.action?.lecture && (scene || SANS_CARTE.has(lu.action.action))) {
-        const ligne = ligneAction(lu.action);
+        const ligne = ligneAction(lu.action), cle = cleLecture(lu.action);
         if (lues >= LECTURES_MAX) { lu = { texte: '' }; break; }
-        lues++;
-        if (faites.has(ligne)) { redire(rep, 'Tu viens de le faire : le résultat est plus haut. Réponds maintenant à la personne avec ce que tu as.'); continue; }
-        faites.add(ligne);
-        const r = await lireLa(lu.action);
-        lectures.push({ action: lu.action.action, args: lu.action.args });
-        memoLectures.push({ ligne, memoire: r.memoire });
-        redire([lu.texte, ligne].filter(Boolean).join('\n'), r.pourIA + (lues >= LECTURES_MAX ? '\nC\'était ta dernière recherche : réponds maintenant à la personne avec ce que tu as.' : ''));
-        changer('reflechit');
-        continue;
+        // déjà faite, et la réponse est là quand même : on la garde, sans redemander
+        if (faites.has(cle) && nommeesDans(lu.texte, nommees).length) lu = { texte: lu.texte };
+        else if (++lues && faites.has(cle)) { redire(rep, 'Tu viens de le faire : le résultat est plus haut. Réponds maintenant à la personne avec ce que tu as.'); continue; }
+        else {
+          faites.add(cle);
+          const r = await lireLa(lu.action);
+          lectures.push({ action: lu.action.action, args: lu.action.args });
+          memoLectures.push({ ligne, memoire: r.memoire });
+          redire([lu.texte, ligne].filter(Boolean).join('\n'), r.pourIA + (lues >= LECTURES_MAX ? '\nC\'était ta dernière recherche : réponds maintenant à la personne avec ce que tu as.' : ''));
+          changer('reflechit');
+          continue;
+        }
       }
+      if (!lu.action && !entretien && scene && piece('vrai')) { const c = completer(lu.texte, connues(), scene, quand); if (c) lu = { texte: lu.texte, action: c }; }
       // Flora dit vrai : un geste annoncé sans avoir été lancé (Perig, 22 déc. : « elle a dit qu'elle
       // le faisait mais elle ne l'a pas fait »). Reprise une fois ; sinon, elle dit que rien n'a bougé.
       // (Son guide dit « je descends vers elle » pour expliquer : après l'avoir lu, on ne juge pas.)
@@ -401,7 +451,12 @@ export function demarrerCerveau({
     // ── répondre ──
     const ids = new Set(connues().map(c => String(c.id)));
     let texte = nettoyer(lu.texte, ids);
-    if (!texte && !lu.action && etat !== 'erreur') ({ texte, action: lu.action } = aDefaut(nommees, essais));
+    if (!reponses(texte).texte && !lu.action && etat !== 'erreur') ({ texte, action: lu.action } = aDefaut(nommees, essais, { page: premiere, per, scene, maintenant: quand }));
+    // la réponse nomme ce qu'elle a trouvé sans offrir d'y aller : le geste de la page l'accompagne
+    if (scene && !entretien && !lu.action && etat !== 'erreur' && piece('vrai') && /^(?:voler|rassembler)$/.test(premiere?.gestes[0] || '') && !texte.trim().endsWith('?')) {
+      const l = nommeesDans(lu.texte, nommees).slice(0, 12), v = l.length && verifier(...(l.length === 1 ? ['voler', { id: l[0].id }] : ['rassembler', { ids: l.map(c => c.id) }]), scene, { maintenant: quand });
+      if (v && !v.erreur) lu = { ...lu, action: v };
+    }
     garder('user', memo);
     for (const x of memoLectures) { garder('assistant', x.ligne); garder('user', '(Florilège) ' + x.memoire); }
     garder('assistant', [texte, lu.action && ligneAction(lu.action)].filter(Boolean).join('\n') || '…');
@@ -714,7 +769,7 @@ export function demarrerCerveau({
 
   if (prise()) changer('repos');
   return {
-    arreter() { arrets.forEach(f => f()); clearTimeout(minuteurRepos); missions.arreterTout(); for (const a of enCours.values()) clearTimeout(a.minuteur); },
+    arreter() { arrets.forEach(f => f()); clearTimeout(minuteurRepos); missions.fermer(); for (const a of enCours.values()) clearTimeout(a.minuteur); },
     missions, auRepos: () => enFile(auRepos),
     etat: () => etat,
     memoire: () => mem,

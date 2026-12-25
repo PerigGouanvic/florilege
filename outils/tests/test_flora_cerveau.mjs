@@ -136,7 +136,7 @@ const pause = (ms = 0) => new Promise(r => setTimeout(r, ms));
   assert.equal(appels[0].corps.models[0], MODELE_PAR_DEFAUT);
   assert.equal(appels[0].entetes.Authorization, 'Bearer sk-or-v1-essai');
   assert.match(appels[0].corps.messages[0].content, /La carte n'est pas ouverte ici/);
-  assert.doesNotMatch(appels[0].corps.messages[0].content, /- voler\b/);
+  assert.doesNotMatch(appels[0].corps.messages[0].content, /ACTION voler\b/);
   assert.deepEqual(j.de('flora:message').map(m => m.texte), ['Bonjour, je t\'écoute.']);
   assert.equal(j.de('flora:proposition').length, 0);   // voler retiré : pas d'espace
   assert.deepEqual(j.de('flora:etat').map(e => e.etat), ['repos', 'ecoute', 'reflechit', 'repos']);
@@ -287,7 +287,7 @@ enregistrerScene(scene);
   const c = demarrerCerveau({ stockage: st, fetch: f });
   emettre('flora:dire', { texte: 'Le temps d\'aujourd\'hui, amène-nous-y' });
   await c.attendre();
-  assert.match(appels[0].corps.messages[0].content, /- allerAuPresent \{\}/);
+  assert.match(appels[0].corps.messages[0].content, /ACTION allerAuPresent \{\}/);
   assert.match(appels[0].corps.messages[0].content, /le présent tout en bas/);
   assert.equal(appels.length, 2);
   assert.match(appels[1].corps.messages.at(-1).content, /Rien n'a bougé/);
@@ -515,7 +515,7 @@ enregistrerScene(scene);
     await c7.attendre();
     assert.equal(appels7.length, 2, 'la demande, puis la réponse après lecture');
     assert.match(appels7[1].corps.messages.at(-1).content, /^\(Florilège\) guide « plier » :\n### Plier le temps à la main/);
-    assert.match(appels7[0].corps.messages[0].content, /- guide \{"mots"\} ton mode d'emploi/);
+    assert.match(appels7[0].corps.messages[0].content, /ACTION guide \{"mots": "…"\} → ton mode d'emploi/);
     assert.ok(j.de('flora:message').some(x => x.de === 'flora' && /rapproche-les/.test(x.texte)));
     c7.arreter();
   }
@@ -526,10 +526,10 @@ enregistrerScene(scene);
   assert.deepEqual(verifier('echos', { texte: 'les courges' }, scene), { action: 'echos', args: { texte: 'les courges' }, resume: 'Suivre l\'idée « les courges »', lecture: true });
   assert.match(verifier('echos', { id: 'zz' }, scene).erreur, /« zz » n'existe pas/);
   j.arreter();
-  assert.match(appels5[0].corps.messages[0].content, /- ailleurs \{"id"\} hors des conversations/);
+  assert.match(appels5[0].corps.messages[0].content, /ACTION ailleurs \{"id": "…"\} → hors des conversations/);
   // les consignes disent les lectures et les actions
-  assert.match(appels[0]?.corps?.messages?.[0]?.content || appels2[0].corps.messages[0].content, /- chercher \{"mots"\}/);
-  assert.match(appels2[0].corps.messages[0].content, /- rassembler \{"ids"\} faire venir des cartes/);
+  assert.match(appels[0]?.corps?.messages?.[0]?.content || appels2[0].corps.messages[0].content, /ACTION chercher \{"mots": "…"\}/);
+  assert.match(appels2[0].corps.messages[0].content, /ACTION rassembler \{"ids": \["…", "…"\]\} → faire venir des cartes/);
 }
 
 console.log('flora-cerveau : tout passe');

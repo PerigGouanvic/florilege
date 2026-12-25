@@ -236,7 +236,7 @@ export function brancher({ intercepter, direChoix, remplacerChoix, dire, planter
     const n = (m.sources || []).length;
     const texte = finie ? `**${m.titre}**\n${m.texte}${doutes}\n\n(${n0(n, 'carte')} ${n > 1 ? 'lues' : 'lue'})` : `**${m.titre}**\n${etat}`;
     const choix = finie ? [['garder:' + m.id, 'Garder en fleur'], ['voir:' + m.id, 'Voir ses cartes'], ['bouquet:' + m.id, 'Au bouquet'], ['jeter:' + m.id, 'Laisser']]
-      : missions.vivante(m) ? [['arreter:' + m.id, 'Arrêter']] : /pause|arretee/.test(m.etat) ? [['reprendre:' + m.id, 'Reprendre'], ['jeter:' + m.id, 'Laisser']] : [];
+      : m.arret ? [] : missions.vivante(m) ? [['arreter:' + m.id, 'Arrêter']] : /pause|arretee/.test(m.etat) ? [['reprendre:' + m.id, 'Reprendre'], ['jeter:' + m.id, 'Laisser']] : [];
     const o = cartesM(), garde = ['voir:', 'bouquet:'], fini = !missions.vivante(m);
     if (o[m.id] && remplacerChoix(o[m.id], { texte, choix, garde }, { suivre: fini, discret: !fini })) return;
     o[m.id] = direChoix({ texte, choix, source: 'savoir-mission', garde, annonce: fini });

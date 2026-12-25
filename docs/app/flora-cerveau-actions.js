@@ -25,27 +25,34 @@ const SANS_LE_MOT = new RegExp(`^[\\s>*_\`-]*(?:call:)?${UN_NOM}\\s*[:(]?\\s*(\\
 const DANS_LA_PHRASE = new RegExp(`^(.*\\S)[\\s*_\`(]+ACTION\\s*:?\\s*${UN_NOM}\\s*(\\{.*)$`, 'i');   // « Je t'y emmène ? ACTION voler {…} »
 const EN_JSON = new RegExp(`^\\s*\\{\\s*"?(?:action|name|nom|tool|function)"?\\s*:\\s*"?${UN_NOM}"?\\s*,?\\s*(.*)$`, 'i');   // {"action": "voler", "id": …}
 
+const ID_SEUL = new RegExp(`^[\\s>*_\`-]*${UN_NOM}\\s*[:(]?\\s*["«]?\\s*([acsivnpe][0-9a-z]{4,7}(?:-\\d+)?)\\s*["»]?\\)?\\s*\\.?$`, 'i');   // « lire c1x9k2 »
+
 // Sépare le texte pour la personne de la (première) ligne ACTION ; les suivantes vont dans
 // `suite` (plusieurs gestes d'affilée, acceptés d'un seul toucher).
 export function extraire(reponse) {
   const lignes = String(reponse ?? '').replace(/<\|?\/?tool_call\|?>/g, '\n').split('\n');
   const garde = [], suite = [];
-  let brut = null;
+  const lues = [];
   for (let i = 0; i < lignes.length; i++) {
     const l = lignes[i];
     if (/^\s*```\s*\w*\s*$/.test(l)) continue;           // clôtures de code
-    let nom = '', args = '', m;
+    let nom = '', args = '', m, franche = true;
     if ((m = l.match(LIGNE))) { nom = m[1]; args = m[2]; }
     else if ((m = l.match(DANS_LA_PHRASE))) { garde.push(m[1]); nom = m[2]; args = m[3]; }
-    else if ((m = l.match(SANS_LE_MOT))) { nom = m[1]; args = m[2]; }
+    else if ((m = l.match(SANS_LE_MOT))) { nom = m[1]; args = m[2]; franche = false; }
+    else if ((m = l.match(ID_SEUL))) { nom = m[1]; args = `{"id": "${m[2]}"}`; franche = false; }
     else if ((m = l.match(EN_JSON))) { nom = m[1]; args = '{' + m[2].replace(/^"?(?:args|arguments|parameters|input)"?\s*:\s*\{/i, '').replace(/\}\s*\}\s*$/, '}'); }
     else { garde.push(l); continue; }
     // un json étalé sur plusieurs lignes : on le suit jusqu'à l'accolade fermante
     const solde = s => { const h = s.replace(/"(?:[^"\\]|\\.)*"/g, '""'); return (h.match(/\{/g) || []).length - (h.match(/\}/g) || []).length; };
     while (solde(args) > 0 && i + 1 < lignes.length && !/^\s*ACTION\b/.test(lignes[i + 1])) args += '\n' + lignes[++i];
-    const b = { nom, args: args.replace(/```\w*/g, '').replace(/`+\s*$/g, '').trim() };
-    if (!brut) brut = b; else suite.push(b);
+    lues.push({ nom, args: args.replace(/```\w*/g, '').replace(/`+\s*$/g, '').trim(), franche });
   }
+  // les lignes écrites comme il faut d'abord : une petite IA récite parfois la liste de ses gestes
+  // avant de répondre. Et la même lecture demandée pour plusieurs cartes n'en est pas une.
+  const franches = lues.filter(b => b.franche), bonnes = franches.length ? franches : lues.length > 1 && lues.every(b => b.nom === lues[0].nom) ? [] : lues;
+  const [brut = null, ...reste] = bonnes.map(({ nom, args }) => ({ nom, args }));
+  suite.push(...reste);
   return { texte: garde.join('\n').replace(/\n{3,}/g, '\n\n').trim(), brut, ...(suite.length ? { suite } : {}) };
 }
 
@@ -148,7 +155,10 @@ const PRINCIPAL = { voler: 'id', lire: 'id', echos: 'id', ailleurs: 'id', relies
   relier: 'ids', delier: 'ids', ouvrir: 'id', compter: 'mots', calculer: 'calcul', mission: 'sujet', veille: 'sujet' };
 export function lireArgs(nom, brut) {
   const o = lireJson(brut);
-  if (o) return o;
+  // « … » : la forme de la liste, recopiée sans la remplir
+  if (o) return Object.fromEntries(Object.entries(o).map(([k, v]) => [k, Array.isArray(v) ? v.filter(x => x !== '…') : v]).filter(([, v]) => v !== '…'));
+  const seul = String(brut ?? '').match(/^\{\s*["'«“]?([^"'«»“”{}:]+?)["'»”]?\s*\}/);   // {"levain"}
+  if (seul) brut = seul[1];
   const s = String(brut ?? '').trim().replace(/^\(|\)$/g, '').trim();
   if (/^[\p{L}_]+\s*[:=]/u.test(s)) { const p = lireJson(`{${s}}`); if (p && Object.keys(p).length) return p; }
   const cle = Object.entries(PRINCIPAL).find(([n]) => n.toLowerCase() === String(nom).toLowerCase())?.[1];
@@ -459,6 +469,8 @@ export function reponses(texte) {
     garde.push(l);
   }
   texte = garde.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  // « Oui | Non » sous une phrase qui ne demande rien : une manie, pas une question
+  if (liste && liste.length === 2 && /^oui$/i.test(liste[0]) && /^non$/i.test(liste[1]) && texte && !/\?[\s\p{Extended_Pictographic}»"]*$/u.test(texte)) return { texte, reponses: [] };
   if (liste && liste.length >= 2) return { texte, reponses: [...new Set(liste.map(r => capitale(r).slice(0, REPONSE_MAX)))].slice(0, REPONSES_MAX) };
   return { texte, reponses: devinees(texte) };
 }

@@ -15,7 +15,6 @@
 import { RECETTES } from './flora-recettes.js?v=1';
 import { chercherMieux } from './flora-outils.js?v=1';
 import { nettoyer, jour, court } from './flora-consigne.js?v=1';
-import { racines } from './flora-apprend.js?v=1';
 
 export const CLE = 'florilege-flora-missions-v1';   // { missions: [mission] }
 export const GARDEES = 12, REPRENDRE = 3 * 864e5;   // au-delà de trois jours, une mission coupée reste où elle est
@@ -72,7 +71,7 @@ export function datesInconnues(texte, cartes) {
 // prise() → l'IA, ou null ; enFile(f) : la file du cerveau, où ce que dit la personne passe
 // entre deux pas ; emettre('flora:mission', { mission }) à chaque changement.
 export function creerMissions({ stockage = globalThis.localStorage, prise, laScene, emettre = () => {}, maintenant = () => Date.now(), enFile = f => f(), autresMots } = {}) {
-  let courante = null, fini = Promise.resolve();
+  let courante = null, fini = Promise.resolve(), ferme = false;
   const arretees = new Set();
   const liste = () => lire(stockage);
   const ranger = m => { m.touche = maintenant(); garder([...liste().filter(x => x.id !== m.id), m], stockage); emettre('flora:mission', { mission: { ...m } }); };
@@ -86,17 +85,16 @@ export function creerMissions({ stockage = globalThis.localStorage, prise, laSce
     ranger(m); mener();
     return { ok: true, message: courante && courante !== m.id ? 'Elle commencera après l\'autre.' : 'C\'est parti. Tu peux continuer à me parler.', id: m.id };
   }
-  function mener() {
-    if (courante) return fini;
-    const m = liste().find(x => vivante(x) && maintenant() - (x.touche || x.quand) < REPRENDRE);
-    if (!m) return fini;
-    courante = m.id;
-    fini = (async () => {
-      try { while (vivante(m)) { await enFile(() => pas(m)); await null; } }
+  // une seule à la fois, les autres attendent leur tour
+  function mener() { if (!courante) fini = boucle(); return fini; }
+  async function boucle() {
+    for (;;) {
+      const m = ferme ? null : liste().find(x => vivante(x) && maintenant() - (x.touche || x.quand) < REPRENDRE);
+      if (!m) return;
+      courante = m.id;
+      try { while (vivante(m) && !ferme) { await enFile(() => pas(m)); await null; } }
       finally { courante = null; }
-      return mener();
-    })();
-    return fini;
+    }
   }
   const changer = (m, etat, plus = {}) => { Object.assign(m, plus, { etat }); ranger(m); };
 
@@ -112,6 +110,7 @@ export function creerMissions({ stockage = globalThis.localStorage, prise, laSce
     const scene = laScene();
     if (!scene) return changer(m, 'pause', { raison: 'Florilège est fermé' });
     const r = RECETTES[m.recette];
+    if (ferme) return;
     try {
       if (m.etat === 'attend') return changer(m, 'cherche');
       if (m.etat === 'cherche') {
@@ -165,7 +164,7 @@ export function creerMissions({ stockage = globalThis.localStorage, prise, laSce
     arreter(id) {
       const m = liste().find(x => x.id === id);
       if (!m) return false;
-      if (courante === id) arretees.add(id); else if (vivante(m) || m.etat === 'pause') changer(m, 'arretee');
+      if (courante === id) { arretees.add(id); emettre('flora:mission', { mission: { ...m, arret: true } }); } else if (vivante(m) || m.etat === 'pause') changer(m, 'arretee');
       return true;
     },
     reprendre(id) {
@@ -175,7 +174,7 @@ export function creerMissions({ stockage = globalThis.localStorage, prise, laSce
       return true;
     },
     liste, enCours: () => courante, attendre: () => fini,
-    arreterTout() { if (courante) arretees.add(courante); },   // la page se ferme (les essais) : l'état est gardé
+    fermer() { ferme = true; },   // la page se ferme : l'état est gardé, la mission reprendra
   };
 }
 // « - fait », « Notes : … », « RIEN. » → des lignes, ou rien
@@ -186,6 +185,7 @@ export function extraireNotes(rep) {
 }
 // où en est une mission, en une phrase
 export function ouEnEst(m) {
+  if (m.arret) return 'Je m\'arrête…';
   switch (m.etat) {
     case 'attend': return 'Elle attend son tour.';
     case 'cherche': return 'Je cherche les cartes…';

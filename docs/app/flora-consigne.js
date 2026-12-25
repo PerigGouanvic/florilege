@@ -33,7 +33,9 @@ const REGARDS = {
 // la liste des gestes, courte. sans : ceux dont la pièce est éteinte
 export function lesGestes({ carte = true, sans = new Set() } = {}) {
   const garde = n => (carte || SANS_CARTE.has(n)) && !sans.has(n);
-  const l = o => Object.entries(o).filter(([n]) => garde(n)).map(([n, d]) => `- ${n} ${d}`).join('\n');
+  // chaque ligne est écrite comme l'IA doit l'écrire : une petite IA recopie ce qu'elle voit
+  const forme = d => d.replace(/^\{(.*?)\}/, (_, a) => '{' + a.split(',').filter(Boolean).map(k => k === '"ids"' ? '"ids": ["…", "…"]' : `${k}: "…"`).join(', ') + '}').replace(/^(\{.*?\}) /, '$1 → ');
+  const l = o => Object.entries(o).filter(([n]) => garde(n)).map(([n, d]) => `ACTION ${n} ${forme(d)}`).join('\n');
   return `Regarder (Florilège te répond aussitôt, puis tu réponds à la personne) :\n${l(REGARDS)}\nAgir (elle accepte ou non) :\n${l(EN_COURT)}`;
 }
 // tout geste et toute lecture a sa ligne courte (test_flora_wiki.mjs le vérifie)
@@ -41,12 +43,13 @@ export const sansLigne = () => [...Object.keys(GESTES).filter(n => !EN_COURT[n])
 
 // La consigne entière d'une demande.
 //   pages : les pages ouvertes ; sommaire : les noms des autres ; pieces(nom) → allumée ?
-export function consigne({ carte = true, pages = [], sommaire = [], pieces = () => true, sans = new Set(), resume = '', plus = '' } = {}) {
+//   lu : 'trouvé' ou 'rien', si Florilège a déjà regardé (flora-wiki.js choisit les exemples)
+export function consigne({ carte = true, lu = '', pages = [], sommaire = [], pieces = () => true, sans = new Set(), resume = '', plus = '' } = {}) {
   const l = [NOYAU, LIGNES];
   if (!carte) l.push('La carte n\'est pas ouverte ici : tu ne peux ni la voir, ni y chercher, ni y bouger quoi que ce soit. Tu peux y garder un texte (poserFleur), posé au présent ; pour le reste, dis-lui d\'ouvrir Florilège et de te le redemander là.');
   if (pieces('enchainer') && carte) l.push('Si elle demande plusieurs gestes, écris une ligne ACTION pour chacun, dans l\'ordre.');
   if (pieces('gestes')) l.push(lesGestes({ carte, sans }));
-  if (pages.length) l.push('Ce qui peut servir à ce qu\'elle vient de dire :\n\n' + pages.map(p => direPage(p)).join('\n\n'));
+  if (pages.length) l.push('Ce qui peut servir à ce qu\'elle vient de dire :\n\n' + pages.map(p => direPage(p, { lu })).join('\n\n'));
   if (sommaire.length) l.push(`Les autres pages de ton wiki, si celles-ci ne suffisent pas (ACTION page {"nom": "…"}) : ${sommaire.join(' ; ')}.`);
   if (plus) l.push(plus);
   if (resume) l.push('Résumé du début de la conversation :\n' + resume);
@@ -109,7 +112,7 @@ export async function lecture(scene, a, { lireGuide, lireWiki, elargir = false, 
       if (!res.length) return { pourIA: `chercher « ${mots} » : aucune carte ne contient ${elargir ? 'ces mots, même un seul' : 'tous ces mots'}. Essaie un synonyme, ou echos {"texte"} pour chercher par le sens.`, memoire: `chercher « ${mots} » : rien.`, note: `Je cherche « ${court(mots, 40)} » dans ta carte : rien.`, cartes: [], rien: true };
       const comment = r.comment === 'separes' ? ` Aucune ne contient tous ces mots ; celles-ci en contiennent au moins un (${r.avec})` : r.comment === 'appris' ? ` Avec l'autre mot « ${r.avec} »` : '';
       return {
-        pourIA: `chercher « ${mots} » : ${res.length} carte${res.length > 1 ? 's' : ''}, les plus parlantes d'abord (id | type | date | titre | où le mot est | extrait).${comment} :\n`
+        pourIA: `chercher « ${mots} » : ${res.length} carte${res.length > 1 ? 's' : ''}, les plus parlantes d'abord (id | type | date | titre | où le mot est | extrait).${comment}\n`
           + res.map(c => `- ${ligneCarte(c)} | ${c.ou || ''} | ${court(c.extrait, 220)}`).join('\n'),
         memoire: `chercher « ${mots} » : ` + res.map(c => `${c.id} « ${court(c.titre, 40)} » (${jourDe(c)})`).join(' ; '),
         note: `Je cherche « ${court(mots, 40)} » dans ta carte : ${res.length} trouvée${res.length > 1 ? 's' : ''}.`,
@@ -188,6 +191,7 @@ const ID = '[acsivnpe][0-9a-z]{4,7}(?:-\\d+)?';
 const LIGNE_JOINTE = new RegExp(`^\\s*(?:[-*•]\\s*)?\\[?\`?${ID}\`?\\]?\\s*\\|.*$`, 'gm');
 export function nettoyer(texte, connues = new Set()) {
   return String(texte || '')
+    .replace(/^.*"…".*$/gm, '')   // une ligne de la liste, recopiée telle quelle
     .replace(LIGNE_JOINTE, '')
     .replace(/^\s*\[(?:Ce que Florilège te joint|Message de la personne)[^\]]*\]\s*$/gm, '')
     .replace(/^\s*(?:Contexte \(ce que la personne voit maintenant\)|Cartes visibles \(id[^)]*\)) ?:.*$/gm, '')
