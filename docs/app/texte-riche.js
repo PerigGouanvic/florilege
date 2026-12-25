@@ -27,64 +27,93 @@ function image(u, alt) {
   return img;
 }
 
-// Le texte d'une ligne : les marques en ligne, de gauche à droite.
+// Lire d'abord, montrer ensuite : la page vivante (rendre, ici) et la carte peinte
+// (composition.js) partent de la même lecture, pour qu'une carte ait la même mise en
+// forme de loin et de près (Perig, 25 déc.).
+//
+// Une marque précédée d'une barre oblique (« \_ », « \[ », comme les écrivent agenda.js et
+// sessions.js) est une lettre comme les autres : mise à l'abri pendant la lecture, puis rendue.
+const abriter = t => t.replace(/\\([\\*_[\]#`~>])/g, (_, c) => String.fromCharCode(0xE000 + c.charCodeAt(0)));
+const RE_ABRI = /[\uE023-\uE07E]/g;
+const sortir = t => t.replace(RE_ABRI, c => String.fromCharCode(c.charCodeAt(0) - 0xE000));
+
+// Une ligne → des morceaux : un texte nu, ou { k, e } où k est strong, em, s, code, a ou
+// img, et e les morceaux qu'il contient (a : u, l'adresse ; img : u, et alt).
 const EN_LIGNE = /(!\[([^\]]*)\]\(([^)\s]+)\))|(\[([^\]]+)\]\(([^)\s]+)\))|(`([^`]+)`)|(\*\*([^*]+)\*\*)|(~~([^~]+)~~)|(\*([^*\s][^*]*)\*)|((?<![\w])_([^_\s][^_]*)_(?![\w]))|(https?:\/\/[^\s<>"]+[^\s<>".,;:!?)\]])/g;
-function enLigne(parent, texte) {
+export function lireLigne(texte) {
+  const r = [];
   let fin = 0;
+  texte = abriter(texte);
   for (const m of texte.matchAll(EN_LIGNE)) {   // matchAll copie l'expression : l'appel imbriqué ne la dérange pas
-    if (m.index > fin) parent.append(texte.slice(fin, m.index));
+    if (m.index > fin) r.push(sortir(texte.slice(fin, m.index)));
     fin = m.index + m[0].length;
-    if (m[1]) parent.append(sure(m[3]) ? image(m[3], m[2]) : m[0]);
-    else if (m[4]) { if (sure(m[6])) { const a = lien(m[6], ''); enLigne(a, m[5]); parent.append(a); } else parent.append(m[5]); }
-    else if (m[7]) { const c = document.createElement('code'); c.textContent = m[8]; parent.append(c); }
-    else if (m[9]) { const b = document.createElement('strong'); enLigne(b, m[10]); parent.append(b); }
-    else if (m[11]) { const s = document.createElement('s'); enLigne(s, m[12]); parent.append(s); }
-    else if (m[13]) { const i = document.createElement('em'); enLigne(i, m[14]); parent.append(i); }
-    else if (m[15]) { const i = document.createElement('em'); enLigne(i, m[16]); parent.append(i); }
-    else if (m[17]) parent.append(IMAGE.test(m[17]) ? image(m[17], '') : lien(m[17], m[17]));
+    if (m[1]) r.push(sure(m[3]) ? { k: 'img', u: sortir(m[3]), alt: sortir(m[2]) } : sortir(m[0]));
+    else if (m[4]) r.push(sure(m[6]) ? { k: 'a', u: sortir(m[6]), e: lireLigne(m[5]) } : sortir(m[5]));
+    else if (m[7]) r.push({ k: 'code', e: [m[8].replace(RE_ABRI, c => '\\' + sortir(c))] });   // dans du code, la barre compte
+    else if (m[9]) r.push({ k: 'strong', e: lireLigne(m[10]) });
+    else if (m[11]) r.push({ k: 's', e: lireLigne(m[12]) });
+    else if (m[13]) r.push({ k: 'em', e: lireLigne(m[14]) });
+    else if (m[15]) r.push({ k: 'em', e: lireLigne(m[16]) });
+    else if (m[17]) { const u = sortir(m[17]); r.push(IMAGE.test(u) ? { k: 'img', u, alt: '' } : { k: 'a', u, e: [u] }); }
   }
-  if (fin < texte.length) parent.append(texte.slice(fin));
+  if (fin < texte.length) r.push(sortir(texte.slice(fin)));
+  return r;
+}
+// Un texte → des blocs : { t: 'titre', n, lignes }, { t: 'trait' }, { t: 'liste', ordonnee,
+// debut, lignes } (une ligne par point), { t: 'citation', lignes }, { t: 'para', lignes }.
+// Les lignes simples restent des lignes.
+export function lireBlocs(texte) {
+  const blocs = [];
+  let cour = null;   // le bloc qu'on continue : un paragraphe, une liste ou une citation
+  const ouvrir = b => { blocs.push(b); cour = b; };
+  for (const l of String(texte ?? '').replace(/\r\n?/g, '\n').split('\n')) {
+    let m;
+    if (!l.trim()) { cour = null; continue; }
+    if ((m = l.match(/^\s{0,3}(#{1,3})\s+(.*)$/))) { blocs.push({ t: 'titre', n: m[1].length, lignes: [lireLigne(m[2])] }); cour = null; continue; }
+    if (/^\s{0,3}(-{3,}|\*{3,}|_{3,})\s*$/.test(l)) { blocs.push({ t: 'trait', lignes: [] }); cour = null; continue; }
+    if ((m = l.match(/^\s*([-*+]|\d+[.)])\s+(.*)$/))) {
+      const ordonnee = /\d/.test(m[1]);
+      if (cour?.t !== 'liste' || cour.ordonnee !== ordonnee) ouvrir({ t: 'liste', ordonnee, debut: ordonnee ? parseInt(m[1], 10) : 1, lignes: [] });
+      cour.lignes.push(lireLigne(m[2])); continue;
+    }
+    if ((m = l.match(/^\s*>\s?(.*)$/))) {
+      if (cour?.t !== 'citation') ouvrir({ t: 'citation', lignes: [] });
+      cour.lignes.push(lireLigne(m[1])); continue;
+    }
+    if (cour?.t === 'liste' && /^\s{2,}\S/.test(l)) { cour.lignes[cour.lignes.length - 1].push(' ', ...lireLigne(l.trim())); continue; }
+    if (cour?.t !== 'para') ouvrir({ t: 'para', lignes: [] });
+    cour.lignes.push(lireLigne(l));
+  }
+  return blocs;
 }
 
-// Rend `texte` dans `cible` (vidée d'abord). Les lignes simples restent des lignes.
+function poserMorceaux(parent, morceaux) {
+  for (const x of morceaux) {
+    if (typeof x === 'string') parent.append(x);
+    else if (x.k === 'img') parent.append(image(x.u, x.alt));
+    else { const el = x.k === 'a' ? lien(x.u, '') : document.createElement(x.k); poserMorceaux(el, x.e); parent.append(el); }
+  }
+}
+// Rend `texte` dans `cible` (vidée d'abord).
 export function rendre(cible, texte) {
   cible.replaceChildren();
   cible.classList.add('md');
-  const lignes = String(texte ?? '').replace(/\r\n?/g, '\n').split('\n');
-  let para = null, liste = null, citation = null;
-  const fermer = () => { para = null; liste = null; citation = null; };
-  for (const l of lignes) {
-    let m;
-    if (!l.trim()) { fermer(); continue; }
-    if ((m = l.match(/^\s{0,3}(#{1,3})\s+(.*)$/))) {
-      fermer(); const h = document.createElement('h' + (m[1].length + 2)); enLigne(h, m[2]); cible.append(h); continue;
-    }
-    if (/^\s{0,3}(-{3,}|\*{3,}|_{3,})\s*$/.test(l)) { fermer(); cible.append(document.createElement('hr')); continue; }
-    if ((m = l.match(/^\s*([-*+]|\d+[.)])\s+(.*)$/))) {
-      const ordonnee = /\d/.test(m[1]);
-      if (!liste || (liste.tagName === 'OL') !== ordonnee) {
-        para = null; citation = null;
-        liste = document.createElement(ordonnee ? 'ol' : 'ul');
-        if (ordonnee && parseInt(m[1], 10) !== 1) liste.start = parseInt(m[1], 10);
-        cible.append(liste);
-      }
-      const li = document.createElement('li'); enLigne(li, m[2]); liste.append(li); continue;
-    }
-    if ((m = l.match(/^\s*>\s?(.*)$/))) {
-      if (!citation) { para = null; liste = null; citation = document.createElement('blockquote'); cible.append(citation); }
-      else citation.append(document.createElement('br'));
-      enLigne(citation, m[1]); continue;
-    }
-    if (liste && /^\s{2,}\S/.test(l)) { liste.lastElementChild.append(' '); enLigne(liste.lastElementChild, l.trim()); continue; }
-    if (!para) { liste = null; citation = null; para = document.createElement('p'); cible.append(para); }
-    else para.append(document.createElement('br'));
-    enLigne(para, l);
+  for (const b of lireBlocs(texte)) {
+    if (b.t === 'trait') { cible.append(document.createElement('hr')); continue; }
+    const el = document.createElement(b.t === 'titre' ? 'h' + (b.n + 2) : b.t === 'liste' ? (b.ordonnee ? 'ol' : 'ul') : b.t === 'citation' ? 'blockquote' : 'p');
+    if (b.ordonnee && b.debut !== 1) el.start = b.debut;
+    b.lignes.forEach((l, k) => {
+      if (b.t === 'liste') { const li = document.createElement('li'); poserMorceaux(li, l); el.append(li); return; }
+      if (k) el.append(document.createElement('br'));
+      poserMorceaux(el, l);
+    });
+    cible.append(el);
   }
 }
 
 // Le texte sans ses marques, pour le dessiner sur une carte vue de loin.
 export function brut(texte) {
-  return String(texte ?? '')
+  return sortir(abriter(String(texte ?? ''))
     .replace(/!\[([^\]]*)\]\([^)\s]+\)/g, (_, a) => a ? '[' + a + ']' : '')
     .replace(/\[([^\]]+)\]\([^)\s]+\)/g, '$1')
     .replace(/^\s{0,3}#{1,3}\s+/gm, '')
@@ -93,5 +122,5 @@ export function brut(texte) {
     .replace(/^\s*[-*+]\s+/gm, '• ')
     .replace(/\*\*([^*]+)\*\*/g, '$1').replace(/~~([^~]+)~~/g, '$1')
     .replace(/\*([^*\s][^*]*)\*/g, '$1').replace(/(?<![\w])_([^_\s][^_]*)_(?![\w])/g, '$1')
-    .replace(/`([^`]+)`/g, '$1');
+    .replace(/`([^`]+)`/g, '$1'));
 }

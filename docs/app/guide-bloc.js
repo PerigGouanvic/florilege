@@ -22,7 +22,7 @@
 // pose, « retire le guide » l'enlève, sans l'IA ; retiré, il ne revient pas. Pas dans l'espace inventé de la visite, qui reste à part.
 // Logique seule : essai outils/tests/test_guide_bloc.mjs.
 
-import { lireManuel } from './manuel.js?v=2';
+import { lireManuel } from './manuel.js?v=3';
 
 export const CLE = 'florilege-guide-bloc-v1';   // { retire: false } quand la personne l'a demandé
 export const PREFIXE = 'guide:';
