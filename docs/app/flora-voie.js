@@ -347,6 +347,7 @@ async function questionALaCarte(x) {
   if (!liste && !x.rappel && !sures.interroge(dit)) return false;
   if (/^(?:ce qu.elle regarde|réparer les images)$/i.test(P?.nom || '') || / (?:evolu\w*|au fil d\w+|change d avis) /.test(p)) return false;
   if (sures.demandeLaCarte(dit) || sures.demandeQuand(dit)) return false;
+  if (x.regard?.fixee && /^(?:ailleurs|relies|periode|echos)$/.test(P?.lectures[0] || '') && CECI.test(p)) return false;   // « à ce moment-là » : ce qu'il y a autour
   if (x.regard?.fixee && (CECI.test(p) || /^ (?:flora |ok |pis )*(?:ca|lui|elle|celle|celui) la /.test(p) || (dit.split(/\s+/).length <= 11 && / (?:la dedans|la dessus|ca|elle|lui) $/.test(p) && !x.avant))) return surCelleCi(x);
   const lec = P?.lectures[0] || '', g = P?.gestes[0] || '', aVenir = per && per.fin - quand > quand - per.debut, montant = / combien /.test(p) && !!per;
   const devinee = !!P && x.aiguille === P.nom;   // un numéro de la petite IA : une question reste une question
@@ -372,7 +373,7 @@ async function questionALaCarte(x) {
     const r = sures.reponseCartes(rep, dit, cartes.length), tout = cartes.map(c => `${c.titre} ${c.passage} ${enMots(c.t)}`).join(' ');
     if (!r || sures.manqueLeNombre(dit, r.texte) || (sures.demandeNom(dit) && !sures.nomNeuf(r.texte, dit)) || !sures.nombresSurs(r.texte, `${tout} ${dit}`)) return null;
     const dOu = r.ks.length ? r.ks.map(k => cartes[k]) : cartes.length === 1 ? cartes : sures.lesPlusProches(r.texte, cartes);
-    if (!liste && !aVenir && !avant && r0?.comment !== 'sens' && !sures.appuyee(r.texte, dOu[0], dit, siens, ici)) return null;
+    if (!liste && !aVenir && !avant && r0?.comment !== 'sens' && !sures.appuyee(r.texte, dOu[0], dit, siens, sienne ? ici : [])) return null;
     return liste || !(await x.autreSujet(avant ? `${avant} ${dit}` : dit, r.texte)) ? { ...r, cartes: dOu } : null;
   };
   let r = mots.length ? await x.trouverPour(dit, null, per && !aVenir ? per : null, { large: true }) : null;
