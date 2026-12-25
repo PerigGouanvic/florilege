@@ -37,7 +37,7 @@ for (const [d, v] of [['chu pas ben ben techno moi, on peut-tu juste jaser', /ja
 assert.doesNotMatch(quoi('toi, quoi d\'autre encore'), /encore|vasy|bof/);
 
 // « comment je… » : la fiche du guide, plutôt qu'une question
-for (const ouverte of [false, true]) assert.notEqual(P.parOreille('comment je plie le temps ?', { ouverte })?.sur, 'oui');
+for (const ouverte of [false, true]) for (const d of ['comment je plie le temps ?', 'Comment glisser et pincer ?', 'Comment plier le temps avec Flora ?', 'Comment marchent les fenêtres à roulette ?']) { assert.equal(P.comprendre(d, { ouverte, etat: { dernier: 'promener', dits: {}, fin: 'x' } }), null, d); assert.notEqual(P.parOreille(d, { ouverte })?.sur, 'oui', d); }
 
 // ── « ceci, cela, ou… ? » ──
 const ouvre = P.repliquer({ quoi: 'preciser', choix: ['prive', 'erreurs', 'prix'], dit: 'c\'est louche ton affaire' }, {}, { local: true }), o = { etat: ouvre.etat, ouverte: true };

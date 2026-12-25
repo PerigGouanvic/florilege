@@ -161,7 +161,7 @@ export function comprendre(dit, { etat = null, ouverte = false, per = null } = {
   const nommee = x && !propre.length && !precise && !/ (?:mes|ma|mon) (?:filles?|missions?|soeurs?) /.test(p);
   if (nommee && / (?:marche(?:nt)?|marche tu|fonctionn\w*|au point|sont pretes?) /.test(p) && !/ comment /.test(p)) return { quoi: 'marche', pouvoir: x };
   // « comment je fais pour relier deux cartes ? » : la fiche du guide, plus précise ; la conversation reprend après (suivreFiche)
-  if (nommee && f === 'demander' && !/ (?:tes|toi|te|t|tu) /.test(p)) return null;
+  if (nommee && (f === 'demander' || LA_FICHE.test(p)) && !/ (?:tes|toi|te|t|tu) /.test(p)) return null;
   if (nommee && (a(NOMME) || (f && f !== 'demander' && !ordre && !/ (?:mes|ma|mon) (?!carte |affaires |photos |notes |videos |conversations )\w+ /.test(p)) || (CAPABLE.test(p)) || (ouverte && !ordre && !/ (?:a|sur) (?:l|mon) ecran /.test(p) && (n <= 12 || SAIT.test(p))) || (f && / (?:tes|toi|tu|te|ton|ta) /.test(p)))) return { quoi: 'pouvoir', pouvoir: x, facon: f };
   if (a(REVENIR) && etat?.fin) return { quoi: 'encore' };
   if (!ouverte) return null;
@@ -190,7 +190,7 @@ export function peutEtreDElle(dit, { ouverte = false, per = null, sansTu = false
 // 'peut-être' dans le doute (elle cherche alors dans la carte, et demande si on parlait d'elle quand elle n'y trouve rien) ;
 // null quand on parle d'autre chose. La petite IA du téléphone ne sait pas trancher (mesuré : elle répond toujours la même
 // lettre), d'où ces seuils, choisis avec outils/oreille/mesurer.mjs.
-const COMMENT_FAIRE = /^ (?:(?:pis|et|ok|bon|la) )*(?:comment|ou) (?:est ce )?(?:que |qu )?(?:je|j|on) /;
+const COMMENT_FAIRE = /^ (?:(?:pis|et|ok|bon|la) )*(?:comment|ou) (?:est ce )?(?:que |qu )?(?:je|j|on) /, LA_FICHE = /^ (?:(?:pis|et|ok|bon|la) )*comment (?:(?!savoir )\w+(?:er|ir|re) |marchent? l)/;
 export const RELANCES = new Set(['encore', 'sert', 'vrai', 'demander', 'bof', 'vasy']);
 export function parOreille(dit, { etat = null, ouverte = false, per = null, tournures = [] } = {}) {
   const su = dejaExpliquee(dit, tournures); if (su) return { sens: enSens(su, '', etat), sujet: su, choix: [su], sur: 'oui' };
@@ -209,7 +209,7 @@ export function parOreille(dit, { etat = null, ouverte = false, per = null, tour
   const sens = net >= 0.4 || a > 2.2 * b ? enSens(premier, f, etat) : net >= 0.12 && choix.length > 1 ? { quoi: 'preciser', choix, dit } : { quoi: 'flou' };
   // une phrase qui ne s'adresse pas à elle (« ça me pèse, tout ce fouillis ») ne lui vaut pas une question
   // et « comment je fais une sauvegarde ? » veut la fiche du guide, sauf si c'est net au milieu d'une conversation sur elle
-  const vague = /^(?:preciser|flou)$/.test(sens.quoi), sure = !per && !(COMMENT_FAIRE.test(bord(dit)) && (vague || !ouverte)) && (tu ? carte < (ouverte ? 0.4 : 0.22) : carte < 0.08 && !vague);
+  const vague = /^(?:preciser|flou)$/.test(sens.quoi), sure = !per && !LA_FICHE.test(bord(dit)) && !(COMMENT_FAIRE.test(bord(dit)) && (vague || !ouverte)) && (tu ? carte < (ouverte ? 0.4 : 0.22) : carte < 0.08 && !vague);
   return { sens, sujet: premier, choix, sur: sure ? 'oui' : 'peut-être' };
 }
 // on vient de lui dire ce que voulait dire une phrase : elle répond, et la retient
