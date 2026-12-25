@@ -397,7 +397,8 @@ export function demarrerCerveau({
           parler.garder(r.etat, stockage);
           garder('user', memo); garder('assistant', r.texte); mem.pages = []; mem.proposees = []; garderMem();
           garderTrace({ quand, dit: court(dit, 200), pages: ['Parler d\'elle'], lectures: [], cartes: 0, appels: 0, courte: true, taille: 0, ms: Date.now() - debutTour, modele: '' });
-          dire(r.texte, parler.aToucher(r)); changer('repos'); return;
+          const aToucher = parler.aToucher(r);   // les boutons disent le reste de la question
+          dire(aToucher.length ? r.texte.replace(/ Tu me demandes [\s\S]*$/, ' Tu me demandes :') : r.texte, aToucher); changer('repos'); return;
         }
         mem.deSoi = true; deSoi = parler.pourIA({ sujet, sens });   // en ligne, l'IA en parle elle-même, avec ses mots sous les yeux
       }

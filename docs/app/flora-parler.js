@@ -208,8 +208,8 @@ export function parOreille(dit, { etat = null, ouverte = false, per = null, tour
   // net : elle répond. Sinon elle demande (« Tu me demandes ceci, cela, ou… ? ») ; trop vague : elle le dit
   const sens = net >= 0.4 || a > 2.2 * b ? enSens(premier, f, etat) : net >= 0.12 && choix.length > 1 ? { quoi: 'preciser', choix, dit } : { quoi: 'flou' };
   // une phrase qui ne s'adresse pas à elle (« ça me pèse, tout ce fouillis ») ne lui vaut pas une question
-  // et « comment je fais une sauvegarde ? » veut la fiche du guide
-  const sure = !per && !(!ouverte && COMMENT_FAIRE.test(bord(dit))) && (tu ? carte < (ouverte ? 0.4 : 0.22) : carte < 0.08 && !/^(?:preciser|flou)$/.test(sens.quoi));
+  // et « comment je fais une sauvegarde ? » veut la fiche du guide, sauf si c'est net au milieu d'une conversation sur elle
+  const vague = /^(?:preciser|flou)$/.test(sens.quoi), sure = !per && !(COMMENT_FAIRE.test(bord(dit)) && (vague || !ouverte)) && (tu ? carte < (ouverte ? 0.4 : 0.22) : carte < 0.08 && !vague);
   return { sens, sujet: premier, choix, sur: sure ? 'oui' : 'peut-être' };
 }
 // on vient de lui dire ce que voulait dire une phrase : elle répond, et la retient

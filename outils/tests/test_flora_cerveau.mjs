@@ -662,7 +662,7 @@ enregistrerScene(scene);
   const entend = d => P.comprendre(d, {}) ? null : P.parOreille(d), hesite = ['tu fais quoi avec ça toi', 'toi pis tes affaires de machine, ça se passe comment', 'dis-moi donc, c\'est quoi ton histoire à toi avec mes choses'].find(d => entend(d)?.sur === 'oui' && entend(d).sens.quoi === 'preciser');
   assert.ok(hesite, 'une phrase où elle hésite');
   r = await converser([hesite]); const b = r.textes[0].reponses;
-  assert.match(r.textes[0].texte, /Tu me demandes .+, ou .+ \?$/); assert.ok(b.length >= 2 && b.every(x => Object.values(EN_MOTS).some(m => m.toLowerCase() === x.toLowerCase())), b.join());
+  assert.match(r.textes[0].texte, /Tu me demandes :$/); assert.ok(b.length >= 2 && b.every(x => Object.values(EN_MOTS).some(m => m.toLowerCase() === x.toLowerCase())), b.join());
   r = await converser([hesite, b[1], hesite]);
   assert.doesNotMatch(r.textes[1].texte, /Tu me demandes/); assert.equal(r.memoire.tournures[0].dit, hesite); assert.doesNotMatch(r.textes[2].texte, /Tu me demandes/, 'la deuxième fois, elle sait');
   // en ligne : l'IA parle, avec de quoi parler d'elle sous les yeux, même dans le doute

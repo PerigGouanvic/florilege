@@ -36,6 +36,9 @@ for (const [d, v] of [['chu pas ben ben techno moi, on peut-tu juste jaser', /ja
 // une relance ne vaut qu'au milieu d'une conversation sur elle
 assert.doesNotMatch(quoi('toi, quoi d\'autre encore'), /encore|vasy|bof/);
 
+// « comment je… » : la fiche du guide, plutôt qu'une question
+for (const ouverte of [false, true]) assert.notEqual(P.parOreille('comment je plie le temps ?', { ouverte })?.sur, 'oui');
+
 // ── « ceci, cela, ou… ? » ──
 const ouvre = P.repliquer({ quoi: 'preciser', choix: ['prive', 'erreurs', 'prix'], dit: 'c\'est louche ton affaire' }, {}, { local: true }), o = { etat: ouvre.etat, ouverte: true };
 assert.match(ouvre.texte, /où vont tes affaires, si je me trompe, ou si ça coûte quelque chose \?$/);
