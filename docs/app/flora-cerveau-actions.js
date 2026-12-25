@@ -13,7 +13,7 @@
 // identifiant recopié avec une faute, une période dite en mots.
 
 import { GESTES, LECTURES } from './flora-catalogue.js?v=1';
-import { sorteDuMot, SORTES } from './ranger.js?v=20261217-1';
+import { sorteDuMot, SORTES } from './ranger.js?v=20261225-1';
 import { EFFACER_MAX } from './effacer.js?v=1';
 import { periodeDe } from './flora-periodes.js?v=1';
 import { RECETTES, recetteDe, rythmeDe } from './flora-recettes.js?v=1';

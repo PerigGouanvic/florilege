@@ -35,7 +35,7 @@ export const ACTIONS_RANGER = {
 // Les sortes, telles que flora-scene.js les dit à l'IA (sorteDe), et les mots qui y mènent.
 export const SORTES = {
   'conversation': /conv|session d'?ia|chat/,
-  'vidéo TikTok': /tik ?tok|video tiktok/,
+  'vidéo TikTok': /tik ?tok|video tiktok|^(?:mes |les )?videos?$/,
   'vidéo partagée': /video partagee|youtube/,
   'note': /^notes?$|ecrit/,
   'partage': /partage|lien/,

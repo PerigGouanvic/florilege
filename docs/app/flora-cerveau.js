@@ -212,6 +212,8 @@ function lirePeriode(per, sorte, scene, maintenant) {
   const v = verifier('periode', { debut: jour(per.debut), fin: jour(per.fin), ...(sorte ? { sorte } : {}) }, scene, { maintenant });
   return v.erreur ? null : { action: v.action, args: v.args };
 }
+// le nom que la scène donne à une sorte (sorteDe, flora-scene.js)
+const lesSortes = s => s === 'video' ? ['vidéo TikTok', 'vidéo partagée'] : [s];
 const enMots = t => new Date(t).toLocaleDateString('fr-CA', { day: 'numeric', month: 'long', year: 'numeric' }).replace(/^1 /, '1er ');
 const NOMS_DES_SORTES = 'photo photos image images video videos note notes fleur fleurs conversation conversations rendez vous agenda';
 const laSorte = dit => SORTES.find(([re]) => re.test(` ${apprend.plat(dit)} `))?.[1] || null;
@@ -404,7 +406,7 @@ export function demarrerCerveau({
       const mots = motsDAvance(phrase, { ignorer: `${periode?.mots || ''} ${wiki.motsDeTournure(page ? [page] : [], phrase)}` }), m = mots.join(' '), f = ` ${apprend.plat(phrase)} `, sorte = laSorte(phrase) || '';
       const une = c => { nommees.push(c); essais.push({ mots: m, n: 1, comment: 'exact', ids: [c.id] }); return { cartes: [c], choisies: [c.id], comment: 'exact', avec: m, mots: m }; };
       // « ma note de ce matin » : la seule de ce temps-là
-      if (!mots.length && periode && sorte && scene.periode) { const x = scene.periode({ debut: periode.debut, fin: periode.fin, sortes: [sorte], max: 3 }); if (x.n === 1) return une(x.cartes[0]); }
+      if (!mots.length && periode && sorte && scene.periode) { const x = scene.periode({ debut: periode.debut, fin: periode.fin, sortes: lesSortes(sorte), max: 3 }); if (x.n === 1) return une(x.cartes[0]); }
       if (regard?.fixee && (CECI.test(f) || !mots.length)) { const c = scene.spica?.(regard.fixee); if (c) return une(c); }
       const source = f.match(/ (chat ?gpt|claude|gemini|perplexity) /)?.[1]?.replace(' ', '') || '';
       if (scene.dernieres && (sorte || source) && / derniere?s? /.test(f) && !mots.filter(x => !/^(?:chat|gpt|chatgpt|claude|gemini|perplexity)$/.test(x)).length) { const [c] = scene.dernieres({ sorte, source, avant: quand }); if (c) return une(c); }
@@ -450,14 +452,14 @@ export function demarrerCerveau({
         }
         const s0 = laSorte(dit);
         // « supprime une des vidéos de la semaine » : laquelle ? jamais au hasard
-        if (premiere?.gestes[0] === 'effacer' && / une? (?:des|de (?:mes|ces|tes)) /.test(` ${apprend.plat(dit)} `) && scene.periode && (per || regard?.visibles?.length)) {
-          const l = (per ? scene.periode({ debut: per.debut, fin: per.fin, sortes: s0 ? [s0] : [], max: 6 }).cartes : regard.visibles.filter(c => !s0 || apprend.plat(c.type).startsWith(s0))).slice(0, 6);
+        if (/ (?:supprim|effac|jett?|enlev|debarrass)\w* (?:moi )?(?:de )?une? (?:des|de (?:mes|ces|tes)) /.test(` ${apprend.plat(dit)} `) && scene.periode && (per || regard?.visibles?.length)) {
+          const l = (per ? scene.periode({ debut: per.debut, fin: per.fin, sortes: s0 ? lesSortes(s0) : [], max: 6 }).cartes : regard.visibles.filter(c => !s0 || apprend.plat(c.type).startsWith(s0))).slice(0, 6);
           if (l.length > 1) { nommees.push(...l); finir(`Laquelle ?\n${l.map(c => `- « ${court(c.titre, 60)} » (${enMots(c.t)})`).join('\n')}`, null); return; }
         }
         // rien à l'écran : le dire, au lieu de décrire ce qui n'y est pas
         if (/^ce qu.elle regarde$/i.test(premiere?.nom || '') && regard && !regard.visibles?.length) { finir(`Rien : aucune carte à l'écran.${Number.isFinite(regard.debut) ? ` Tu regardes autour du ${enMots((regard.debut + regard.fin) / 2)}.` : ''}`, null); return; }
         if (scene.periode && s0 && sures.demandeCombien(dit) && !motsDAvance(dit, { ignorer: `${per?.mots || ''} ${NOMS_DES_SORTES} mis mise mets ai as` }).length) {
-          const x = scene.periode({ debut: per?.debut ?? 0, fin: per?.fin ?? 9e12, sortes: [s0], max: 6 });
+          const x = scene.periode({ debut: per?.debut ?? 0, fin: per?.fin ?? 9e12, sortes: lesSortes(s0), max: 6 });
           nommees.push(...x.cartes);
           finir(sures.combienDe(s0, x.n, x.cartes, per ? `du ${enMots(per.debut)} au ${enMots(Math.min(per.fin, Math.max(quand, per.debut)))}` : 'dans ta carte'), null); return;
         }
@@ -780,7 +782,7 @@ export function demarrerCerveau({
     // ── répondre ──
     if (lu.action && dit && !entretien && !enReponse && piece('vrai')) {
       // carte fermée : ce qu'elle voulait, si la carte était là
-      const voulue = scene ? null : wiki.choisir(toutes, { message: dit, drapeaux: new Set(per ? ['periode'] : []), max: 1, budget: 5000 }).find(x => !x.page.toujours && !x.repli)?.page || toutes.find(x => x.nom === aiguille) || null;
+      const voulue = scene ? null : wiki.choisir(toutes, { message: dit, drapeaux: new Set([per && 'periode', pageVue?.texte && 'page'].filter(Boolean)), max: 1, budget: 5000 }).find(x => !x.page.toujours && !x.repli)?.page || toutes.find(x => x.nom === aiguille) || null;
       const permis = piece('tenir') && toutes.length ? wiki.gestesPour(toutes, { message: dit, drapeaux, choisies: pages }) : null;
       if (permis && (!premiere?.gestes.length || REGARDER.includes(premiere.gestes[0]))) for (const g of REGARDER) if (permis.size) permis.add(g);
       const a = accorder(lu.action, { dit, page: premiere, voulue, permis, aLecran, scene, maintenant: quand });
@@ -791,8 +793,6 @@ export function demarrerCerveau({
     const ids = new Set(connues().map(c => String(c.id)));
     let texte = nettoyer(lu.texte, ids);
     if (sures.autreEcriture(texte, dit)) texte = '';   // une petite IA qui part en japonais n'a rien dit
-    // dire « l'espace est maintenant vert » sans rien pouvoir y faire serait mentir
-    if (dit && !entretien && !lu.action && piece('vrai') && texte && !NE_PEUT.test(texte) && /^ce que tu ne sais pas faire$/i.test(premiere?.nom || '')) texte = local ? 'Ça, je ne peux pas le faire : je ne sors pas de ta carte, et je ne change pas ses couleurs.' : texte;
     // un texte à copier tel quel : l'annonce qui le précède (« Voici la consigne : ») n'en fait pas partie
     if (premiere?.nu) texte = texte.replace(/^(?:voici|voilà|bien sûr|d'accord|avec plaisir|bonjour[ .!]+je peux)\b[^\n.:!]{0,160}[:.!]\s+(?=\S)/i, '').trim();
     // une page qui n'attend que des mots, et rien n'est venu : la demande seule, sans rien autour
@@ -802,6 +802,8 @@ export function demarrerCerveau({
       if (recopie(texte, dit)) texte = '';
     }
     if (!reponses(texte).texte && !lu.action && etat !== 'erreur') ({ texte, action: lu.action } = aDefaut(nommees, essais, { page: premiere, per, dit, scene, loin: !!trouvaille?.loin, maintenant: quand }));
+    // dire « l'espace est maintenant vert » sans rien pouvoir y faire serait mentir
+    if (dit && !entretien && !lu.action && piece('vrai') && texte && !NE_PEUT.test(texte) && /^ce que tu ne sais pas faire$/i.test(premiere?.nom || '')) texte = local ? 'Ça, je ne peux pas le faire : je ne sors pas de ta carte, et je ne change pas ses couleurs.' : texte;
     // l'IA l'emmène ailleurs que sur la carte choisie : la choisie l'emporte
     if (trouvaille?.choisies?.length === 1 && lu.action?.action === 'voler' && lu.action.args.id !== trouvaille.choisies[0]) { const v = verifier('voler', { id: trouvaille.choisies[0] }, scene, { maintenant: quand }); if (!v.erreur) lu = { ...lu, action: v }; }
     // la page ouverte sert à faire quelque chose, et l'IA ne l'a pas proposé : c'est cela qu'elle attend

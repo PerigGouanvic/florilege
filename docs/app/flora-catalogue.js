@@ -8,7 +8,7 @@
 // flora-wiki.md ; test_flora_wiki.mjs dit s'il en manque une.
 
 import * as contrat from './flora-contrat.js';
-import { ACTIONS_RANGER } from './ranger.js?v=20261217-1';
+import { ACTIONS_RANGER } from './ranger.js?v=20261225-1';
 import { ACTIONS_PRESENT } from './present.js?v=2';
 import { ACTIONS_EFFACER } from './effacer.js?v=1';
 
