@@ -17,7 +17,7 @@ import { sorteDuMot, SORTES } from './ranger.js?v=20261225-1';
 import { EFFACER_MAX } from './effacer.js?v=1';
 import { periodeDe } from './flora-periodes.js?v=1';
 import { RECETTES, recetteDe, rythmeDe } from './flora-recettes.js?v=1';
-import { METIERS, JARDIN, la, metierDe, plan } from './flora-filles.js?v=1';
+import { METIERS, JARDIN, la, metierDe, plan } from './flora-filles.js?v=2';
 
 const NOMS = [...Object.keys(GESTES), ...Object.keys(LECTURES), 'ordonnerGroupes', 'regrouper'];
 const UN_NOM = '(' + NOMS.join('|') + ')';
@@ -483,6 +483,19 @@ export function reponses(texte) {
   if (liste && liste.length === 2 && /^oui$/i.test(liste[0]) && /^non$/i.test(liste[1]) && texte && !/\?[\s\p{Extended_Pictographic}»"]*$/u.test(texte)) return { texte, reponses: [] };
   if (liste && liste.length >= 2) return { texte, reponses: [...new Set(liste.map(r => capitale(r).slice(0, REPONSE_MAX)))].slice(0, REPONSES_MAX) };
   return { texte, reponses: devinees(texte) };
+}
+// Flora sait quelle phrase ferait la chose, et la fait redire : « Demande-moi « où en sont les DOI ? » ».
+// Perig, 25 déc. : « elle me demande de lui poser la question de la bonne manière, ce qui est vraiment
+// ridicule ». La phrase devient une réponse à toucher : elle est dite à sa place. Pas les phrases à
+// compléter (« exemple.org », « … »).
+export function aToucher(texte) {
+  const l = [];
+  const t = String(texte ?? '').replace(/(?<!\p{L})(?:re)?(dis|demande)(?:-le)?-moi(?: (?:simplement|seulement|juste|alors|plutôt|donc))?\s*:?\s*«\s*([^«»\n]{3,80}?)\s*»(?:,? mot pour mot)?/giu, (m, _, x) => {
+    if (/exemple|…|\.\.\.|[{}<>[\]]/i.test(x)) return m;
+    if (!l.includes(x)) { if (l.length >= REPONSES_MAX) return m; l.push(x); }
+    return `${/^\p{Lu}/u.test(m) ? 'Touche' : 'touche'} « ${x} »`;
+  });
+  return { texte: t, reponses: l };
 }
 // La question finale (« … ? », à la fin) : « x, y ou z ? » → [x, y, z] ; « x ou non ? », ou
 // sans « ou » → Oui | Non.
