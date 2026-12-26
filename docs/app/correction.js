@@ -433,7 +433,7 @@ export function brancher(o) {
       return true;
     }
     return false;
-  });
+  }, { nom: 'dictionnaire' });
   addEventListener('florilege-ecrits', () => { annoncerDoutes(); plusTard(); });
   addEventListener('florilege-ecrit-change', () => annoncerDoutes());
   addEventListener('florilege-dictee', () => plusTard());   // une note dictée vient d'être plantée

@@ -85,6 +85,7 @@ export async function faire() {
   }
   const fichiers = await emballer(await toutLire());
   pont.ecrireSauvegarde(JSON.stringify({ florilege: 'sauvegarde', version: VERSION, quand: Date.now(), stockage, fichiers }));
+  localStorage.setItem('florilege-sauvegarde-faite', String(Date.now()));   // « de quand date ma sauvegarde ? » (flora-fiches.js)
   return true;
 }
 

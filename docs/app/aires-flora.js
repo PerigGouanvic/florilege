@@ -287,7 +287,7 @@ export function brancher({ intercepter, direChoix, remplacerChoix, dire: leDire,
     if (demandeFlair(texte)) { flair().catch(rate); return true; }
     if (demandeAires(texte)) { lesAires(); return true; }
     return false;
-  }, { premier: true });
+  }, { premier: true, nom: 'aires' });
 }
 const attendre = (ms) => new Promise((ok) => setTimeout(ok, ms));
 // Un événement qui se répète a une carte par fois, toutes du même sens : une seule compte, avec

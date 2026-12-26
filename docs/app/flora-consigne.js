@@ -2,8 +2,8 @@
 // demande, et ce que la personne regarde. Rien ici ne parle à l'IA ni ne garde quoi que ce soit :
 // le cerveau (flora-cerveau.js) compose et envoie.
 
-import { EN_COURT, SANS_CARTE, GESTES, LECTURES } from './flora-catalogue.js?v=1';
-import { dire as direPage } from './flora-wiki.js?v=1';
+import { EN_COURT, SANS_CARTE, GESTES, LECTURES } from './flora-catalogue.js?v=20261226-2';
+import { dire as direPage } from './flora-wiki.js?v=20261226-2';
 import { calculer, chercherMieux } from './flora-outils.js?v=20261226-1';
 
 const deux = n => String(n).padStart(2, '0');

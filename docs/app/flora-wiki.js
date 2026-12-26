@@ -50,6 +50,7 @@ export function lirePages(md, { maison = true } = {}) {
       else if (c === 'etat') p.etat = /^endorm/.test(plat(v)) ? 'endormie' : 'éveillée';
       else if (c === 'avance') p.avance = plat(v) === 'oui';
       else if (c === 'repond') p.repond = v;   // toujours la même réponse : dite telle quelle, sans l'IA
+      else if (c === 'lance') p.lance = plat(v);   // cette page n'a qu'une chose à faire : lancer cette fonction (flora-fiches.js), sans l'IA
       else if (c === 'nu') p.nu = plat(v) === 'oui';   // la réponse entière est un texte à copier
       else if (c === 'repli') p.repli = plat(v) === 'oui' || (/^\{/.test(v) ? { drapeau: DRAPEAUX[plat(v)] || plat(v) } : false);   // toujours, ou dans une circonstance
       else if (c === 'exemple') { const [d, ...rep] = v.split(' → '); if (rep.length) p.exemples.push({ dit: d.trim(), repond: rep.join(' → ').replace(/⏎/g, '\n').trim() }); }

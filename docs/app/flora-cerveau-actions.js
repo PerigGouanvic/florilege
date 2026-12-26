@@ -12,12 +12,14 @@
 // mot ACTION oublié ou au milieu d'une phrase, un titre à la place d'un identifiant, un
 // identifiant recopié avec une faute, une période dite en mots.
 
-import { GESTES, LECTURES } from './flora-catalogue.js?v=1';
+import { GESTES, LECTURES } from './flora-catalogue.js?v=20261226-2';
 import { sorteDuMot, SORTES } from './ranger.js?v=20261225-1';
 import { EFFACER_MAX } from './effacer.js?v=1';
 import { periodeDe } from './flora-periodes.js?v=1';
 import { RECETTES, recetteDe, rythmeDe } from './flora-recettes.js?v=1';
-import { METIERS, JARDIN, la, metierDe, plan } from './flora-filles.js?v=20261226-1';
+import { fiche as laFiche, lancables } from './flora-fonctions.js?v=1';
+import './flora-fiches.js?v=1';
+import { METIERS, JARDIN, la, metierDe, plan } from './flora-filles.js?v=20261226-2';
 
 const NOMS = [...Object.keys(GESTES), ...Object.keys(LECTURES), 'ordonnerGroupes', 'regrouper'];
 const UN_NOM = '(' + NOMS.join('|') + ')';
@@ -331,6 +333,12 @@ export function verifier(nomBrut, args, scene, defauts = {}) {
       if (METIERS[metier]?.sujet && !sujet && !p) return { erreur: `fille : la ${metier} a besoin d'un "sujet" ou d'une "periode"` };
       const a = { metier, ...(sujet ? { sujet: court(sujet, 80) } : {}), ...(p ? { debut: p[0], fin: p[1] } : {}) }, quand = p ? `du ${jour(p[0])} au ${jour(p[1])}` : '';
       return { action, args: a, resume: metier === 'jardin' ? `Envoyer trois filles au jardin${a.sujet ? ` (« ${a.sujet} »)` : ''} : ${JARDIN.map(la).join(', ')}. Rien ne change sans ton oui` : plan({ ...a, quand }) };
+    }
+    case 'lancer': {
+      const dit = plat(mots('nom', 'fonction', 'quoi')), f = lancables().find(n => plat(n) === dit) || lancables().find(n => dit && laFiche(n) && (plat(laFiche(n).quoi).includes(dit) || dit.includes(plat(n))));
+      if (!f) return { erreur: `lancer : "nom" doit être l'un de ${lancables().join(', ')}` };
+      const periode = mots('periode', 'quand');
+      return { action, args: { nom: f, ...(periode ? { periode: court(periode, 40) } : {}) }, resume: laFiche(f).bouton || laFiche(f).quoi };
     }
     case 'veille': {
       const sujet = mots('sujet', 'mots', 'texte'), rythme = rythmeDe(mots('rythme', 'quand', 'chaque')), recette = recetteDe(mots('recette', 'quoi')) || (rythme ? 'bilan' : null);

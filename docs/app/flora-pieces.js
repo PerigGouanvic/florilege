@@ -13,6 +13,7 @@ export const PIECES = [
   { nom: 'pages', titre: 'Les pages du wiki', local: true, ligne: true, quoi: 'Flora n\'ouvre que les pages utiles à ta demande.' },
   { nom: 'aiguiller', titre: 'L\'aiguillage', local: true, ligne: false, quoi: 'Quand tes mots ne suffisent pas, Flora demande d\'abord à l\'IA, d\'un chiffre, ce que tu veux ; elle ouvre ensuite la bonne page.' },
   { nom: 'causer', titre: 'Parler d\'elle', local: true, ligne: true, quoi: 'Quand tu lui demandes ce qu\'elle sait faire, Flora en parle avec toi, sans menu ; elle te propose d\'essayer avec un sujet de ta carte.' },
+  { nom: 'etats', titre: 'Savoir où elle en est', local: true, ligne: true, quoi: 'Quand ta question touche une de ses fonctions, Flora regarde d\'abord où elle en est : la sauvegarde, les images, les liens, ses filles.' },
   { nom: 'fiches', titre: 'Le guide tel quel', local: true, ligne: false, quoi: 'À « comment je fais… », Flora répond avec la fiche de son guide, sans la faire redire par l\'IA.' },
   { nom: 'tenir', titre: 'S\'en tenir à ta demande', local: true, ligne: false, quoi: 'Un geste que rien dans ta demande n\'appelle n\'est pas proposé.' },
   { nom: 'sures', titre: 'Les réponses sûres', local: true, ligne: false, quoi: 'Un compte, une date, un rendez-vous à venir, une note à lire, la vue reculée d\'un mois : Flora répond avec ta carte et le calendrier, sans que l\'IA ait à l\'inventer.' },

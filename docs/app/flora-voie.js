@@ -11,12 +11,12 @@
 import { plat, racine } from './flora-apprend.js?v=2';
 import { motsDAvance, calculer } from './flora-outils.js?v=20261226-1';
 import { periodeDans } from './flora-periodes.js?v=1';
-import { jour, court } from './flora-consigne.js?v=20261226-1';
+import { jour, court } from './flora-consigne.js?v=20261226-2';
 import { motsDIci } from './flora-mots-dici.js?v=20261226-1';
-import { enchainer } from './flora-cerveau-actions.js?v=20261226-1';
-import * as voie from './flora-court.js?v=20261226-1';
+import { enchainer } from './flora-cerveau-actions.js?v=20261226-2';
+import * as voie from './flora-court.js?v=20261226-2';
 import * as sures from './flora-reponses.js?v=20261226-1';
-import * as wiki from './flora-wiki.js?v=1';
+import * as wiki from './flora-wiki.js?v=20261226-2';
 
 const SORTES = [[/ (?:chatgpt|chat gpt|claude|gemini|perplexity|conversations?|l ia|une ia|discut\w*|demande[er]?) /, 'conversation'], [/ (?:videos?|tiktok|youtube) /, 'video'], [/ (?:photos?|images?) /, 'photo'], [/ (?:notes?|note|ecrit|fleurs?) /, 'note'], [/ (?:rendez vous|agenda) /, 'agenda']];
 export const lesSortesDites = dit => SORTES.filter(([re]) => re.test(` ${plat(dit)} `)).map(x => x[1]);
@@ -451,6 +451,7 @@ async function gesteDeLaPage(x) {
 // une page dont la réponse est toujours la même (« repond ») : telle quelle
 function direLaPage(x) {
   const { per, premiere: P } = x;
+  if (P?.lance && x.aiguille !== P.nom && x.lancer) { x.lancer(P.lance, per?.mots || ''); return true; }   // « lance » : la fonction part d'elle-même
   if (!P?.repond || x.aiguille === P.nom) return false;
   x.finir(P.repond.replace('{période}', per && !/semaine/.test(per.mots) ? `du ${enMots(per.debut)} au ${enMots(per.fin)}` : 'de la semaine'), null);
   return true;

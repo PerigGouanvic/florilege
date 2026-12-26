@@ -571,7 +571,7 @@ export async function brancher(a) {
     if (source !== SOURCE) return;
     (guide ? Promise.resolve(guide) : charger()).then(g => { if (g) { guide = g; repondre(g, cle, mot); } });
   });
-  a.intercepter(intercepter);
+  a.intercepter(intercepter, { nom: 'guide', dernier: true });
   // ▶ Montre-moi sur la carte d'une fonction, dans le guide de l'espace (guide-bloc.js, florilege.js) :
   // la visite part de cette fiche, dans l'espace inventé, où Flora la montre
   ecouter('flora:guide-montre', ({ titre }) => {

@@ -8,7 +8,7 @@
 // Logique seule : flora-cerveau.js vérifie le geste (verifier) et le propose comme les autres.
 // Essai : outils/tests/test_flora_court.mjs.
 import { plat } from './flora-apprend.js?v=2';
-import { raconte } from './flora-wiki.js?v=1';
+import { raconte } from './flora-wiki.js?v=20261226-2';
 
 const court = (t, n) => { const s = String(t || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s; };
 const jourDe = t => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };

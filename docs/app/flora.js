@@ -39,8 +39,8 @@ import { accepter as essaiAccepte } from './flora-parler.js?v=1';
 import { demande as demandePresent } from './present.js?v=2';
 import { initMenu } from './flora-menu.js?v=20261209-1828';
 import * as iaLocale from './flora-ia-locale.js?v=20261225-1';
-import * as floraSavoir from './flora-savoir.js?v=20261226-1';
-import * as floraRecolte from './flora-recolte.js?v=20261226-1';
+import * as floraSavoir from './flora-savoir.js?v=20261226-2';
+import * as floraRecolte from './flora-recolte.js?v=20261226-2';
 import { rendre, reglerImages } from './texte-riche.js?v=20261225-1803';
 import * as images from './images.js?v=20261212-2350';
 import * as conversations from './conversations.js?v=20261203-0500';
@@ -62,9 +62,11 @@ import { lireLegendes, texteLegende } from './legendes.js?v=1';
 import * as lemmes from './lemmes-dehors.js?v=2';
 import * as bouquet from './bouquet.js?v=20261214-1600';
 import { initBouquetVue } from './bouquet-vue.js?v=20261214-1600';
+import * as fonctions from './flora-fonctions.js?v=1';   // une fiche par fonction : où elle en est, comment la lancer
+import './flora-fiches.js?v=1';
 import * as doi from './doi.js?v=2';   // les DOI à coller un à un
-import * as dictees from './correction.js?v=20261217-1305';   // la correction de ce qui est dicté
-import * as airesFlora from './aires-flora.js?v=1';   // la phrase et les aires (l'espace les branche dans florilege.js)
+import * as dictees from './correction.js?v=20261226-2';   // la correction de ce qui est dicté
+import * as airesFlora from './aires-flora.js?v=20261226-2';   // la phrase et les aires (l'espace les branche dans florilege.js)
 import * as jardinsPorte from './jardins-porte.js?v=1';   // l'axe X d'une vie, dessiné à part
 import { demande as demandeJardins } from './jardins.js?v=2';
 reglerImages(images.adresseLisible);
@@ -540,6 +542,7 @@ function ajouter(m, plie = true) {
   // un nouveau geste : les cartes d'avant se replient (une carte sans choix, « C'est noté… », n'est qu'un mot de plus)
   if (plie && ((estCarte(m) && m.etat !== 'dite') || m.de === 'personne')) plierTout(m.id);
   messages.push(m);
+  if (m.de === 'personne') suspens = null; else seRappeler(m);
   if (messages.length > FIL_MAX) messages = messages.slice(-FIL_MAX);
   // les pages pèsent lourd : seules les trois dernières gardent leur texte entier
   let pages = 0;
@@ -602,8 +605,52 @@ function ajusterChamp() {
 // Ce qu'on dit à Flora peut se régler ici même, sans l'IA (le guide, guide.js) :
 // chaque intercepteur reçoit le texte et dit s'il s'en est chargé.
 // premier : avant tous les autres (ce qui ne doit jamais partir à l'IA, aires-flora.js).
+// nom : la fonction (flora-fiches.js), qui dit ce qui en reste dans la conversation avec l'IA.
 const intercepteurs = [];
-export const intercepter = (f, { premier = false } = {}) => { if (premier) intercepteurs.unshift(f); else intercepteurs.push(f); };
+// dernier : après « où en est… ? » (le guide, qui répond à presque tout quand il n'y a pas d'IA).
+export const intercepter = (f, { premier = false, dernier = false, nom = '' } = {}) => { if (premier) intercepteurs.unshift({ f, nom }); else intercepteurs.push({ f, nom, dernier }); };
+// Ce que Flora vient de dire sans l'IA : l'IA l'apprend si la fiche le permet (Perig, 25 déc. : « Flora
+// perd la mémoire »). La première réponse seulement, et plus rien dès qu'on touche ou dit autre chose.
+let suspens = null, derniereFonction = { nom: '', t: 0 };
+function parLesCommandes(texte, dit = texte, derniers = false) {
+  const t = fonctions.net(texte);   // la dictée double des mots
+  for (const { f, nom } of intercepteurs.filter(x => !!x.dernier === derniers)) {
+    suspens = { nom, dit, t: Date.now() };
+    try { if (f(t)) { if (fonctions.fiche(nom)) derniereFonction = { nom, t: Date.now() }; return true; } } catch (_) { /* l'IA prend le relais */ }
+  }
+  suspens = null;
+  return false;
+}
+function seRappeler(m) {
+  if (!suspens || (m.de !== 'flora' && m.de !== 'choix') || m.nouvelle) return;
+  const s = suspens; suspens = null;
+  if (Date.now() - s.t < 30000) fonctions.memoire(s.nom, m.texte).then(texte => { if (texte) emettre('flora:dit-sans-ia', { nom: s.nom, dit: s.dit, texte }); });
+}
+// « où en est la sauvegarde ? », « combien de liens j'ai ? », dit comme on veut : Flora répond elle-même
+function parlerDesFonctions(texte) {
+  const c = fonctions.comprendre(texte, { dernier: Date.now() - derniereFonction.t < 10 * 60000 ? derniereFonction.nom : '' });
+  if (!c?.sur) return false;
+  const f = fonctions.fiche(c.nom);
+  if (!f.etat && !f.deLaCarte) return false;
+  if (c.veut === 'faire') { suspens = null; return lancerFonction(c.nom, { dit: texte }); }
+  suspens = { nom: c.nom, dit: texte, t: Date.now() }; derniereFonction = { nom: c.nom, t: Date.now() };
+  fonctions.etatDe(c.nom).then(e => direChoix({ texte: e?.dit || fonctions.SAIT_PAS(f), choix: f.phrase && f.bouton && (e || !seule) ? [['lancer:' + c.nom, f.bouton]] : [], source: 'fonction', annonce: false }));
+  return true;
+}
+// lancer une fonction : la phrase de sa fiche, dite à sa place
+let enLancement = false;
+function lancerFonction(nom, { periode = '', dit = '' } = {}) {
+  const phrase = fonctions.phraseDe(nom, { periode });
+  if (!phrase || enLancement) return false;
+  enLancement = true;
+  let fait = false;
+  // ce qui était dit porte parfois plus (« répare les images de mars ») : lui d'abord
+  try { fait = (!!dit && dit !== phrase && parLesCommandes(dit)) || parLesCommandes(phrase, dit || phrase); } finally { enLancement = false; }
+  if (!fait) ajouter({ de: 'flora', texte: seule ? 'Ta carte n\'est pas ouverte ici. Ouvre Florilège, et redemande-le-moi là.' : 'Je n\'ai pas su le faire d\'ici.' });
+  return true;
+}
+ecouter('flora:lancer', ({ nom, periode, dit } = {}) => lancerFonction(nom, { periode, dit }));
+ecouter('flora:choix', ({ source, cle } = {}) => { suspens = null; if (source === 'fonction' && String(cle).startsWith('lancer:')) lancerFonction(String(cle).slice(7)); });
 function dire() {
   const texte = champ.value.trim();
   if (!texte) { champ.focus(); return; }
@@ -623,7 +670,7 @@ function direTexte(texte) {
     return;
   }
   texte = essaiAccepte(texte) || texte;   // « ok, vas-y » : l'essai que Flora vient de proposer en parlant d'elle
-  for (const f of intercepteurs) { try { if (f(texte)) return; } catch (_) { /* l'IA prend le relais */ } }
+  if (parLesCommandes(texte) || parlerDesFonctions(texte) || parLesCommandes(texte, texte, true)) return;
   emettre('flora:dire', { texte });
   // sans harnais, personne ne répond : le dire plutôt que laisser attendre
   if (!cerveauVu) setTimeout(() => {
@@ -1714,6 +1761,12 @@ function brancherVecteurs() {
     decouper, grain: GRAIN, cle: () => lireBrut(CLES.cleIA), magasin: magasinTelephone() });
   let enCours = false;
   const n = x => x.toLocaleString('fr-CA');
+  fonctions.declarer({ nom: 'sens', etat: async () => {
+    await conversations.charger();
+    const e = await v.etat();
+    return !e.total ? 'Aucune conversation n\'est rangée : il n\'y a rien à classer par le sens.'
+      : `${n(e.faits)} conversations sur ${n(e.total)} sont classées par le sens${e.restantes ? `, il en reste ${n(e.restantes)}` : ' : tout est fait'}.${enCours ? ' J\'y travaille en ce moment.' : ''}`;
+  } });
   function dire(e) {
     if (!e.total) { elEtat.textContent = 'Vecteurs : aucune conversation rangée (⋯ › tout › Ouvrir › Perplexity).'; bLancer.hidden = true; bEff.hidden = true; return; }
     bLancer.hidden = enCours || !e.restantes;
@@ -2206,7 +2259,7 @@ export function initFlora({ appuiLong = () => {}, lasso = null, pied = '', seule
   changerMode(lire(CLE_MODE, 'dire') === 'poser' ? 'poser' : 'dire');
 
   // le guide de Flora (guide.js) : à la demande, pas à pas, et ce qui est neuf
-  import('./guide.js?v=20261225-2').then(g => g.brancher({ direChoix, intercepter, copier, seule, ouvrir: () => ouvrir(true), fermer: () => ouvrir(false),
+  import('./guide.js?v=20261226-2').then(g => g.brancher({ direChoix, intercepter, copier, seule, ouvrir: () => ouvrir(true), fermer: () => ouvrir(false),
     fermerCommandes: () => { const d = bulle.querySelector('.flora-bulle-commandes'); for (let k = 0; k < 2 && d?.open; k++) d.querySelector('summary').click(); },
     aUnCerveau: () => { try { return !!localStorage.getItem(CLES.cleIA) || /local/.test(localStorage.getItem(CLES.cerveau) || ''); } catch (_) { return false; } },
   })).catch(() => { /* sans guide, Flora parle quand même */ });
@@ -2236,7 +2289,7 @@ export function initFlora({ appuiLong = () => {}, lasso = null, pied = '', seule
     if (!demandePresent(texte)) return false;
     ajouter({ de: 'flora', texte: 'Ta carte n\'est pas ouverte ici : je ne peux pas y descendre. Ouvre Florilège (**↗**, en haut) et redemande-le-moi.' });
     return true;
-  });
+  }, { nom: 'present' });
   // la phrase collée à Flora se garde aussi d'ici ; ses aires demandent la carte (florilege.js)
   if (seule) airesFlora.brancher({ intercepter, direChoix, remplacerChoix, dire: texte => ajouter({ de: 'flora', texte }) });
   // ce que Flora sait, fait et guette (flora-savoir.js) : sa mémoire, son wiki, ses missions, ses veilles
@@ -2248,14 +2301,14 @@ export function initFlora({ appuiLong = () => {}, lasso = null, pied = '', seule
     ajouter({ de: 'flora', texte: 'Voici tes jardins.' });
     jardinsPorte.ouvrir();
     return true;
-  }, { premier: true });
+  }, { premier: true, nom: 'jardins' });
   // « es-tu à jour ? » : l'espace répond (florilege.js) ; ici, la bulle, d'après ce qu'il a retenu
   if (seule) intercepter(texte => {
     if (!nouvelleAppli.demande(texte)) return false;
     nouvelleAppli.repondreSeule().then(direChoix);
     return true;
-  });
-  intercepter(parlerDois, { premier: true });
+  }, { nom: 'version' });
+  intercepter(parlerDois, { premier: true, nom: 'doi' });
   if (seule) {
     initSaisie(); bulle.classList.add('seule', 'visible');
     // ouverte, la bulle seule a tout lu

@@ -43,21 +43,54 @@ assert.deepEqual(aToucher('Pour le savoir, demande-moi « où en sont les DOI ? 
 assert.deepEqual(aToucher('Redis-moi « mes jardins ».'), { texte: 'Touche « mes jardins ».', reponses: ['mes jardins'] });
 for (const t of ['Dis-moi « le site sera exemple.org ».', 'Dis-moi « retiens que… ».', 'Elle a dit « bonjour ».', 'Dis-moi ce que tu cherches.']) assert.deepEqual(aToucher(t), { texte: t, reponses: [] }, t);
 
-// ── ce que l'IA sait de la réserve de DOI, et la formule qu'elle rend touchable ──
+// ── Flora sait où en sont ses fonctions (flora-fiches.js), et l'IA aussi ──
 {
-  const st = stockage(); st.setItem(CLES.cleIA, 'cle-inventee');
-  const { f, appels } = fausseIA(['Il en reste 28. Dis-moi « mes DOI » pour les voir.', 'Oui.']);
-  const j = journal(), c = demarrerCerveau({ stockage: st, fetch: f, lireDois: () => ({ attente: Array(28).fill('10.9999/x'), colles: Array(4).fill('10.9999/y'), site: 'biblio.example', pause: false }) });
-  emettre('flora:dire', { texte: 'Pourquoi les DOI ne se collent pas ?' });
-  for (let k = 0; k < 100 && !j.de('flora:message').some(m => m.de === 'flora'); k++) await pause(10);
-  const parti = appels[0].corps.messages.at(-1).content;
-  assert.match(parti, /32 DOI reçus en tout, 28 encore à coller, 4 déjà collés/);
-  assert.doesNotMatch(JSON.stringify(appels[0].corps), /biblio\.example/, 'le site reste dans le téléphone');
-  assert.match(appels[0].corps.messages[0].content, /Ne lui fais jamais redire/);
-  const m = j.de('flora:message').find(m => m.de === 'flora');
-  assert.equal(m.texte, 'Il en reste 28. Touche « mes DOI » pour les voir.');
-  assert.deepEqual(m.reponses, ['mes DOI']);
-  j.arreter(); c?.arreter?.();
+  const FF = await import('../../docs/app/flora-fonctions.js?v=1');
+  await import('../../docs/app/flora-fiches.js?v=1');
+  const vrai = { doi: FF.fiche('doi').etat, images: FF.fiche('images').etat };
+  FF.declarer({ nom: 'doi', etat: () => ({ dit: '32 DOI reçus en tout, 28 encore à coller. Le site : biblio.example.', ia: '32 DOI reçus en tout, 28 encore à coller, 4 déjà collés' }) });
+  FF.declarer({ nom: 'images', etat: () => '3 de tes 10 vidéos n\'ont pas encore d\'image.' });
+  const attendre = async (j, n = 1) => { for (let k = 0; k < 150 && j.de('flora:message').filter(m => m.de === 'flora').length < n; k++) await pause(10); return j.de('flora:message').filter(m => m.de === 'flora'); };
+  const essai = async (dits, reponses, voir) => {
+    const st = stockage(); st.setItem(CLES.cleIA, 'cle-inventee');
+    const { f, appels } = fausseIA(reponses), j = journal(), lances = [], a = ecouter('flora:lancer', x => lances.push(x));
+    const c = demarrerCerveau({ stockage: st, fetch: f });
+    let n = 0;
+    for (const d of dits) { if (typeof d === 'function') { d(); await pause(10); continue; } emettre('flora:dire', { texte: d }); await attendre(j, ++n); }
+    await pause(20);
+    voir({ m: j.de('flora:message').filter(m => m.de === 'flora'), appels, lances, j });
+    a(); j.arreter(); c?.arreter?.();
+  };
+
+  // l'état accompagne la question ; ce qui est privé dans l'état reste dans le téléphone
+  await essai(['Pourquoi les DOI ne se collent pas ?'], ['Il en reste 28. Dis-moi « mes DOI » pour les voir.'], ({ m, appels }) => {
+    assert.match(appels[0].corps.messages.at(-1).content, /32 DOI reçus en tout, 28 encore à coller, 4 déjà collés/);
+    assert.doesNotMatch(JSON.stringify(appels[0].corps), /biblio\.example/, 'le site reste dans le téléphone');
+    assert.match(appels[0].corps.messages[0].content, /Ne lui fais jamais redire/);
+    assert.equal(m[0].texte, 'Il en reste 28. Touche « mes DOI » pour les voir.');
+    assert.deepEqual(m[0].reponses, ['mes DOI']);
+  });
+  // l'IA dit ne pas savoir, alors que l'état lui était joint : l'état, vrai
+  await essai(['Dans le fond, mes DOI pour la bibliothèque du quartier, c\'est rendu où ?'], ['Je ne sais pas où tu en es. Redonne-moi la liste.'], ({ m }) => assert.match(m[0].texte, /^32 DOI reçus en tout, 28 encore à coller/));
+  // des mots qu'aucune fiche ne connaît : le tableau de tout ce qui se suit, sans les jardins
+  await essai(['Si tout s\'efface demain, je perds combien de jours ?'], ['Ça dépend de ta sauvegarde.'], ({ appels }) => {
+    const t = JSON.stringify(appels.at(-1).corps);
+    assert.match(t, /3 de tes 10 vidéos/); assert.doesNotMatch(t, /ses jardins|aires de pensée/);
+  });
+  // la vie n'emporte pas le tableau
+  await essai(['Je suis fatiguée ce soir.'], ['Repose-toi.'], ({ appels }) => assert.doesNotMatch(JSON.stringify(appels[0].corps), /Où en sont tes fonctions/));
+  // ce que Flora a dit sans l'IA, l'IA s'en souvient au tour suivant
+  await essai([() => emettre('flora:dit-sans-ia', { nom: 'images', dit: 'combien d\'images manquantes', texte: '3 de tes 10 vidéos n\'ont pas encore d\'image.' }), 'Est-ce que c\'est normal ?'], ['Oui.'], ({ appels }) => {
+    const l = appels[0].corps.messages.map(x => `${x.role} ${x.content}`).join('\n');
+    assert.match(l, /user combien d'images manquantes[\s\S]*assistant 3 de tes 10 vidéos/);
+  });
+  // l'IA lance la fonction elle-même : tout de suite, sans carte à accepter
+  await essai(['Mes vidéos de mars n\'ont plus d\'image, tu peux arranger ça ?'], ['Je compte celles de mars.\nACTION lancer {"nom": "images", "periode": "mars"}'], ({ lances, j }) => {
+    assert.deepEqual(lances.map(x => [x.nom, x.periode]), [['images', 'mars']]);
+    assert.equal(j.de('flora:proposition').length, 0);
+  });
+  assert.match(verifier('lancer', { nom: 'jardins' }, null).erreur, /doit être l'un de/, 'une fonction privée ne se lance pas par l\'IA');
+  for (const [nom, etat] of Object.entries(vrai)) FF.declarer({ nom, etat });
 }
 
 // ── la lecture des actions, seule ──

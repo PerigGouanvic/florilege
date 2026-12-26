@@ -1,0 +1,702 @@
+[
+ {
+  "nom": "doi",
+  "veut": "etat",
+  "dit": "où en en sont les DOI"
+ },
+ {
+  "nom": "doi",
+  "veut": "etat",
+  "dit": "ma liste pour le site des articles est-tu vidée"
+ },
+ {
+  "nom": "doi",
+  "veut": "etat",
+  "dit": "dis combien y en a en tout de de doi dans ce que je t'ai donné"
+ },
+ {
+  "nom": "doi",
+  "veut": "etat",
+  "dit": "j'en ai-tu sauté un quand je les collais un par un"
+ },
+ {
+  "nom": "doi",
+  "veut": "etat",
+  "dit": "mettons que je reprends le collage de mes références à soir y m'en attend combien"
+ },
+ {
+  "nom": "images",
+  "veut": "etat",
+  "dit": "des images brisées y en reste-tu"
+ },
+ {
+  "nom": "images",
+  "veut": "etat",
+  "dit": "tu devais retaper les vignettes comment ça s'est passé"
+ },
+ {
+  "nom": "images",
+  "veut": "etat",
+  "dit": "quand je scrolle mes vidéos certaines sont aveugles combien au juste"
+ },
+ {
+  "nom": "images",
+  "veut": "etat",
+  "dit": "la job de raccommodage des images achève-tu"
+ },
+ {
+  "nom": "images",
+  "veut": "etat",
+  "dit": "est-ce que t'as réussi à en sauver gros des miniatures disparues"
+ },
+ {
+  "nom": "sessions",
+  "veut": "etat",
+  "dit": "combien de sessions ouvertes j'ai"
+ },
+ {
+  "nom": "sessions",
+  "veut": "etat",
+  "dit": "y a tu une des autres IA qui m'a écrit de retour"
+ },
+ {
+  "nom": "sessions",
+  "veut": "etat",
+  "dit": "c'est laquelle de mes conversations du dehors qui a pas donné signe de vie"
+ },
+ {
+  "nom": "sessions",
+  "veut": "etat",
+  "dit": "mes échanges faits avec d'autres assistants tu en comptes combien"
+ },
+ {
+  "nom": "sessions",
+  "veut": "etat",
+  "dit": "j'attendais une réponse d'un autre chatbot est-tu rentrée coudonc"
+ },
+ {
+  "nom": "version",
+  "veut": "etat",
+  "dit": "la version est tu la bonne"
+ },
+ {
+  "nom": "version",
+  "veut": "etat",
+  "dit": "me semble que l'appli fait dur est-ce que je roule sur une vieille affaire"
+ },
+ {
+  "nom": "version",
+  "veut": "etat",
+  "dit": "dis donc ma page pis mon application sont-tu pareilles au plus récent"
+ },
+ {
+  "nom": "version",
+  "veut": "etat",
+  "dit": "j'ai tu besoin de de mettre à jour"
+ },
+ {
+  "nom": "version",
+  "veut": "etat",
+  "dit": "le dernier changement que t'as eu est-il rendu sur mon téléphone"
+ },
+ {
+  "nom": "liens",
+  "veut": "etat",
+  "dit": "le nombre de liens c'est quoi"
+ },
+ {
+  "nom": "liens",
+  "veut": "etat",
+  "dit": "j'ai-tu déjà relié des cartes entre elles pis combien"
+ },
+ {
+  "nom": "liens",
+  "veut": "etat",
+  "dit": "entre mes fiches il y a combien de ponts"
+ },
+ {
+  "nom": "liens",
+  "veut": "etat",
+  "dit": "est-ce que le fil entre deux notes que j'ai tiré a été gardé"
+ },
+ {
+  "nom": "liens",
+  "veut": "etat",
+  "dit": "ça monte à quoi mes rapprochements faits à la main"
+ },
+ {
+  "nom": "corbeille",
+  "veut": "etat",
+  "dit": "qu'est-ce qui traîne dans les vidanges"
+ },
+ {
+  "nom": "corbeille",
+  "veut": "etat",
+  "dit": "la poubelle de la carte contient combien de choses"
+ },
+ {
+  "nom": "corbeille",
+  "veut": "etat",
+  "dit": "j'ai tu flushé quelque chose d'important cette semaine"
+ },
+ {
+  "nom": "corbeille",
+  "veut": "etat",
+  "dit": "c'est quoi les dernières affaires que j'ai supprimées"
+ },
+ {
+  "nom": "corbeille",
+  "veut": "etat",
+  "dit": "est-ce que ma vieille liste d'épicerie est rendue dans les déchets"
+ },
+ {
+  "nom": "sauvegarde",
+  "veut": "etat",
+  "dit": "la dernière copie de sûreté remonte à quand"
+ },
+ {
+  "nom": "sauvegarde",
+  "veut": "etat",
+  "dit": "j'ai-tu un double de mes données quelque part de récent"
+ },
+ {
+  "nom": "sauvegarde",
+  "veut": "etat",
+  "dit": "dis-moi que t'as sauvegardé ça pas longtemps"
+ },
+ {
+  "nom": "sauvegarde",
+  "veut": "etat",
+  "dit": "coudonc on a-tu déjà fait une sauvegarde au moins une"
+ },
+ {
+  "nom": "sauvegarde",
+  "veut": "etat",
+  "dit": "si tout saute je perds combien de jours"
+ },
+ {
+  "nom": "agenda",
+  "veut": "etat",
+  "dit": "le calendrier est-tu connecté"
+ },
+ {
+  "nom": "agenda",
+  "veut": "etat",
+  "dit": "y a combien d'événements de mon agenda repris chez toi"
+ },
+ {
+  "nom": "agenda",
+  "veut": "etat",
+  "dit": "mon rendez-vous chez le dentiste tu l'as-tu pris de mon téléphone ou l'agenda est pas branché"
+ },
+ {
+  "nom": "agenda",
+  "veut": "etat",
+  "dit": "j'me demandais si la synchro avec mon calendrier marchait"
+ },
+ {
+  "nom": "agenda",
+  "veut": "etat",
+  "dit": "l'agenda ça a donné quoi"
+ },
+ {
+  "nom": "sens",
+  "veut": "etat",
+  "dit": "les vecteurs ils sont rendus à combien"
+ },
+ {
+  "nom": "sens",
+  "veut": "etat",
+  "dit": "la préparation pour chercher par idée plutôt que par mot est-tu complète"
+ },
+ {
+  "nom": "sens",
+  "veut": "etat",
+  "dit": "combien t'en manque à classer selon le sens"
+ },
+ {
+  "nom": "sens",
+  "veut": "etat",
+  "dit": "ton indexation intelligente des conversations achève-tu ou pas"
+ },
+ {
+  "nom": "sens",
+  "veut": "etat",
+  "dit": "j'ai lancé le rangement par signification tantôt où ce qu'on en est"
+ },
+ {
+  "nom": "photos",
+  "veut": "etat",
+  "dit": "combien de photos sont entrées"
+ },
+ {
+  "nom": "photos",
+  "veut": "etat",
+  "dit": "mes clichés de vacances sont tu toutes là"
+ },
+ {
+  "nom": "photos",
+  "veut": "etat",
+  "dit": "la pellicule de mon téléphone est rendue dans la carte jusqu'où"
+ },
+ {
+  "nom": "photos",
+  "veut": "etat",
+  "dit": "est-ce que ça a marché quand j'ai ajouté mes portraits"
+ },
+ {
+  "nom": "photos",
+  "veut": "etat",
+  "dit": "y m'en manque tu des photos dans le temps"
+ },
+ {
+  "nom": "filles",
+  "veut": "etat",
+  "dit": "y a une fille de dehors présentement"
+ },
+ {
+  "nom": "filles",
+  "veut": "etat",
+  "dit": "les aides que t'envoies ont-elles fini leur ouvrage"
+ },
+ {
+  "nom": "filles",
+  "veut": "etat",
+  "dit": "qu'est-ce que la dernière fille t'a ramené"
+ },
+ {
+  "nom": "filles",
+  "veut": "etat",
+  "dit": "combien t'en as parti au travail"
+ },
+ {
+  "nom": "filles",
+  "veut": "etat",
+  "dit": "ta recherche déléguée là qui s'en occupe pis est-tu revenue"
+ },
+ {
+  "nom": "missions",
+  "veut": "etat",
+  "dit": "la mission est rendue où là"
+ },
+ {
+  "nom": "missions",
+  "veut": "etat",
+  "dit": "ton long travail sur mes notes achève-tu"
+ },
+ {
+  "nom": "missions",
+  "veut": "etat",
+  "dit": "le portrait d'ensemble que tu préparais a-tu sorti"
+ },
+ {
+  "nom": "missions",
+  "veut": "etat",
+  "dit": "combien de bouts te reste à faire sur le dossier"
+ },
+ {
+  "nom": "missions",
+  "veut": "etat",
+  "dit": "j'me demandais coudonc si t'avais lâché la chronologie en chemin"
+ },
+ {
+  "nom": "veilles",
+  "veut": "etat",
+  "dit": "t'es à l'affût de quoi ces temps-ci"
+ },
+ {
+  "nom": "veilles",
+  "veut": "etat",
+  "dit": "c'est quoi ma liste d'affaires que tu watches"
+ },
+ {
+  "nom": "veilles",
+  "veut": "etat",
+  "dit": "tu m'avais dit que tu surveillerais de quoi est-ce encore actif"
+ },
+ {
+  "nom": "veilles",
+  "veut": "etat",
+  "dit": "as-tu repéré ce que je t'avais demandé de guetter"
+ },
+ {
+  "nom": "veilles",
+  "veut": "etat",
+  "dit": "des veilles j'en ai combien"
+ },
+ {
+  "nom": "doutes",
+  "veut": "etat",
+  "dit": "t'as combien de doutes"
+ },
+ {
+  "nom": "doutes",
+  "veut": "etat",
+  "dit": "des mots que la dictée a massacrés y en a-tu encore en attente"
+ },
+ {
+  "nom": "doutes",
+  "veut": "etat",
+  "dit": "sur quoi t'hésites dans mes notes parlées"
+ },
+ {
+  "nom": "doutes",
+  "veut": "etat",
+  "dit": "est-ce qu'on a fini de clarifier les mots bizarres"
+ },
+ {
+  "nom": "doutes",
+  "veut": "etat",
+  "dit": "y a tu du charabia à vérifier pis combien"
+ },
+ {
+  "nom": "modele",
+  "veut": "etat",
+  "dit": "est-ce que le modèle est installé"
+ },
+ {
+  "nom": "modele",
+  "veut": "etat",
+  "dit": "rendu à combien ton téléchargement"
+ },
+ {
+  "nom": "modele",
+  "veut": "etat",
+  "dit": "la grosse intelligence hors ligne a-tu fini d'arriver"
+ },
+ {
+  "nom": "modele",
+  "veut": "etat",
+  "dit": "ça a-tu figé à moitié le chargement du modèle"
+ },
+ {
+  "nom": "modele",
+  "veut": "etat",
+  "dit": "j'peux-tu me servir de l'IA du cell ou pas encore"
+ },
+ {
+  "nom": "tiktok",
+  "veut": "etat",
+  "dit": "tik tok est rendu où"
+ },
+ {
+  "nom": "tiktok",
+  "veut": "etat",
+  "dit": "t'as avalé combien de mes vidéos tiktok"
+ },
+ {
+  "nom": "tiktok",
+  "veut": "etat",
+  "dit": "mes favoris TikTok de ce mois-ci sont tu dedans ou l'export s'arrête avant"
+ },
+ {
+  "nom": "tiktok",
+  "veut": "etat",
+  "dit": "est-ce que l'importation des vidéos de tiktok a toute rentré"
+ },
+ {
+  "nom": "tiktok",
+  "veut": "etat",
+  "dit": "jusqu'à quel jour vont mes affaires de TikTok"
+ },
+ {
+  "nom": "bouquet",
+  "veut": "etat",
+  "dit": "mon bouquet en compte combien"
+ },
+ {
+  "nom": "bouquet",
+  "veut": "etat",
+  "dit": "qu'est-ce que j'ai ramassé ensemble tantôt dans le bouquet"
+ },
+ {
+  "nom": "bouquet",
+  "veut": "etat",
+  "dit": "les fiches mises à part sont-tu encore là"
+ },
+ {
+  "nom": "bouquet",
+  "veut": "etat",
+  "dit": "j'ai-tu ajouté la dernière vidéo au bouquet ou ben non"
+ },
+ {
+  "nom": "bouquet",
+  "veut": "etat",
+  "dit": "nomme-moi ce qui compose le paquet que je me suis fait"
+ },
+ {
+  "nom": "jardins",
+  "veut": "etat",
+  "dit": "mes jardins c'est lesquels"
+ },
+ {
+  "nom": "jardins",
+  "veut": "etat",
+  "dit": "combien d'espaces secrets qui poussent que j'ai"
+ },
+ {
+  "nom": "jardins",
+  "veut": "etat",
+  "dit": "y a tu quelque chose qui a poussé dans mes jardins"
+ },
+ {
+  "nom": "jardins",
+  "veut": "etat",
+  "dit": "le jardin que j'ai parti pour mes idées de roman existe-tu toujours"
+ },
+ {
+  "nom": "jardins",
+  "veut": "etat",
+  "dit": "dis donc je suis rendue à combien de plates-bandes privées dans la carte"
+ },
+ {
+  "nom": "images",
+  "veut": "faire",
+  "dit": "peux-tu réparer les vidéos sans image"
+ },
+ {
+  "nom": "images",
+  "veut": "faire",
+  "dit": "relance la réparation des vignettes"
+ },
+ {
+  "nom": "images",
+  "veut": "faire",
+  "dit": "envoye trouve-moi les miniatures qui manquent"
+ },
+ {
+  "nom": "sessions",
+  "veut": "faire",
+  "dit": "j'veux la liste de mes sessions"
+ },
+ {
+  "nom": "sessions",
+  "veut": "faire",
+  "dit": "fais apparaître les discussions menées ailleurs"
+ },
+ {
+  "nom": "sessions",
+  "veut": "faire",
+  "dit": "déroule-moi toutes les conversations avec les autres robots"
+ },
+ {
+  "nom": "version",
+  "veut": "faire",
+  "dit": "va voir si y a une mise à jour"
+ },
+ {
+  "nom": "version",
+  "veut": "faire",
+  "dit": "assure-toi que j'ai la version la plus récente"
+ },
+ {
+  "nom": "version",
+  "veut": "faire",
+  "dit": "cherche du nouveau pour l'application"
+ },
+ {
+  "nom": "liens",
+  "veut": "faire",
+  "dit": "affiche les liens"
+ },
+ {
+  "nom": "liens",
+  "veut": "faire",
+  "dit": "j'aimerais voir toutes mes cartes attachées"
+ },
+ {
+  "nom": "liens",
+  "veut": "faire",
+  "dit": "dessine-moi l'ensemble des ponts entre les fiches"
+ },
+ {
+  "nom": "corbeille",
+  "veut": "faire",
+  "dit": "la corbeille s'il te plaît"
+ },
+ {
+  "nom": "corbeille",
+  "veut": "faire",
+  "dit": "fais-moi voir les cartes jetées"
+ },
+ {
+  "nom": "corbeille",
+  "veut": "faire",
+  "dit": "sors le contenu des vidanges que je regarde ça"
+ },
+ {
+  "nom": "doutes",
+  "veut": "faire",
+  "dit": "revoyons tes doutes"
+ },
+ {
+  "nom": "doutes",
+  "veut": "faire",
+  "dit": "montre les mots que tu comprends pas qu'on les règle"
+ },
+ {
+  "nom": "doutes",
+  "veut": "faire",
+  "dit": "j'ai cinq minutes on repasse les hésitations de dictée"
+ },
+ {
+  "nom": "photos",
+  "veut": "autre",
+  "dit": "montre la photo de mon vieux chat sur le divan"
+ },
+ {
+  "nom": "photos",
+  "veut": "autre",
+  "dit": "combien ça coûte faire imprimer des photos grand format"
+ },
+ {
+  "nom": "liens",
+  "veut": "autre",
+  "dit": "ma note sur les liens du sang est passée où"
+ },
+ {
+  "nom": "liens",
+  "veut": "autre",
+  "dit": "explique-moi comment un lien chimique fonctionne"
+ },
+ {
+  "nom": "agenda",
+  "veut": "autre",
+  "dit": "j'ai un agenda ben trop chargé ça me stresse"
+ },
+ {
+  "nom": "agenda",
+  "veut": "autre",
+  "dit": "retrouve ma liste pour l'agenda de la réunion des voisins"
+ },
+ {
+  "nom": "version",
+  "veut": "autre",
+  "dit": "mon mémoire est rendu à sa troisième version pis j'suis tanné"
+ },
+ {
+  "nom": "version",
+  "veut": "autre",
+  "dit": "c'est quelle version de la chanson que mon père chantait"
+ },
+ {
+  "nom": "images",
+  "veut": "autre",
+  "dit": "trouve le texte que j'ai écrit sur les images de mon enfance"
+ },
+ {
+  "nom": "images",
+  "veut": "autre",
+  "dit": "à quoi servent les images de synthèse au cinéma"
+ },
+ {
+  "nom": "sessions",
+  "veut": "autre",
+  "dit": "la session d'hiver au cégep commence quand au juste"
+ },
+ {
+  "nom": "sessions",
+  "veut": "autre",
+  "dit": "j'ai aimé ma session de yoga à matin"
+ },
+ {
+  "nom": "missions",
+  "veut": "autre",
+  "dit": "retrouve le film de mission impossible que j'avais noté"
+ },
+ {
+  "nom": "missions",
+  "veut": "autre",
+  "dit": "ma mission cette semaine c'est d'arrêter de grignoter"
+ },
+ {
+  "nom": "filles",
+  "veut": "autre",
+  "dit": "les filles au bureau m'ont fait une surprise"
+ },
+ {
+  "nom": "filles",
+  "veut": "autre",
+  "dit": "qu'est-ce que je pourrais offrir à mes filles pour leur fête"
+ },
+ {
+  "nom": "bouquet",
+  "veut": "autre",
+  "dit": "mon chum m'a acheté un bouquet ça m'a fait brailler"
+ },
+ {
+  "nom": "bouquet",
+  "veut": "autre",
+  "dit": "c'est quoi un bouquet garni"
+ },
+ {
+  "nom": "jardins",
+  "veut": "autre",
+  "dit": "la vidéo sur les jardins japonais je la veux"
+ },
+ {
+  "nom": "jardins",
+  "veut": "autre",
+  "dit": "mon jardin est mort avec la gelée"
+ },
+ {
+  "nom": "corbeille",
+  "veut": "autre",
+  "dit": "ça prend quelle grandeur de corbeille à pain"
+ },
+ {
+  "nom": "corbeille",
+  "veut": "autre",
+  "dit": "retrouve la recette servie dans une corbeille"
+ },
+ {
+  "nom": "modele",
+  "veut": "autre",
+  "dit": "ma voisine est un modèle de patience"
+ },
+ {
+  "nom": "modele",
+  "veut": "autre",
+  "dit": "quel modèle de souffleuse j'avais noté"
+ },
+ {
+  "nom": "doutes",
+  "veut": "autre",
+  "dit": "est-ce que le doute c'est une bonne chose en science"
+ },
+ {
+  "nom": "doutes",
+  "veut": "autre",
+  "dit": "j'me doute que ma soeur viendra pas"
+ },
+ {
+  "nom": "doi",
+  "veut": "autre",
+  "dit": "trouve l'article qui parle du système des doi"
+ },
+ {
+  "nom": "sauvegarde",
+  "veut": "autre",
+  "dit": "comment fonctionne la sauvegarde des semences anciennes"
+ },
+ {
+  "nom": "sens",
+  "veut": "autre",
+  "dit": "quel est le sens du mot florilège"
+ },
+ {
+  "nom": "veilles",
+  "veut": "autre",
+  "dit": "j'ai fait des veilles toute la semaine à l'hôpital"
+ },
+ {
+  "nom": "tiktok",
+  "veut": "autre",
+  "dit": "ma nièce veut devenir vedette sur TikTok"
+ },
+ {
+  "nom": "modele",
+  "veut": "autre",
+  "dit": "retrouve le patron modèle pour mon tricot"
+ }
+]

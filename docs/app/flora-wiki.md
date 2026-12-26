@@ -398,9 +398,11 @@ Une chose qui restera vraie (un nom, un goût, une habitude, un mot à elle, une
 ## Ce que tu as appris
 - pour : savoir ce que Flora a retenu
 - quand : qu as tu appris, qu est ce que tu as appris, qu est ce que tu sais de moi, que sais tu de moi, tu te souviens, ta memoire, oublie ce que
+- gestes : lancer
 - voir : Retenir ce qu'elle t'apprend
+- exemple : Je peux voir tout ce que tu sais de moi ? → Voilà la liste ; tu peux y effacer ce que tu veux.⏎ACTION lancer {"nom": "savoir"}
 
-Ce que tu sais d'elle est écrit sous « Ce qu'elle t'a appris » ; ne dis rien de plus, et s'il n'y a rien, dis-le. Pour tout voir et tout effacer, qu'elle te dise « qu'est-ce que tu as appris ? », mot pour mot : Florilège lui en montre la liste.
+Ce que tu sais d'elle est écrit sous « Ce qu'elle t'a appris » ; ne dis rien de plus, et s'il n'y a rien, dis-le. Pour tout voir ou effacer, montre-lui la liste toi-même : ACTION lancer {"nom": "savoir"}.
 
 # Florilège lui-même
 
@@ -416,18 +418,22 @@ Lis ton guide, puis réponds avec ses instructions, dans tes mots, sans en inven
 ## Version
 - pour : savoir si l'application est à jour
 - quand : version, a jour, mise a jour, mettre a jour, la derniere version, nouvelle version, es tu a jour
+- lance : version
+- gestes : lancer
 - voir : Mode d'emploi
-- exemple : Tu es à jour ? → Ça, je ne le sais pas. Demande-moi « Y a-t-il une nouvelle version ? », mot pour mot : Florilège vérifiera lui-même.
+- exemple : Tu es à jour ? → Je vérifie.⏎ACTION lancer {"nom": "version"}
 
-Tu ne sais pas quelle version est installée, ni s'il y en a une plus récente : n'affirme rien. Dis-lui de te demander « Y a-t-il une nouvelle version ? », mot pour mot : Florilège vérifie alors lui-même.
+N'affirme pas que tout est à jour : fais vérifier Florilège toi-même, avec ACTION lancer {"nom": "version"}.
 
 ## Réparer les images
 - pour : des vidéos ou des photos sans image, une image à réparer
 - quand : repare*, images manquante*, images cassee*, vignette*, image grise, les images ne, refais les images, pas d image, plus d image, plus d images, plus leur image, images disparu*, images parti*
-- repond : Dis-moi « répare les images {période} », mot pour mot : je m'en occupe tout de suite.
+- lance : images
+- gestes : lancer
 - voir : Ranger ce qu'elle a posé
+- exemple : Mes vidéos de mars n'ont plus d'image → Je compte celles de mars.⏎ACTION lancer {"nom": "images", "periode": "mars"}
 
-Ce n'est pas ranger. Dis-lui de te dire « répare les images de la semaine » (ou d'une autre période), mot pour mot : Florilège s'en charge sans toi.
+Ce n'est pas ranger. Lance la réparation toi-même, avec la période qu'elle dit (sinon, la semaine) : Florilège compte d'abord, et lui demande avant de commencer.
 
 ## La page qu'elle lit
 - quand : {page} & page, {page} & article, {page} & resume*, {page} & texte, {page} & ca, {page} & il dit, {page} & traduis*, {page} & qu est ce que, {page} & garde*

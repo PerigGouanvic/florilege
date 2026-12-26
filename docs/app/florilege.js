@@ -27,12 +27,14 @@ import { lireLegendes, garderLegende, aDemander, depuisOembed, depuisPage, enVer
 import { reprendreExport, reprendre, garder } from './garde-export.js?v=11';
 import { infos, dessiner, THEMES, hacher } from './vignettes.js?v=11';
 import * as photos from './photos.js?v=12';
-import * as flora from './flora.js?v=20261225-2215';
+import * as flora from './flora.js?v=20261226-2';
+import * as fonctions from './flora-fonctions.js?v=1';   // une fiche par fonction : où elle en est, comment la lancer
+import * as fiches from './flora-fiches.js?v=1';
 import * as nouvelleAppli from './nouvelle-appli.js?v=20261222-1';   // une application plus récente dans Releases
 import { dateVersion } from './nouvelle-appli.js?v=20261222-1';
-import './flora-cerveau.js?v=20261226-1';   // le cerveau de Flora (sans clé, il se tait)
+import './flora-cerveau.js?v=20261226-2';   // le cerveau de Flora (sans clé, il se tait)
 import { brancherScene, sorteDe } from './flora-scene.js?v=20261225-1';   // l'espace prêté à Flora
-import * as sauvegarde from './sauvegarde.js?v=20261210-0052';
+import * as sauvegarde from './sauvegarde.js?v=20261226-2';
 import { initPastille } from './pastille.js?v=20261212-1330';
 import * as lentille from './loupe.js?v=20261213-0250';
 import * as vols from './envol.js?v=20261216-2012';   // le vol de Flora (géométrie)
@@ -58,13 +60,13 @@ import * as captureLiens from './capture-liens.js?v=4';
 import * as apprendre from './apprendre-liens.js?v=2';   // Flora apprend des liens faits à la main   // lier dès la capture : liens et versos en attente
 import * as ranger from './ranger.js?v=20261225-1';
 import * as approcher from './approcher.js?v=1';   // « approche-moi les cartes qui parlent de… »
-import * as airesFlora from './aires-flora.js?v=1';   // la phrase, les aires et leur flair
+import * as airesFlora from './aires-flora.js?v=20261226-2';   // la phrase, les aires et leur flair
 import * as effacer from './effacer.js?v=1';   // supprimer une carte en le disant
 import * as present from './present.js?v=2';   // aller au présent
 import * as elastique from './elastique.js?v=2';
 import { brancherBloc } from './visite-bloc.js?v=3';   // la visite de Flora dans le bloc du guide (22 déc.)
 import * as guideBloc from './guide-bloc.js?v=4';   // le guide dans l'espace (21 déc.)   // les liens élastiques (21 déc.)   // Ranger avec Flora (17 déc.)
-import * as correction from './correction.js?v=20261217-1305';   // la correction de ce qui est dicté
+import * as correction from './correction.js?v=20261226-2';   // la correction de ce qui est dicté
 import { estLemme, peindreFleur, fleurSVG, FLEUR_DEDANS } from './lemmes-dehors.js?v=2';   // les lemmes posés dehors
 import { creerBallet, placesOrganiques } from './ballet.js?v=20261207-0100';
 import { creerFenetre, fournisseur, SANS, LARGEUR as L_FEN, HAUTEUR as H_FEN, TAILLE, INTERLIGNE } from './roulette.js?v=20261225-1803';
@@ -4806,7 +4808,7 @@ captures.quandSerie(e => {
   serieEnCours = null;
   const etat = serie.lireEtat();
   const faites = (e.faites || []).map(String);
-  serie.ecrireEtat({ ...etat, echecs: [...(etat.echecs || []).filter(x => !faites.includes(x)), ...(e.echecs || []).map(String)], dernier: { t: Date.now(), refus: !!e.refus } });
+  serie.ecrireEtat({ ...etat, echecs: [...(etat.echecs || []).filter(x => !faites.includes(x)), ...(e.echecs || []).map(String)], dernier: { t: Date.now(), refus: !!e.refus, faites: faites.length, rates: (e.echecs || []).length, nom: sc.nom } });
   const restantes = (e.restantes || 0) + sc.reste;
   direFlora(serie.bilan(e, restantes, { guidee: sc.guidee }));
   flora.ouvrir(true);
@@ -4818,7 +4820,7 @@ flora.intercepter(texte => {
   if (!serie.estDemande(texte)) return false;
   preparerSerie(texte).catch(e => direFlora('Je n\'ai pas pu compter les vidéos : ' + (e?.message || e)));
   return true;
-});
+}, { nom: 'images' });
 document.getElementById('reparer-serie')?.addEventListener('click', () => preparerSerie('').catch(e => direFlora('Je n\'ai pas pu compter les vidéos : ' + (e?.message || e))));
 // La réparation d'une vidéo retombée sur l'ancienne (lecteur à intégrer) : Flora dit pourquoi
 window.florilegeRepli = r => direFlora({
@@ -4882,7 +4884,7 @@ flora.intercepter(texte => {
   if (!/\b(?:mes|les|liste\w*|toutes? les|efface\w*(?: les)?)\s+(?:sessions?|fen[eê]tres? de sessions?)\b/i.test(texte) || !sessions.possible()) return false;
   direSessions();
   return true;
-});
+}, { nom: 'sessions' });
 document.getElementById('sessions').addEventListener('click', direSessions);
 
 // ─── Le passé récent, lu par Flora (Perig, 12 déc. : « 4b ») ─────────────
@@ -5141,7 +5143,7 @@ flora.intercepter(texte => {
   if (!/\bpass[ée]s? r[ée]cents?\b|\b(?:les|mes|tes) amas\b/i.test(texte)) return false;
   direLecture().catch(e => direFlora('Je n\'ai pas pu lire le passé récent : ' + (e?.message || e)));
   return true;
-});
+}, { nom: 'lecture' });
 document.getElementById('passe-recent').addEventListener('click', () => direLecture().catch(e => direFlora('Je n\'ai pas pu lire le passé récent : ' + (e?.message || e))));
 
 // ─── La revue des amas (Perig, 12 déc. : « on recycle le même processus ! ») ───
@@ -5544,7 +5546,7 @@ flora.intercepter(texte => {
   if (m[1].trim()) chercherCentre(m[1]).catch(e => direFlora('Je n\'ai pas pu chercher ce centre d\'intérêt : ' + (e?.message || e)));
   else demanderCentre();
   return true;
-});
+}, { nom: 'centre' });
 // Sa place en X (Perig, 13 déc. : « 4c ») : Flora propose l'ordre (là où les cartes de
 // chaque groupe tombaient par le sens) ; on le corrige en touchant, ou en mots (« mets le
 // jardin à droite de la cuisine »). L'ordre corrigé est gardé (ordreX), et les cartes glissent.
@@ -5588,7 +5590,7 @@ flora.intercepter(texte => {
   if (k < 0 || !ordreGroupesX.some(x => x.id === d.id)) { direFlora('Ces deux groupes n\'ont pas encore leur place en X : aucune de leurs cartes n\'est posée par le sens.'); return true; }
   placerGroupe(d.id, d.cote === 'droite' ? k + 1 : k);
   return true;
-});
+}, { nom: 'place-groupe' });
 
 // La revue demandée en mots, sans passer par ⋯ ni par l'IA (revue.js, demandeDeRevue) :
 // « revue », « passe en revue mes groupes » → la lecture, ses groupes en tête, chacun à
@@ -5599,7 +5601,7 @@ flora.intercepter(texte => {
   if (!d) return false;
   faireRevue(d).catch(e => direFlora('Je n\'ai pas pu commencer la revue : ' + (e?.message || e)));
   return true;
-});
+}, { nom: 'revue' });
 async function faireRevue({ id, quoi }) {
   if (!id || !groupeLu(id)) await direLecture();
   if (!id) return;
@@ -6024,7 +6026,7 @@ flora.intercepter(texte => {
   }
   flora.ouvrir(true);
   return true;
-});
+}, { nom: 'guide-bloc' });
 
 // La visite de Flora dans ce bloc (visite-bloc.js) : ce que l'espace lui prête. Les cartes par leur
 // nom stable ; les plis de la visite ne sont jamais gardés dans le téléphone.
@@ -6283,7 +6285,7 @@ flora.intercepter(texte => {
   if (!DEMANDE_TOUS_LIENS.test(texte) || /reli[ée]/i.test(texte)) return false;
   montrerTousLesLiens();
   return true;
-});
+}, { nom: 'liens' });
 function montrerTousLesLiens() {
   const tous = liens.lire();
   const l = tous.filter(x => indiceDuLien(x.a) >= 0 && indiceDuLien(x.b) >= 0);
@@ -6706,7 +6708,7 @@ async function chercherAppli() {
     : `Je n'ai pas pu savoir s'il y en a une plus récente (${raison}). Tu as celle du ${dateVersion(ici) || '?'}. Veux-tu télécharger la dernière quand même ?` });
   return v;
 }
-flora.intercepter(texte => { if (!nouvelleAppli.demande(texte)) return false; chercherAppli(); return true; });
+flora.intercepter(texte => { if (!nouvelleAppli.demande(texte)) return false; chercherAppli(); return true; }, { nom: 'version' });
 document.getElementById('nouvelle-appli').addEventListener('click', () => { flora.fermerCommandes(); chercherAppli(); });
 ecouterFlora('flora:choix', ({ source, cle } = {}) => {
   if (source !== 'appli' || cle !== 'telecharger') return;
@@ -6731,7 +6733,50 @@ const lassoCarte = creerLasso({
   rien: () => montrerMessage('Entoure une carte, ou quelques mots dans une fenêtre de conversation : promène Flora autour.', 3500),
   cartes: cartesDans, entoure: proposerEffacer,
 });
-flora.intercepter(texte => { if (!corbeille.demande(texte)) return false; direCorbeille(); return true; });
+flora.intercepter(texte => { if (!corbeille.demande(texte)) return false; direCorbeille(); return true; }, { nom: 'corbeille' });
+// Où en sont les fonctions que seule la carte ouverte voit (flora-fiches.js). Flora le dit quand on le
+// demande, comme on veut ; ce qu'elle a vu ici est gardé pour sa bulle, qui s'ouvre sans la carte.
+const { nb, pl, jour: leJour } = fiches;
+const lesVideos = () => S.filter(s => s.tiktok && !s.guide);
+fonctions.declarer({ nom: 'images', etat: () => {
+  const l = lesVideos(), sans = l.filter(s => !s.capturee).length, d = serie.lireEtat().dernier;
+  if (!l.length) return 'Il n\'y a aucune vidéo TikTok dans ta carte.';
+  return (serieEnCours ? `Une série est en cours : ${serieEnCours.faites.length} sur ${serieEnCours.liste.length} faites. ` : '')
+    + (sans ? `${nb(sans)} de tes ${pl(l.length, 'vidéo')} ${sans > 1 ? 'n\'ont' : 'n\'a'} pas encore d'image.` : `${l.length > 1 ? `Tes ${nb(l.length)} vidéos ont toutes` : 'Ta vidéo a'} une image.`)
+    + (d ? ` La dernière réparation, le ${leJour(d.t)}${d.nom ? `, pour ${d.nom}` : ''}${d.faites != null ? ` : ${pl(d.faites, 'image réparée', 'images réparées')}${d.rates ? `, ${nb(d.rates)} sans succès` : ''}` : ''}.` : '');
+} });
+fonctions.declarer({ nom: 'tiktok', etat: () => {
+  const l = lesVideos();
+  if (!l.length) return 'Aucune vidéo TikTok n\'est entrée. L\'export s\'ouvre par ⋯ › tout › Ouvrir.';
+  const der = Math.max(...l.map(s => s.t));
+  return `${pl(l.length, 'vidéo')} TikTok dans ta carte. La plus récente est du ${leJour(der)}.`;
+} });
+fonctions.declarer({ nom: 'photos', etat: () => {
+  const l = S.filter(s => (s.photo || s.imageRecue) && !s.guide);
+  return l.length ? `${pl(l.length, 'photo')} dans ta carte. La plus récente est du ${leJour(Math.max(...l.map(s => s.t)))}.` : 'Aucune photo n\'est entrée dans ta carte.';
+} });
+fonctions.declarer({ nom: 'sessions', etat: () => {
+  if (!sessions.possible()) return 'Les sessions ailleurs se notent dans l\'application Florilège, pas dans le navigateur.';
+  const l = sessions.toutes().filter(s => s.visites?.length), a = l.filter(sessions.attend), t = a.slice(0, 5).map(s => `« ${courtTitre(s.titre || s.service, 60)} »`).join(', ');
+  if (!l.length) return 'Je n\'ai encore noté aucune session ailleurs.';
+  const n = `${pl(l.length, 'session')} ailleurs. `;
+  return { dit: n + (a.length ? `${a.length > 1 ? `${nb(a.length)} ont répondu` : 'Une a répondu'} depuis ta dernière visite : ${t}.` : 'Aucune n\'a répondu depuis ta dernière visite.'),
+    ia: n + (a.length ? `${nb(a.length)} ont répondu depuis sa dernière visite.` : 'Aucune n\'a répondu depuis sa dernière visite.') };
+} });
+fonctions.declarer({ nom: 'agenda', etat: () => {
+  if (!agenda.possible()) return 'L\'agenda du téléphone se lit dans l\'application Florilège, pas dans le navigateur.';
+  if (!agenda.permis()) return 'Je n\'ai pas la permission de lire ton agenda. Elle se donne dans ⋯ › tout › Ouvrir › Agenda.';
+  return agenda.actif() ? `Ton agenda est branché : ${pl(agenda.nombre(), 'rendez-vous', 'rendez-vous')} dans ta carte.` : 'J\'ai la permission, mais je n\'ai pas encore lu ton agenda.';
+} });
+fonctions.declarer({ nom: 'version', etat: () => {
+  const ici = captures.dansLAppli ? captures.versionAppli() : null;
+  return `Ta page est celle du ${datePage || 'jour'}${ici ? `, ton application celle du ${dateVersion(ici)}` : ''}. `
+    + (versionAnnoncee || appliAnnoncee ? `Il y a plus récent : ${[versionAnnoncee && 'la page', appliAnnoncee && 'l\'application'].filter(Boolean).join(' et ')}.` : 'Je n\'ai rien vu de plus récent ; je peux vérifier.');
+} });
+if (!window.florilegeVisite) {
+  setTimeout(() => fonctions.noterEtats(), 30000);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) fonctions.noterEtats(); });
+}
 flora.initFlora({ lasso: lassoCarte, pied: piedFlora });
 // l'espace prêté à Flora (flora-scene.js) : ce que la personne regarde, lire et chercher
 // dans la carte, et les actions qu'elle accepte (voler, cadrer, montrer, rassembler, disperser)
@@ -6790,7 +6835,7 @@ flora.intercepter(texte => {
   if (!present.demande(texte)) return false;
   allerAuPresent().catch(e => direFlora('Je n\'ai pas pu aller au présent : ' + (e?.message || e)));
   return true;
-});
+}, { nom: 'present' });
 // « Approche-moi toutes les cartes qui parlent de X » (Perig, 22 déc. 2026 ; approcher.js) : pour
 // lier ce qui est loin, Flora le rapproche d'abord. Sans l'IA qui converse et sans « Oui » : on
 // l'a demandé en toutes lettres, et rien n'est déplacé pour de bon. Elles viennent autour de la
@@ -6869,7 +6914,7 @@ flora.intercepter(texte => {
   montrerMessage(`Je cherche « ${courtTitre(d.sujet, 40)} »…`, 2500);
   approcherLesCartes(d).catch(e => direFlora('Je n\'ai pas pu les approcher : ' + (e?.message || e)));
   return true;
-});
+}, { nom: 'approcher' });
 // Hors des conversations, par le sens d'un texte : les vecteurs des vidéos, de l'agenda et
 // des notes (vecteurs-elements.js), comparés au vecteur du texte (même modèle) ; une
 // carte par vecteur (un événement qui se répète : la fois la plus proche de t).
@@ -7093,7 +7138,7 @@ flora.intercepter(texte => {
   });
   flora.ouvrir(true);
   return true;
-});
+}, { nom: 'effacer' });
 ecouterFlora('flora:choix', ({ source, cle } = {}) => {
   if (source !== 'effacer-laquelle') return;
   if (!String(cle).startsWith('aller:')) { sceneFlora.montrerIndices([], 0); return; }
@@ -8011,7 +8056,7 @@ flora.intercepter(texte => {
   if (!l.length) { direFlora('Le journal est vide : il se remplit à chaque lien que tu fais à la main (deux cartes touchées de deux doigts).'); return true; }
   direFlora('Voici le journal des liens faits à la main, les plus faibles d\'abord. Touche ⧉ pour le copier dans la séance.\n\n```\n' + apprendre.enTexte(l) + '\n```');
   return true;
-});
+}, { nom: 'journal-liens' });
 
 // ─── Les aires de Flora (aires.js, aires-flora.js) : ce que l'espace leur prête ───
 // Perig, 23 déc. : « des aires de pensée », avides des nouveaux contenus, « imaginées, pas
@@ -8133,7 +8178,7 @@ flora.intercepter(texte => {
   direFlora(captures.peutReparer() ? `${nom} : je ne sais changer que l'image d'une vidéo TikTok ou d'une note avec un lien.`
     : 'Changer une image, je ne le sais que dans l\'application (le téléphone).');
   return true;
-});
+}, { nom: 'image' });
 ecouterFlora('flora:choix', ({ id, source, cle } = {}) => {
   if (source !== 'poser') return;
   const v = aReparer.get(id);
