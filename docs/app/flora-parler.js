@@ -14,8 +14,8 @@
 // Essais : outils/tests/test_flora_parler.mjs, et le lot g du banc.
 import { plat, contenu, racine } from './flora-apprend.js?v=2';
 import { motsDAvance } from './flora-outils.js?v=20261226-1';
-import { POUVOIRS, TOURS, FIN_DU_TOUR, SUR_ELLE, EN_MOTS } from './flora-pouvoirs.js?v=20261226-3';
-import { entendre, dejaExpliquee } from './flora-oreille.js?v=1';
+import { POUVOIRS, TOURS, FIN_DU_TOUR, SUR_ELLE, EN_MOTS } from './flora-pouvoirs.js?v=20261226-4';
+import { entendre, dejaExpliquee } from './flora-oreille.js?v=20261226-4';
 
 export const CLE = 'florilege-flora-parler-v1';   // { tour, dits: { pouvoir: [façons] }, dernier, essai, fin }
 const NEUF = { tour: 0, dits: {}, dernier: '', essai: '', fin: '' };
@@ -124,7 +124,7 @@ export function comprendre(dit, { etat = null, ouverte = false, per = null } = {
   if (/ mange quoi en hiver /.test(p)) per = null;   // « ça mange quoi en hiver ? » ne parle pas de l'hiver
   const o = oral(p), a = re => re.test(p) || re.test(o), x = quelPouvoir(dit), propre = per ? ['période'] : sujetPropre(dit), ordre = ORDRE_DONNE.test(p) || ORDRE_DONNE.test(o);
   const long = ['missions', 'filles'].includes(x || (ouverte && etat?.dernier));
-  if (!ordre && !per && (x === 'filles' || (ouverte && etat?.dernier === 'filles' && !/ (?:mes|dit|parle|note|carte|avec|une?|dans) /.test(p))) && / (?:laquelle|lesquelles|chacune|leurs? noms?|s appellent|les six|c est qui) /.test(p)) return { quoi: 'sesFilles' };
+  if (!ordre && !per && (x === 'filles' || (ouverte && etat?.dernier === 'filles' && !/ (?:mes|dit|parle|note|carte|avec|une?|dans) /.test(p))) && / (?:laquelle|lesquelles|chacune|leurs? noms?|s appellent|les (?:six|sept)|c est qui) /.test(p)) return { quoi: 'sesFilles' };
   if (a(LIMITES)) return { quoi: 'limites' };
   if (a(EN_CACHETTE) && / (?:tu|t|te) /.test(p) || (a(PERMISSION) && !/ pourquoi /.test(p))) return { quoi: 'dos' };
   if (a(PERMISSION)) return { quoi: 'oui' };

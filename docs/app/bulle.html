@@ -5,7 +5,7 @@
 <meta name="color-scheme" content="dark">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
 <title>Flora</title>
-<link rel="stylesheet" href="flora.css?v=20261220-2140">
+<link rel="stylesheet" href="flora.css?v=20261226-4">
 <!-- par-dessus l'écran (toucher la pastille) : le fil transparent, comme sur la carte -->
 <script>
   if (/[?&]pardessus=1/.test(location.search)) {
@@ -41,12 +41,12 @@
   </form>
 </div>
 <script type="module">
-  import { initFlora, noterDictee } from './flora.js?v=20261226-3';
+  import { initFlora, noterDictee } from './flora.js?v=20261226-4';
   import { brancherDictee } from './dictee.js?v=20261217-1305';
   import { motsFavorises } from './correction.js?v=20261226-2';
   import { initResonance } from './resonance-vue.js?v=20261212-1654';
   if (document.documentElement.classList.contains('pardessus')) initResonance();
-  import './flora-cerveau.js?v=20261226-3';
+  import './flora-cerveau.js?v=20261226-4';
   // la fenêtre de l'assistant (?dictee=1, AssistantSession.java) : la case ouverte, le clavier, la
   // dictée ; avant initFlora, pour que la note seule (?verrou=1) prenne l'envoi avant elle
   if (/[?&]dictee=1/.test(location.search))

@@ -2,7 +2,9 @@
 // On cache un tiers des phrases, on la bâtit avec le reste, on lui fait entendre le tiers caché ; trois fois.
 import { performance } from 'node:perf_hooks';
 globalThis.localStorage ??= { getItem: () => null, setItem() {}, removeItem() {} };
-const O = await import('../../docs/app/flora-oreille.js?v=1'), P = await import('../../docs/app/flora-parler.js'), { PHRASES } = await import('../../docs/app/flora-oreille-phrases.js?v=1');
+import fs from 'node:fs';
+const V = fs.readFileSync(new URL('../../docs/app/flora-parler.js', import.meta.url), 'utf8').match(/flora-oreille\.js(\?v=[\w-]+)/)[1];   // la même oreille que flora-parler.js
+const O = await import('../../docs/app/flora-oreille.js' + V), P = await import('../../docs/app/flora-parler.js'), { PHRASES } = await import('../../docs/app/flora-oreille-phrases.js');
 const ex = O.lirePhrases(PHRASES), RELANCES = P.RELANCES, voir = process.argv.includes('--voir');
 let t0 = performance.now(); O.batir(ex); console.log(`${ex.length} phrases, bâtie en ${Math.round(performance.now() - t0)} ms`);
 const elle = { n: 0, un: 0, trois: 0, oui: 0, ouiJuste: 0, choix: 0, choixJuste: 0, doute: 0, douteJuste: 0, rien: 0 }, carte = { n: 0, prises: 0, doute: 0 }, tranches = {}; let ms = 0;

@@ -2,7 +2,10 @@
 // ne prend pas une vraie demande pour une question sur elle, demande quand elle hésite, et retient ce qu'on lui explique.
 import assert from 'node:assert/strict';
 globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
-const O = await import('../../docs/app/flora-oreille.js?v=1'), P = await import('../../docs/app/flora-parler.js'), M = await import('../../docs/app/flora-apprend.js');
+import fs from 'node:fs';
+// la même oreille que flora-parler.js : avec sa version, sinon c'en serait une seconde
+const V = fs.readFileSync(new URL('../../docs/app/flora-parler.js', import.meta.url), 'utf8').match(/flora-oreille\.js(\?v=[\w-]+)/)[1];
+const O = await import('../../docs/app/flora-oreille.js' + V), P = await import('../../docs/app/flora-parler.js'), M = await import('../../docs/app/flora-apprend.js');
 const { EN_MOTS } = await import('../../docs/app/flora-pouvoirs.js'), { PHRASES } = await import('../../docs/app/flora-oreille-phrases.js');
 
 const ex = O.lirePhrases(PHRASES), sujets = [...new Set(ex.map(e => e[0]))];

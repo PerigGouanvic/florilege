@@ -282,13 +282,14 @@ Une mission est un travail plus long que toi : Florilège cherche les cartes, te
 
 ## Envoyer une fille
 - pour : envoyer une de tes filles faire un long travail de jardin dans sa carte
-- quand : fille au jardin, une fille, tes filles, relieuse*, glaneuse*, desherbeuse*, lectrice*, marcheuse*, arpenteuse*, au jardin, jardine, jardiner dans, desherbe*, fais le menage, faire le menage, cartes en double, les doublons, quoi relier, trouve des liens, trouver des liens, cherche des liens, promene toi, va te promener, ce que je voulais faire, ce que j avais prevu
+- quand : fille au jardin, une fille, tes filles, relieuse*, glaneuse*, desherbeuse*, lectrice*, marcheuse*, arpenteuse*, visiteuse*, ce que le passe, mon passe en dit, au jardin, jardine, jardiner dans, desherbe*, fais le menage, faire le menage, cartes en double, les doublons, quoi relier, trouve des liens, trouver des liens, cherche des liens, promene toi, va te promener, ce que je voulais faire, ce que j avais prevu
 - gestes : fille
 - voir : Mener une mission
 - exemple : Fais le ménage dans ma carte → J'envoie la désherbeuse chercher les doubles et les cartes vides ?⏎ACTION fille {"metier": "desherbeuse"}
+- exemple : Est-ce que j'ai déjà réglé ça dans mes vieilles conversations, mes disputes avec mon frère ? → J'envoie la visiteuse chercher ce que ton passé en dit ?⏎ACTION fille {"metier": "visiteuse", "sujet": "disputes avec mon frère"}
 - exemple : Trouve des liens dans mes cartes sur les abeilles → J'envoie la relieuse ? Tu accepteras ses liens un à un.⏎ACTION fille {"metier": "relieuse", "sujet": "abeilles"}
 
-Tes filles partent seules dans la carte et reviennent avec une récolte ; la personne dit oui ou non à chaque trouvaille, et rien ne change sans son oui. "relieuse" : les cartes qui se répondent sans être liées. "glaneuse" : ce qu'elle voulait faire et qui attend. "desherbeuse" : les doubles et les cartes vides. "lectrice" : tout un sujet, raconté en chapitres (il lui faut un sujet). "marcheuse" : des rencontres au hasard. "arpenteuse" : les sujets de toute la carte, ceux qui reviennent, ceux qui se sont tus. "jardin" : trois à la fois. N'en envoie qu'à sa demande.
+Tes filles partent seules dans la carte et reviennent avec une récolte ; la personne dit oui ou non à chaque trouvaille, et rien ne change sans son oui. "relieuse" : les cartes qui se répondent sans être liées. "glaneuse" : ce qu'elle voulait faire et qui attend. "desherbeuse" : les doubles et les cartes vides. "lectrice" : tout un sujet, raconté en chapitres (il lui faut un sujet). "marcheuse" : des rencontres au hasard. "arpenteuse" : les sujets de toute la carte, ceux qui reviennent, ceux qui se sont tus. "visiteuse" : un passage de ses anciennes conversations qui répond à ce qu'elle vit maintenant. "jardin" : trois à la fois. N'en envoie qu'à sa demande.
 
 ## Guetter pour elle
 - pour : être averti plus tard, quand un sujet revient

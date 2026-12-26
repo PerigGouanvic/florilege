@@ -25,7 +25,7 @@ export const ACTIONS_APPRENDRE = {
 };
 export const ACTIONS_MISSION = {
   mission: 'mener un travail en plusieurs pas : chercher, lire les cartes une à une, prendre des notes, puis écrire le résultat { recette, sujet?, periode? }  recette : "dossier", "bilan", "chronologie", "questions", "preparer", "croiser"',
-  fille:   'envoyer une de tes filles dans sa carte, pour un long travail de jardin : elle revient avec des trouvailles que la personne accepte une à une { metier, sujet?, periode? }  metier : "relieuse" (liens à faire), "glaneuse" (ce qu\'elle voulait faire), "desherbeuse" (doubles, cartes vides), "lectrice" (tout un sujet, en chapitres), "marcheuse" (rencontres au hasard), "arpenteuse" (les sujets de toute la carte), "jardin" (trois à la fois)',
+  fille:   'envoyer une de tes filles dans sa carte, pour un long travail de jardin : elle revient avec des trouvailles que la personne accepte une à une { metier, sujet?, periode? }  metier : "relieuse" (liens à faire), "glaneuse" (ce qu\'elle voulait faire), "desherbeuse" (doubles, cartes vides), "lectrice" (tout un sujet, en chapitres), "marcheuse" (rencontres au hasard), "arpenteuse" (les sujets de toute la carte), "visiteuse" (un passage d\'autrefois qui répond à ce qu\'elle vit), "jardin" (trois à la fois)',
   veille:  'guetter pour elle, à chaque ouverture de Florilège { sujet } (dès qu\'elle en reparle) ou { recette, rythme } (rythme : "semaine", "mois" ; un travail à refaire)',
 };
 // Lancer une de ses fonctions, comme si la personne l'avait demandé dans les mots qu'il faut (flora-fonctions.js)

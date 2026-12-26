@@ -57,6 +57,6 @@ function monter({ seule = false, carte = true, rate = false } = {}) {
   const x = monter({ seule: true, carte: false }); await x.toucher('recolte:f1'); await x.toucher('oui:f1:1'); assert.match(x.dits.at(-1), /pas ouverte/); assert.equal(x.fille().recolte[0].etat, 'attend');
   x.dire('envoie la relieuse'); assert.match(x.dits.at(-1), /pas ouverte/); assert.equal(x.gestes.length, 0); x.arret();
   const y = monter(); y.dire('envoie la relieuse sur le figuier'); assert.deepEqual(y.gestes, [{ geste: 'envoyer', metiers: ['relieuse'], sujet: 'figuier' }]);
-  y.dire('envoie la lectrice'); assert.match(y.dits.at(-1), /dis-moi sur quoi/); y.dire('envoie une fille'); assert.equal(y.derniere().choix.length, 6); assert.equal(y.dire('ma fille est malade'), false); y.arret();
+  y.dire('envoie la lectrice'); assert.match(y.dits.at(-1), /dis-moi sur quoi/); y.dire('envoie une fille'); assert.equal(y.derniere().choix.length, 7); assert.equal(y.dire('ma fille est malade'), false); y.arret();
 }
 console.log('flora-recolte : tout passe');

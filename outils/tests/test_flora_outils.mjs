@@ -27,8 +27,8 @@ assert.deepEqual(O.motsDAvance('Montre-moi ma dernière note'), []);
   const m = new Map(), stock = { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, v) };
   for (const p of P.PIECES) { assert.ok(p.titre && p.quoi, p.nom); assert.equal(typeof P.allumee(p.nom, { local: true, stock }), 'boolean'); }
   assert.equal(new Set(P.PIECES.map(p => p.nom)).size, P.PIECES.length);
-  assert.equal(P.allumee('elan', { stock }), false, 'l\'élan dort d\'origine');
-  P.regler('elan', true, stock); assert.equal(P.allumee('elan', { stock }), true); P.regler('elan', null, stock); assert.equal(P.allumee('elan', { stock }), false);
+  assert.equal(P.allumee('elan', { stock }), true, 'la visite du jour est éveillée (Perig, 26 déc. 2026)');
+  P.regler('elan', false, stock); assert.equal(P.allumee('elan', { stock }), false); P.regler('elan', null, stock); assert.equal(P.allumee('elan', { stock }), true);
   assert.equal(P.trouverPiece('réflexes').nom, 'reflexes'); assert.equal(P.trouverPiece('zeppelin'), null);
 }
 { // un nom propre l'emporte sur les mots communs

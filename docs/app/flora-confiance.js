@@ -7,7 +7,7 @@
 // pas avant longtemps. Rien ne s'efface, ne s'écrit ni ne s'ouvre jamais sans accord.
 // Essai : outils/tests/test_flora_confiance.mjs.
 
-import { DEFAISABLES } from './flora-catalogue.js?v=20261226-2';
+import { DEFAISABLES } from './flora-catalogue.js?v=20261226-4';
 
 export const CLE = 'florilege-flora-confiance-v1';   // { gestes: { nom: { suite, libre?, refuse? } } }
 export const CONFIANCE_DES = 6, REDEMANDER = 60 * 864e5;

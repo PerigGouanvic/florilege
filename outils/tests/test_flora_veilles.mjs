@@ -39,12 +39,6 @@ const poser = (id, j, titre) => CARTES.push({ id, t: T(j), titre, type: 'note' }
   assert.equal(V.parleDe({ titre: 'Les cuisines du voisin' }, 'cuisine du chalet'), false);
   assert.equal(V.parleDe({ titre: 'Les cuisines du chalet' }, 'cuisine du chalet'), true);
 }
-{ // l'élan : une rencontre par jour, jamais la même, et rien sans le sens
-  const stock = magasin(), t = T('2026-12-05T18:00');
-  const e = await V.elan(scene, { stock, maintenant: t });
-  assert.equal(e.cartes[0], 'a'); assert.equal(await V.elan(scene, { stock, maintenant: t + 3600e3 }), null);
-  assert.equal(await V.elan({ ...scene, echos: async () => ({ parLeSens: false, echos: CARTES }) }, { stock: magasin(), maintenant: t }), null);
-}
 { // la confiance : six oui d'affilée, seulement ce qui se défait, et cela se reprend
   let c = C.lire(magasin());
   for (let k = 0; k < C.CONFIANCE_DES; k++) { assert.equal(C.aProposer(c, 'voler'), false); c = C.noter(c, 'voler', true); }

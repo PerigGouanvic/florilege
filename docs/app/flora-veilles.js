@@ -6,17 +6,17 @@
 //                de lancer le travail (une mission, flora-mission.js) ; elle ne le fait pas seule.
 //
 // Une veille n'interrompt jamais : tout va dans « Les nouvelles de Flora » (Perig, 14 déc. : « ce
-// que personne n'a demandé sort du fil »), une fois par ESPACE au plus. Et l'élan, endormi
-// d'origine (flora-pieces.js) : une rencontre par jour entre une carte récente et une ancienne.
+// que personne n'a demandé sort du fil »), une fois par ESPACE au plus. L'élan (une rencontre par
+// jour entre une carte récente et une ancienne) est devenu la visite du jour : flora-visiteuse.js.
 //
 // Logique seule ; essai : outils/tests/test_flora_veilles.mjs.
 
 import { RECETTES } from './flora-recettes.js?v=1';
 import { racines, plat } from './flora-apprend.js?v=2';
-import { jour, court } from './flora-consigne.js?v=20261226-2';
+import { jour, court } from './flora-consigne.js?v=20261226-4';
 
-export const CLE = 'florilege-flora-veilles-v1';   // { veilles: [{ id, sujet?, rythme?, recette?, quand, vu, derniere? }], elan? }
-export const VEILLES_MAX = 20, ESPACE = 12 * 3600e3, ELAN_ESPACE = 20 * 3600e3;
+export const CLE = 'florilege-flora-veilles-v1';   // { veilles: [{ id, sujet?, rythme?, recette?, quand, vu, derniere? }] }
+export const VEILLES_MAX = 20, ESPACE = 12 * 3600e3;
 const J = 864e5, RYTHMES = { semaine: 7 * J, mois: 30 * J };
 
 export function lire(stock = globalThis.localStorage) {
@@ -73,23 +73,4 @@ export function verifier(scene, { stock = globalThis.localStorage, maintenant = 
   });
   if (nouvelles.length) garder({ ...v, veilles }, stock);
   return nouvelles;
-}
-
-// L'élan : la carte récente dont une ancienne (plus de 90 jours) parle le mieux, par le sens.
-// Sans le sens, rien : les mots seuls rapprochent trop de choses qui n'ont rien à voir.
-export async function elan(scene, { stock = globalThis.localStorage, maintenant = Date.now() } = {}) {
-  const v = lire(stock);
-  if (!scene?.depuis || !scene.echos || maintenant - (v.elan || 0) < ELAN_ESPACE) return null;
-  const deja = new Set(v.rencontres || []);
-  for (const c of scene.depuis(maintenant - 2 * J).reverse().slice(0, 6)) {
-    if (/agenda/.test(c.type || '') || deja.has(c.id)) continue;
-    let r = null;
-    try { r = await scene.echos({ id: c.id }); } catch (_) { /* rien */ }
-    if (!r?.parLeSens) return null;
-    const vieille = r.echos.filter(e => c.t - e.t > 90 * J).sort((a, b) => a.t - b.t)[0];
-    if (!vieille) continue;
-    garder({ ...v, elan: maintenant, rencontres: [...deja, c.id].slice(-60) }, stock);
-    return { cle: 'elan', cartes: [vieille.id, c.id], texte: `« ${court(c.titre, 60)} », que tu viens de poser, m'a fait penser à « ${court(vieille.titre, 60)} », du ${jour(vieille.t)}.`, choix: [['voir', 'Les voir ensemble'], ['non', 'Rien à voir']] };
-  }
-  return null;
 }

@@ -9,6 +9,7 @@
 //   lectrice     un sujet au long cours, jusqu'à 36 cartes → un texte en chapitres datés
 //   marcheuse    une carte, puis une autre qui lui répond, au hasard → ce qu'elles se disent
 //   arpenteuse   toute la carte, mot à mot → ce qui revient, ce qui s'est tu ; sans l'IA
+//   visiteuse    un passage d'autrefois qui répond à ce qu'on vit maintenant (flora-visiteuse.js)
 //
 // Comme pour les missions, l'IA ne voit jamais qu'une petite chose à la fois, et c'est le harnais
 // qui tient le fil : il choisit les cartes, pose la question, vérifie la réponse contre la carte,
@@ -18,10 +19,11 @@
 //
 // Les métiers sont dans METIERS. Essai : outils/tests/test_flora_filles.mjs.
 
-import { choisirCartes, noterCarte, extraireNotes, datesInconnues } from './flora-mission.js?v=20261226-2';
+import { choisirCartes, noterCarte, extraireNotes, datesInconnues } from './flora-mission.js?v=20261226-4';
 import { chercherMieux } from './flora-outils.js?v=20261226-1';
-import { nettoyer, jour, court } from './flora-consigne.js?v=20261226-2';
+import { nettoyer, jour, court } from './flora-consigne.js?v=20261226-4';
 import { plat, racines } from './flora-apprend.js?v=2';
+import { creerVisiteuse } from './flora-visiteuse.js?v=1';
 
 export const CLE = 'florilege-flora-filles-v1';       // { filles: [fille], refus: [cle], traces: [t], jour, appels }
 export const GARDEES = 8, REFUS_MAX = 1500, TRACES_MAX = 600;
@@ -261,6 +263,7 @@ export const METIERS = {
       }
     },
   },
+  visiteuse: creerVisiteuse({ siens, phrase, tient, non }),
 };
 export const la = m => (/^[aeiouéè]/.test(METIERS[m].nom) ? 'l\'' : 'la ') + METIERS[m].nom;
 const maj = t => t[0].toUpperCase() + t.slice(1);
@@ -320,14 +323,17 @@ export function creerFilles({ stockage = globalThis.localStorage, prise, laScene
     emettre('flora:fille', { fille: structuredClone(f) });
   }
 
-  function envoyer({ metier, sujet, debut, fin }) {
+  // ancre : d'où part la visiteuse, { id } d'une carte ou { dit } ; jour : la visite du jour, que personne n'attend
+  function envoyer({ metier, sujet, debut, fin, ancre, jour: duJour }) {
     const M = METIERS[metier];
     if (!M) return { ok: false, message: 'je n\'ai pas de fille de ce métier' };
     if (!laScene()?.lot) return { ok: false, message: 'il faut que Florilège soit ouvert' };
     if (M.ia && !prise()) return { ok: false, message: 'il lui faut une IA pour lire' };
-    if (tout().filles.some(f => vivante(f) && f.metier === metier && plat(f.sujet) === plat(sujet) && f.debut === debut)) return { ok: true, message: `${maj(la(metier))} y est déjà.` };
-    const f = { id: 'fi' + maintenant().toString(36) + tout().filles.length.toString(36), metier, ...(sujet ? { sujet } : {}), ...(debut != null ? { debut, fin } : {}),
+    if (tout().filles.some(f => vivante(f) && f.metier === metier && plat(f.sujet) === plat(sujet) && f.debut === debut && !f.jour === !duJour && JSON.stringify(f.ancre) === JSON.stringify(ancre))) return { ok: true, message: `${maj(la(metier))} y est déjà.` };
+    const f = { id: 'fi' + maintenant().toString(36) + tout().filles.length.toString(36), metier, ...(sujet ? { sujet } : {}), ...(debut != null ? { debut, fin } : {}), ...(ancre ? { ancre } : {}), ...(duJour ? { jour: true } : {}), ...(metier === 'visiteuse' && !duJour ? { vite: true } : {}),
       titre: `${maj(la(metier))}${sujet ? ` sur « ${sujet} »` : ''}${debut != null ? ` (du ${jour(debut)} au ${jour(fin)})` : ''}`, etat: 'attend', reste: null, vues: 0, total: 0, appels: 0, rates: 0, recolte: [], quand: maintenant() };
+    // les visites du jour ne prennent pas la place des récoltes : la dernière qui attend encore, pas plus
+    if (duJour) modifier(x => { const garde = x.filles.filter(y => y.jour && aVoir(y).length).at(-1); x.filles = x.filles.filter(y => !y.jour || y === garde || vivante(y)); });
     ranger(f); mener();
     return { ok: true, message: 'Elle est partie. Tu peux continuer à me parler.', id: f.id };
   }
@@ -339,9 +345,11 @@ export function creerFilles({ stockage = globalThis.localStorage, prise, laScene
     for (;;) {
       const l = ferme ? [] : tout().filles.filter(f => vivante(f) || f.etat === 'pause' && f.reprend && maintenant() >= f.reprend);
       if (!l.length) return;
-      await auCalme();
+      // celle qu'on attend devant la bulle passe d'abord, sans laisser d'abord finir la conversation
+      const prochaine = l.find(f => f.vite) || l[k++ % l.length];
+      if (!prochaine.vite) await auCalme();
       if (ferme) return;
-      const f = une(l[k++ % l.length].id);
+      const f = une(prochaine.id);
       if (f) await enFile(() => pas(f));
       await null;
     }
@@ -410,7 +418,8 @@ export function repondre(id, n, etat, { trace } = {}, stock = globalThis.localSt
   if (!r) return null;
   r.etat = etat;
   if (etat === 'non' || etat === 'oui') x.refus = [...x.refus.filter(c => c !== r.cle), r.cle].slice(-REFUS_MAX);
-  if (Number.isFinite(trace)) x.traces = [...x.traces, trace].slice(-TRACES_MAX);
+  const neuves = [trace].flat().filter(Number.isFinite);
+  if (neuves.length) x.traces = [...x.traces, ...neuves].slice(-TRACES_MAX);
   return ecrireTout(x, stock) ? r : null;
 }
 export function oublier(id, stock = globalThis.localStorage) { const x = lire(stock); x.filles = x.filles.filter(f => f.id !== id); return ecrireTout(x, stock); }
@@ -418,7 +427,7 @@ export const aVoir = f => f.recolte.filter(r => r.etat === 'attend');
 
 // ── les dire ─────────────────────────────────────────────────────────────────
 const pl = (n, un, plus) => `${n} ${n > 1 ? plus : un}`;
-const SORTES = { lien: ['lien', 'liens'], intention: ['chose qui attend', 'choses qui attendent'], jeter: ['carte à jeter', 'cartes à jeter'], texte: ['texte', 'textes'], rencontre: ['rencontre', 'rencontres'], sujet: ['sujet', 'sujets'] };
+const SORTES = { lien: ['lien', 'liens'], intention: ['chose qui attend', 'choses qui attendent'], jeter: ['carte à jeter', 'cartes à jeter'], texte: ['texte', 'textes'], rencontre: ['rencontre', 'rencontres'], sujet: ['sujet', 'sujets'], visite: ['visite', 'visites'] };
 export const recolteEnMots = f => { const n = {}; for (const r of f.recolte) n[r.sorte] = (n[r.sorte] || 0) + 1; return Object.entries(n).map(([s, k]) => pl(k, ...SORTES[s])).join(', '); };
 export function ouEnEst(f) {
   const r = f.recolte.length ? ` Elle a déjà ${recolteEnMots(f)}.` : '';
@@ -432,7 +441,7 @@ export function ouEnEst(f) {
   }
   return '';
 }
-const METIER_MOTS = [['relieuse', /reli|lien|couds|tiss|attach/], ['glaneuse', /glan|intention|promesse|projet|suspens|en plan|attend/], ['desherbeuse', /desherb|menage|double|nettoy|vide|sarcl/], ['lectrice', /lectrice|lire|lis\b|histoire|analys|etudi|long cours|fouill/], ['marcheuse', /march|promen|balad|butin|flan|hasard|rencontr/], ['arpenteuse', /arpent|mesur|sujets|themes|statist|vue d ensemble|panorama/], ['jardin', /jardin|toutes/]];
+const METIER_MOTS = [['relieuse', /reli|lien|couds|tiss|attach/], ['glaneuse', /glan|intention|promesse|projet|suspens|en plan|attend/], ['desherbeuse', /desherb|menage|double|nettoy|vide|sarcl/], ['lectrice', /lectrice|lire|lis\b|histoire|analys|etudi|long cours|fouill/], ['marcheuse', /march|promen|balad|butin|flan|hasard|rencontr/], ['visiteuse', /visit|\bpasse\b/], ['arpenteuse', /arpent|mesur|sujets|themes|statist|vue d ensemble|panorama/], ['jardin', /jardin|toutes/]];
 export function metierDe(mot) { const m = plat(mot); return !m ? null : METIERS[m] ? m : METIER_MOTS.find(([, re]) => re.test(m))?.[0] || null; }
 // ce qu'elle fera, dit avant de partir
 export function plan({ metier, sujet, quand }) {

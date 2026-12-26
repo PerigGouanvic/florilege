@@ -35,12 +35,12 @@
 
 import * as nouvelleAppli from './nouvelle-appli.js?v=20261222-1';
 import { emettre, ecouter, laScene, CLES, MODELE_PAR_DEFAUT } from './flora-contrat.js';
-import { accepter as essaiAccepte } from './flora-parler.js?v=20261226-3';
+import { accepter as essaiAccepte } from './flora-parler.js?v=20261226-4';
 import { demande as demandePresent } from './present.js?v=2';
 import { initMenu } from './flora-menu.js?v=20261209-1828';
 import * as iaLocale from './flora-ia-locale.js?v=20261225-1';
-import * as floraSavoir from './flora-savoir.js?v=20261226-3';
-import * as floraRecolte from './flora-recolte.js?v=20261226-2';
+import * as floraSavoir from './flora-savoir.js?v=20261226-4';
+import * as floraRecolte from './flora-recolte.js?v=20261226-4';
 import { rendre, reglerImages } from './texte-riche.js?v=20261225-1803';
 import * as images from './images.js?v=20261212-2350';
 import * as conversations from './conversations.js?v=20261203-0500';
@@ -63,7 +63,7 @@ import * as lemmes from './lemmes-dehors.js?v=2';
 import * as bouquet from './bouquet.js?v=20261214-1600';
 import { initBouquetVue } from './bouquet-vue.js?v=20261214-1600';
 import * as fonctions from './flora-fonctions.js?v=1';   // une fiche par fonction : où elle en est, comment la lancer
-import './flora-fiches.js?v=1';
+import './flora-fiches.js?v=20261226-4';
 import * as doi from './doi.js?v=20261226-2';   // les DOI à coller un à un
 import * as dictees from './correction.js?v=20261226-2';   // la correction de ce qui est dicté
 import * as airesFlora from './aires-flora.js?v=20261226-2';   // la phrase et les aires (l'espace les branche dans florilege.js)
@@ -345,6 +345,9 @@ function entrerNouvelles() {
   if (plierTout()) ecrire(CLE_FIL, messages);
   for (const { m } of l) ajouter(m, false);   // toutes ouvertes : c'est ce qu'on a demandé
   descendre();
+  // plus haute que le fil (une visite, un texte) : on la lit depuis son début, pas depuis ses boutons
+  const li = fil.lastElementChild;
+  if (li && li.offsetHeight > fil.clientHeight) fil.scrollTop += li.getBoundingClientRect().top - fil.getBoundingClientRect().top - 6;
 }
 
 function peindreProposition(li, m) {
@@ -685,6 +688,9 @@ function direTexte(texte, { reponse = false } = {}) {
   }, ATTENTE_CERVEAU);
 }
 
+// ce qu'on lui disait juste avant la phrase qu'elle est en train de lire (« qu'est-ce que le passé en dit ? »)
+const dernierMot = () => { const m = messages.filter(x => x.de === 'personne').at(-2); return m ? { texte: String(m.texte || ''), quand: m.quand || 0 } : null; };
+
 // La bulle seule pose elle-même, dans la même liste que la carte
 // (florilege.js, CLE_ECRITS ; la carte la relit quand on y revient).
 const CLE_ECRITS = 'florilege-ecrits-v1';
@@ -715,11 +721,12 @@ export function noterDictee(texte, { dicte = true, discret = false } = {}) {
 }
 // Planter un texte de Flora (son geste ✿, ou sa proposition acceptée) : une fleur
 // dans la même liste ; la carte la reprend (tout de suite si elle est là, sinon au retour).
-function planter(texte, t) {
+// discret : sans la montrer dans le fil, ni y mener la vue (les deux lemmes d'une visite : la carte du fil le dit déjà)
+function planter(texte, t, { discret = false } = {}) {
   texte = String(texte || '').trim();
   if (!texte || !poserSeule(texte, Number.isFinite(t) ? t : Date.now())) return false;
-  ajouter({ de: 'fleur', texte });
-  if (!seule) dispatchEvent(new CustomEvent('florilege-ecrits', { detail: { voler: true } }));
+  if (!discret) ajouter({ de: 'fleur', texte });
+  if (!seule) dispatchEvent(new CustomEvent('florilege-ecrits', { detail: { voler: !discret } }));
   return true;
 }
 
@@ -1579,6 +1586,7 @@ function peindreChoix(li, m) {
   li.replaceChildren();
   li.classList.add('flora');
   // une vidéo gardée par la pastille, cette ouverture-ci : seule visible par-dessus TikTok (flora.css)
+  li.classList.toggle('visite', m.source === 'visite');   // ses citations sont d'un autre temps : une autre couleur (flora.css)
   li.classList.toggle('garde-vue', String(m.source || '').startsWith('garde') && m.quand >= NAISSANCE);
   peindreAvecBlocs(li, m.texte);
   if (m.etat === 'attente') {
@@ -1629,7 +1637,7 @@ function choisir(id, cle, mot = '') {
   if (!m || m.etat !== 'attente') return;
   // m.garde : les choix qui laissent les autres (lire la transcription, puis regarder)
   const garde = m.garde?.some(g => cle === g || (g.endsWith(':') && cle.startsWith(g)));
-  if (garde) { if (!cle.startsWith('aller:') && !cle.startsWith('revoir:')) m.faits = [...new Set([...(m.faits || []), cle])]; }
+  if (garde) { if (!/^(aller|revoir|venir):/.test(cle)) m.faits = [...new Set([...(m.faits || []), cle])]; }
   else { m.etat = cle; if (mot) m.mot = mot; repondue(m); }
   ecrire(CLE_FIL, messages);
   const li = [...fil.children].find(x => x.dataset.id === id);
@@ -2289,7 +2297,7 @@ export function initFlora({ appuiLong = () => {}, lasso = null, pied = '', seule
   changerMode(lire(CLE_MODE, 'dire') === 'poser' ? 'poser' : 'dire');
 
   // le guide de Flora (guide.js) : à la demande, pas à pas, et ce qui est neuf
-  import('./guide.js?v=20261226-3').then(g => g.brancher({ direChoix, intercepter, copier, seule, ouvrir: () => ouvrir(true), fermer: () => ouvrir(false),
+  import('./guide.js?v=20261226-4').then(g => g.brancher({ direChoix, intercepter, copier, seule, ouvrir: () => ouvrir(true), fermer: () => ouvrir(false),
     fermerCommandes: () => { const d = bulle.querySelector('.flora-bulle-commandes'); for (let k = 0; k < 2 && d?.open; k++) d.querySelector('summary').click(); },
     aUnCerveau: () => { try { return !!localStorage.getItem(CLES.cleIA) || /local/.test(localStorage.getItem(CLES.cerveau) || ''); } catch (_) { return false; } },
   })).catch(() => { /* sans guide, Flora parle quand même */ });
@@ -2323,8 +2331,8 @@ export function initFlora({ appuiLong = () => {}, lasso = null, pied = '', seule
   // la phrase collée à Flora se garde aussi d'ici ; ses aires demandent la carte (florilege.js)
   if (seule) airesFlora.brancher({ intercepter, direChoix, remplacerChoix, dire: texte => ajouter({ de: 'flora', texte }) });
   // ce que Flora sait, fait et guette (flora-savoir.js) : sa mémoire, son wiki, ses missions, ses veilles
-  floraRecolte.brancher({ intercepter, direChoix, remplacerChoix, dire: texte => { const m = ajouter({ de: 'flora', texte }); nouveauDeFlora(premiereLigne(texte), m?.id); }, planter, ouvrirVue: () => { if (!seule) ouvrir(false); }, seule });
-  floraSavoir.brancher({ intercepter, direChoix, remplacerChoix, dire: texte => { const m = ajouter({ de: 'flora', texte }); nouveauDeFlora(premiereLigne(texte), m?.id); }, planter, ouvrirVue: () => { if (!seule) ouvrir(false); }, seule });
+  const { visiteDuJour } = floraRecolte.brancher({ dernierMot, intercepter, direChoix, remplacerChoix, dire: texte => { const m = ajouter({ de: 'flora', texte }); nouveauDeFlora(premiereLigne(texte), m?.id); }, planter, ouvrirVue: () => { if (!seule) ouvrir(false); }, seule });
+  floraSavoir.brancher({ visiteDuJour, intercepter, direChoix, remplacerChoix, dire: texte => { const m = ajouter({ de: 'flora', texte }); nouveauDeFlora(premiereLigne(texte), m?.id); }, planter, ouvrirVue: () => { if (!seule) ouvrir(false); }, seule });
   // « mes jardins » : la page à part, par-dessus la carte ou la bulle ; rien n'en part à l'IA
   intercepter(texte => {
     if (!demandeJardins(texte)) return false;

@@ -256,6 +256,8 @@ html.seule, html.seule body { margin: 0; height: 100%; background: #181b23; colo
 .md ul, .md ol { margin: 0 0 0.55em; padding-left: 1.3em; }
 .md li { margin: 0.12em 0; }
 .md blockquote { margin: 0 0 0.55em; padding-left: 0.7em; border-left: 2px solid currentColor; opacity: 0.8; }
+/* une visite du passé : ses mots, d'une autre couleur que ceux de Flora */
+.flora-bulle-fil li.visite blockquote { color: #f6c9da; border-left-color: #c8186e; opacity: 1; }
 .md hr { border: 0; border-top: 1px solid currentColor; opacity: 0.3; margin: 0.6em 0; }
 .md code { font: 0.9em ui-monospace, monospace; padding: 0 0.25em; border-radius: 4px; background: rgba(127,127,127,0.18); }
 .md a { color: #ffd678; text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; }

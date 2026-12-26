@@ -25,29 +25,29 @@
 import * as contrat from './flora-contrat.js';
 import { priseOpenRouter } from './flora-cerveau-prise.js?v=20261225-1';
 import * as iaLocale from './flora-ia-locale.js?v=20261225-1';
-import { lireReponse, ligneAction, extraire, lireJson, reponses, aToucher, verifier, enchainer } from './flora-cerveau-actions.js?v=20261226-2';
+import { lireReponse, ligneAction, extraire, lireJson, reponses, aToucher, verifier, enchainer } from './flora-cerveau-actions.js?v=20261226-4';
 import { lireGroupes as lireGroupesTel, ecrireGroupes as ecrireGroupesTel } from './vecteurs.js?v=20261205-2000';
 import { verifierOrdre } from './groupes.js?v=20261205-1800';
 import { annonceGeste } from './present.js?v=2';
-import { SANS_CARTE, DU_HARNAIS } from './flora-catalogue.js?v=20261226-2';
-import { consigne, contexte, lecture, nettoyer, date, jour, court, ligneCarte } from './flora-consigne.js?v=20261226-2';
+import { SANS_CARTE, DU_HARNAIS } from './flora-catalogue.js?v=20261226-4';
+import { consigne, contexte, lecture, nettoyer, date, jour, court, ligneCarte } from './flora-consigne.js?v=20261226-4';
 import * as wiki from './flora-wiki.js?v=20261226-2';
 import * as apprend from './flora-apprend.js?v=2';
-import * as confiance from './flora-confiance.js?v=20261226-2';
-import { allumee, lireChoix as lirePieces } from './flora-pieces.js?v=20261226-2';
+import * as confiance from './flora-confiance.js?v=20261226-4';
+import { allumee, lireChoix as lirePieces } from './flora-pieces.js?v=20261226-4';
 import { calculer, chercherMieux, motsDAvance, nomsPropres } from './flora-outils.js?v=20261226-1';
 import { trouver, questionChoix, lireChoix } from './flora-trouver.js?v=20261226-1';
 import * as voie from './flora-court.js?v=20261226-2';
 import * as sures from './flora-reponses.js?v=20261226-1';
-import { voieCourte, questionALaPage, laSorte, lesSortesDites, lesSortes, CECI } from './flora-voie.js?v=20261226-2';
+import { voieCourte, questionALaPage, laSorte, lesSortesDites, lesSortes, CECI } from './flora-voie.js?v=20261226-4';
 import { periodeDans } from './flora-periodes.js?v=1';
-import * as parler from './flora-parler.js?v=20261226-3';
-import * as oreille from './flora-oreille.js?v=1';
-import { creerMissions } from './flora-mission.js?v=20261226-2';
-import { creerFilles, JARDIN } from './flora-filles.js?v=20261226-2';
-import { ajouterVeille } from './flora-veilles.js?v=20261226-2';
+import * as parler from './flora-parler.js?v=20261226-4';
+import * as oreille from './flora-oreille.js?v=20261226-4';
+import { creerMissions } from './flora-mission.js?v=20261226-4';
+import { creerFilles, JARDIN } from './flora-filles.js?v=20261226-4';
+import { ajouterVeille } from './flora-veilles.js?v=20261226-4';
 import * as fonctions from './flora-fonctions.js?v=1';
-import './flora-fiches.js?v=1';
+import './flora-fiches.js?v=20261226-4';
 const { emettre, ecouter, laScene, CLES, MODELE_PAR_DEFAUT } = contrat;
 
 const TOURS_MAX = 24, TOURS_LOCAL = 10;   // messages gardés tels quels (le modèle du téléphone en lit moins) ; avant, un résumé
@@ -248,8 +248,8 @@ export function demarrerCerveau({
   fabriquerPrise,                           // pour une IA locale : () => prise ou null
   maintenant = () => Date.now(),
   delaiFait = DELAI_FAIT,
-  guideEntier = async () => { const g = await import('./guide.js?v=20261226-3'); return g.charger(); },
-  lireGuide = async mots => { const g = await import('./guide.js?v=20261226-3'); return g.pourIA(await g.charger(), mots); },
+  guideEntier = async () => { const g = await import('./guide.js?v=20261226-4'); return g.charger(); },
+  lireGuide = async mots => { const g = await import('./guide.js?v=20261226-4'); return g.pourIA(await g.charger(), mots); },
   lireGroupes = lireGroupesTel,             // les grands groupes (vecteurs.js) ; injectables pour les essais
   ecrireGroupes = ecrireGroupesTel,
   lirePages = () => wiki.charger({ stock: stockage }),   // les pages de la maison (flora-wiki.md)
@@ -291,7 +291,7 @@ export function demarrerCerveau({
   // la fiche qui répond : choisie par la petite IA, et seulement si ses mots y sont aussi
   async function ficheDuGuide(p, dit) {
     try {
-      const [g, m] = [await guideEntier(), await import('./guide.js?v=20261226-3')], q = m.aiguillage(g);
+      const [g, m] = [await guideEntier(), await import('./guide.js?v=20261226-4')], q = m.aiguillage(g);
       const f = q?.lire(await p.envoyer([{ role: 'user', content: q.question(dit) }], {}));
       return f && f.couleur !== 'rouge' && m.parente(f, dit) ? f : null;
     } catch (_) { return null; }
@@ -985,8 +985,8 @@ export function demarrerCerveau({
   const dormir = ms => new Promise(r => { setTimeout(r, ms)?.unref?.(); });
   const auCalme = async () => { for (let d; calme && (d = calme - (Date.now() - dernierDit)) > 0;) await dormir(Math.min(d, 2000)); };
   const filles = creerFilles({ stockage, prise, laScene, emettre, maintenant, enFile, auCalme });
-  function envoyerFilles(metiers, { sujet, debut, fin } = {}) {
-    const l = metiers.map(metier => filles.envoyer({ metier, sujet, debut, fin })), rate = l.find(r => !r.ok);
+  function envoyerFilles(metiers, { sujet, debut, fin, ancre, jour } = {}) {
+    const l = metiers.map(metier => filles.envoyer({ metier, sujet, debut, fin, ancre, jour })), rate = l.find(r => !r.ok);
     return rate && l.every(r => !r.ok) ? rate : { ok: true, message: l.length > 1 ? 'Elles sont parties. Tu peux continuer à me parler.' : l[0].message };
   }
 
@@ -1089,7 +1089,7 @@ export function demarrerCerveau({
     }),
     ecouter('flora:mission-geste', ({ id, geste } = {}) => { if (geste === 'arreter') missions.arreter(id); else if (geste === 'reprendre') missions.reprendre(id); }),
     ecouter('flora:filles-geste', ({ geste, id, metier, metiers, ...plus } = {}) => {
-      if (geste === 'envoyer') { const r = envoyerFilles(metiers, plus); if (!r.ok) dire(`Je n'ai pas pu : ${r.message}.`); }
+      if (geste === 'envoyer') { const r = envoyerFilles(metiers, plus); if (!r.ok && !plus.jour) dire(`Je n'ai pas pu : ${r.message}.`); }
       else if (geste === 'reprendre') filles.reprendre(id);
       else if (geste === 'rappeler') { const n = metier ? filles.liste().filter(f => f.metier === metier).reduce((s, f) => s + filles.rappeler(f.id), 0) : filles.rappeler(id); if (!id) dire(n ? n > 1 ? 'Elles rentrent.' : 'Elle rentre.' : 'Aucune n\'est dehors.'); }
     }),

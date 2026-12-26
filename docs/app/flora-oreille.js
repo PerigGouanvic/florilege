@@ -58,7 +58,7 @@ export function batir(ex) {
 
 let oreille = null, charge = null;
 export const brancher = f => { oreille = f; };
-export const charger = () => (charge ||= import('./flora-oreille-phrases.js?v=1').then(m => { oreille = batir(lirePhrases(m.PHRASES)); return true; }).catch(() => { charge = null; return false; }));
+export const charger = () => (charge ||= import('./flora-oreille-phrases.js?v=20261226-4').then(m => { oreille = batir(lirePhrases(m.PHRASES)); return true; }).catch(() => { charge = null; return false; }));
 // les sujets possibles et leurs chances, du plus probable au moins probable ; [] tant que l'oreille n'est pas chargée
 export const entendre = dit => oreille ? oreille(dit) : [];
 

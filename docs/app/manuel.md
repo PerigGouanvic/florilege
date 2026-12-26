@@ -744,13 +744,29 @@ Flora envoie ses filles dans la carte pour de longs travaux. Chacune part seule,
 - **la désherbeuse** cherche les cartes en double et les cartes vides, sans l'IA ; jamais les rendez-vous ni les photos ;
 - **la lectrice** lit jusqu'à 36 cartes sur un sujet, une à une, et en écrit l'histoire en chapitres datés ;
 - **la marcheuse** va de carte en carte, au hasard de ce qui se répond, et rapporte des rencontres : ce que deux moments se disent, avec les mots qu'on y avait écrits ;
-- **l'arpenteuse** mesure toute la carte, sans l'IA : les sujets qui reviennent d'année en année, ceux qui se sont tus, ceux qui sont neufs.
+- **l'arpenteuse** mesure toute la carte, sans l'IA : les sujets qui reviennent d'année en année, ceux qui se sont tus, ceux qui sont neufs ;
+- **la visiteuse** va chercher dans le passé le passage qui répond à ce qu'on vit maintenant (« Une visite du passé », ci-dessous).
 
 On peut ajouter un sujet (« sur le jardin ») ou un temps (« en mai 2025 »). Une carte du fil dit où elle en est, avec **Rappeler**. Elle avance quand Florilège est ouvert et qu'on ne parle pas à Flora ; fermée en route, elle repart où elle en était ; après 240 questions à l'IA dans une journée, toutes filles comprises, elles se reposent jusqu'au lendemain.
 
 Au retour, la nouvelle attend dans « Les nouvelles de Flora ». **Voir la récolte** montre une trouvaille à la fois : **Relier**, **Garder en fleur** ou **Corbeille** selon le cas, **Non**, **Voir** (les cartes viennent), **Plus tard**, ou **Tout prendre**. Ce qui est refusé ne revient pas. À la fin, **Les faire venir** réunit ce qu'on a gardé. « Tes filles » les montre toutes ; « rappelle tes filles » les fait rentrer.
 
 *État : fait le 25 déc. (Perig : « il faut que Flora puisse envoyer des filles pour faire du long travail de jardinage, analyse, etc. ») ; vérifié dans la page, et avec le modèle du téléphone joué dans une machine sur une carte inventée ; pas encore essayé sur le téléphone.*
+
+### 🟠 Une visite du passé
+Une ancienne conversation, ou une ancienne note, revient visiter le présent quand un de ses passages répond à ce qu'on vit. Une fois par jour au plus, la visiteuse, une fille de Flora, part de ce qui est entré dans la carte depuis deux jours et cherche, parmi ce qui a plus de trois mois, un passage qui y répond. Si rien n'est solide, elle se tait.
+
+La visite attend dans « Les nouvelles de Flora » : elle n'interrompt rien. On y lit d'abord le passage, mot pour mot et daté, dans une couleur à lui ; puis, à part, pourquoi il vient.
+- **Faire venir** : l'ancienne carte traverse l'espace, se pose près de celle d'aujourd'hui, à la même taille, ouverte au bon passage ; **Garder**, **Non** et **Renvoyer** sont là aussi.
+- **Garder** plante deux lemmes reliés : le passage, à son heure ; ce qu'il vient dire, aujourd'hui. Tant qu'on n'a pas touché Garder, rien n'est écrit dans la carte.
+- **Non** : ce passage ne revient plus.
+- **Autour** : ce qui se disait juste avant et juste après.
+
+On peut aussi la demander : « qu'est-ce que le passé en dit ? », après avoir dit quelque chose à Flora ou devant une carte ; « qu'est-ce que le passé dit de mon dos ? ». Elle rapporte alors jusqu'à trois passages, l'un après l'autre. « Arrête les visites » et « reprends les visites » règlent celle de chaque jour (la pièce « Prendre les devants »).
+
+Avec l'IA en ligne, ce qu'on vit et quatre passages au plus lui sont envoyés pour qu'elle choisisse et dise pourquoi. Avec l'IA du téléphone, rien ne sort pour choisir, et Flora montre les deux passages l'un sous l'autre, sans phrase : elle interprète trop. La visite du jour demande les conversations vectorisées ; une conversation importée n'a que sa date, pas l'heure de chaque réponse.
+
+*État : fait le 26 déc. ; vérifié dans la page avec des conversations inventées, et le choix du passage avec le modèle du téléphone joué dans une machine : il trouve le bon passage un peu plus d'une fois sur deux et en amène parfois un qui ne répond pas ; pas encore essayé sur le téléphone, ni avec de vraies conversations.*
 
 ### 🟠 Ce que Flora guette
 - **un sujet** : « dis-moi quand je reparle du piano ». Quand une carte neuve en parle, Flora le dit dans **Les nouvelles de Flora**, avec la fois d'avant ;

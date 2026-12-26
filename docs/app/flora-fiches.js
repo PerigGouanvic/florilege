@@ -13,10 +13,12 @@ import * as corbeille from './corbeille.js?v=20261211-0231';
 import * as liens from './liens.js?v=20261222-1';
 import * as bouquet from './bouquet.js?v=20261214-1600';
 import * as jardins from './jardins.js?v=2';
-import * as filles from './flora-filles.js?v=20261226-2';
-import * as missions from './flora-mission.js?v=20261226-2';
-import * as veilles from './flora-veilles.js?v=20261226-2';
+import * as filles from './flora-filles.js?v=20261226-4';
+import * as missions from './flora-mission.js?v=20261226-4';
+import * as veilles from './flora-veilles.js?v=20261226-4';
 import * as iaLocale from './flora-ia-locale.js?v=20261225-1';
+import * as pieces from './flora-pieces.js?v=20261226-4';
+import * as visiteuse from './flora-visiteuse.js?v=1';
 import { doutesARevoir } from './correction.js?v=20261226-2';
 
 const stock = () => globalThis.localStorage;
@@ -79,6 +81,16 @@ declarer({
       avoir.length ? `${pl(avoir.reduce((n, f) => n + filles.aVoir(f).length, 0), 'trouvaille')} à regarder.` : ''].filter(Boolean).join('\n');
   },
   phrase: 'tes filles', bouton: 'Voir mes filles', memoire: 'etat',
+});
+declarer({
+  nom: 'visites', repondMieux: true, question: 'Où en sont tes visites du passé ?', titre: 'Une visite du passé', quoi: 'les visites du passé, une ancienne conversation qui revient',
+  forts: ['visites? du passe', '(?:ta|tes|la derniere) visites?', 'visiteuse', 'visites? (?:du jour|que tu)'], faibles: ['visites?'],
+  etat: () => {
+    if (!pieces.allumee('elan', { stock: stock() })) return 'Les visites du passé sont arrêtées. Dis « reprends les visites », et elles reviennent.';
+    const l = filles.lire(stock()).filles.filter(f => f.metier === 'visiteuse'), n = l.reduce((s, f) => s + filles.aVoir(f).length, 0), t = visiteuse.lire(stock()).visite;
+    return [n ? `${pl(n, 'visite')} t'attend${n > 1 ? 'ent' : ''}, dans mes nouvelles ou plus haut dans le fil.` : '', t ? `La dernière que j'ai laissée de moi-même : le ${jour(t)}.` : n ? '' : 'Aucune visite pour l\'instant. J\'en laisse une par jour au plus, et seulement si un passage de ton passé répond vraiment à ce que tu vis.'].filter(Boolean).join(' ');
+  },
+  phrase: 'qu\'est-ce que le passé en dit', bouton: 'Demander une visite', memoire: 'etat',
 });
 declarer({
   nom: 'missions', repondMieux: true, question: 'Où en sont tes missions ?', titre: 'Les missions de Flora', quoi: 'tes missions, les longs travaux que tu mènes',

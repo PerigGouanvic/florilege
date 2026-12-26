@@ -1532,6 +1532,38 @@ export const PHRASES = `## tour : ce qu'elle sait faire, en général
 - ok, explique-moi le concept de ta progéniture
 - paraît que t'as des filles ?? c'est quoi c't'histoire-là
 
+## visites : les visites du passé, une ancienne conversation qui revient d'elle-même quand elle répond au présent
+- c'est quoi ça une visite du passé
+- mes vieilles conversations peuvent-tu revenir toutes seules
+- pourquoi t'es venue me montrer une affaire d'il y a deux ans
+- les vieux passages que tu ramènes, tu les choisis comment
+- tu fais ressortir mes anciennes notes de temps en temps, c'est-tu ça ?
+- est-ce que mon ancien moi peut me répondre
+- jcomprends pas la visite que tu mas laissée à matin
+- Comment décides-tu qu'un vieil échange mérite de revenir ?
+- la visiteuse, elle fait quoi elle
+- tu pourrais-tu me ramener des bouttes de mon passé qui parlent de ce que je vis
+- ça arrive-tu souvent, tes visites
+- une fois par jour, c'est ça, le passé qui débarque ?
+- si j'ai déjà vécu la même affaire, vas-tu me le ressortir
+- peux-tu réveiller une vieille discussion quand elle a rapport
+- Vos visites quotidiennes, à quoi servent-elles au juste ?
+- comment ça marche le passé qui répond au présent
+- pis si la vieille conversation a pas rapport, je fais quoi
+- es-tu capable de me rappeler comment je m'en étais sorti la dernière fois
+- jveux savoir cest quoi les revenants dans tes nouvelles
+- Est-il possible qu'un ancien passage revienne quand il éclaire ma journée ?
+- tes visites là, ça marche même si je demande rien ?
+- des vieux échanges qui remontent à la surface, tu fais ça toi
+- faire venir une ancienne conversation près d'aujourd'hui, ça se fait comment
+- pourquoi y a pas eu de visite aujourd'hui
+- attends, c'est toi qui décides quand mon passé vient me voir ?
+- ok mais une visite, ça reste-tu dans ma carte après
+- mon passé a-tu quelque chose à me dire, des fois
+- quand le passé revient, c'est mes mots à moi ou les tiens
+- la petite citation rose d'il y a un an, d'où elle sort
+- tu ramènes-tu juste mes notes ou aussi ce que les autres IA m'ont dit
+
 ## sesFilles : laquelle des filles fait quoi, laquelle m'aiderait
 - laquelle de tes filles s'occupe du ménage
 - pour démêler mes dates, à qui je m'adresse dans ta gang

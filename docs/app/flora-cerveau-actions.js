@@ -12,14 +12,14 @@
 // mot ACTION oublié ou au milieu d'une phrase, un titre à la place d'un identifiant, un
 // identifiant recopié avec une faute, une période dite en mots.
 
-import { GESTES, LECTURES } from './flora-catalogue.js?v=20261226-2';
+import { GESTES, LECTURES } from './flora-catalogue.js?v=20261226-4';
 import { sorteDuMot, SORTES } from './ranger.js?v=20261225-1';
 import { EFFACER_MAX } from './effacer.js?v=1';
 import { periodeDe } from './flora-periodes.js?v=1';
 import { RECETTES, recetteDe, rythmeDe } from './flora-recettes.js?v=1';
 import { fiche as laFiche, lancables } from './flora-fonctions.js?v=1';
-import './flora-fiches.js?v=1';
-import { METIERS, JARDIN, la, metierDe, plan } from './flora-filles.js?v=20261226-2';
+import './flora-fiches.js?v=20261226-4';
+import { METIERS, JARDIN, la, metierDe, plan } from './flora-filles.js?v=20261226-4';
 
 const NOMS = [...Object.keys(GESTES), ...Object.keys(LECTURES), 'ordonnerGroupes', 'regrouper'];
 const UN_NOM = '(' + NOMS.join('|') + ')';

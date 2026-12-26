@@ -74,7 +74,7 @@ assert.equal(dis('bonjour Flora'), false, 'le reste va à l\'IA');
   dis('retire la page le matin'); await attendre(); assert.match(dits.at(-1), /retirée/); dis('retire la page compter'); await attendre(); assert.match(dits.at(-1), /page de la maison/);
 }
 { // les pièces
-  dis('tes pièces'); const c = derniere(); assert.match(c.choix.find(x => x[0] === 'aller:elan')[1], /^○/); touche('aller:elan'); assert.match(c.choix.find(x => x[0] === 'aller:elan')[1], /^●/);
+  dis('tes pièces'); const c = derniere(); assert.match(c.choix.find(x => x[0] === 'aller:elan')[1], /^●/); touche('aller:elan'); assert.match(c.choix.find(x => x[0] === 'aller:elan')[1], /^○/); touche('aller:elan');
   dis('éteins la pièce élan'); assert.match(dits.at(-1), /éteinte/);
 }
 { // une mission : proposée par le cerveau, suivie dans une seule carte, gardée et reliée

@@ -59,9 +59,15 @@ export function page(liste, k, n = PAR_PAGE) {
 // recouvrir, hors de la barre du bas (bas : ce qu'elle prend). Écran debout : une rangée au-dessus,
 // une au-dessous ; couché : à gauche et à droite. La première place est la plus haute à gauche.
 // rapport : largeur / hauteur d'une carte. → { milieu: { x, y, h }, places: [{ x, y, h }] } (centres)
-export function placer(n, { w, h, bas = 0, haut = 0, rapport = 0.57, ecart = 10 }) {
+// egales : deux cartes de même taille (une visite, qu'on vient lire) : une seule rangée, au-dessus ou à gauche.
+export function placer(n, { w, h, bas = 0, haut = 0, rapport = 0.57, ecart = 10, egales = false }) {
   const H = h - bas - haut, n1 = Math.ceil(n / 2), n2 = n - n1;
   const rang = (combien, hc) => Array.from({ length: combien }, (_, k) => (k - (combien - 1) / 2) * (hc * rapport + ecart));
+  if (egales && n === 1) {
+    const debout = w <= h, c = debout ? Math.min((H - 3 * ecart) / 2, (w - 2 * ecart) / rapport) : Math.min(H - 2 * ecart, (w - 3 * ecart) / 2 / rapport), d = (debout ? c : c * rapport) / 2 + ecart / 2;
+    return debout ? { milieu: { x: w / 2, y: haut + H / 2 + d, h: c }, places: [{ x: w / 2, y: haut + H / 2 - d, h: c }] }
+      : { milieu: { x: w / 2 + d, y: haut + H / 2, h: c }, places: [{ x: w / 2 - d, y: haut + H / 2, h: c }] };
+  }
   if (w <= h) {
     const rangees = n2 ? 2 : 1;
     const hc = Math.min((H - ecart * (rangees + 1)) / (rangees + 1.4), ((w - ecart * (n1 + 1)) / n1) / rapport);

@@ -32,6 +32,10 @@ assert.equal(page(l, 3, 6).k, 0, 'après la dernière, la première');
 assert.equal(page([1, 2], 0, 6).suite, false);
 // les places : toutes à l'écran, aucune ne recouvre une autre, assez grandes pour un doigt
 for (const [w, h] of [[412, 860], [360, 640], [860, 412], [1280, 800]]) for (let n = 1; n <= 6; n++) {
+  { // une visite : deux cartes de même taille, entières, l'une au-dessus de l'autre (ou à côté)
+    const { milieu: m, places: [p] } = placer(1, { w, h, bas: 120, rapport: 0.57, egales: true });
+    assert.equal(p.h, m.h); assert.ok(p.y < m.y || p.x < m.x); assert.ok(p.y - p.h / 2 >= 0 && m.y + m.h / 2 <= h - 120 && p.x - p.h * 0.57 / 2 >= 0 && m.x + m.h * 0.57 / 2 <= w); assert.ok(m.y - p.y >= m.h || m.x - p.x >= m.h * 0.57);
+  }
   const o = { w, h, bas: 120, rapport: 0.57 }, { milieu, places } = placer(n, o), tout = [milieu, ...places];
   assert.equal(places.length, n);
   const r = tout.map(q => ({ g: q.x - q.h * 0.57 / 2, d: q.x + q.h * 0.57 / 2, a: q.y - q.h / 2, b: q.y + q.h / 2 }));

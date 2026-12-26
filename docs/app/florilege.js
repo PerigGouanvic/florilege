@@ -27,13 +27,13 @@ import { lireLegendes, garderLegende, aDemander, depuisOembed, depuisPage, enVer
 import { reprendreExport, reprendre, garder } from './garde-export.js?v=11';
 import { infos, dessiner, THEMES, hacher } from './vignettes.js?v=11';
 import * as photos from './photos.js?v=12';
-import * as flora from './flora.js?v=20261226-3';
+import * as flora from './flora.js?v=20261226-4';
 import * as fonctions from './flora-fonctions.js?v=1';   // une fiche par fonction : où elle en est, comment la lancer
-import * as fiches from './flora-fiches.js?v=1';
+import * as fiches from './flora-fiches.js?v=20261226-4';
 import * as nouvelleAppli from './nouvelle-appli.js?v=20261222-1';   // une application plus récente dans Releases
 import { dateVersion } from './nouvelle-appli.js?v=20261222-1';
-import './flora-cerveau.js?v=20261226-3';   // le cerveau de Flora (sans clé, il se tait)
-import { brancherScene, sorteDe } from './flora-scene.js?v=20261225-1';   // l'espace prêté à Flora
+import './flora-cerveau.js?v=20261226-4';   // le cerveau de Flora (sans clé, il se tait)
+import { brancherScene, sorteDe } from './flora-scene.js?v=20261226-4';   // l'espace prêté à Flora
 import * as sauvegarde from './sauvegarde.js?v=20261226-2';
 import { initPastille } from './pastille.js?v=20261212-1330';
 import * as lentille from './loupe.js?v=20261213-0250';
@@ -59,7 +59,7 @@ import * as liens from './liens.js?v=20261222-1';   // les liens bruts (deux doi
 import * as captureLiens from './capture-liens.js?v=4';
 import * as apprendre from './apprendre-liens.js?v=2';   // Flora apprend des liens faits à la main   // lier dès la capture : liens et versos en attente
 import * as ranger from './ranger.js?v=20261225-1';
-import * as approcher from './approcher.js?v=1';   // « approche-moi les cartes qui parlent de… »
+import * as approcher from './approcher.js?v=20261226-4';   // « approche-moi les cartes qui parlent de… »
 import * as airesFlora from './aires-flora.js?v=20261226-2';   // la phrase, les aires et leur flair
 import * as effacer from './effacer.js?v=1';   // supprimer une carte en le disant
 import * as present from './present.js?v=2';   // aller au présent
@@ -3934,8 +3934,10 @@ const DUREE_MIN = 7, DUREE_MAX = 12, DUREE_DIRECTE = 2.6;
 // (« approche-moi les cartes qui parlent de… » : on les veut ici, pour les lier). direct est alors
 // { dist, places: [{ x, y, a }] } : la distance de l'œil, et pour chacune sa place sur l'écran
 // depuis l'appelante (en hauteurs de l'appelante, y vers le haut ; axeY : où passe l'axe de
-// l'œil) et sa taille apparente (1 : comme l'appelante).
+// l'œil) et sa taille apparente (1 : comme l'appelante). direct.regard : ces places-là, mais le
+// regard va la chercher chez elle et la suit (une visite, qui traverse le temps).
 function accourir(i0, presents, { direct = null } = {}) {
+  const vite = direct && !direct.regard;
   const s0 = S[i0], hauteur = H * s0.echelle;
   const dCam = direct ? direct.dist : hauteur / PART_APPEL / (2 * TAN);
   const chez = i => ballet.bouge(i) ? null : { x: S[i].x, y: S[i].y, z: S[i].z, echelle: S[i].echelle };
@@ -3973,21 +3975,21 @@ function accourir(i0, presents, { direct = null } = {}) {
   const venues = [], phases = [];
   for (const g of groupes) {
     const membres = g.m.slice().sort((a, b) => (origines[b].score ?? 0) - (origines[a].score ?? 0));
-    const depart = direct ? maintenant : T + (REGARD_TOUR + REGARD_ATTENTE) * lenteur;
+    const depart = vite ? maintenant : T + (REGARD_TOUR + REGARD_ATTENTE) * lenteur;
     let dureeTete = 0;
     membres.forEach((r, k) => {
       const o = origines[r], pl = places[r];
       const L0 = Math.hypot(o.dx, o.dy);
-      const duree = (direct ? DUREE_DIRECTE : Math.min(DUREE_MAX, Math.max(DUREE_MIN, DUREE_MIN + 1.1 * Math.log10(1 + L0 / hauteur)))) * lenteur;
+      const duree = (vite ? DUREE_DIRECTE : Math.min(DUREE_MAX, Math.max(DUREE_MIN, DUREE_MIN + 1.1 * Math.log10(1 + L0 / hauteur)))) * lenteur;
       if (!k) dureeTete = duree;
       venues.push({
         i: o.i, chez: o.c,
         vers: { x: s0.x + pl.dx / ex, y: s0.y + pl.dy, z: s0.z + pl.dz - 0.01 * venues.length, echelle: s0.echelle * distorsion(-pl.dz) },
-        delai: direct ? venues.length * 0.15 * lenteur : depart - maintenant + k * 0.6 * lenteur, duree,
+        delai: vite ? venues.length * 0.15 * lenteur : depart - maintenant + k * 0.6 * lenteur, duree,
         courbe: (venues.length % 2 ? 1 : -1) * (0.25 + 0.05 * k), rvis: dCam * 1.2,
       });
     });
-    if (!direct) phases.push({ i: origines[membres[0]].i, tIn: T, tDepart: depart, tFin: depart + dureeTete });
+    if (!vite) phases.push({ i: origines[membres[0]].i, tIn: T, tDepart: depart, tFin: depart + dureeTete });
     T = depart + dureeTete;   // la tête arrivée, le regard passe au côté suivant
   }
   regard.retour = null;
@@ -6784,7 +6786,7 @@ const sceneFlora = brancherScene({
   S: () => S, N: () => N, visibles: () => visibles, incl: () => vue.incl,
   pointDuPlan, tDe, rectEcran, volerVers, cadrerSpica, cadrerPeriode, chercherMots, versoDe, machineDe,
   lireConversation: uuid => corps.lire(uuid),
-  parLeSens: elementsParLeSens, echosParLeSens,
+  parLeSens: elementsParLeSens, echosParLeSens, passeParLeSens, visite: faireVenir, nomSource: conversations.nomSource,
   avancer: (is, sens) => is.filter(i => avancerCarte(i, sens)).length,
   plier: (i, j) => plierEntre(i, j),
   deplier: () => { if (!plisMain.length) return false; boutons.deplier.click(); return true; },
@@ -6846,7 +6848,7 @@ const elApproche = document.createElement('div');
 elApproche.id = 'approche';
 elApproche.style.cssText = 'position:fixed;left:10px;bottom:calc(14px + env(safe-area-inset-bottom));max-width:calc(100vw - 96px);box-sizing:border-box;z-index:30;display:none;'
   + 'flex-direction:column;gap:8px;padding:10px 12px;border-radius:16px;border:1px solid rgba(245,210,122,.5);background:rgba(20,20,28,.92);color:#eee;font:14px/1.35 system-ui,sans-serif;touch-action:none';
-elApproche.innerHTML = '<div class="mot"></div><div style="display:flex;gap:8px"><button data-quoi="suite">Les suivantes ›</button><button data-quoi="fin">Renvoyer</button></div>';
+elApproche.innerHTML = '<div class="mot"></div><div style="display:flex;gap:8px"><button data-quoi="suite">Les suivantes ›</button><button data-quoi="oui">Garder</button><button data-quoi="non">Non</button><button data-quoi="fin">Renvoyer</button></div>';
 for (const b of elApproche.querySelectorAll('button')) b.style.cssText = 'min-height:40px;padding:0 14px;border-radius:20px;border:1px solid #f5d27a;background:transparent;color:#f5d27a;font:inherit';
 document.body.appendChild(elApproche);
 function peindreApproche() {
@@ -6855,8 +6857,9 @@ function peindreApproche() {
   document.body.classList.toggle('approche', !!approche);   // l'encart des couloirs attend (style de la page)
   if (!approche) return;
   const p = approcher.page(approche.liste, approche.page), n = approche.liste.length;
-  elApproche.querySelector('.mot').textContent = `${approche.sujet ? `« ${approche.sujet} » : ` : ''}${p.suite ? `${p.de} à ${p.a} sur ${n}` : n > 1 ? `${n} cartes` : 'une carte'} autour${approche.parLeSens ? '' : ' (par les mots)'}. Deux doigts sur deux cartes les lient.`;
+  elApproche.querySelector('.mot').textContent = approche.visite ? `Une visite du ${dateCourte.format(S[p.ici[0].i].t)}` : `${approche.sujet ? `« ${approche.sujet} » : ` : ''}${p.suite ? `${p.de} à ${p.a} sur ${n}` : n > 1 ? `${n} cartes` : 'une carte'} autour${approche.parLeSens ? '' : ' (par les mots)'}. Deux doigts sur deux cartes les lient.`;
   elApproche.querySelector('[data-quoi=suite]').style.display = p.suite ? '' : 'none';
+  for (const q of ['oui', 'non']) elApproche.querySelector(`[data-quoi=${q}]`).style.display = approche.visite?.cle ? '' : 'none';   // garder ou refuser une visite, sans rouvrir Flora
 }
 function approcherPage(k) {
   const a = approche, p = approcher.page(a.liste, k);
@@ -6866,17 +6869,19 @@ function approcherPage(k) {
   peindreApproche();   // (d'abord : sa hauteur est prise sur l'écran)
   // toutes entières à l'écran, sans se recouvrir, de la plus ancienne à la plus récente
   const ici = p.ici.slice().sort((x, y) => S[x.i].t - S[y.i].t);
-  const { milieu, places } = approcher.placer(ici.length, { w: innerWidth, h: innerHeight, bas: elApproche.offsetHeight + 20, haut: 8, rapport: L / H });
+  const { milieu, places } = approcher.placer(ici.length, { w: innerWidth, h: innerHeight, bas: elApproche.offsetHeight + 20, haut: 8, rapport: L / H, egales: !!a.visite });
   const v = cadrerSpica(a.i0, milieu.h / innerHeight), axeY = (milieu.y - innerHeight / 2) / milieu.h;
   volerVers({ ...v, y: v.y + axeY * H * S[a.i0].echelle }, 900);
-  accourir(a.i0, ici.map(x => ({ i: x.i, score: x.score })), { direct: { dist: v.dist, axeY,
+  accourir(a.i0, ici.map(x => ({ i: x.i, score: x.score })), { direct: { dist: v.dist, axeY, regard: !!a.visite,
     places: places.map(q => ({ x: (q.x - milieu.x) / milieu.h, y: (milieu.y - q.y) / milieu.h, a: q.h / milieu.h })) } });
 }
 elApproche.addEventListener('click', e => {
   const quoi = e.target.closest('button')?.dataset.quoi;
   if (!quoi || !approche) return;
-  if (quoi === 'fin') { finirAppel(); peindreApproche(); } else approcherPage(approche.page + 1);
+  if (quoi === 'oui' || quoi === 'non') { const { cle } = approche.visite; approche.visite = {}; peindreApproche(); emettreFlora('flora:visite-geste', { cle, quoi }); if (quoi === 'oui') return; }
+  if (quoi !== 'suite') { finirAppel(); peindreApproche(); } else approcherPage(approche.page + 1);
 });
+ecouterFlora('flora:visite-dite', ({ texte } = {}) => { if (texte) montrerMessage(texte, 4500); });
 setInterval(() => { if (approche && appel !== approche.appel) peindreApproche(); }, 300);
 const DE_SORTE = { note: estNote, conv: s => !!s.conv, video: s => !!s.tiktok, photo: s => !!s.photo };
 async function approcherLesCartes({ sujet, sorte }) {
@@ -6971,6 +6976,56 @@ async function echosParLeSens(texte, { exclure = null, t = Date.now() } = {}) {
   if (!r.length) return [];
   const seuil = Math.max(ECHO_PLANCHER, r[0].score * ECHO_RELATIF);
   return r.filter(x => x.score >= seuil);
+}
+// Le passé qui répond à un texte (la visiteuse ; flora-scene.js, passe) : par le sens seulement, ce qui
+// est d'avant une date, dans les conversations et les notes. Un passage très général est proche de
+// tout, donc il reviendrait toujours : on lui retire ce qu'il a de commun avec des passages pris au
+// hasard. null sans clé ni vecteurs. → [{ i, score, tour?, part? }], le plus proche d'abord
+let temoins = null;
+async function passeParLeSens(texte, { exclure = -1, avant = Infinity, max = 24 } = {}) {
+  const cle = localStorage.getItem(CLES_FLORA.cleIA), meta = cle ? await magasinTelephone().meta().catch(() => null) : null;
+  const notes = cle ? await elementsParLeSens(texte, { t: Math.min(avant, Date.now()), max: 60, plancher: ECHO_PLANCHER, relatif: 0 }).catch(() => null) : null;
+  if (!meta?.modele && !notes) return null;
+  let convs = [];
+  if (meta?.modele) {
+    const q = await vecteurPour(texte), dans = S.filter(s => s.conv && !s.guide && s.t <= avant && s.i !== exclure).map(s => s.uuid);
+    convs = dans.length ? (await chercheur().chercher(q, { max, dans })).filter(x => x.score >= ECHO_PLANCHER) : [];
+    const T = await (temoins ??= echantillonPassages(60, 300).catch(() => []));
+    if (T.length >= 50) for (const x of convs) {
+      const v = await chercheur().vecteur(x.uuid, x.tour);
+      let s = 0;
+      if (v) for (const t of T) for (let j = 0; j < v.length; j++) s += v[j] * t[j];
+      x.commun = s / T.length;
+    }
+  }
+  const l = convs.filter(x => x.commun !== undefined), moyen = l.length ? l.map(x => x.commun).sort((a, b) => a - b)[l.length >> 1] : 0;
+  const r = [...convs.map(x => ({ i: indiceConv(x.uuid), score: x.score - Math.max(0, (x.commun ?? moyen) - moyen), tour: x.tour, part: x.part })),
+    ...(notes || []).filter(x => S[x.i].ecrit && S[x.i].t <= avant && x.i !== exclure)].filter(x => S[x.i]).sort((a, b) => b.score - a.score);
+  return r.filter(x => x.score >= r[0].score * ECHO_RELATIF).slice(0, max);
+}
+// « Faire venir » (Perig, 26 déc. 2026) : la carte d'autrefois (i) traverse l'espace, le regard va la
+// chercher et la suit, et elle se pose près de celle d'aujourd'hui (j), ouverte au passage, qui
+// s'éclaire. Comme toute carte venue : deux touchers dans le vide, ou Renvoyer, et elle rentre.
+async function faireVenir(i, j, { tour = -1, part = 0, dit = '', cle = '' } = {}) {
+  if (appel) finirAppel();
+  const uuid = S[i].uuid, parle = S[i].conv && tour >= 0;
+  if (j < 0 || !S[j] || j === i) {   // rien à côté de quoi se poser : on va la voir chez elle
+    if (parle) { aViser = { i, tour, jusqua: performance.now() + 60000 }; fenetres.get(i)?.viser(tour); }
+    await volerVers(cadrerSpica(i, 0.8));
+    sceneFlora.montrerIndices([i], 5000);
+    return;
+  }
+  approche = { sujet: '', i0: j, liste: [{ i, score: 1, tour }], page: 0, parLeSens: true, appel: null, visite: { cle } };
+  approcherPage(0);
+  if (!parle) return;
+  const a = appel, tours = await corps.lire(uuid).catch(() => null), texte = texteDuPassage(tours, tour, part);
+  if (!texte || appel !== a) return;
+  const r = { passage: texte, mots: [] };
+  a.reliefs.set(uuid, { tour, r });
+  const f = fenetres.get(indiceConv(uuid));
+  if (f?.tours()) f.marquerRelief(tour, r);
+  // puis, en or, les mots du passage qui répondent (relief.js), si le sens est là
+  if (dit) vecteurPour(dit).then(q => q && calculerReliefs(a, q, [{ uuid, tour, part }])).catch(() => null);
 }
 const lassos = new Map();   // carte de lasso dans le fil de Flora → ce qui a été entouré
 // les mots entourés, en or dans leur fenêtre ; Flora propose ce qu'on en fait

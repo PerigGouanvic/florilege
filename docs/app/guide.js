@@ -19,8 +19,8 @@
 // « essais » ci-dessous.
 
 import { lireManuel, texte as texteDuManuel } from './manuel.js?v=3';
-import * as parler from './flora-parler.js?v=20261226-3';
-import { charger as chargerOreille } from './flora-oreille.js?v=1';
+import * as parler from './flora-parler.js?v=20261226-4';
+import { charger as chargerOreille } from './flora-oreille.js?v=20261226-4';
 import { ecouter } from './flora-contrat.js';
 import { demande as demandeDuBloc, TITRES_SCENES } from './guide-bloc.js?v=4';
 import * as bloc from './visite-bloc.js?v=3';   // la visite dans le bloc du guide, chez la personne (22 déc.)

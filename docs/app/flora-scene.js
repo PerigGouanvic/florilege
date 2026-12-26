@@ -14,6 +14,8 @@
 
 import { emettre, ecouter, enregistrerScene } from './flora-contrat.js';
 import * as bouquet from './bouquet.js?v=20261214-1600';
+import { groupes, passages, nettoyer } from './passages.js?v=20261205-2000';
+import { estLemme } from './lemmes-dehors.js?v=2';
 
 export const DUREE_MONTRER = 12000;   // ms : les anneaux de « montrer »
 const VISIBLES_MAX = 50, RESULTATS_MAX = 12, RASSEMBLER_MAX = 12;
@@ -201,6 +203,42 @@ export function brancherScene(m) {
     if (id != null && i < 0) return null;
     const r = await echosDe(i >= 0 ? texteDe(i) : String(texte || ''), { exclure: i, rares: true });
     return { carte: i >= 0 ? decrire(i) : null, texte: i >= 0 ? '' : String(texte || ''), echos: r.echos.map(e => ({ ...decrire(e.i), force: e.score })), parLeSens: r.parLeSens };
+  }
+
+  // ── le passé qui répond (la visiteuse, flora-visiteuse.js) ──
+  // Les passages d'avant une date (avant) qui répondent à un texte, dans les conversations et les notes
+  // de la personne, mot pour mot, avec ce qui les entoure : le plus proche d'abord. Par le sens si le
+  // téléphone a de quoi ; sinon par les mots, si parMots. id : la carte d'où l'on part, qu'on laisse.
+  // → { parLeSens, lien, passages: [{ id, t, titre, type, lien, source, tour, part, role, passage, question, avant, apres, force }] }
+  const aElle = s => s && !s.guide && (s.conv || (s.ecrit && !s.partage && !s.agenda && !s.imageRecue && !s.videoPartagee && !estLemme(s.note ?? s.texte)));
+  async function passe({ id, texte, avant = Infinity, parMots = true, n = 8 } = {}) {
+    const de = id != null ? indiceDe(id) : -1, r = [];
+    let l = null, parLeSens = false;
+    if (m.passeParLeSens) { try { l = await m.passeParLeSens(texte, { exclure: de, avant }); parLeSens = !!l; } catch (_) { l = null; } }
+    if (!l) l = parMots ? parLesMots(texte) : [];
+    const S = m.S(), mots = motsRares(texte, 12).map(w => w.slice(0, 6));
+    const compte = t => { const p = plier(t); return mots.filter(w => p.includes(w)).length; };
+    for (const x of l) {
+      const s = S[x.i];
+      if (r.length >= n) break;
+      if (!aElle(s) || x.i === de || s.t > avant) continue;
+      const d = decrire(x.i), base = { id: d.id, t: s.t, titre: d.titre, type: d.type, lien: s.lien, force: x.score };
+      if (!s.conv) {
+        const g = groupes(String(s.note ?? s.texte ?? '')), k = g.reduce((b, y, j) => compte(y) > compte(g[b]) ? j : b, 0);
+        if (g[k]) r.push({ ...base, tour: -1, part: k, role: 'personne', passage: g[k], question: '', avant: g[k - 1] || '', apres: g[k + 1] || '' });
+        continue;
+      }
+      const tours = await Promise.resolve(m.lireConversation?.(s.uuid)).catch(() => null);
+      if (!Array.isArray(tours) || !tours.length) continue;
+      let { tour, part = 0 } = x;
+      if (!(tour >= 0)) { const p = passages(tours).map(y => ({ ...y, k: compte(y.texte) })).sort((a, b) => b.k - a.k)[0]; if (!p) continue; tour = p.tour; part = p.part; }
+      const role = tours[tour]?.[0] === 'personne' ? 'personne' : 'ia', g = groupes(tours[tour]?.[1]), passage = g[part] || g[0];
+      if (!passage) continue;
+      const tete = j => court(groupes(tours[j]?.[1])[0], 400), queue = j => { const y = groupes(tours[j]?.[1]).at(-1) || ''; return y.length > 400 ? y.slice(y.indexOf(' ', y.length - 400) + 1) : y; };
+      r.push({ ...base, source: m.nomSource?.(s.source) || '', tour, part, role, passage, question: role === 'ia' && tours[tour - 1]?.[0] === 'personne' ? court(nettoyer(tours[tour - 1][1]), 300) : '',
+        avant: part > 0 && g[part - 1] || role === 'personne' && tour > 0 && queue(tour - 1) || '', apres: g[part + 1] || (tour + 1 < tours.length ? tete(tour + 1) : '') });
+    }
+    return { parLeSens, lien: de >= 0 ? S[de]?.lien : '', passages: r };
   }
 
   // une carte en entier ; une conversation : ses tours, lus dans le téléphone.
@@ -481,6 +519,17 @@ export function brancherScene(m) {
         const is = indices(args.ids);
         return is.length && m.relierLiens?.(is.map(i => ['ecrit:' + args.t, S[i].lien])) ? { ok: true } : { ok: false };
       }
+      // les deux lemmes d'une visite : l'un à l'autre, et chacun à sa carte
+      case 'relierLiens':
+        return m.relierLiens?.(args.paires || []) ? { ok: true } : { ok: false };
+      // une carte d'autrefois traverse l'espace jusqu'à celle d'aujourd'hui (pres), ouverte au passage ;
+      // sans carte d'aujourd'hui, c'est la vue qui va la voir chez elle
+      case 'visite': {
+        const i = indiceDe(args.id), j = args.pres != null ? indiceDe(args.pres) : -1;
+        if (i < 0) return { ok: false, message: 'cette carte n\'est plus dans l\'espace' };
+        await m.visite(i, j, { tour: args.tour, part: args.part, dit: args.dit, cle: args.cle });
+        return { ok: true };
+      }
       case 'delier': {
         const is = [...new Set(indices(args.ids))];
         if (is.length !== 2) return { ok: false, message: 'il faut deux cartes, ni plus ni moins' };
@@ -504,7 +553,7 @@ export function brancherScene(m) {
     }
   }
 
-  const scene = { regard, spica: id => { const i = indiceDe(id); return i < 0 ? null : decrire(i, true); }, lire, chercher, ailleurs, echos, periode, relies, compter, depuis, dernieres, combien, lot, piocher, executer, idDe, indiceDe, image, montrer: ids => montrer(ids.map(indiceDe).filter(i => i >= 0)) };
+  const scene = { regard, spica: id => { const i = indiceDe(id); return i < 0 ? null : decrire(i, true); }, lire, chercher, ailleurs, echos, periode, relies, compter, depuis, dernieres, combien, lot, piocher, passe, executer, idDe, indiceDe, image, montrer: ids => montrer(ids.map(indiceDe).filter(i => i >= 0)) };
 
   // l'espace exécute ce que la personne a accepté (poserFleur : flora.js)
   ecouter('flora:executer', ({ id, action, args = {} } = {}) => {

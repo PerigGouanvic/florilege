@@ -10,17 +10,18 @@
 // Essais : outils/tests/test_flora_recolte.mjs.
 
 import { ecouter, emettre, laScene, CLES } from './flora-contrat.js';
-import * as filles from './flora-filles.js?v=20261226-2';
-import * as pieces from './flora-pieces.js?v=20261226-2';
+import * as filles from './flora-filles.js?v=20261226-4';
+import * as pieces from './flora-pieces.js?v=20261226-4';
 import { plat } from './flora-apprend.js?v=2';
+import * as visites from './flora-visites.js?v=1';
 import { periodeDans } from './flora-periodes.js?v=1';
-import { jour, court } from './flora-consigne.js?v=20261226-2';
+import { jour, court } from './flora-consigne.js?v=20261226-4';
 
 export const CLE_CARTES = 'florilege-flora-filles-cartes';   // { fille: la carte de la bulle qui la montre }
 
 // ── ce qu'on lui demande ─────────────────────────────────────────────────────
 // → { quoi: 'liste' | 'rappeler' | 'recolte' | 'choisir', metier? } ou { quoi: 'envoyer', metiers, sujet?, debut?, fin? }
-const NOMS = '(?:relieuse|glaneuse|desherbeuse|lectrice|marcheuse|butineuse|arpenteuse|jardiniere)s?';
+const NOMS = '(?:relieuse|glaneuse|desherbeuse|lectrice|marcheuse|butineuse|arpenteuse|visiteuse|jardiniere)s?';
 export function demandeFille(texte, maintenant = Date.now()) {
   const brut = String(texte || '').replace(/\s+/g, ' ').trim(), p = plat(brut).replace(/^flora /, '').replace(/ (?:stp|svp|s il te plait|merci)$/, '');
   if (new RegExp(`^(?:(?:montre|liste)(?: moi)? |voir )?(?:tes|mes|les) filles$|^(?:ou (?:en )?(?:est|sont)|que (?:fait|font)|qu est ce que (?:fait|font)|comment (?:va|vont)) (?:ta|la|tes|les|mes|l) ?(?:filles?|${NOMS})$|^(?:tes|les|mes) filles ou en sont elles$`).test(p)) return { quoi: 'liste' };
@@ -61,7 +62,7 @@ export function direTrouvaille(f, r, reste) {
 // ce qui se plante quand elle garde : son texte, et d'où il vient (la fleur se relie à ses cartes)
 export const fleurDe = (f, r) => r.sorte === 'texte' ? `${r.titre || f.titre}\n\n${r.texte}` : r.sorte === 'intention' ? r.texte : r.texte;
 
-export function brancher({ intercepter, direChoix, remplacerChoix, dire, planter, ouvrirVue = () => {}, seule = false, stock = globalThis.localStorage, maintenant = () => Date.now() }) {
+export function brancher({ intercepter, direChoix, remplacerChoix, dire, planter, ouvrirVue = () => {}, dernierMot, seule = false, stock = globalThis.localStorage, maintenant = () => Date.now() }) {
   const FERMEE = 'Ta carte n\'est pas ouverte ici. Ouvre Florilège (**↗**, en haut) et redemande-le-moi.', PLEIN = 'Je n\'ai pas pu le garder dans le téléphone (plus de place ?).';
   const local = () => { try { return /local/.test(stock.getItem(CLES.cerveau) || ''); } catch (_) { return false; } };
   const allumee = () => pieces.allumee('filles', { local: local(), stock });
@@ -69,9 +70,12 @@ export function brancher({ intercepter, direChoix, remplacerChoix, dire, planter
   const cartes = () => { try { return JSON.parse(stock.getItem(CLE_CARTES) || '{}') || {}; } catch (_) { return {}; } };
   const garderCartes = o => { try { stock.setItem(CLE_CARTES, JSON.stringify(Object.fromEntries(Object.entries(o).slice(-filles.GARDEES)))); } catch (_) { /* une carte de plus, tant pis */ } };
   const vues = new Map();
+  // la visiteuse a sa façon de rapporter : un passage, et pourquoi (flora-visites.js)
+  const visite = visites.brancher({ intercepter, direChoix, remplacerChoix, dire, planter, ouvrirVue, dernierMot, seule, allumee, stock, maintenant });
 
   // ── en chemin, et au retour ──
   function montrer(f) {
+    if (f.metier === 'visiteuse') return visite.montrer(f);
     const v = filles.vivante(f), etat = filles.ouEnEst(f), n = filles.aVoir(f).length, revenue = f.etat === 'finie' && n > 0;
     if (vues.get(f.id) === etat + n) return;
     vues.set(f.id, etat + n);
@@ -100,6 +104,7 @@ export function brancher({ intercepter, direChoix, remplacerChoix, dire, planter
 
   // ── la récolte ──
   function recolte(f, id) {
+    if (f.metier === 'visiteuse') return visite.recolte(f);
     const l = filles.aVoir(f), r = l[0];
     if (!r) {
       const oui = f.recolte.filter(x => x.etat === 'oui'), non = f.recolte.length - oui.length - f.recolte.filter(x => x.etat === 'tard').length, tard = f.recolte.filter(x => x.etat === 'tard').length;
@@ -173,5 +178,5 @@ export function brancher({ intercepter, direChoix, remplacerChoix, dire, planter
     if (quoi === 'choisir') choisir(plus); else envoyer(metiers, plus);
     return true;
   }, { premier: true, nom: 'filles' });
-  return { montrer, recolte, lesFilles, jour };
+  return { montrer, recolte, lesFilles, jour, visiteDuJour: visite.duJour };
 }

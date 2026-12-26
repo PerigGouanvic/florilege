@@ -18,15 +18,15 @@
 
 import { emettre, ecouter, laScene, CLES } from './flora-contrat.js';
 import * as apprend from './flora-apprend.js?v=2';
-import { EN_MOTS } from './flora-pouvoirs.js?v=20261226-3';
+import { EN_MOTS } from './flora-pouvoirs.js?v=20261226-4';
 import * as wiki from './flora-wiki.js?v=20261226-2';
-import * as pieces from './flora-pieces.js?v=20261226-2';
-import * as confiance from './flora-confiance.js?v=20261226-2';
-import * as veilles from './flora-veilles.js?v=20261226-2';
-import * as missions from './flora-mission.js?v=20261226-2';
+import * as pieces from './flora-pieces.js?v=20261226-4';
+import * as confiance from './flora-confiance.js?v=20261226-4';
+import * as veilles from './flora-veilles.js?v=20261226-4';
+import * as missions from './flora-mission.js?v=20261226-4';
 import { RECETTES, recetteDe, rythmeDe } from './flora-recettes.js?v=1';
 import { periodeDans } from './flora-periodes.js?v=1';
-import { jour, court } from './flora-consigne.js?v=20261226-2';
+import { jour, court } from './flora-consigne.js?v=20261226-4';
 
 const plat = apprend.plat;
 const CLE_CARTES = 'florilege-flora-missions-cartes';   // { mission: la carte de la bulle qui la montre }
@@ -151,7 +151,7 @@ export function faitsVises(m, mots) {
 const n0 = (n, un, plus = un + 's') => `${n.toLocaleString('fr-CA')} ${n > 1 ? plus : un}`;
 // intercepter, direChoix, remplacerChoix : ceux de flora.js ; dire(texte) ; planter(texte, t) ;
 // ouvrirVue() : refermer la bulle pour regarder l'espace ; seule : sans la carte.
-export function brancher({ intercepter, direChoix, remplacerChoix, dire, planter, ouvrirVue = () => {}, seule = false, stock = globalThis.localStorage, maintenant = () => Date.now(), delaiVeilles = 6000 }) {
+export function brancher({ intercepter, direChoix, remplacerChoix, dire, planter, ouvrirVue = () => {}, seule = false, visiteDuJour = () => false, stock = globalThis.localStorage, maintenant = () => Date.now(), delaiVeilles = 6000 }) {
   const PLEIN = 'Je n\'ai pas pu le garder dans le téléphone (plus de place ?).';
   const FERMEE = 'Ta carte n\'est pas ouverte ici. Ouvre Florilège (**↗**, en haut) et redemande-le-moi.';
   const local = () => { try { return /local/.test(stock.getItem(CLES.cerveau) || ''); } catch (_) { return false; } };
@@ -286,7 +286,7 @@ export function brancher({ intercepter, direChoix, remplacerChoix, dire, planter
     if (!s) return;
     if (piece('veilles')) for (const v of veilles.verifier(s, { stock, maintenant: maintenant() }))
       direChoix({ texte: v.texte, choix: v.choix.map(([c, mot]) => [c === 'voir' ? 'voir:' + v.cartes.join(',') : c === 'mission' ? 'mission:' + JSON.stringify(v.mission) : c === 'arreter' ? 'arreter:' + v.veille.id : c, mot]), source: 'savoir-veille', garde: ['voir:'], nouvelle: v.cle });
-    if (piece('elan')) { const e = await veilles.elan(s, { stock, maintenant: maintenant() }); if (e) direChoix({ texte: e.texte, choix: [['voir:' + e.cartes.join(','), 'Les voir ensemble'], ['non', 'Rien à voir']], source: 'savoir-veille', nouvelle: e.cle }); }
+    if (piece('elan')) visiteDuJour();                     // la visiteuse, une fois par jour au plus (flora-visites.js)
   }
 
   // ── la confiance ──
