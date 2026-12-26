@@ -93,6 +93,9 @@ export function comprendre(dit, { dernier = '' } = {}) {
 // « combien », « où en est » : un compte ou un état demandé en toutes lettres
 export const demandeCompte = t => / (?:combien|ou en|en (?:es|est|sont) (?:tu |t )?(?:ou|rendue?s?)|rendue?s? (?:ou|a)|(?:il |en )reste\w*|finie?s?|terminee?s?|avance\w*|de quand|depuis quand) /.test(` ${plat(net(t))} `);
 
+// Une réponse possible à ce que Flora vient de demander : quelques mots, et pas une question
+export const peutRepondre = t => !demandeCompte(t) && !/\?\s*$/.test(String(t)) && plat(net(t)).split(' ').length <= 6 && !/^(?:ou|quand|comment|pourquoi|quel\w*|est ce|qu est|as tu|es tu|y a t|c est quoi|ca va) /.test(plat(net(t)) + ' ');
+
 // Le filet : on demande où ça en est, avec des mots qu'aucune fiche ne connaît (« combien de ponts entre
 // mes fiches », « si tout saute, je perds combien de jours »). L'IA reçoit alors le tableau de toutes ses
 // fonctions, et fait elle-même le lien. Pas pour une question qui cherche une carte ou parle d'autre chose.

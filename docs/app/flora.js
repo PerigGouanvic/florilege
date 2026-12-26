@@ -661,7 +661,11 @@ function dire() {
   direTexte(texte);
 }
 // ce qu'on dit à Flora, écrit ou touché (une réponse qu'elle propose)
-function direTexte(texte) {
+// Flora vient de demander quelque chose (« Je cherche où ? ») : « dans mes vidéos » lui répond, et ne
+// demande pas où en sont les vidéos.
+const demandait = () => { const m = messages.findLast(x => x.de !== 'note'); return !!m && (m.de === 'flora' || m.de === 'choix' && m.source === 'reponse') && Date.now() - (m.quand || 0) < 10 * 60000 && /\?\s*$/.test(String(m.texte || '').trim()); };
+function direTexte(texte, { reponse = false } = {}) {
+  const repond = reponse || (demandait() && fonctions.peutRepondre(texte));
   // une clé dite à Flora (le harnais la garde) ne reste pas en clair dans le fil
   ajouter({ de: 'personne', texte: /^sk-or-/.test(texte) ? '🔑 clé OpenRouter' : texte });
   if (lemmeAttendu) { poserLemme(texte); return; }
@@ -673,8 +677,8 @@ function direTexte(texte) {
     return;
   }
   texte = essaiAccepte(texte) || texte;   // « ok, vas-y » : l'essai que Flora vient de proposer en parlant d'elle
-  if (parlerDesFonctions(texte, { compte: true }) || parLesCommandes(texte) || parlerDesFonctions(texte) || parLesCommandes(texte, texte, true)) return;
-  emettre('flora:dire', { texte });
+  if ((!reponse && parlerDesFonctions(texte, { compte: true })) || parLesCommandes(texte) || (!repond && parlerDesFonctions(texte)) || parLesCommandes(texte, texte, true)) return;
+  emettre('flora:dire', repond ? { texte, repond } : { texte });
   // sans harnais, personne ne répond : le dire plutôt que laisser attendre
   if (!cerveauVu) setTimeout(() => {
     if (!cerveauVu) ajouter({ de: 'note', texte: 'Flora n\'a pas encore de cerveau dans cette version : ton message est gardé ici.' });
@@ -1569,7 +1573,7 @@ ecouter('flora:choix', ({ id, source, cle } = {}) => {
   if (source !== 'reponse') return;
   const m = messages.find(x => x.id === id);
   const mot = m && (m.choix.find(c => c[0] === cle) || [])[1];
-  if (mot) direTexte(mot);
+  if (mot) direTexte(mot, { reponse: true });
 });
 function peindreChoix(li, m) {
   li.replaceChildren();

@@ -348,7 +348,7 @@ export function demarrerCerveau({
   // ── un tour de conversation ──
   // demande : ce que l'IA lit ; memo : ce que la mémoire en garde ; dit : la phrase de la personne
   // (rien quand Flora est seulement posée sur une carte) ; correction : ce qu'elle a changé
-  async function tour(demande, memo = demande, defauts = {}, { dit = '', correction = '' } = {}) {
+  async function tour(demande, memo = demande, defauts = {}, { dit = '', correction = '', repond = false } = {}) {
     const p = prise();
     if (!p) return;
     const scene = laScene(), quand = maintenant(), debutTour = Date.now(), entretien = enEntrevue();
@@ -417,7 +417,7 @@ export function demarrerCerveau({
       const c = fonctions.comprendre(dit, { dernier: frais }), nomme = c && (!c.autre || (c.force > 1 && !local)) ? c : null, f = nomme && fonctions.fiche(c.nom);
       if (f && !f.sansEtat && !nomme.autre && (nomme.sur || (nomme.force > 1 && nomme.signe && (local || f.prive)))) {
         const e = await fonctions.etatDe(c.nom, { stock: stockage }), t = e?.dit || fonctions.SAIT_PAS(f);
-        if (local || f.prive) {
+        if ((local && !repond) || f.prive) {   // repond : c'est la réponse à sa propre question (« dans mes vidéos »)
           if (!f.prive) { garder('user', memo); garder('assistant', e?.ia || t); mem.fonction = { nom: c.nom, t: quand }; mem.pages = []; garderMem(); }
           garderTrace({ quand, dit: court(dit, 200), pages: ['Où en est-elle'], lectures: [], cartes: 0, appels: 0, courte: true, taille: 0, ms: Date.now() - debutTour, modele: '' });
           dire(t); changer('repos'); return;
@@ -1025,7 +1025,7 @@ export function demarrerCerveau({
   const arrets = [
     // ce que Flora a dit sans l'IA (flora.js) : la conversation s'en souvient, dans la mesure de sa fiche
     ecouter('flora:dit-sans-ia', ({ nom, dit, texte } = {}) => { if (!texte) return; garder('user', String(dit || '')); garder('assistant', texte); mem.fonction = { nom, t: maintenant() }; mem.pages = []; garderMem(); }),
-    ecouter('flora:dire', ({ texte } = {}) => {
+    ecouter('flora:dire', ({ texte, repond } = {}) => {
       if (!texte || !String(texte).trim()) return;
       if (reglage(String(texte))) return;
       if (!prise()) return;                  // sans clé : la bulle a sa note
@@ -1038,7 +1038,7 @@ export function demarrerCerveau({
       changer('ecoute');
       const defauts = posee?.type === 'lieu' ? { t: posee.t } : posee?.type === 'spica' ? { pres: posee.id } : {};
       const phrase = parler.accepter(texte, stockage) || String(texte);   // « ok, vas-y » : l'essai qu'elle vient de proposer en parlant
-      enFile(() => tour(phrase, phrase, defauts, { dit: phrase }));
+      enFile(() => tour(phrase, phrase, defauts, { dit: phrase, repond }));
     }),
 
     // le butinage : posée sur une spica, Flora en propose la sève

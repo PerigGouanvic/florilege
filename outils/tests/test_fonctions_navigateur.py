@@ -90,6 +90,15 @@ async def essai(port):
         dit = await dire("de quand date ma sauvegarde ?")
         assert "Je ne peux pas le voir d'ici" in dit or "sauvegard" in dit.lower(), dit
 
+        # ── répondre à la question de Flora n'est pas demander où en est une fonction ──
+        contrat = "./flora-contrat.js"
+        await pg.evaluate("""async c => { const m = await import(new URL(c, location.href).href); window.__dits = []; m.ecouter('flora:dire', d => __dits.push(d));
+            m.emettre('flora:message', { id: 'q1', de: 'flora', texte: 'Je cherche où ?', quand: Date.now() }); }""", contrat)
+        ia = await pg.evaluate("window.__ia")
+        await dire("mes photos")
+        assert await pg.evaluate("__dits") == [{"texte": "mes photos", "repond": True}], await pg.evaluate("__dits")
+        await pg.evaluate("n => { window.__ia = n; }", ia)
+
         # ── la mémoire de la conversation : les nombres y sont, les jardins non ──
         assert "jardin" in (await dire("combien de jardins j'ai ?")).lower()
         assert await pg.evaluate("window.__ia") == 0, "aucune de ces réponses n'appelle l'IA"
