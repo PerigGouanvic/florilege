@@ -27,17 +27,18 @@ import { lireLegendes, garderLegende, aDemander, depuisOembed, depuisPage, enVer
 import { reprendreExport, reprendre, garder } from './garde-export.js?v=11';
 import { infos, dessiner, THEMES, hacher } from './vignettes.js?v=11';
 import * as photos from './photos.js?v=12';
-import * as flora from './flora.js?v=20261225-3';
+import * as flora from './flora.js?v=20261225-2215';
 import * as nouvelleAppli from './nouvelle-appli.js?v=20261222-1';   // une application plus récente dans Releases
 import { dateVersion } from './nouvelle-appli.js?v=20261222-1';
-import './flora-cerveau.js?v=20261225-2';   // le cerveau de Flora (sans clé, il se tait)
+import './flora-cerveau.js?v=20261226-1';   // le cerveau de Flora (sans clé, il se tait)
 import { brancherScene, sorteDe } from './flora-scene.js?v=20261225-1';   // l'espace prêté à Flora
 import * as sauvegarde from './sauvegarde.js?v=20261210-0052';
 import { initPastille } from './pastille.js?v=20261212-1330';
 import * as lentille from './loupe.js?v=20261213-0250';
 import * as vols from './envol.js?v=20261216-2012';   // le vol de Flora (géométrie)
 import * as regle from './regle.js?v=20261213-3';   // les dates de l'échelle (Flora dans le coin)
-import { rendre, brut, reglerImages } from './texte-riche.js?v=20261203-0400';
+import { rendre, brut, lireBlocs, reglerImages } from './texte-riche.js?v=20261225-1803';
+import * as composition from './composition.js?v=20261225-1803';
 import * as images from './images.js?v=20261212-2350';
 import * as conversations from './conversations.js?v=20261203-0500';
 import * as agenda from './agenda.js?v=20261210-0052';
@@ -66,7 +67,7 @@ import * as guideBloc from './guide-bloc.js?v=4';   // le guide dans l'espace (2
 import * as correction from './correction.js?v=20261217-1305';   // la correction de ce qui est dicté
 import { estLemme, peindreFleur, fleurSVG, FLEUR_DEDANS } from './lemmes-dehors.js?v=2';   // les lemmes posés dehors
 import { creerBallet, placesOrganiques } from './ballet.js?v=20261207-0100';
-import { creerFenetre, fournisseur, SANS, LARGEUR as L_FEN, HAUTEUR as H_FEN, TAILLE, INTERLIGNE } from './roulette.js?v=20261216-2203';
+import { creerFenetre, fournisseur, SANS, LARGEUR as L_FEN, HAUTEUR as H_FEN, TAILLE, INTERLIGNE } from './roulette.js?v=20261225-1803';
 reglerImages(images.adresseLisible);   // dans l'application, les images des fleurs sont gardées
 import { construireTemps, bPourNuit, dureeCourte } from './temps.js?v=1';
 import { lireAmas, texteAnalyse, seuilVoisin, VECTEURS_MAX } from './amas.js?v=20261212-2330';
@@ -318,35 +319,18 @@ const POLICE_FLEUR = "'Cormorant Garamond', 'Liberation Serif', Georgia, serif";
 function dessinerFleur(ctx, w, h, s, { papier = false } = {}) {
   ctx.clearRect(0, 0, w, h);
   if (papier) return;   // la page vivante écrit elle-même, sur la nuit
-  const [tete, ...reste] = brut(s.note ?? s.texte).split('\n');
-  const paras = (reste.length ? reste : [tete]).map(p => p.replace(/\s+/g, ' ').trim()).filter(Boolean);
-  const corps = paras.join(' ');
   const marge = w * 0.06;
-  ctx.textBaseline = 'top';
   if (w < 60) {   // de loin : la tête dorée, puis des traits pâles
+    const [tete, ...reste] = brut(s.texte).split('\n');
+    const corps = (reste.length ? reste : [tete]).join(' ').replace(/\s+/g, ' ').trim();
     const ep = Math.max(1, h * 0.022);
     ctx.fillStyle = 'rgba(255,214,120,0.85)'; ctx.fillRect(marge, h * 0.05, (w - 2 * marge) * 0.5, ep);
     ctx.fillStyle = 'rgba(241,238,230,0.75)';
     const n = Math.min(9, Math.max(1, Math.ceil(corps.length / 42)));
     for (let k = 0; k < n; k++) ctx.fillRect(marge, h * (0.13 + k * 0.085), (w - 2 * marge) * (k === n - 1 && n > 1 ? 0.55 : 1), ep);
-    ctx.textBaseline = 'alphabetic';
     return;
   }
-  let fs = w * 0.066, lignes;
-  for (;;) {   // la taille de lecture ; plus petite seulement si le texte ne tient pas
-    ctx.font = `400 ${fs}px ${POLICE_FLEUR}`;
-    lignes = [];
-    for (const p of paras) {
-      let l = '';
-      for (const m of p.split(' ')) {
-        const essai = l ? l + ' ' + m : m;
-        if (ctx.measureText(essai).width > w - 2 * marge && l) { lignes.push(l); l = m; } else l = essai;
-      }
-      if (l) lignes.push(l);
-    }
-    if (fs * 1.2 + lignes.length * fs * 1.4 < h * 0.95 || fs < w * 0.03) break;
-    fs *= 0.9;
-  }
+  const page = pageDe(s), fs = w * page.k;   // la même mise en page que de près
   // la fleur d'un groupe du guide couvre des cartes pâles : un voile de nuit aux bords fondus derrière son
   // texte (Perig, 22 déc. : le texte n'était lisible que sur le noir) ; de près elle s'ouvre avec lui
   if (s.guide && w >= 200) {
@@ -358,24 +342,48 @@ function dessinerFleur(ctx, w, h, s, { papier = false } = {}) {
   }
   const ombre = w >= 200;   // net (de près) : l'ombre douce de la maquette ; dans les planches, sans
   if (ombre) { ctx.shadowColor = 'rgba(0,0,0,0.9)'; ctx.shadowBlur = fs * 0.35; }
-  let y = h * 0.02;
-  if (reste.length) {
-    ctx.font = `600 ${fs * 0.62}px system-ui, sans-serif`;
-    let x = marge, t = tete;
-    if (s.lemme) {   // un lemme posé dehors : sa fleur d'or au cœur rose, en indice, au début (le lien arrive)
-      const d = fs * 0.5;
-      ctx.shadowColor = 'transparent';
-      peindreFleur(ctx, x + d / 2, y + fs * 0.62 * 0.95, d, FLEUR_DEDANS);
-      if (ombre) ctx.shadowColor = 'rgba(0,0,0,0.9)';
-      x += d * 1.25; t = tete.replace(/^[^\p{L}\p{N}]+/u, '');
-    }
-    ctx.fillStyle = 'rgba(255,214,120,0.85)';
-    ctx.fillText(t, x, y); y += fs * 1.2;
+  if (s.lemme && page.tete) {   // un lemme posé dehors : sa fleur d'or au cœur rose, en indice, au début (le lien arrive)
+    ctx.shadowColor = 'transparent';
+    peindreFleur(ctx, marge + fs * 0.25, h * 0.02 + fs * 0.59, fs * 0.5, FLEUR_DEDANS);
+    if (ombre) ctx.shadowColor = 'rgba(0,0,0,0.9)';
   }
-  ctx.font = `400 ${fs}px ${POLICE_FLEUR}`; ctx.fillStyle = '#f1eee6';
-  lignes.forEach((l, k) => { if (y + (k + 1) * fs * 1.4 <= h) ctx.fillText(l, marge, y + k * fs * 1.4); });
+  ctx.save();
+  if (!page.tient) { ctx.beginPath(); ctx.rect(0, 0, w, h * 0.94); ctx.clip(); }
+  composition.peindre(ctx, page, { x: marge, y: h * 0.02, em: fs, mesurer: mesureNuit, couleur: '#f1eee6', lien: '#ffd678', tete: 'rgba(255,214,120,0.85)' });
+  ctx.restore();
   if (ombre) { ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; }
-  ctx.textBaseline = 'alphabetic';
+}
+// La mise en page d'une carte écrite (composition.js), la même pour la face peinte et pour la
+// page vivante (tailleTexte) : la plus grande taille où le texte tient dans sa place, en parts
+// de la carte. Les places et les bornes sont celles du CSS (#page.ecrit .legende, .nuit, .avec-photo).
+const POLICE_PAPIER = 'Georgia, serif', MOTS_FACE = 9000;   // au-delà, la carte est pleine depuis longtemps
+const mesurePapier = composition.creerMesure(document.createElement('canvas').getContext('2d'), POLICE_PAPIER);
+const mesureNuit = composition.creerMesure(document.createElement('canvas').getContext('2d'), POLICE_FLEUR);
+const pagesEcrites = new Map();
+const sansPhoto = t => String(t ?? '').replace(/^!\[\]\([^)]*\)\s*/, '');   // une session : sa photo est en tête, à part
+function pageDe(s, img = false) {
+  const texte = String(s.texte ?? ''), cle = (s.fleur ? s.lemme ? 'l' : 'f' : img ? 'i' : 'p') + texte;
+  let r = pagesEcrites.get(cle);
+  if (!r) {
+    r = compter('mise en page', () => composerCarte(s, texte.slice(0, MOTS_FACE), img));
+    if (pagesEcrites.size > 2000) pagesEcrites.delete(pagesEcrites.keys().next().value);
+    pagesEcrites.set(cle, r);
+  }
+  return r;
+}
+function composerCarte(s, texte, img) {
+  const R = H / L;   // la hauteur de la carte, en largeurs
+  if (s.fleur) {
+    const [t, ...reste] = texte.split('\n'), corps = reste.join('\n'), avecTete = !!corps.trim();
+    const tete = avecTete && { taille: 0.62, interligne: 1.9, texte: s.lemme ? brut(t).replace(/^[^\p{L}\p{N}]+/u, '').trim() : brut(t).trim(), retrait: s.lemme ? 0.625 : 0 };
+    const blocs = composition.preparer(lireBlocs(avecTete ? corps : texte), mesureNuit, { interligne: 1.4, espaces: false, tete });
+    return { ...composition.composer(blocs, 0.88, 0.92 * R, { max: 0.066, min: 0.03 }, mesureNuit), tete: avecTete };
+  }
+  // sous une image : le texte sans les adresses (l'image d'un lien dit d'où elle vient)
+  if (img && !s.session) texte = texte.replace(/!\[[^\]]*\]\([^)\s]+\)/g, '').replace(/(^|\s)https?:\/\/\S+/g, '$1').trim();
+  else texte = sansPhoto(texte);
+  const blocs = composition.preparer(lireBlocs(texte), mesurePapier);
+  return composition.composer(blocs, 0.82, (img ? 0.32 : 0.86) * R, img ? { max: 0.07, min: 0.035 } : { max: 0.085, min: 0.035 }, mesurePapier);
 }
 function dessinerEcrit(ctx, w, h, s, { date = '', papier = false } = {}) {
   if (s.fleur) { dessinerFleur(ctx, w, h, s, { papier }); return; }
@@ -383,51 +391,30 @@ function dessinerEcrit(ctx, w, h, s, { date = '', papier = false } = {}) {
   // partagé : un papier un peu bleuté ; agenda : un peu vert ; une session tenue ailleurs : un peu
   // mauve, doré quand elle a répondu depuis ta dernière visite (sessions.js)
   ctx.fillStyle = s.session ? (s.attend ? '#f3e3c3' : '#e8e4ef') : s.agenda ? '#e3ece0' : s.partage ? '#e6ecef' : '#efe9da'; ctx.fillRect(0, 0, w, h);
-  if (papier) {   // la page vivante écrit le texte elle-même
-    if (date) { ctx.fillStyle = 'rgba(43,42,38,0.55)'; ctx.font = `400 ${Math.round(w * 0.04)}px system-ui, sans-serif`; ctx.textBaseline = 'top'; ctx.fillText(date, w * 0.07, h * 0.94); ctx.textBaseline = 'alphabetic'; }
-    return;
-  }
+  const marge = w * 0.09, traits = w < 60;
+  const dater = () => {   // la date, au même endroit de loin et de près
+    if (!date) return;
+    ctx.fillStyle = 'rgba(43,42,38,0.55)'; ctx.font = `400 ${w * 0.04}px system-ui, sans-serif`; ctx.textBaseline = 'top';
+    if (traits) ctx.fillRect(marge, h * 0.95, w * 0.48, 1); else ctx.fillText(date, marge, h * 0.94);
+    ctx.textBaseline = 'alphabetic';
+  };
+  if (papier) { dater(); return; }   // la page vivante écrit le texte elle-même
   // une image dans la fleur (![…](adresse) ou adresse d'image) : peinte en tête de la carte,
   // quand l'application la garde (sinon le navigateur refuse de la peindre dans la carte)
   const adresse = images.peutPeindreDistante() ? images.premiereImage(s.texte) : null;
   const img = adresse ? images.imageFleur(adresse, () => repeindreSpica(s)) : null;
-  const reste = brut(s.texte).replace(/\[[^\]]*\]/g, '').replace(/https?:\/\/\S+/g, '').trim();
-  let haut = 0;
+  const page = pageDe(s, !!img);
   if (img) {
-    haut = reste ? Math.round(h * 0.56) : h;
-    photos.peindreImage(ctx, img, 0, 0, w, haut, 1);
-    if (!reste) return;
+    const seule = !page.lignes.length;
+    photos.peindreImage(ctx, img, 0, 0, w, seule ? h : Math.round(h * 0.56), 1);
+    if (seule) return;
   }
-  ctx.fillStyle = '#2b2a26'; ctx.textBaseline = 'top';
-  const marge = w * 0.09;
-  const hDispo = h - haut;
-  if (w < 60) {   // de loin : quelques traits d'écriture
-    ctx.fillStyle = 'rgba(43,42,38,0.45)';
-    const n = img ? 3 : 6;
-    for (let k = 0; k < n; k++) ctx.fillRect(marge, haut + hDispo * (0.12 + k * (img ? 0.22 : 0.1)), (w - 2 * marge) * (k === n - 1 ? 0.55 : 1), Math.max(1, h * 0.025));
-    return;
-  }
-  let fs = w * (img ? 0.07 : 0.085);
-  const mots = (img ? reste : brut(s.texte)).split(/\s+/);   // de loin, le texte sans ses marques
-  let lignes;
-  for (;;) {   // la plus grande taille où le texte tient
-    ctx.font = `400 ${fs}px Georgia, serif`;
-    lignes = []; let l = '';
-    for (const m of mots) {
-      const essai = l ? l + ' ' + m : m;
-      if (ctx.measureText(essai).width > w - 2 * marge && l) { lignes.push(l); l = m; } else l = essai;
-    }
-    if (l) lignes.push(l);
-    if (lignes.length * fs * 1.3 < hDispo * 0.8 || fs < w * 0.035) break;
-    fs *= 0.9;
-  }
-  const y0 = haut + (img ? marge * 0.6 : marge);
-  lignes.forEach((l, k) => { if (y0 + k * fs * 1.3 < haut + hDispo * 0.86) ctx.fillText(l, marge, y0 + k * fs * 1.3); });
-  if (date) {
-    ctx.fillStyle = 'rgba(43,42,38,0.55)'; ctx.font = `400 ${Math.round(w * 0.05)}px system-ui, sans-serif`;
-    ctx.fillText(date, marge, h * 0.92);
-  }
-  ctx.textBaseline = 'alphabetic';
+  const haut = h * (img ? 0.59 : 0.05);
+  ctx.save();
+  if (!page.tient) { ctx.beginPath(); ctx.rect(0, haut, w, h * 0.91 - haut); ctx.clip(); }   // il continue : de près, on le fait défiler
+  composition.peindre(ctx, page, { x: marge, y: haut, em: w * page.k, mesurer: mesurePapier, couleur: '#2b2a26', lien: '#2a5d8f', traits });
+  ctx.restore();
+  dater();
 }
 
 // Une spica dont l'image vient d'arriver : ses cases peintes sont libérées, elle sera repeinte.
@@ -1179,7 +1166,7 @@ function peindreTuile(pl, i, maintenant) {
   const c = pl.libres.pop();
   if (s.photo || s.capturee) peindrePhoto(pl.ctx, pl.tl, pl.th, s, v);
   else if (s.conv) dessinerConv(pl.ctx, pl.tl, pl.th, s, { tours: corps.enMemoire(s.uuid) || null });
-  else if (s.ecrit) dessinerEcrit(pl.ctx, pl.tl, pl.th, s);
+  else if (s.ecrit) dessinerEcrit(pl.ctx, pl.tl, pl.th, s, { date: dateFr.format(s.t) });
   else if (enAttente(s)) dessinerAttente(pl.ctx, pl.tl, pl.th, s, { texte: false });
   else dessiner(pl.ctx, 0, 0, pl.tl, pl.th, s.inf, { texte: false, fundus: s.fundus });
   return poserTuile(pl, i, c, maintenant, s);
@@ -1574,10 +1561,10 @@ function remplirPage(i) {
   else if (s.session && s.photoSession) {   // la photo de la page en haut, comme sur la face (choix 4b), le texte dessous
     const img = document.createElement('img');
     img.className = 'photo-session'; img.alt = ''; img.src = sessions.urlPhoto(s.photoSession);
-    img.addEventListener('error', () => { img.remove(); elPage.classList.remove('avec-photo'); }, { once: true });
+    img.addEventListener('error', () => { img.remove(); elPage.classList.remove('avec-photo'); pageTexte = null; }, { once: true });
     elPage.querySelector('canvas').after(img);
     elPage.classList.add('avec-photo');
-    rendre(elPage.querySelector('.legende'), s.texte.replace(/^!\[\]\([^)]*\)\s*/, ''));
+    rendre(elPage.querySelector('.legende'), sansPhoto(s.texte));
   }
   else if (s.ecrit) {   // un texte : vivant, lisible de près, sélectionnable, qu'on fait défiler
     rendre(elPage.querySelector('.legende'), s.texte);   // Markdown : gras, listes, liens, images
@@ -1847,18 +1834,21 @@ function retourner(i = pageI) {
   return volerVers({ ...cible, incl: 0, tour: vers }, 1600);
 }
 // Le texte de près, comme de loin (Perig, 16 déc. au soir : « les cartes sont super belles à
-// distance moyenne », de près le texte était plus gros et débordait) : la même règle que
-// dessinerEcrit et dessinerFleur, la plus grande taille où le texte tient dans la carte,
-// en part de sa largeur ; plus petit que le plancher, il défile. Mesurée une fois par page
+// distance moyenne », de près le texte était plus gros et débordait) : la taille trouvée par la
+// mise en page de la face (pageDe), où le texte tient dans la carte. Quand la page montre autre
+// chose que la face (une image dans le texte, le dos d'une conversation), elle se cherche ici,
+// de la même façon ; plus petit que le plancher, il défile. Mesurée une fois par page
 // (le texte suit la carte : même part de largeur, même coupe des lignes).
 let pageTexte = null;   // { w, k }
 function tailleTexte(lg, w, s) {
   if (pageTexte && Math.abs(pageTexte.w - w) < pageTexte.w * 0.25) return pageTexte.k;
-  const [max, min] = s.fleur ? [0.066, 0.03] : s.conv ? [0.0465, 0.03] : elPage.classList.contains('avec-photo') ? [0.07, 0.035] : [0.085, 0.035];
+  const avecPhoto = elPage.classList.contains('avec-photo');
+  const [max, min] = s.fleur ? [0.066, 0.03] : s.conv ? [0.0465, 0.03] : avecPhoto ? [0.07, 0.035] : [0.085, 0.035];
   const tient = k => { lg.style.fontSize = w * k + 'px'; return lg.scrollHeight <= lg.clientHeight + 1; };
-  let k = max;
-  if (!tient(max)) {
-    let bas = min, haut = max;
+  const face = s.conv || lg.querySelector('img') ? null : pageDe(s, avecPhoto);
+  let k = face ? face.k : max;
+  if (!tient(k) && !(face && !face.tient)) {
+    let bas = min, haut = k;
     for (let n = 0; n < 9; n++) { const m = (bas + haut) / 2; if (tient(m)) bas = m; else haut = m; }
     k = Math.max(min, bas * 0.95);   // un peu de marge : la carte grandit encore un peu en arrivant
   }
@@ -3610,8 +3600,10 @@ function servirNettes(maintenant, dt) {
   let peintes = 0;
   for (const [i, h] of voulues) {
     let nt = nettes.find(q => q.i === i);
-    const largeur = h * DPR > 700 ? 512 : 256;
-    if (nt && nt.taille < largeur && peintes < 1) { peindreNette(nt, i, largeur); nt.alpha = 1; peintes++; }
+    // un texte presque de près : plus fin, pour que ses voisins ne soient pas flous à côté de la page
+    // vivante (Perig, 25 déc.) ; une image à la fois, jamais en plein vol ; il rapetisse en reculant
+    const largeur = h * DPR > 1000 && nt && S[i].ecrit && !vol && !coteDos ? 768 : h * DPR > 700 ? 512 : 256;
+    if (nt && (nt.taille < largeur || nt.taille > largeur * 2) && peintes < 1) { peindreNette(nt, i, largeur); nt.alpha = 1; peintes++; }
     if (!nt && peintes < 3) {
       nt = nettes.find(q => q.i < 0);
       if (!nt) break;
@@ -6640,7 +6632,7 @@ elCherche.addEventListener('keydown', e => { if (e.key === 'Enter') { clearTimeo
 // Recharger : la dernière version publiée, sans passer par la mémoire du
 // navigateur (le paramètre r change l'adresse, donc rien n'est resservi).
 // le manuel (manuel.js, manuel.md) : ce que Florilège sait faire, où en est chaque chose
-document.getElementById('manuel').addEventListener('click', () => { import('./manuel.js?v=2').then(m => m.ouvrir()).catch(err => montrerMessage('Le manuel n\'a pas pu s\'ouvrir : ' + err.message)); });
+document.getElementById('manuel').addEventListener('click', () => { import('./manuel.js?v=3').then(m => m.ouvrir()).catch(err => montrerMessage('Le manuel n\'a pas pu s\'ouvrir : ' + err.message)); });
 function recharger() {
   const p = new URLSearchParams(location.search);
   p.set('r', Date.now().toString(36));
@@ -8294,6 +8286,8 @@ window.__essai = {
   page: () => elPage.classList.contains('visible') ? { lien: elPage.querySelector('.lien')?.textContent || '', href: elPage.querySelector('.lien')?.href || '' } : null,
   // la face d'une carte telle que l'espace la peint (pour regarder, dans les essais)
   face: (i, largeur = 270) => { const c = document.createElement('canvas'); c.width = largeur; c.height = Math.round(largeur * H / L); dessinerEcrit(c.getContext('2d'), c.width, c.height, S[i], { date: dateFr.format(S[i].t) }); return c.toDataURL('image/png'); },
+  // sa mise en page, en parts de la largeur de la carte : { k, tient, lignes: [{ t, x, y, l }] }
+  composition: (i, img = false) => { const s = S[i], p = pageDe(s, img), x0 = s.fleur ? 0.06 : 0.09, y0 = (s.fleur ? 0.02 : img ? 0.59 : 0.05) * H / L; return { k: p.k, tient: p.tient, lignes: p.lignes.map(l => { const m = l.bouts[0]?.style.code ? composition.CODE.marge * composition.CODE.taille : 0; return { t: l.bouts.map(b => b.t).join(''), x: x0 + (l.x + m) * p.k, y: y0 + l.y * p.k, h: l.h * p.k, l: (l.fin * l.taille - m) * p.k }; }) }; },
   garderVerso: (lien, texte) => garderVerso(lien, texte),
   fenetres: () => [...fenetres.entries()].map(([i, f]) => ({ i, uuid: S[i].uuid, visee: f.visee(), defilement: f.defilement(), tours: f.tours() ? f.tours().length : -1, rect: f.el.getBoundingClientRect().toJSON() })),
   appeler: (i, k) => lancerAppel(i, k), finirAppel: () => finirAppel(),

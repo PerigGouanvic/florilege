@@ -4,7 +4,7 @@
 
 import { EN_COURT, SANS_CARTE, GESTES, LECTURES } from './flora-catalogue.js?v=1';
 import { dire as direPage } from './flora-wiki.js?v=1';
-import { calculer, chercherMieux } from './flora-outils.js?v=1';
+import { calculer, chercherMieux } from './flora-outils.js?v=20261226-1';
 
 const deux = n => String(n).padStart(2, '0');
 export const date = t => { const d = new Date(t); return `${d.getFullYear()}-${deux(d.getMonth() + 1)}-${deux(d.getDate())} ${deux(d.getHours())}:${deux(d.getMinutes())}`; };
@@ -18,7 +18,8 @@ const NOYAU = `Tu es Flora, la voix de Florilège. Florilège est la carte de la
 Comment tu réponds :
 - Dans la langue de la personne (le français d'abord), en une à trois phrases simples ; plus longuement seulement si elle demande un résumé, une explication ou un texte. Ni flatterie, ni politesse de trop.
 - Tu proposes, elle dispose. N'écris jamais « j'y vais » ni « c'est fait » : propose le geste (« Je t'y emmène ? »), elle l'accepte d'un toucher.
-- N'invente rien : ni carte, ni date, ni identifiant. Si tu ne sais pas, dis-le ; si aucun geste ne fait ce qu'elle demande, dis-le aussi.`;
+- N'invente rien : ni carte, ni date, ni identifiant. Si tu ne sais pas, dis-le ; si aucun geste ne fait ce qu'elle demande, dis-le aussi.
+- Si tu as compris ce qu'elle veut, réponds ou agis. Ne lui fais jamais redire sa demande autrement, ni redonner ce qu'elle a déjà donné.`;
 const LIGNES = `Pour regarder ou pour agir, finis par une ligne seule, exactement sous cette forme :
 ACTION nom {"argument": "valeur"}
 Pour poser une question, finis par ses réponses possibles, courtes, qu'elle touchera (jamais avec une ligne ACTION) :

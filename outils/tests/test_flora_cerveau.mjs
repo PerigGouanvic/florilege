@@ -4,7 +4,7 @@
 // inconnue, identifiant inexistant, erreur du réseau : le harnais doit tenir.
 import assert from 'node:assert/strict';
 import { emettre, ecouter, enregistrerScene, CLES, MODELE_PAR_DEFAUT } from '../../docs/app/flora-contrat.js';
-import { extraire, lireJson, enTemps, verifier, reponses } from '../../docs/app/flora-cerveau-actions.js';
+import { extraire, lireJson, enTemps, verifier, reponses, aToucher } from '../../docs/app/flora-cerveau-actions.js';
 import { priseOpenRouter, ADRESSE_OPENROUTER } from '../../docs/app/flora-cerveau-prise.js';
 import { demarrerCerveau } from '../../docs/app/flora-cerveau.js';
 
@@ -37,6 +37,28 @@ function journal() {
   return { ev, de: t => ev.filter(e => e.t === t), arreter: () => arrets.forEach(f => f()) };
 }
 const pause = (ms = 0) => new Promise(r => setTimeout(r, ms));
+
+// ── une phrase qu'elle ferait redire devient une réponse à toucher (25 déc.) ──
+assert.deepEqual(aToucher('Pour le savoir, demande-moi « où en sont les DOI ? », mot pour mot.'), { texte: 'Pour le savoir, touche « où en sont les DOI ? ».', reponses: ['où en sont les DOI ?'] });
+assert.deepEqual(aToucher('Redis-moi « mes jardins ».'), { texte: 'Touche « mes jardins ».', reponses: ['mes jardins'] });
+for (const t of ['Dis-moi « le site sera exemple.org ».', 'Dis-moi « retiens que… ».', 'Elle a dit « bonjour ».', 'Dis-moi ce que tu cherches.']) assert.deepEqual(aToucher(t), { texte: t, reponses: [] }, t);
+
+// ── ce que l'IA sait de la réserve de DOI, et la formule qu'elle rend touchable ──
+{
+  const st = stockage(); st.setItem(CLES.cleIA, 'cle-inventee');
+  const { f, appels } = fausseIA(['Il en reste 28. Dis-moi « mes DOI » pour les voir.', 'Oui.']);
+  const j = journal(), c = demarrerCerveau({ stockage: st, fetch: f, lireDois: () => ({ attente: Array(28).fill('10.9999/x'), colles: Array(4).fill('10.9999/y'), site: 'biblio.example', pause: false }) });
+  emettre('flora:dire', { texte: 'Pourquoi les DOI ne se collent pas ?' });
+  for (let k = 0; k < 100 && !j.de('flora:message').some(m => m.de === 'flora'); k++) await pause(10);
+  const parti = appels[0].corps.messages.at(-1).content;
+  assert.match(parti, /32 DOI reçus en tout, 28 encore à coller, 4 déjà collés/);
+  assert.doesNotMatch(JSON.stringify(appels[0].corps), /biblio\.example/, 'le site reste dans le téléphone');
+  assert.match(appels[0].corps.messages[0].content, /Ne lui fais jamais redire/);
+  const m = j.de('flora:message').find(m => m.de === 'flora');
+  assert.equal(m.texte, 'Il en reste 28. Touche « mes DOI » pour les voir.');
+  assert.deepEqual(m.reponses, ['mes DOI']);
+  j.arreter(); c?.arreter?.();
+}
 
 // ── la lecture des actions, seule ──
 {

@@ -13,8 +13,8 @@
 // Les recettes sont dans flora-recettes.js. Essai : outils/tests/test_flora_mission.mjs.
 
 import { RECETTES } from './flora-recettes.js?v=1';
-import { chercherMieux } from './flora-outils.js?v=1';
-import { nettoyer, jour, court } from './flora-consigne.js?v=1';
+import { chercherMieux } from './flora-outils.js?v=20261226-1';
+import { nettoyer, jour, court } from './flora-consigne.js?v=20261226-1';
 
 export const CLE = 'florilege-flora-missions-v1';   // { missions: [mission] }
 export const GARDEES = 12, REPRENDRE = 3 * 864e5;   // au-delà de trois jours, une mission coupée reste où elle est

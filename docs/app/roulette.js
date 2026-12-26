@@ -25,7 +25,7 @@
 // gestes, pour que pincer et naviguer restent possibles. En lecture (appui
 // long), elle les prend : le texte se sélectionne comme ailleurs.
 
-import { rendre } from './texte-riche.js?v=20261203-0400';
+import { rendre } from './texte-riche.js?v=20261225-1803';
 
 export const LARGEUR = 360, HAUTEUR = 640;
 // l'écart entre les lignes : serré, pour plus de texte par fenêtre (Perig, 8 déc.,

@@ -18,7 +18,7 @@
 // séance, qui change les couleurs du manuel. Tout ce qui le concerne est marqué
 // « essais » ci-dessous.
 
-import { lireManuel, texte as texteDuManuel } from './manuel.js?v=2';
+import { lireManuel, texte as texteDuManuel } from './manuel.js?v=3';
 import * as parler from './flora-parler.js?v=1';
 import { charger as chargerOreille } from './flora-oreille.js?v=1';
 import { ecouter } from './flora-contrat.js';

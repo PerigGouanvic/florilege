@@ -11,7 +11,7 @@
 // « ### 🟢 Titre » une fonction, puis ses instructions en Markdown. Il est relu
 // à chaque ouverture ; la dernière copie lue sert hors ligne.
 
-import { rendre } from './texte-riche.js?v=20261203-0400';
+import { rendre } from './texte-riche.js?v=20261225-1803';
 
 export const COULEURS = { '🟢': 'vert', '🟡': 'jaune', '🟠': 'orange', '🔴': 'rouge' };
 export const SENS = {

@@ -44,8 +44,9 @@ export function direRecus(r) {
   if (!r) return 'Pour garder ces DOI et les coller, il me faut la dernière version de l\'application.';
   const deja = [r.deja ? `${r.deja} y ${r.deja > 1 ? 'étaient' : 'était'} déjà` : '',
     r.dejaColles ? `${r.dejaColles} ${r.dejaColles > 1 ? 'sont déjà collés' : 'est déjà collé'}` : ''].filter(Boolean).join(', ');
-  if (!r.ajoutes) return `Rien de neuf : ${deja}.`;
-  return `${pluriel(r.ajoutes, 'Un DOI gardé', 'DOI gardés')}${deja ? ` (${deja})` : ''}. J'en colle un chaque fois que je vois un champ ${r.site ? `vide sur ${r.site}` : 'DOI vide'}. `
+  const a = r.attente?.length || 0;
+  if (!r.ajoutes) return `Rien de neuf : ${deja}.${a ? ` ${a} à coller en tout.` : ''}`;
+  return `${pluriel(r.ajoutes, 'Un DOI gardé', 'DOI gardés')}${deja ? ` (${deja})` : ''}${a > r.ajoutes ? `, ${a} à coller en tout` : ''}. J'en colle un chaque fois que je vois un champ ${r.site ? `vide sur ${r.site}` : 'DOI vide'}. `
     + `Si je ne reconnais pas le champ, lâche-moi dessus une fois.${r.acces === false ? ACCES : ''}`;
 }
 export function direSite(r) {
@@ -54,15 +55,34 @@ export function direSite(r) {
   return `C'est retenu : ${r.site}. J'y collerai les DOI un à la fois, et nulle part ailleurs.`
     + (r.attente.length ? '' : ' Il me manque la liste : donne-la-moi d\'un seul coup.') + (r.acces === false ? ACCES : '');
 }
-export function direEtat(r) {
+// Le compte d'abord (Perig, 25 déc. : « Il y a combien de DOI en tout »). tous : la liste entière de ce qui attend.
+export function direEtat(r, tous = false) {
   if (!r) return direRecus(null);
-  if (!r.attente.length && !r.colles.length) return 'Je n\'ai aucun DOI. Partage-m\'en une liste, d\'un seul coup.';
+  const a = r.attente.length, c = r.colles.length;
+  if (!a && !c) return 'Je n\'ai aucun DOI. Partage-m\'en une liste, d\'un seul coup.';
   const derniers = r.colles.slice(-5).reverse().map(d => `- ${d}`).join('\n');
-  return `${r.attente.length ? `${pluriel(r.attente.length, 'Un DOI attend', 'DOI attendent')}${r.pause ? ', je suis arrêtée' : ''}. Le prochain : ${r.attente[0]}` : 'Plus aucun DOI n\'attend.'}`
+  return `${a + c} DOI en tout : ${a ? `${a} à coller${c ? `, ${c} déjà collé${c > 1 ? 's' : ''}` : ', aucun collé encore'}` : c > 1 ? 'tous collés' : 'déjà collé'}.${a && r.pause ? ' Je suis arrêtée.' : ''}`
+    + (!a ? '' : tous && a > 1 ? `\nÀ coller :\n${r.attente.map(d => `- ${d}`).join('\n')}` : `\nLe prochain : ${r.attente[0]}`)
     + (r.site ? `\nLe site : ${r.site}.` : '')
     + (r.colles.length ? `\n\n${pluriel(r.colles.length, 'Un collé', 'collés')}${r.colles.length > 5 ? ', les derniers' : ''} :\n${derniers}` : '')
     + (r.acces === false ? `\n\n${ACCES.trim()}` : '');
 }
+// « as-tu 10.1234/x ? »
+export function direUn(r, d) {
+  if (!r) return direRecus(null);
+  const place = l => l.findIndex(x => x.toLowerCase() === d.toLowerCase()), k = place(r.attente);
+  return k >= 0 ? `Oui, je l'ai : il est ${k ? `le ${k + 1}e` : 'le premier'} des ${r.attente.length} à coller.` : place(r.colles) >= 0 ? 'Oui, et il est déjà collé.' : 'Non, celui-là, je ne l\'ai pas.';
+}
+// Ce que l'IA doit savoir de la réserve (flora-cerveau.js). Sans cela, elle ne connaissait que le guide,
+// et redemandait une liste déjà reçue (Perig, 25 déc.). Des nombres : le site, lui, reste dans le téléphone.
+export function pourIA(r) {
+  if (!r) return '';
+  const a = r.attente.length, c = r.colles.length;
+  return 'Ta réserve de DOI, en ce moment (c\'est la vérité ; ton guide ne dit que comment ça marche) : '
+    + (a + c ? `${a + c} DOI reçus en tout, ${a} encore à coller, ${c} déjà collés.${a && r.pause ? ' Tu es arrêtée.' : ''} ${r.site ? 'La personne t\'a déjà dit le site.' : 'Aucun site précis : tu colles dans tout champ qui se nomme DOI.'} Réponds avec ces nombres ; ne redemande pas la liste.`
+      : 'vide, aucun DOI reçu.');
+}
+export const nomme = t => /(?<!\p{L})doi(?!\p{L})/iu.test(t || '') || /\bDOIs\b/.test(t || '');
 export function choixEtat(r) {
   if (!r) return [];
   return [...(r.colles.length ? [['remettre', 'Remettre le dernier']] : []),
@@ -79,21 +99,48 @@ function leSite(t) {
   return /^https?:/i.test(m[2]) ? m[2] : 'https://' + m[2];
 }
 
-// Ce qu'on dit à Flora des DOI : { geste, arg } ou rien. Une phrase courte, qui nomme les DOI (ou le site).
-export function comprendre(texte) {
-  const t = String(texte || '').trim().replace(/^(?:(?:ok|h[ée]|dis|bon)[\s,]+)?flora[\s,:!]+/i, '');
+// Une question sur ce qu'elle a : on cherche ce qui est demandé n'importe où dans la phrase, pas une
+// formule (Perig, 25 déc. : « elle comprend la question mais elle refuse d'y répondre, au lieu de ça elle
+// me demande de lui poser la question de la bonne manière »). Une question de savoir (à quoi sert un
+// DOI), ou qui parle des cartes, va à l'IA, qui reçoit l'état elle aussi (pourIA).
+const plat = t => ` ${String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim()} `;
+const COMPTE = / (?:combien|nombre|total|reste\w*|ou (?:tu )?en|en (?:es|est|sont|etes)|attend\w*|colles?|etat|perdus?|oublies?|recus?|avanc\w*|rendus?|encore|deja|finis?|termine\w*|prochain|derniers?|as tu|tu as|t as|gardes?) /;
+const LISTE = / (?:liste|lesquels|quels|montre\w*|enumere\w*|affiche\w*|donne moi|dis moi|tous) /;
+const SAVOIR = / (?:un doi|a quoi|comment|pourquoi|expliqu\w*|penses?|cherche\w*|trouve\w*|conversations?|notes?|cartes?|videos?|photos?|fleurs?|jardins?|revues?|auteurs?) /;
+const LES_DOI = / (?:l|d|les|des|mes|tes|ces|de|combien|quels|prochain|dernier) dois? | dois? $|^ dois? /;
+function questionEtat(t, suite) {
+  const p = plat(t);
+  if (t.length > 120 || SAVOIR.test(p)) return null;
+  // « et il en reste combien ? », quand elle vient de parler des DOI
+  if (!nomme(t)) return suite && t.length <= 50 && /^ (?:et |mais |ok |bon |alors |donc )*(?:(?:il|y|ca) (?:y )?en (?:a|reste) (?:encore )?combien|(?:il en reste )?combien|(?:tu en es )?ou en|tu en es ou|lesquels|quels sont|le prochain) /.test(p) ? { geste: 'etat', arg: LISTE.test(p) ? 'tous' : '' } : null;
+  if (!LES_DOI.test(p)) return null;
+  if (LISTE.test(p)) return { geste: 'etat', arg: 'tous' };
+  return COMPTE.test(p) || /^ (?:et )?(?:(?:les|mes|tes) )?dois? $/.test(p) ? { geste: 'etat' } : null;
+}
+
+// Ce qu'on dit à Flora des DOI : { geste, arg } ou rien. Une phrase courte, qui nomme les DOI (ou le
+// site). suite : elle vient d'en parler. Dictée, un mot peut venir en double (« où en en sont »).
+export function comprendre(texte, { suite = false } = {}) {
+  const t = String(texte || '').trim().replace(/(?<!\p{L})(\p{L}+)(?:\s+\1)+(?!\p{L})/giu, '$1')
+    .replace(/^(?:(?:ok|h[ée]|dis|bon)[\s,]+)?flora[\s,:!]+/i, '')
+    .replace(/^(?:(?:ok|bon|alors|maintenant|svp|s['’]il te pla[iî]t)[\s,]+)+/i, '')
+    .replace(/^(?:(?:est-ce que )?tu (?:peux|pourrais)|peux-tu|pourrais-tu|je (?:veux|voudrais) que tu|il faut que tu)\s+(?=\p{L})/iu, '');
   const site = t.length <= 200 && leSite(t);
   if (site) return { geste: 'site', arg: site };
-  if (t.length > 200 || !(/(?<!\p{L})doi(?!\p{L})/iu.test(t) || /\bDOIs\b/.test(t) || dans(t).length)) return null;
+  const l = dans(t);
+  if (t.length > 200 || !(nomme(t) || l.length || suite)) return null;
+  if (!nomme(t) && !l.length) return questionEtat(t, suite);
   const adresse = t.match(ADRESSE)?.[0];
-  if (/^(?:remets?|ram[eè]ne)/i.test(t)) return /\btou(?:s|t)\b/i.test(t) ? { geste: 'toutRemettre' } : { geste: 'remettre', arg: dans(t)[0] || '' };
-  if (dans(t).length) return null;
+  if (/^(?:remets?|remettre|ram[eè]ne[rz]?)(?!\p{L})/iu.test(t)) return /\btou(?:s|t)\b/i.test(t) ? { geste: 'toutRemettre' } : { geste: 'remettre', arg: l[0] || '' };
+  if (l.length) {
+    if (/^(?:garde|prends?|prendre|r?ajoute|mets|mettre|note|colle)[rz]?(?!\p{L})/iu.test(t) || !t.replace(/(?:https?:\/\/)?(?:dx\.)?doi\.org\/|doi\s*:?/gi, '').split(/[\s,;]+/).some(m => m && !dans(m).length)) return { geste: 'ajouter', arg: l };
+    return l.length === 1 && / (?:as tu|tu as|t as|est ce que tu|deja|il y est|dans (?:ta|la) liste) /.test(plat(t)) && !SAVOIR.test(plat(t)) ? { geste: 'un', arg: l[0] } : null;
+  }
   if (/^coll(?:e|er)\b.*\b(?:sur|dans|à)\b/i.test(t) && adresse) return { geste: 'site', arg: /^https?:/i.test(adresse) ? adresse : 'https://' + adresse };
-  if (/^(?:oublie|enl[eè]ve|retire)\b.*\bsite\b/i.test(t) || /^coll(?:e|er)\b.*\bpartout\b/i.test(t)) return { geste: 'site', arg: '' };
-  if (/^(?:arr[eê]te|pause|suspends?)/i.test(t)) return { geste: 'pause' };
-  if (/^(?:reprends?|continue)/i.test(t)) return { geste: 'reprendre' };
-  if (/^(?:vide|efface|oublie)/i.test(t)) return { geste: 'vider' };
-  if (/^(?:garde|prends?)/i.test(t)) return { geste: 'garder' };
-  if (/^(?:(?:mes|les) DOI|DOI|o[uù] en (?:es-tu|sont|est)|combien|montre|quels?)/i.test(t) && t.length < 60) return { geste: 'etat' };
-  return null;
+  if (/^(?:oublie|enl[eè]ve|retire)r?\b.*\bsite\b/i.test(t) || /^coll(?:e|er)\b.*\bpartout\b/i.test(t)) return { geste: 'site', arg: '' };
+  if (/^(?:arr[eê]te|pause|suspend)/i.test(t)) return { geste: 'pause' };
+  if (/^(?:repren|continue)/i.test(t)) return { geste: 'reprendre' };
+  if (/^(?:vide|efface|oublie|jette)[rz]?(?!\p{L})/iu.test(t)) return { geste: 'vider' };
+  if (/^(?:garde|prend)/i.test(t)) return { geste: 'garder' };
+  return questionEtat(t, suite);
 }

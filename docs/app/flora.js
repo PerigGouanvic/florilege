@@ -39,9 +39,9 @@ import { accepter as essaiAccepte } from './flora-parler.js?v=1';
 import { demande as demandePresent } from './present.js?v=2';
 import { initMenu } from './flora-menu.js?v=20261209-1828';
 import * as iaLocale from './flora-ia-locale.js?v=20261225-1';
-import * as floraSavoir from './flora-savoir.js?v=2';
-import * as floraRecolte from './flora-recolte.js?v=2';
-import { rendre, reglerImages } from './texte-riche.js?v=20261203-0400';
+import * as floraSavoir from './flora-savoir.js?v=20261226-1';
+import * as floraRecolte from './flora-recolte.js?v=20261226-1';
+import { rendre, reglerImages } from './texte-riche.js?v=20261225-1803';
 import * as images from './images.js?v=20261212-2350';
 import * as conversations from './conversations.js?v=20261203-0500';
 import { creerVectorisation, magasinTelephone, dollars, lireGroupes, ecrireGroupes } from './vecteurs.js?v=20261205-2000';
@@ -62,7 +62,7 @@ import { lireLegendes, texteLegende } from './legendes.js?v=1';
 import * as lemmes from './lemmes-dehors.js?v=2';
 import * as bouquet from './bouquet.js?v=20261214-1600';
 import { initBouquetVue } from './bouquet-vue.js?v=20261214-1600';
-import * as doi from './doi.js?v=1';   // les DOI à coller un à un
+import * as doi from './doi.js?v=2';   // les DOI à coller un à un
 import * as dictees from './correction.js?v=20261217-1305';   // la correction de ce qui est dicté
 import * as airesFlora from './aires-flora.js?v=1';   // la phrase et les aires (l'espace les branche dans florilege.js)
 import * as jardinsPorte from './jardins-porte.js?v=1';   // l'axe X d'une vie, dessiné à part
@@ -1131,15 +1131,33 @@ export function recevoirDois(texte, { force = false } = {}) {
   if (!force && !(doi.possible() && doi.estListe(texte))) return false;
   const l = doi.dans(texte);
   if (!l.length) return false;
-  const r = doi.garder(l);
+  const r = doi.garder(l), cle = clePresseDois(l);
   if (!r && !force) return false;   // pas gardée : ce texte suit son chemin ordinaire, rien n'est perdu
-  ajouter({ de: 'flora', texte: doi.direRecus(r) });
+  // la même liste arrive souvent par deux portes à la fois (la pastille sur Copier, et le
+  // presse-papiers qu'on lit en s'ouvrant) : dite une fois
+  const echo = !force && !r.ajoutes && cle === doisRecus.cle && Date.now() - doisRecus.t < 30000;
+  doisRecus = { cle, t: Date.now() };
+  vuDansPressePapiers(cle);
+  if (!echo) ajouter({ de: 'flora', texte: doi.direRecus(r) });
   return true;
+}
+let doisRecus = { cle: '', t: 0 };
+const clePresseDois = l => 'doi:' + l.join(' ').slice(0, 400);
+// vient-on de parler des DOI ? « il en reste combien ? » se comprend alors sans les nommer
+function parleDesDois() {
+  const m = [...messages].reverse().find(x => x.de === 'flora' || x.de === 'choix' || x.de === 'proposition');
+  return !!m && doi.nomme(m.texte) && Date.now() - (m.quand || 0) < 10 * 60000;
 }
 function parlerDois(texte) {
   if (doi.estListe(texte)) return recevoirDois(texte, { force: true });
-  const c = doi.comprendre(texte);
+  const c = doi.comprendre(texte, { suite: parleDesDois() });
   if (!c) return false;
+  if (c.geste === 'ajouter') return doi.possible() && recevoirDois(c.arg.join('\n'), { force: true });
+  if (c.geste === 'un') { ajouter({ de: 'flora', texte: doi.direUn(doi.geste('etat'), c.arg) }); return true; }
+  if (c.geste === 'vider') {   // ce qui n'est pas encore collé serait perdu : elle demande
+    const r = doi.geste('etat'), a = r?.attente.length || 0;
+    if (a) { direChoix({ texte: `${a > 1 ? `${a} DOI ne sont pas encore collés` : 'Un DOI n\'est pas encore collé'}. Je jette tout ?`, choix: [['vider', 'Tout jeter'], ['etat', 'Les garder']], source: 'doi', annonce: false }); return true; }
+  }
   if (c.geste === 'garder') {   // « garde les DOI » : ceux du presse-papiers, sinon de ce que je viens de lire
     let presse = '';
     try { presse = window.FloraBulle?.pressePapiers?.() || ''; } catch (_) { /* rien */ }
@@ -1150,10 +1168,10 @@ function parlerDois(texte) {
   const r = doi.geste(c.geste, c.arg);
   if (c.geste === 'vider' && r) ajouter({ de: 'flora', texte: 'C\'est fait : je n\'ai plus aucun DOI.' });
   else if (c.geste === 'site') ajouter({ de: 'flora', texte: doi.direSite(r) });
-  else montrerDois(r);
+  else montrerDois(r, c.arg === 'tous');
   return true;
 }
-const montrerDois = r => direChoix({ texte: doi.direEtat(r), choix: doi.choixEtat(r), source: 'doi', annonce: false });
+const montrerDois = (r, tous = false) => direChoix({ texte: doi.direEtat(r, tous), choix: doi.choixEtat(r), source: 'doi', annonce: false });
 ecouter('flora:choix', ({ source, cle } = {}) => { if (source === 'doi') montrerDois(doi.geste(cle)); });
 
 // Ce que Flora a lu dans le lasso de sa pastille (Pastille.java, Liseuse.java) : une seule carte
@@ -1615,7 +1633,7 @@ function lirePressePapiers() {
   if (nom && !vuDansPressePapiers('image:' + nom)) mettreDeCote({ de: 'adresse', intro: 'Tu as copié une image', image: nom, texte: '' }, 'presse:image:' + nom);
   let texte = null;
   try { texte = window.FloraBulle?.pressePapiers?.(); } catch (_) { return; }
-  if (doi.possible() && doi.estListe(texte)) { if (!vuDansPressePapiers('doi:' + doi.dans(texte).join(' ').slice(0, 400))) recevoirDois(texte); return; }
+  if (doi.possible() && doi.estListe(texte)) { if (!vuDansPressePapiers(clePresseDois(doi.dans(texte)))) recevoirDois(texte); return; }
   const url = (texte || '').match(/https?:\/\/[^\s<>"']+/)?.[0]?.replace(/[.,;:!?)\]»]+$/, '');
   if (!url || vuDansPressePapiers(url)) return;
   mettreDeCote({ de: 'adresse', intro: 'Tu as copié', url, texte: url }, 'presse:' + url);

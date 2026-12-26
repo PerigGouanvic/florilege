@@ -9,13 +9,13 @@
 //         demander(question), nommees, essais }
 // Essais : outils/tests/test_flora_cerveau.mjs, et le banc (outils/banc).
 import { plat, racine } from './flora-apprend.js?v=2';
-import { motsDAvance, calculer } from './flora-outils.js?v=1';
+import { motsDAvance, calculer } from './flora-outils.js?v=20261226-1';
 import { periodeDans } from './flora-periodes.js?v=1';
-import { jour, court } from './flora-consigne.js?v=1';
-import { motsDIci } from './flora-mots-dici.js?v=1';
-import { enchainer } from './flora-cerveau-actions.js?v=20261225-1';
-import * as voie from './flora-court.js?v=1';
-import * as sures from './flora-reponses.js?v=1';
+import { jour, court } from './flora-consigne.js?v=20261226-1';
+import { motsDIci } from './flora-mots-dici.js?v=20261226-1';
+import { enchainer } from './flora-cerveau-actions.js?v=20261226-1';
+import * as voie from './flora-court.js?v=20261226-1';
+import * as sures from './flora-reponses.js?v=20261226-1';
 import * as wiki from './flora-wiki.js?v=1';
 
 const SORTES = [[/ (?:chatgpt|chat gpt|claude|gemini|perplexity|conversations?|l ia|une ia|discut\w*|demande[er]?) /, 'conversation'], [/ (?:videos?|tiktok|youtube) /, 'video'], [/ (?:photos?|images?) /, 'photo'], [/ (?:notes?|note|ecrit|fleurs?) /, 'note'], [/ (?:rendez vous|agenda) /, 'agenda']];

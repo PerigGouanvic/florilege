@@ -22,11 +22,11 @@ import { EN_MOTS } from './flora-pouvoirs.js?v=1';
 import * as wiki from './flora-wiki.js?v=1';
 import * as pieces from './flora-pieces.js?v=2';
 import * as confiance from './flora-confiance.js?v=1';
-import * as veilles from './flora-veilles.js?v=1';
-import * as missions from './flora-mission.js?v=1';
+import * as veilles from './flora-veilles.js?v=20261226-1';
+import * as missions from './flora-mission.js?v=20261226-1';
 import { RECETTES, recetteDe, rythmeDe } from './flora-recettes.js?v=1';
 import { periodeDans } from './flora-periodes.js?v=1';
-import { jour, court } from './flora-consigne.js?v=1';
+import { jour, court } from './flora-consigne.js?v=20261226-1';
 
 const plat = apprend.plat;
 const CLE_CARTES = 'florilege-flora-missions-cartes';   // { mission: la carte de la bulle qui la montre }
