@@ -18,7 +18,7 @@
 
 import { emettre, ecouter, laScene, CLES } from './flora-contrat.js';
 import * as apprend from './flora-apprend.js?v=2';
-import { EN_MOTS } from './flora-pouvoirs.js?v=1';
+import { EN_MOTS } from './flora-pouvoirs.js?v=20261226-3';
 import * as wiki from './flora-wiki.js?v=20261226-2';
 import * as pieces from './flora-pieces.js?v=20261226-2';
 import * as confiance from './flora-confiance.js?v=20261226-2';

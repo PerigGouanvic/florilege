@@ -8,7 +8,7 @@
 // brancherFonctions), et ce qu'elle a vu est gardé pour la bulle.
 
 import { declarer, noterEtats } from './flora-fonctions.js?v=1';
-import * as doi from './doi.js?v=2';
+import * as doi from './doi.js?v=20261226-2';
 import * as corbeille from './corbeille.js?v=20261211-0231';
 import * as liens from './liens.js?v=20261222-1';
 import * as bouquet from './bouquet.js?v=20261214-1600';
@@ -28,7 +28,7 @@ const titres = (l, n = 3) => l.slice(0, n).map(x => `« ${court(x)} »`).join(',
 
 // ── ce qui se suit ───────────────────────────────────────────────────────────
 declarer({
-  nom: 'doi', question: 'Où en sont les DOI ?', titre: 'Des DOI à coller un à un', quoi: 'ta réserve de DOI à coller',
+  nom: 'doi', repondMieux: true, question: 'Où en sont les DOI ?', titre: 'Des DOI à coller un à un', quoi: 'ta réserve de DOI à coller',
   forts: ['dois?', 'site des articles', 'je les collais?', 'references? (?:doi|scientifiques?)', 'identifiants? (?:de )?(?:publications?|articles?)', 'numeros? d articles?', 'coller? de ma liste', 'colle\\w* (?:des|mes|les) (?:numeros|references|identifiants)'],
   faibles: ['references?', 'identifiants?', 'publications?', 'coller', 'colles?'],
   etat: () => { const r = doi.geste('etat'); return r ? { dit: doi.direEtat(r), ia: doi.pourIA(r) } : null; },
@@ -68,7 +68,7 @@ declarer({
   sansGeste: 'choisir le dossier se fait dans une fenêtre du téléphone, ouverte par le bouton d\'Outils', memoire: 'etat',
 });
 declarer({
-  nom: 'filles', question: 'Où en sont tes filles ?', titre: 'Les filles de Flora', quoi: 'tes filles, envoyées dans sa carte',
+  nom: 'filles', repondMieux: true, question: 'Où en sont tes filles ?', titre: 'Les filles de Flora', quoi: 'tes filles, envoyées dans sa carte',
   forts: ['tes (?:petites )?(?:filles?|aides?|assistantes?|ouvrieres)', '(?:la|les) (?:petite|fille|filles|relieuse|glaneuse|desherbeuse|lectrice|marcheuse) (?:que|qu)', '(?:relieuse|glaneuse|desherbeuse|lectrice|marcheuse)', 'filles? (?:est|sont) (?:tu )?(?:partie|revenue|rentree)\\w*'], faibles: ['filles?', 'deleguee?', 'aides', 'assistantes?', 'envoyee?s? (?:fouiller|travailler)'],
   etat: () => {
     const l = filles.lire(stock()).filles;
@@ -81,7 +81,7 @@ declarer({
   phrase: 'tes filles', bouton: 'Voir mes filles', memoire: 'etat',
 });
 declarer({
-  nom: 'missions', question: 'Où en sont tes missions ?', titre: 'Les missions de Flora', quoi: 'tes missions, les longs travaux que tu mènes',
+  nom: 'missions', repondMieux: true, question: 'Où en sont tes missions ?', titre: 'Les missions de Flora', quoi: 'tes missions, les longs travaux que tu mènes',
   forts: ['(?:ta|tes) missions?', '(?:gros|long) travail', '(?:le|mon|ton) (?:dossier|bilan)(?: que tu)?', '(?:la|ma|ta) chronologie', 'tu (?:prepar|mont|mijot|fabriqu)\\w+', 'travail (?:que je t ai|de fond)'], faibles: ['missions?', 'dossier', 'bilan', 'chronologie', 'travail'],
   etat: () => {
     const l = missions.lire(stock());
@@ -93,7 +93,7 @@ declarer({
   phrase: 'tes missions', bouton: 'Voir les missions', memoire: 'etat',
 });
 declarer({
-  nom: 'veilles', question: 'Qu\'est-ce que tu guettes ?', titre: 'Ce que Flora guette', quoi: 'ce que tu guettes pour elle',
+  nom: 'veilles', repondMieux: true, question: 'Qu\'est-ce que tu guettes ?', titre: 'Ce que Flora guette', quoi: 'ce que tu guettes pour elle',
   forts: ['guett\\w+', 'ton guet', 'guet', 'surveill\\w+', '(?:l )?oeil (?:sur|ouvert)', 'veilles que', 'tes veilles', 'aux aguets', 'a l affut', 'tu watche\\w*', 'tu attends'], faibles: ['veilles?', 't attends', 'l oeil'],
   etat: () => {
     const l = veilles.lire(stock()).veilles;
@@ -130,7 +130,7 @@ declarer({
   sansGeste: 'il est toujours à l\'écran dès qu\'il contient une carte', memoire: 'etat',
 });
 declarer({
-  nom: 'jardins', question: 'Quels sont mes jardins ?', titre: ['Les jardins', 'Les aires de Flora'], quoi: 'ses jardins', prive: true,
+  nom: 'jardins', repondMieux: true, question: 'Quels sont mes jardins ?', titre: ['Les jardins', 'Les aires de Flora'], quoi: 'ses jardins', prive: true,
   forts: ['(?:mes|tes|les|de) jardins', 'mon jardin sur', 'coins? prives?', 'jardins? (?:qui|que)', 'plates? bandes?', 'pouss\\w+ (?:chez nous|dans la carte)', 'commence a pousser'], faibles: ['jardins', 'aires', 'pouss\\w+'],
   verbes: 'montre|ouvre|affiche|voir|je veux',
   etat: () => { const l = jardins.courants(jardins.lire(stock()?.getItem(jardins.CLE))); return l.length ? `${pl(l.length, 'jardin')} : ${l.map(j => j.nom).join(', ')}.` : 'Tu n\'as pas encore de jardin.'; },
@@ -150,8 +150,8 @@ declarer({
   phrase: 'mes sessions', bouton: 'Voir les sessions', memoire: 'etat',
 });
 declarer({
-  nom: 'version', question: 'Es-tu à jour ?', titre: ['Une page toujours à jour', 'Installer l\'application'], quoi: 'la version de la page et de l\'application', deLaCarte: true,
-  forts: ['a jour', 'mises? a jour', '(?:nouvelle|derniere) version', 'version (?:presentement|de l app\\w*|de florilege|actuelle|que j ai)', 'comme version', 'plus recente?s?', 'dernier changement', 'quelle version', 'app\\w* (?:\\w+ ){0,4}(?:la derniere|traine|en retard|recente)', 'rafraichi\\w*', 'du neuf', 'quoi de neuf dans l app\\w*'], faibles: ['version', 'l application', 'l appli', 'l app', 'le nouveau'],
+  nom: 'version', repondMieux: true, question: 'Es-tu à jour ?', titre: ['Une page toujours à jour', 'Installer l\'application'], quoi: 'la version de la page et de l\'application', deLaCarte: true,
+  forts: ['a jour', 'mises? a jour', '(?:nouvelle|derniere) version', 'version (?:presentement|de l app\\w*|de florilege|actuelle|que j ai)', 'comme version', '(?:version|page|appli\\w*) (?:\\w+ ){0,4}(?:la |au )?plus recente?s?', 'dernier changement', 'quelle version', 'app\\w* (?:\\w+ ){0,4}(?:la derniere|traine|en retard|recente)', 'rafraichi\\w*', 'du neuf', 'quoi de neuf dans l app\\w*'], faibles: ['version', 'l application', 'l appli', 'l app', 'le nouveau'],
   phrase: 'y a-t-il une nouvelle version ?', bouton: 'Vérifier', memoire: 'mots',
 });
 declarer({

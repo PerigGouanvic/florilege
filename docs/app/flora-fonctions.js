@@ -16,6 +16,7 @@
 //   question : la question qu'on touche quand Flora n'est pas sûre qu'on lui parle de cela ;
 //   memoire : ce qui en reste dans la conversation avec l'IA : 'mots' (ce que Flora a dit), 'etat' (l'état
 //            seulement), 'rien'. Sans rien d'écrit : 'rien'.
+//   repondMieux : sa commande dit déjà où elle en est, et mieux (elle vérifie, ou montre la liste)
 //   prive : true si rien ne doit jamais en partir à l'IA, pas même l'état
 // }
 // Essais : outils/tests/test_flora_fonctions.mjs ; mesure : outils/soi/mesurer.mjs.
@@ -81,13 +82,16 @@ export function comprendre(dit, { dernier = '' } = {}) {
   if (!x) return dernier && fiche(dernier) && SUITE.test(` ${plat(net(t))} `) ? { nom: dernier, veut: 'etat', force: 2, signe: true, sur: true } : null;
   const f = fiche(x.nom), rival = l[1] && l[1].force === x.force && l[1].reste.length === x.reste.length;
   // « montre-moi mes sessions » : c'est les montrer ; « la réparation est-elle finie ? », c'est en parler
-  const veut = f.phrase && x.faire && (f.verbes ? new RegExp(` (?:${f.verbes})`).test(` ${plat(t)} `) : true) && !/ (?:combien|a tu|est tu|as tu|est elle|fini\w*|deja|encore) /.test(` ${plat(t)} `) ? 'faire' : 'etat';
+  const veut = f.phrase && x.faire && !demandeCompte(t) && (f.verbes ? new RegExp(` (?:${f.verbes})`).test(` ${plat(t)} `) : true) && !/ (?:combien|a tu|est tu|as tu|est elle|fini\w*|deja|encore) /.test(` ${plat(t)} `) ? 'faire' : 'etat';
   const court = x.n <= 3 && x.force === 2;   // « et la sauvegarde ? », « tes filles »
   // un mot de tous les jours (« mes vidéos ») demande un signe plus net, et rien d'autre dans la phrase
   const net_ = OU_EN_EST.test(` ${plat(net(t))} `), signe = veut === 'faire' ? x.faire : x.force === 2 ? x.etats || court : net_ && (f.phrase || !x.faire) || (x.n <= 4 && !x.reste.length);
   const large = x.force === 2 && (net_ || veut === 'faire') && x.n <= 14 ? 1 : 0;
   return { nom: x.nom, veut, force: x.force, signe: !!signe, sur: !x.autre && !rival && !!signe && x.reste.length <= large, autre: x.autre, autres: l.slice(1, 3).filter(y => y.force === x.force && !y.autre).map(y => y.nom) };
 }
+
+// « combien », « où en est » : un compte ou un état demandé en toutes lettres
+export const demandeCompte = t => / (?:combien|ou en|en (?:es|est|sont) (?:tu |t )?(?:ou|rendue?s?)|rendue?s? (?:ou|a)|(?:il |en )reste\w*|finie?s?|terminee?s?|avance\w*|de quand|depuis quand) /.test(` ${plat(net(t))} `);
 
 // Le filet : on demande où ça en est, avec des mots qu'aucune fiche ne connaît (« combien de ponts entre
 // mes fiches », « si tout saute, je perds combien de jours »). L'IA reçoit alors le tableau de toutes ses

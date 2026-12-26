@@ -41,7 +41,7 @@ import * as voie from './flora-court.js?v=20261226-2';
 import * as sures from './flora-reponses.js?v=20261226-1';
 import { voieCourte, questionALaPage, laSorte, lesSortesDites, lesSortes, CECI } from './flora-voie.js?v=20261226-2';
 import { periodeDans } from './flora-periodes.js?v=1';
-import * as parler from './flora-parler.js?v=1';
+import * as parler from './flora-parler.js?v=20261226-3';
 import * as oreille from './flora-oreille.js?v=1';
 import { creerMissions } from './flora-mission.js?v=20261226-2';
 import { creerFilles, JARDIN } from './flora-filles.js?v=20261226-2';
@@ -248,8 +248,8 @@ export function demarrerCerveau({
   fabriquerPrise,                           // pour une IA locale : () => prise ou null
   maintenant = () => Date.now(),
   delaiFait = DELAI_FAIT,
-  guideEntier = async () => { const g = await import('./guide.js?v=20261226-2'); return g.charger(); },
-  lireGuide = async mots => { const g = await import('./guide.js?v=20261226-2'); return g.pourIA(await g.charger(), mots); },
+  guideEntier = async () => { const g = await import('./guide.js?v=20261226-3'); return g.charger(); },
+  lireGuide = async mots => { const g = await import('./guide.js?v=20261226-3'); return g.pourIA(await g.charger(), mots); },
   lireGroupes = lireGroupesTel,             // les grands groupes (vecteurs.js) ; injectables pour les essais
   ecrireGroupes = ecrireGroupesTel,
   lirePages = () => wiki.charger({ stock: stockage }),   // les pages de la maison (flora-wiki.md)
@@ -291,7 +291,7 @@ export function demarrerCerveau({
   // la fiche qui répond : choisie par la petite IA, et seulement si ses mots y sont aussi
   async function ficheDuGuide(p, dit) {
     try {
-      const [g, m] = [await guideEntier(), await import('./guide.js?v=20261226-2')], q = m.aiguillage(g);
+      const [g, m] = [await guideEntier(), await import('./guide.js?v=20261226-3')], q = m.aiguillage(g);
       const f = q?.lire(await p.envoyer([{ role: 'user', content: q.question(dit) }], {}));
       return f && f.couleur !== 'rouge' && m.parente(f, dit) ? f : null;
     } catch (_) { return null; }

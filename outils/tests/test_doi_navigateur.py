@@ -25,7 +25,7 @@ const reserve = (g, a) => { window.__gestes.push([g, a]); const r = window.__r, 
   if (g === 'remettre' && r.colles.length) r.attente.unshift(r.colles.pop());
   if (g === 'site') r.site = a ? new URL(a).hostname : '';
   if (g === 'pause') r.pause = true; if (g === 'reprendre') r.pause = false;
-  return JSON.stringify({ ...r, ...plus, acces: true }); };
+  return JSON.stringify({ ...r, ...plus, acces: true, prudente: !window.__ancienne }); };
 """
 BULLE = RESERVE + """window.FloraBulle = { prendreEcran: () => window.__ecrans.shift() || null, pressePapiers: () => window.__presse,
   ecrireIci: () => true, ouvrirFlorilege: () => {}, reserve };"""
@@ -100,7 +100,34 @@ async def essai(port):
         assert await pg.evaluate("window.__r.attente[0]") == "10.9999/invente.0"
         await fil.last.locator('button[data-choix="pause"]').click()
         await pg.wait_for_timeout(300)
-        assert "Je suis arrêtée" in await fil.last.text_content()
+        assert "C'est arrêté" in await fil.last.text_content()
+        # une liste neuve ne la relance pas ; « Reprendre », oui
+        await dire(pg, "10.7777/neuf.1 10.7777/neuf.2 10.7777/neuf.3")
+        assert "je le reste" in await fil.last.text_content(), await fil.last.text_content()
+        await fil.last.locator('button[data-choix="reprendre"]').click()
+        await pg.wait_for_timeout(300)
+        assert await pg.evaluate("window.__r.pause") is False
+        # « arrête », sans dire de quoi (26 déc.) ; une plainte montre le bouton
+        for phrase in ["arrête", "arrête de me coller des choses"]:
+            await pg.evaluate("window.__r.pause = false")
+            await dire(pg, phrase)
+            assert await pg.evaluate("window.__r.pause") is True, phrase
+            assert "C'est arrêté" in await fil.last.text_content(), phrase
+        await pg.evaluate("window.__r.pause = false")
+        await dire(pg, "tu me colles encore des affaires")
+        await fil.last.locator('button[data-choix="pause"]').click()
+        await pg.wait_for_timeout(300)
+        assert await pg.evaluate("window.__r.pause") is True
+        # on rouvre Flora pendant qu'elle colle : Arrêter est là, sans rien écrire, une seule fois
+        await pg.evaluate("window.__r.pause = false; window.__r.colles.push('10.9999/z'); window.__presse = '';" + relire)
+        await pg.evaluate(relire)
+        await pg.wait_for_timeout(300)
+        assert "Je colle tes DOI" in await fil.last.text_content()
+        assert await fil.filter(has_text="Je colle tes DOI", has=pg.locator('button[data-choix="pause"]')).count() == 1, "une seule fois"
+        await fil.last.locator('button[data-choix="pause"]').click()
+        await pg.wait_for_timeout(300)
+        assert await pg.evaluate("window.__r.pause") is True
+        await pg.evaluate("window.__r.attente = window.__r.attente.filter(d => !d.includes('neuf')); window.__r.colles = window.__r.colles.filter(d => d !== '10.9999/z')")
         # le site, dit comme on parle
         await dire(pg, 'Flora, pour la suite, le site sera "https://biblio.example/"')
         assert await pg.evaluate("window.__r.site") == "biblio.example"
@@ -108,6 +135,18 @@ async def essai(port):
         # la liste dite à Flora : rien de neuf
         await dire(pg, LISTE.replace("\n", " "))
         assert "Rien de neuf" in await fil.last.text_content()
+
+        # l'application d'avant, qui recolle dans la case qu'on efface : ouvrir Flora l'arrête, et elle le dit
+        avant = await (await b.new_context(viewport={"width": 360, "height": 640})).new_page()
+        await avant.add_init_script(BULLE + "window.__ancienne = true; window.__r.attente = ['10.9999/a', '10.9999/b']; window.__r.colles = ['10.9999/c'];")
+        avant.on("pageerror", lambda e: erreurs.append(str(e)))
+        await avant.goto(f"http://127.0.0.1:{port}/app/bulle.html")
+        await avant.wait_for_timeout(800)
+        assert await avant.evaluate("window.__r.pause") is True, "ouvrir Flora suffit à l'arrêter"
+        assert "Je me suis arrêtée de coller" in await avant.locator(".flora-bulle-fil > li").last.text_content()
+        await avant.screenshot(path="/tmp/doi-arret.png")
+        await dire(avant, "arrête")
+        assert "C'est arrêté" in await avant.locator(".flora-bulle-fil > li").last.text_content()
 
         # une ancienne application : la liste copiée ne dérange rien
         vieux = await (await b.new_context(viewport={"width": 360, "height": 640})).new_page()

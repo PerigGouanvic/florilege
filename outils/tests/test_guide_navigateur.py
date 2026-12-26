@@ -109,7 +109,10 @@ async def essai(port):
         assert fiche.startswith("Discuter avec Flora de ce qu'elle sait faire") and fiche.endswith(f"C'est tout neuf.‹ PrécédentSuivant ({n_flora - 1}) ›☆ Mettre en favoriArrêter la visite"), fiche
         await toucher(f"Suivant ({n_flora - 1}) ›")
         fiche = await pg.text_content(DERNIERE)
-        assert fiche.startswith("Les réponses à toucher") and fiche.endswith(f"C'est tout neuf.‹ PrécédentSuivant ({n_flora - 2}) ›☆ Mettre en favoriArrêter la visite"), fiche
+        assert fiche.startswith("Demander à Flora où elle en est") and fiche.endswith(f"C'est tout neuf.‹ PrécédentSuivant ({n_flora - 2}) ›☆ Mettre en favoriArrêter la visite"), fiche
+        await toucher(f"Suivant ({n_flora - 2}) ›")
+        fiche = await pg.text_content(DERNIERE)
+        assert fiche.startswith("Les réponses à toucher") and fiche.endswith(f"C'est tout neuf.‹ PrécédentSuivant ({n_flora - 3}) ›☆ Mettre en favoriArrêter la visite"), fiche
 
         # ── ce qu'on lui demande, sans IA ──
         async def dire(texte):

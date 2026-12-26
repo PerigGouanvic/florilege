@@ -26,7 +26,7 @@ from test_discuter_navigateur import APPLI, DERNIERE  # noqa: E402
 
 SORTIE = Path("/tmp/fonctions")
 RESERVE = """
-window.Florilege.reserve = () => JSON.stringify({ attente: Array(28).fill(0).map((_, k) => '10.9999/a' + k), colles: ['10.9999/z1', '10.9999/z2', '10.9999/z3', '10.9999/z4'], lieux: {}, site: 'biblio.example', pause: false, acces: true });
+window.Florilege.reserve = () => JSON.stringify({ attente: Array(28).fill(0).map((_, k) => '10.9999/a' + k), colles: ['10.9999/z1', '10.9999/z2', '10.9999/z3', '10.9999/z4'], lieux: {}, site: 'biblio.example', pause: true, prudente: true, acces: true });
 localStorage.setItem('florilege-flora-cerveau', 'local');
 """
 
@@ -45,16 +45,19 @@ async def essai(port):
         await pg.click("#flora")
         await pg.wait_for_selector("#texte")
 
-        async def fini(avant, dit):
-            await pg.wait_for_function("""([sel, avant, dit]) => { const t = document.querySelector(sel)?.textContent.trim(); return t && t !== avant && t !== dit; }""", arg=[DERNIERE, avant, dit], timeout=20000)
+        # la dernière réponse, neuve (deux questions peuvent avoir la même réponse)
+        marquer = "document.querySelectorAll('.flora-bulle-fil > li').forEach(l => l.dataset.vu = 1)"
+
+        async def fini(dit):
+            await pg.wait_for_function("""([sel, dit]) => { const l = document.querySelector(sel), t = l?.textContent.trim(); return t && !l.dataset.vu && t !== dit; }""", arg=[DERNIERE, dit], timeout=15000)
             await pg.wait_for_timeout(300)
             return (await pg.text_content(DERNIERE)).strip()
 
         async def dire(texte):
-            avant = ((await pg.locator(DERNIERE).text_content()) if await pg.locator(DERNIERE).count() else "").strip()
+            await pg.evaluate(marquer)
             await pg.fill("#texte", texte)
             await pg.click("#poser")
-            return await fini(avant, texte)
+            return await fini(texte)
 
         boutons = lambda: pg.eval_on_selector_all(DERNIERE + " button", "l => l.map(b => b.textContent.trim())")  # noqa: E731
 
@@ -78,9 +81,10 @@ async def essai(port):
         await pg.screenshot(path=str(SORTIE / "2-images.png"))
         suite = await dire("il en reste combien ?")
         assert "image" in suite, suite
+        await pg.evaluate(marquer)
         await pg.click(f"{DERNIERE} button:text-is('Réparer les images')")
-        lance = await fini(suite, "")
-        assert "image" in lance.lower() and lance != suite, lance
+        lance = await fini("")
+        assert "réparer en série" in lance, lance   # la fausse application n'a pas la série : c'est bien elle qui répond
 
         # ── ce qui ne se voit pas d'ici se dit ──
         dit = await dire("de quand date ma sauvegarde ?")

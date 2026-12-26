@@ -621,6 +621,18 @@ Lui parler d'elle comme à quelqu'un, dès qu'on arrive, sans menu ni mode : « 
 
 *État : fait le 25 déc. (Perig : « ce que je veux, c'est simplement discuter avec Flora de ça »). Dans le téléphone, jugée sur trente phrases qu'elle n'avait jamais vues, dites comme on parle, elle en réussit 17 ; en relisant ses réponses une à une, 12 sont vraiment bonnes, et 3 de plus posent la bonne question. Avant l'oreille, sur trente autres : 6. Elle comprend donc encore de travers plus d'une fois sur deux quand la tournure est neuve. Avec une IA en ligne, qui converse librement, rien n'est mesuré. Pas encore essayé.*
 
+### 🟠 Demander à Flora où elle en est
+Demander où en est une de ses fonctions, comme ça vient : « la sauvegarde date de quand ? », « il reste combien d'images à réparer ? », « combien de liens j'ai faits ? », « où en sont tes filles ? », « es-tu à jour ? ». Flora regarde pour vrai, et donne le nombre ou la date. Aucune formule à connaître ; un mot doublé par la dictée ne la dérange plus.
+
+- Elle sait le dire de dix-huit fonctions : les DOI, la corbeille, les liens, la sauvegarde, ses filles, ses missions, ce qu'elle guette, les mots mal dictés, l'IA du téléphone, le bouquet, les jardins, les images des vidéos, les sessions ailleurs, la version, l'agenda, le classement par le sens, les photos, TikTok.
+- **Un bouton sous la réponse** lance la fonction : **Réparer les images**, **Voir les sessions**, **Vérifier**. « Il en reste combien ? », juste après, parle encore de la même.
+- **L'IA le sait aussi** : quand la question passe par elle, l'état part avec, et elle peut lancer la fonction elle-même au lieu de faire redire une phrase. Si elle répond qu'elle ne sait pas, ou invente un nombre, Flora dit le vrai à sa place.
+- **Ce que Flora dit sans l'IA reste dans la conversation**, pour la suite. Rien n'y entre des jardins ni des aires : ils ne partent jamais à l'IA, pas même leur nombre. Le site des DOI non plus.
+- Dans la bulle, par-dessus une autre application, elle dit ce que la carte montrait la dernière fois qu'elle était ouverte, avec la date.
+- Quand elle ne peut pas voir, elle le dit.
+
+*État : fait le 26 déc. (un rapport de panne : « elle comprend la question mais elle refuse d'y répondre »). Mesuré sur 90 questions écrites par quelqu'un qui n'avait pas vu le code : 3 avaient leur réponse avant, 61 après, au premier essai ; ces questions ont ensuite servi à compléter les mots. Pas encore essayé sur le téléphone.*
+
 ### 🟠 Les réponses à toucher
 Quand Flora pose une question, ses réponses possibles sont des boutons sous son message : **Oui**, **Non**, ou ce qu'elle propose (« les photos », « les vidéos »…). En toucher une la lui dit, comme si on l'avait écrite ; on peut toujours écrire autre chose. L'IA les donne ; si elle oublie, Flora les tire de la question. Une fois la réponse donnée, la carte se replie (voir **Les cartes qui se replient**).
 
@@ -882,16 +894,20 @@ Un bouquet est du contexte déjà choisi : des extraits de ta carte, datés, dan
 
 *État : fait le 14 déc. (Perig : « le concept de bouquet s'impose dès maintenant ») ; pas essayé. Première cueillette : par Flora (le cerveau doit savoir l'action : « Flora cherche et lit dans ta carte »). Pas encore : le signe sur la pastille par-dessus l'écran, qui change d'aspect et se touche hors de Florilège (la vue du bouquet ne s'ouvre que dans l'espace) ; cueillir à la main ou par le temps ; plusieurs bouquets ; le bouquet gardé comme carte.*
 
-### 🟠 Des DOI à coller un à un
+### 🔴 Des DOI à coller un à un
 Pour un service qui va chercher un document à partir de son DOI, un seul à la fois : donner toute la liste à Flora d'un coup, elle colle les DOI l'un après l'autre.
 - **Donner la liste** : **Partager › Florilège** ; ou la copier puis ouvrir Flora ; ou lâcher la pastille sur le bouton Copier du message ; ou la lui écrire. Trois DOI au moins, avec ou sans leurs titres (un ou deux, écrits à Flora, sont gardés aussi). Flora dit combien elle en garde et combien il y en a en tout ; un DOI déjà reçu n'est pas repris. Une liste reçue ne devient pas une carte. « Garde les DOI » prend ceux d'un texte plus long, copié ou entouré.
 - **Coller** : dans le navigateur, dès qu'un champ qui se nomme DOI est vide, elle y met le suivant et dit combien il en reste. Un seul par passage ; c'est toi qui envoies. Au retour sur la page, le suivant est là ; si la page garde l'ancien DOI dans sa case, toucher la case le remplace. Elle ne touche jamais à un texte qui n'est pas d'elle, ni à la barre d'adresse.
 - **Dire le site** : « Flora, pour la suite, le site sera exemple.org », écrit ou dicté. Elle s'en souvient et ne colle plus que là ; le redire avec une autre adresse le remplace, « oublie le site des DOI » revient à tous les champs DOI. Le site reste dans le téléphone.
 - **Un champ qu'elle ne reconnaît pas** : lâcher la pastille dessus, **Coller les DOI ici**, une seule fois ; l'endroit est retenu.
 - **Le tampon** : chaque DOI collé y passe, une fois vérifié qu'il est bien arrivé. Demandé comme on veut (« il y a combien de DOI en tout ? », « il en reste ? », « montre la liste des DOI »), Flora donne le compte, le prochain et les derniers collés, avec **Remettre le dernier** et **Arrêter** (ou **Reprendre**) ; « as-tu 10.… ? », « remets 10.… », « remets tous les DOI ». « Vide les DOI » demande avant de jeter ce qui n'est pas collé. Quand une question sur les DOI va à l'IA, l'état de la liste (des nombres, jamais le nom du site) part avec elle.
+- **L'arrêter** : « arrête », « stop », « ne colle plus rien », comme ça vient, sans avoir à dire « DOI » ; ou toucher le mot qu'elle affiche à chaque collage (« Touche ici pour que j'arrête ») ; ou ouvrir Flora, où **Arrêter** attend tant qu'elle colle. Arrêtée, elle le reste : une nouvelle liste ne la relance pas, seulement **Reprendre**.
+- **Effacer, c'est dire non** : dès qu'un DOI collé est effacé, elle s'arrête et ne recolle rien ; « Touche ici pour le suivant » s'affiche une fois. D'elle-même, elle ne colle le suivant que sur une autre page. Elle ne colle jamais dans les cases de Florilège.
+- Pour tout couper, sans passer par elle : Réglages du téléphone › Accessibilité › **Flora (lasso)**.
+- **Avec l'application d'avant le 26 décembre**, elle ne colle rien : cette version recollait sans fin dans la case qu'on effaçait. Ouvrir Flora l'arrête, la liste est gardée, et elle demande la nouvelle application.
 - Si un champ refuse, ou se vide tout seul trois fois de suite, Flora s'arrête et le dit ; rien n'est perdu.
 
-*État : fait le 25 déc. (Perig : « Elle reçoit des dizaines de doi d'un seul coup. Elle en colle un à la fois quand elle reconnait un champ de saisie qui s'y prête ») ; vérifié sur des pages simulées, pas essayé sur le téléphone. Demande la nouvelle application et la permission « Flora (lasso) ».*
+*État : fait le 25 déc. (Perig : « Elle reçoit des dizaines de doi d'un seul coup. Elle en colle un à la fois quand elle reconnait un champ de saisie qui s'y prête ») ; vérifié sur des pages simulées, sans essai sur le téléphone. Essayé le 26 déc. : en panne (Perig : « J'ai perdu l'usage des cases de saisie. Flora n'arrêtait pas de me coller des choses même si je lui disais d'arrêter »). Réparé le jour même dans la page et dans l'application, vérifié sur des pages simulées ; rouge jusqu'à un essai sur le téléphone. Demande la nouvelle application et la permission « Flora (lasso) ».*
 
 ### 🟠 L'assistant du téléphone
 Choisir Florilège comme application d'assistance (Réglages du téléphone › Applications par défaut). Le geste de l'assistant ouvre Flora en bas de l'écran, **la case de saisie ouverte et le clavier sorti**, et le téléphone **écoute aussitôt** (en français) : les mots viennent dans la case au fur et à mesure. On peut chercher ses mots : un arrêt ne finit pas la note, l'écoute reprend. Après une **pause de silence** (5 s au départ), la phrase entière est **plantée tout de suite**, une note datée de maintenant ; Flora dit « Noté. ».

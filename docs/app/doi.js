@@ -31,14 +31,26 @@ export function estListe(texte) {
 // ─── La réserve, par l'application ──────────────────────────────────────────
 const pont = () => [globalThis.window?.FloraBulle, globalThis.window?.Florilege].find(p => typeof p?.reserve === 'function');
 export const possible = () => !!pont();
+const brut = (quoi, arg = '') => { try { return JSON.parse(pont()?.reserve(quoi, arg) || 'null'); } catch (_) { return null; } };
+// L'application d'avant le 26 décembre recolle dans la case qu'on vient d'effacer, sans fin (Perig : « J'ai
+// perdu l'usage des cases de saisie, Flora n'arrêtait pas de me coller des choses même si je lui disais
+// d'arrêter »). Avec celle-là, rien ne se colle : la réserve est arrêtée dès qu'on la regarde, et attend la
+// nouvelle (« prudente », Reserve.java), qui s'arrête quand on efface.
 export function geste(quoi, arg = '') {
-  try { return JSON.parse(pont()?.reserve(quoi, arg) || 'null'); } catch (_) { return null; }
+  const r = brut(quoi, arg);
+  if (!r || r.prudente || !r.attente) return r;
+  const collait = r.attente.length > 0 && !r.pause;
+  if (collait) brut('pause');
+  return { ...r, pause: r.pause || collait, ancienne: true, collait };
 }
-export const attend = () => (geste('etat')?.attente.length || 0) > 0;
+export const attend = () => { const r = geste('etat'); return !!r?.attente.length && !r.ancienne; };
+export const colle = r => !!r && !r.pause && r.attente.length > 0;   // peut-elle coller, là, maintenant ?
 export const garder = dois => geste('ajouter', JSON.stringify(dois));
 
 // ─── Ce que Flora en dit ────────────────────────────────────────────────────
 const ACCES = " Pour voir les champs, il me faut la permission « Flora (lasso) » : Réglages › Accessibilité › Applications installées.";
+const COUPER = ' Si quelque chose se colle encore, coupe « Flora (lasso) » dans Réglages › Accessibilité : plus rien ne peut alors écrire à ta place.';
+const ANCIENNE = 'je ne colle rien avec l\'application que tu as, parce qu\'elle recollait par-dessus toi quand tu effaçais. La nouvelle s\'arrête dès que tu effaces.';
 const pluriel = (n, un, des) => (n > 1 ? `${n} ${des}` : un);
 export function direRecus(r) {
   if (!r) return 'Pour garder ces DOI et les coller, il me faut la dernière version de l\'application.';
@@ -46,7 +58,10 @@ export function direRecus(r) {
     r.dejaColles ? `${r.dejaColles} ${r.dejaColles > 1 ? 'sont déjà collés' : 'est déjà collé'}` : ''].filter(Boolean).join(', ');
   const a = r.attente?.length || 0;
   if (!r.ajoutes) return `Rien de neuf : ${deja}.${a ? ` ${a} à coller en tout.` : ''}`;
-  return `${pluriel(r.ajoutes, 'Un DOI gardé', 'DOI gardés')}${deja ? ` (${deja})` : ''}${a > r.ajoutes ? `, ${a} à coller en tout` : ''}. J'en colle un chaque fois que je vois un champ ${r.site ? `vide sur ${r.site}` : 'DOI vide'}. `
+  const recus = `${pluriel(r.ajoutes, 'Un DOI gardé', 'DOI gardés')}${deja ? ` (${deja})` : ''}${a > r.ajoutes ? `, ${a} à coller en tout` : ''}.`;
+  if (r.ancienne) return `${recus} Pour l'instant, ${ANCIENNE}`;
+  if (r.pause) return `${recus} Je suis arrêtée, et je le reste tant que tu ne me dis pas de reprendre.`;
+  return `${recus} J'en colle un chaque fois que j'arrive sur une page où un champ ${r.site ? `est vide, sur ${r.site}` : 'DOI est vide'}. Si tu l'effaces, je m'arrête. `
     + `Si je ne reconnais pas le champ, lâche-moi dessus une fois.${r.acces === false ? ACCES : ''}`;
 }
 export function direSite(r) {
@@ -55,6 +70,14 @@ export function direSite(r) {
   return `C'est retenu : ${r.site}. J'y collerai les DOI un à la fois, et nulle part ailleurs.`
     + (r.attente.length ? '' : ' Il me manque la liste : donne-la-moi d\'un seul coup.') + (r.acces === false ? ACCES : '');
 }
+// Arrêtée : dit seulement quand c'est vrai. Sans réponse de l'application, elle dit comment tout couper.
+export function direArret(r) {
+  if (!r) return 'Je n\'arrive pas à joindre l\'application pour m\'arrêter.' + COUPER;
+  const a = r.attente.length;
+  return (r.pause || !a ? 'C\'est arrêté : je ne colle plus rien, nulle part.' : 'Je n\'ai pas réussi à m\'arrêter.') + (a ? ` ${pluriel(a, 'Un DOI reste', 'DOI restent')} de côté.` : '') + COUPER;
+}
+export const direAncienne = r => `Je me suis arrêtée de coller les DOI : ${ANCIENNE} ${pluriel(r.attente.length, 'Un DOI attend', 'DOI attendent')}, rien n'est perdu.`;
+export const direEnCours = r => `Je colle tes DOI, un par page. ${r.attente.length > 1 ? `Il en reste ${r.attente.length}` : 'Il en reste un'}.`;
 // Le compte d'abord (Perig, 25 déc. : « Il y a combien de DOI en tout »). tous : la liste entière de ce qui attend.
 export function direEtat(r, tous = false) {
   if (!r) return direRecus(null);
@@ -85,9 +108,21 @@ export function pourIA(r) {
 export const nomme = t => /(?<!\p{L})doi(?!\p{L})/iu.test(t || '') || /\bDOIs\b/.test(t || '');
 export function choixEtat(r) {
   if (!r) return [];
+  if (r.ancienne) return r.attente.length ? [['version', 'Voir la nouvelle version'], ['vider', 'Tout jeter']] : [];
   return [...(r.colles.length ? [['remettre', 'Remettre le dernier']] : []),
     ...(r.attente.length ? [r.pause ? ['reprendre', 'Reprendre'] : ['pause', 'Arrêter']] : [])];
 }
+
+export const choixArret = r => (r?.ancienne ? choixEtat(r) : r?.attente.length ? [['reprendre', 'Reprendre'], ['vider', 'Tout jeter']] : []);
+// « Arrête. » Pendant qu'elle colle, l'arrêter ne demande aucun mot précis, et surtout pas « DOI » : tout ordre
+// d'arrêter vaut, sauf s'il nomme autre chose (la visite, une mission…). Se tromper ici ne coûte qu'un « Reprendre ».
+const POLI = '(?:(?:flora|he|hey|heille|ok|bon|non|mais|la|la la|oh|ah|wo|woh|svp|s il te plait|maintenant|tout de suite|je t ai dit (?:de|d)|je (?:veux|voudrais|t ai demande) (?:que tu|de|d)|peux tu|tu peux|pourrais tu|est ce que tu peux|il faut que tu|faut que tu|vas tu|veux tu|tu vas) )*';
+const ARRET = new RegExp(`^ ${POLI}(?:(?:m |t )?arret\\w*|stop\\w*|cess\\w*|(?:la )?ca suffit|c est assez|assez|lache (?:moi|ca|mes|mon|le)|laisse (?:moi|mes|mon|ma|les|faire)|fiche moi|fous moi|enleve toi|tais toi) `);
+const RIEN_COLLER = / (?:coll\w*|ecri\w*|mets|mettre|rempli\w*|touch\w*) (?:\w+ ){0,2}(?:plus|pas|pus?|rien) | (?:plus|pus?|pas|rien|jamais|arret\w*|cess\w*|stop\w*) (?:\w+ ){0,4}(?:(?:re)?coll\w*|cases?|champs?|saisie) /;
+const AUTRE_CHOSE = / (?:visite|missions?|filles?|veill\w*|guett\w*|essais?|jardins?|videos?|lecture|series?|photos?|images?|notifications?) /;
+export const veutArreter = t => { const p = plat(t); return String(t || '').length <= 160 && !AUTRE_CHOSE.test(p) && (ARRET.test(p) || RIEN_COLLER.test(p)); };
+// se plaint-elle de ce qui se colle ? (« tu me colles encore des affaires ») : l'état, avec Arrêter
+export const parleDeColler = t => String(t || '').length <= 160 && / (?:tu|te|t|toi|flora) .*(?:re)?coll\w+ | (?:re)?coll\w+ .*(?:tu|toi|flora) /.test(plat(t));
 
 // « Flora, pour la suite, le site sera "exemple.org" » (Perig, 25 déc.) : l'adresse finit la phrase.
 // Dictée, elle peut venir en « exemple point org ». « est » ne suffit pas : on peut parler d'un autre site.
