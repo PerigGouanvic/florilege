@@ -72,7 +72,7 @@ export const POUVOIRS = [
     sert: 'L\'autre IA ne sait rien de toi. Le bouquet lui donne ce qu\'il lui faut, et rien de plus.',
     essai: 'fais-moi un bouquet sur {sujet}', offre: 'Je te prépare un bouquet sur {sujet} ?', fiches: ['Le bouquet', 'Écrire à ta place', 'Le sommaire d\'une session', 'Les fleurs vues à l\'écran'] },
   { nom: 'coller', titre: 'coller une liste, un morceau à la fois', mots: / (?:dois?(?= (?:a coller|un a un|que))|les doi|des doi|liste de doi|coller|colles?|remplir (?:un |des |le |les )?(?:champs?|formulaires?|cases?)) /,
-    quoi: 'Donne-moi une liste de DOI d\'un coup, et je les colle un à un dans la page où tu es. Je mets le suivant quand la case est vide ; c\'est toi qui envoies.',
+    quoi: 'Donne-moi une liste de DOI d\'un coup, et je les colle un à un dans la page où tu es. J\'en mets un par page ; c\'est toi qui envoies. Si tu effaces, ou si tu me dis « arrête », je m\'arrête.',
     vrai: 'Tu me partages trente DOI, tu ouvres le site qui n\'en prend qu\'un à la fois, et j\'en pose un par passage. Demande-moi « où en sont les DOI ? », et je te dis combien il en reste.',
     sert: 'Copier, changer de fenêtre, coller, revenir, trente fois de suite : c\'est le genre de chose qu\'on finit par ne pas faire.',
     essai: '', offre: 'Partage-moi la liste, et dis-moi sur quel site tu vas.', fiches: ['Des DOI à coller un à un'] },

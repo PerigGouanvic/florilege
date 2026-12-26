@@ -14,7 +14,7 @@
 // Essais : outils/tests/test_flora_parler.mjs, et le lot g du banc.
 import { plat, contenu, racine } from './flora-apprend.js?v=2';
 import { motsDAvance } from './flora-outils.js?v=20261226-1';
-import { POUVOIRS, TOURS, FIN_DU_TOUR, SUR_ELLE, EN_MOTS } from './flora-pouvoirs.js?v=1';
+import { POUVOIRS, TOURS, FIN_DU_TOUR, SUR_ELLE, EN_MOTS } from './flora-pouvoirs.js?v=20261226-2';
 import { entendre, dejaExpliquee } from './flora-oreille.js?v=1';
 
 export const CLE = 'florilege-flora-parler-v1';   // { tour, dits: { pouvoir: [façons] }, dernier, essai, fin }

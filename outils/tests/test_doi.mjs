@@ -68,7 +68,7 @@ assert.equal(doi.possible(), false);
 assert.equal(doi.attend(), false);
 assert.match(doi.direRecus(null), /dernière version/);
 assert.match(doi.direRecus({ ajoutes: 31, deja: 0, dejaColles: 0, acces: true }), /^31 DOI gardés\. J'en colle un/);
-assert.match(doi.direRecus({ ajoutes: 31, site: 'exemple.org' }), /un champ vide sur exemple\.org\./);
+assert.match(doi.direRecus({ ajoutes: 31, site: 'exemple.org' }), /un champ est vide, sur exemple\.org\. Si tu l'effaces, je m'arrête\./);
 assert.match(doi.direSite({ site: 'exemple.org', attente: [] }), /exemple\.org.*Il me manque la liste/);
 assert.match(doi.direSite({ site: '', attente: ['a'] }), /tout champ qui se nomme DOI/);
 assert.match(doi.direRecus({ ajoutes: 2, deja: 1, dejaColles: 3, acces: false }), /^2 DOI gardés \(1 y était déjà, 3 sont déjà collés\).*permission/);
@@ -87,4 +87,25 @@ assert.doesNotMatch(doi.pourIA({ attente: ['a'], colles: [], site: 'exemple.org'
 assert.match(doi.pourIA({ attente: [], colles: [] }), /vide/);
 assert.deepEqual(doi.choixEtat({ attente: ['a'], colles: [], pause: false }), [['pause', 'Arrêter']]);
 assert.deepEqual(doi.choixEtat({ attente: ['a'], colles: ['b'], pause: true }), [['remettre', 'Remettre le dernier'], ['reprendre', 'Reprendre']]);
+// ── l'arrêter, dans n'importe quels mots (26 déc. : « même si je lui disais d'arrêter ») ──
+for (const p of ['arrête', 'Arrête de coller', 'arrête ça', 'stop', 'STOP', 'Flora arrête', 'arrête de me coller des choses', 'ne colle plus rien', 'colle pus rien', 'arrête les DOI', 'je veux que tu arrêtes de coller des DOI',
+  'peux-tu arrêter de coller ?', 'lâche mes cases', 'cesse de coller', 'c\'est assez', 'ok stop', 'arrête-toi', 'non arrête !', 'laisse-moi écrire', 'touche plus à mes cases', 'je t\'ai dit d\'arrêter', 'arrête tout', 'j\'veux pu que tu colles'])
+  assert.ok(doi.veutArreter(p), p);
+for (const p of ['arrête la visite', 'arrête ta mission', 'mon chum a arrêté de fumer', 'hier j\'ai arrêté au milieu du livre', 'colle ces trois cartes-là en une pile', 'bonjour', 'où en sont les doi', 'l\'arrêt d\'autobus est loin']) assert.ok(!doi.veutArreter(p), p);
+assert.ok(doi.parleDeColler('tu me colles encore des affaires')); assert.ok(!doi.parleDeColler('la colle blanche est finie'));
+assert.match(doi.direArret({ attente: ['a', 'b'], colles: [], pause: true }), /^C'est arrêté : je ne colle plus rien, nulle part\. 2 DOI restent de côté\..*Accessibilité/);
+assert.match(doi.direArret({ attente: ['a'], colles: [], pause: false }), /pas réussi à m'arrêter.*Accessibilité/, 'jamais « c\'est arrêté » quand ce ne l\'est pas');
+assert.match(doi.direArret(null), /Accessibilité/);
+// une application qui recolle quand on efface : arrêtée dès qu'on la regarde, et après chaque geste
+{
+  const etat = { attente: ['10.1/a', '10.1/b'], colles: [], pause: false }, gestes = [];
+  globalThis.window = { Florilege: { reserve: (g, a) => { gestes.push(g); if (g === 'pause') etat.pause = true; if (g === 'reprendre' || g === 'ajouter') etat.pause = false; return JSON.stringify({ ...etat, ajoutes: g === 'ajouter' ? 1 : undefined }); } } };
+  let r = doi.geste('etat');
+  assert.ok(r.ancienne && r.collait && r.pause && etat.pause); assert.ok(!doi.attend(), 'on n\'y propose pas « Coller les DOI ici »');
+  r = doi.geste('ajouter', '["10.1/c"]'); assert.ok(etat.pause, 'arrêtée de nouveau'); assert.equal(r.ajoutes, 1);
+  doi.geste('reprendre'); assert.ok(etat.pause);
+  assert.deepEqual(doi.choixEtat(r).map(c => c[0]), ['version', 'vider']);
+  delete globalThis.window;
+}
+
 console.log('doi : ok');

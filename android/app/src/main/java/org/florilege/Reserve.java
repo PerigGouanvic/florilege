@@ -50,7 +50,7 @@ final class Reserve {
                 case "ajouter": { List<String> l = new ArrayList<>(); ReserveEtat.liste(new JSONArray(arg), l); n = e.ajouter(l); break; }
                 case "remettre": remis = e.remettre(arg); break;
                 case "toutRemettre": e.toutRemettre(); break;
-                case "pause": e.pause = true; break;
+                case "pause": e.arreter(); break;
                 case "reprendre": e.reprendre(); break;
                 case "vider": e.attente.clear(); e.colles.clear(); break;
                 case "site": { String h = Lemmes.hote(arg); e.site = h == null ? "" : h.toLowerCase(java.util.Locale.ROOT); if (h != null) e.reprendre(); break; }   // vide : partout
@@ -61,6 +61,7 @@ final class Reserve {
             if (n != null) o.put("ajoutes", n[0]).put("deja", n[1]).put("dejaColles", n[2]);
             if (remis != null) o.put("remis", remis);
             o.put("acces", Liseuse.active());
+            o.put("prudente", true);   // s'arrête quand on efface : la page ne fait coller que cette version-là (doi.js)
         } catch (Exception ex) { return null; }
         return o.toString();
     }
@@ -74,6 +75,7 @@ final class Reserve {
         try {
             n.refresh();
             String p = String.valueOf(n.getPackageName());
+            if (p.equals(c.getPackageName())) { dire("Dans Florilège, je ne colle rien toute seule."); return; }
             String a = Liseuse.saisieUrl;   // lue au moment du lâcher : le fil peut être encore devant
             if (a != null) adresses.put(p, a); else a = adresses.get(p);
             String lieu = lieu(p, a);
@@ -105,6 +107,7 @@ final class Reserve {
     static void evenement(Liseuse l, AccessibilityEvent e) {
         if (!active(l)) return;
         String p = e.getPackageName().toString();
+        if (p.equals(l.getPackageName())) return;   // jamais dans les cases de Florilège ni du fil
         if (!Sessions.NAVIGATEURS.contains(p) && !etat(l).lieux.containsKey("appli:" + p)) return;
         int t = e.getEventType();
         if (t == AccessibilityEvent.TYPE_VIEW_FOCUSED || t == AccessibilityEvent.TYPE_VIEW_CLICKED) {
@@ -132,6 +135,7 @@ final class Reserve {
             AccessibilityNodeInfo racine = l.getRootInActiveWindow();
             if (racine == null || racine.getPackageName() == null) return;
             String p = racine.getPackageName().toString();
+            if (p.equals(l.getPackageName())) return;
             boolean nav = Sessions.NAVIGATEURS.contains(p);
             if (!nav && !etat(l).lieux.containsKey("appli:" + p)) return;   // Florilège, le fil, une autre appli
             String a = nav ? Liseuse.chercherAdresse(racine, true) : null;
@@ -147,9 +151,10 @@ final class Reserve {
                 long maintenant = System.currentTimeMillis();
                 k = e.choisir(lieu(p, a), champs);
                 g = e.decider(a, k < 0 ? null : champs.get(k), toucheT > e.dernierT && maintenant - toucheT < 4000, maintenant);
-                if (g == ReserveEtat.Geste.TROP_VITE) { e.pause = true; garder(l); }
+                if (g == ReserveEtat.Geste.TROP_VITE || g == ReserveEtat.Geste.EFFACE) { e.arreter(); garder(l); }
             }
             if (g == ReserveEtat.Geste.TROP_VITE) dire("La case se vide toute seule : je m'arrête. Dis-moi « reprends les DOI ».");
+            else if (g == ReserveEtat.Geste.EFFACE) direBref("La case est vide : je ne recolle rien. Touche ici pour le suivant.", () -> relancer(l));
             else if (g != ReserveEtat.Geste.RIEN) coller(l, noeuds.get(k), a);
         } catch (Exception e) { /* la page a changé sous nos pieds : au prochain événement */ }
     }
@@ -190,6 +195,7 @@ final class Reserve {
         return n.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, b);
     }
     static void verifier(Liseuse l, AccessibilityNodeInfo n, String d, String adresse, boolean pris, boolean encore) {
+        if (!active(l)) { synchronized (Reserve.class) { enCours = null; } return; }   // arrêtée entre-temps : pas de second essai
         boolean la = false;
         // le champ a pris le texte puis disparu : la page est partie chercher, c'est collé
         try { la = n.refresh() ? mots(n.getText()).contains(d) : pris; } catch (Exception e) { /* parti */ }
@@ -208,8 +214,20 @@ final class Reserve {
             garder(l);
         }
         if (!la) { dire("Je n'ai pas réussi à coller ici. Il reste dans la réserve ; je m'arrête."); return; }
-        dire(reste == 0 ? d + "\nC'était le dernier." : d + "\nEncore " + reste + ".");
+        if (reste == 0) dire(d + "\nC'était le dernier.");
+        else direBref(d + "\nEncore " + reste + ". Touche ici pour que j'arrête.", () -> arreter(l));
         programmer(ReserveEtat.REPOS + 200);   // le champ vidé entre-temps
     }
-    static void dire(String texte) { Pastille p = Pastille.ici; if (p != null) p.direBref(texte, () -> { }); }
+    static void dire(String texte) { direBref(texte, () -> { }); }
+    static void direBref(String texte, Runnable toucher) { Pastille p = Pastille.ici; if (p != null) p.direBref(texte, toucher); }
+    // Arrêter et relancer d'un doigt, sans rien écrire : les cases sont justement ce qui est pris.
+    static void arreter(Liseuse l) {
+        synchronized (Reserve.class) { etat(l).arreter(); garder(l); }
+        fil.removeMessages(1);
+        dire("Je suis arrêtée : je ne colle plus rien.");
+    }
+    static void relancer(Liseuse l) {
+        synchronized (Reserve.class) { etat(l).reprendre(); garder(l); }
+        programmer(100);
+    }
 }
