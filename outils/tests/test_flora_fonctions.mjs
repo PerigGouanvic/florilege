@@ -70,8 +70,9 @@ assert.equal(F.net('très très\nbon'), 'très très\nbon');
 for (const p of ['Il y a combien de DOI en tout', 'Où en en sont les doi']) { const c = F.comprendre(p); assert.ok(c.sur && c.nom === 'doi' && c.veut === 'etat', p); }
 assert.equal(F.comprendre('il en reste combien ?', { dernier: 'liens' }).nom, 'liens');
 assert.equal(F.comprendre('il en reste combien ?'), null);
+for (const p of ['où en sont tes visites ?', 'quand est passée ta dernière visite ?', 'pourquoi il n\'y a pas eu de visite du passé ?', 'la visiteuse est où']) assert.equal(F.comprendre(p)?.nom, 'visites', p);
 // la vie n'est pas une fonction
-for (const p of ['j\'ai mis des fleurs dans mon jardin', 'ma fille a combien d\'années', 'mon rendez-vous chez le dentiste, c\'est quand', 'retrouve la photo du lac', 'le gardien a fait une belle sauvegarde']) assert.ok(!F.comprendre(p)?.sur, p);
+for (const p of ['j\'ai mis des fleurs dans mon jardin', 'ma fille a combien d\'années', 'mon rendez-vous chez le dentiste, c\'est quand', 'retrouve la photo du lac', 'le gardien a fait une belle sauvegarde', 'on refait la visite', 'reprends la visite', 'refais-moi visiter', 'c\'était quand la visite chez ma tante', 'ta visite m\'a fait plaisir, maman']) assert.ok(!F.comprendre(p)?.sur, p);
 
 // ── ne sait pas, ou invente ──
 assert.ok(F.ignore('Je ne sais pas où en est ta sauvegarde.')); assert.ok(!F.ignore('Ta sauvegarde date d\'hier.'));

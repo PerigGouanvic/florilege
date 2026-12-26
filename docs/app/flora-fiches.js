@@ -84,7 +84,8 @@ declarer({
 });
 declarer({
   nom: 'visites', repondMieux: true, question: 'Où en sont tes visites du passé ?', titre: 'Une visite du passé', quoi: 'les visites du passé, une ancienne conversation qui revient',
-  forts: ['visites? du passe', '(?:ta|tes|la derniere) visites?', 'visiteuse', 'visites? (?:du jour|que tu)'], faibles: ['visites?'],
+  // jamais « la visite » toute seule : c'est celle du guide (« on refait la visite »)
+  forts: ['visites? du passe', '(?:ta|tes|ces|les) visites', 'ta (?:derniere )?visite', 'visiteuse', 'visites? (?:du jour|que tu (?:m )?(?:as|a) \\w+)'], faibles: [],
   etat: () => {
     if (!pieces.allumee('elan', { stock: stock() })) return 'Les visites du passé sont arrêtées. Dis « reprends les visites », et elles reviennent.';
     const l = filles.lire(stock()).filles.filter(f => f.metier === 'visiteuse'), n = l.reduce((s, f) => s + filles.aVoir(f).length, 0), t = visiteuse.lire(stock()).visite;
