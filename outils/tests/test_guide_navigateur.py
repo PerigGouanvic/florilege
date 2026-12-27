@@ -124,10 +124,12 @@ async def essai(port):
             return await pg.text_content(DERNIERE)
         # « qu'est-ce que tu sais faire ? » se discute, sans menu ni bouton (flora-parler.js)
         dit = await dire("Qu'est-ce que tu sais faire ?")
-        assert "Je vis dans ta carte" in dit and "pas de tête" in dit, dit
+        assert dit.startswith("Voici tout ce que je sais faire") and "8b." in dit and "pas de tête" in dit, dit
         assert await pg.locator(f"{DERNIERE} button.reponse, {DERNIERE} .choix button").count() == 0, "pas de menu"
         autre = await dire("Et quoi d'autre ?")
-        assert "mes filles" in autre and autre != dit, autre
+        assert autre.startswith("C'est tout."), autre
+        point = await dire("5b")
+        assert point.startswith("5b.") and "Les filles de Flora (pas encore éprouvé)" in point.replace("\u00a0", " "), point
         dit = await dire("Ça me servirait à quoi, tes filles ?")
         assert "jardin" in dit, dit
         dit = await dire("Le guide")

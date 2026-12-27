@@ -98,16 +98,9 @@ export const POUVOIRS = [
     essai: '', offre: 'Dis-moi « range mes notes de la semaine », et on regarde ensemble.', fiches: ['Ranger avec Flora', 'Effacer, la corbeille'] },
 ];
 
-// « Qu'est-ce que tu sais faire ? », puis « et quoi d'autre ? » : jamais tout d'un coup, jamais une liste.
-// dits : les pouvoirs nommés, pour ne pas les redire.
-export const TOURS = [
-  { dits: ['retrouver', 'raconter', 'rapprocher'], texte: 'Je vis dans ta carte, là où tes notes, tes photos, tes vidéos et tes conversations sont posées à leur heure. Tu me dis un bout de souvenir, et je le retrouve. Je peux te raconter un mois, ou faire venir devant toi tout ce qui parle d\'une même chose, même à des années de distance.' },
-  { dits: ['garder', 'filles', 'missions', 'visites'], texte: 'Je garde ce que tu me dis, avec tes mots, au jour où c\'est arrivé. Et quand c\'est plus long, je travaille sans toi : je te monte un dossier sur un sujet, ou j\'envoie mes filles dans ta carte chercher ce qui pourrait se relier. Elles reviennent avec des trouvailles, et c\'est toi qui dis oui ou non. Il arrive aussi qu\'une vieille conversation revienne, parce qu\'elle répond à ce que tu vis.' },
-  { dits: ['ecran', 'bouquet', 'guetter', 'coller'], texte: 'Je peux sortir d\'ici avec toi. Au bord de ton écran, je lis la page où tu es, je garde un passage qui te plaît, je prépare des cartes à donner à une autre IA, ou je colle à ta place une longue liste, un morceau à la fois. Et si tu me le demandes, je guette un sujet et je te fais signe quand tu y reviens.' },
-  { dits: ['apprendre', 'repondre', 'relier'], texte: 'J\'apprends de toi : un nom, un mot à toi, ce que tu refuses. Je réponds aussi à des questions précises d\'après ta carte, quand c\'était, combien de fois, et je sais te dire où en est ce que je fais pour toi. Je peux aussi tirer un lien entre deux cartes qui vont ensemble.' },
-  { dits: ['accueillir', 'promener', 'menage'], texte: 'Il reste les choses simples : faire entrer tes photos et tes vidéos, t\'emmener à une date, ranger, effacer ce qui est de trop.' },
-];
-export const FIN_DU_TOUR = 'On a fait le tour de l\'essentiel. Le reste, ce sont des détails qui viendront en se servant de la carte. Dis-moi plutôt ce que tu aimerais retrouver, ou ce qui t\'énerve : on partira de là.';
+// « Qu'est-ce que tu sais faire ? » : tout, d'un coup, en liste numérotée (flora-inventaire.js).
+export const APRES_LA_LISTE = 'C\'est tout. La liste que je t\'ai donnée est complète, rien n\'y manque. Dis un numéro, « 3b » par exemple, et je t\'ouvre ce qu\'il y a dedans.';
+export const APRES_BOF = 'Dis-moi plutôt ce que tu aimerais retrouver, ou ce qui t\'énerve : on partira de là.';
 
 // Entre deux sujets, elle demande : « Tu veux savoir où vont tes affaires, ou si je me trompe ? »
 export const EN_MOTS = {
@@ -124,7 +117,7 @@ export const EN_MOTS = {
 export const SUR_ELLE = {
   qui: 'Je suis Flora. Je vis dans Florilège, une carte où ta vie est posée dans l\'ordre du temps : le présent en bas, le passé au-dessus. Je connais ce qu\'il y a dedans, et tu peux m\'en parler comme à quelqu\'un.',
   limites: 'Je ne sors pas de ta carte et de ton écran. Je n\'envoie pas de message, je n\'appelle personne, je ne cherche pas sur Internet, je n\'ai ni la météo ni les nouvelles, et je ne fais pas sonner d\'alarme. Je ne regarde pas les vidéos non plus : d\'un TikTok, je n\'ai que la légende. Je ne sais de toi que ce que tu as gardé ici.',
-  // ce qui vient d'arriver (« qu'est-ce que tu sais faire de nouveau ? ») : à remplacer quand autre chose arrive
+  // « qu'est-ce que tu sais faire de nouveau ? », tant qu'elle n'a jamais donné sa liste (ensuite, elle compare) : à remplacer quand autre chose arrive
   nouveau: 'Le plus neuf : une vieille conversation peut revenir, quand un de ses passages répond à ce que tu vis. Dis-moi ce que tu vis, puis demande-moi « qu\'est-ce que le passé en dit ? ». J\'ai aussi des filles, qui cherchent des cartes à relier : dis « envoie la relieuse ». Tout ça a passé des essais, mais jamais encore dans une vraie carte comme la tienne. Si ça cloche, dis-le-moi.',
   horsDePortee: 'Non, ça, je ne sais pas le faire. Je ne sors pas de ta carte et de ton écran : je n\'envoie rien, je n\'appelle personne, je ne cherche pas sur Internet. Ce que je connais, c\'est ce que tu as gardé ici.',
   erreurs: 'Oui, je me trompe, et souvent. Je comprends de travers surtout quand tu parles d\'une chose avec d\'autres mots que ceux de la carte. Quand je doute, je te cite la carte, et tu peux aller voir. Rien ne change sans ton oui, alors une erreur ne casse rien.',

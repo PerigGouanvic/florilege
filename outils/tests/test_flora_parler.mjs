@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
 const P = await import('../../docs/app/flora-parler.js');
-const { POUVOIRS, TOURS, SUR_ELLE } = await import('../../docs/app/flora-pouvoirs.js');
+const { POUVOIRS, SUR_ELLE, APRES_LA_LISTE, APRES_BOF } = await import('../../docs/app/flora-pouvoirs.js');
 const lire = f => readFileSync(new URL('../../docs/app/' + f, import.meta.url), 'utf8');
 
 // ── les répliques : dans la voix de Flora, courtes, et chaque fiche citée existe au guide ──
@@ -15,9 +15,7 @@ for (const p of POUVOIRS) {
   assert.ok(!/^\s*[-*•]/m.test(p.quoi + p.vrai + p.sert), `${p.nom} : pas de liste`);
   assert.equal(/\?$/.test(p.offre), !!p.essai, `${p.nom} : une offre en question a son essai, une autre n'en a pas`);
 }
-for (const t of TOURS) for (const d of t.dits) assert.ok(P.lePouvoir(d), d);
-assert.equal(new Set(TOURS.flatMap(t => t.dits)).size, POUVOIRS.length, 'les tours font le tour de tous les pouvoirs, une fois chacun');
-const toutDit = [...POUVOIRS.flatMap(p => [p.quoi, p.vrai, p.sert, p.offre]), ...TOURS.map(t => t.texte), ...Object.values(SUR_ELLE).flatMap(x => typeof x === 'string' ? [x] : Object.values(x))].join('\n');
+const toutDit = [...POUVOIRS.flatMap(p => [p.quoi, p.vrai, p.sert, p.offre]), APRES_LA_LISTE, APRES_BOF, ...Object.values(SUR_ELLE).flatMap(x => typeof x === 'string' ? [x] : Object.values(x))].join('\n');
 assert.ok(!/mode essais|le guide|manuel/i.test(toutDit), 'elle ne renvoie ni au guide, ni au manuel, ni au mode essais');
 assert.ok(!/perig|séance/i.test(toutDit));
 
@@ -25,7 +23,7 @@ assert.ok(!/perig|séance/i.test(toutDit));
 const quoi = (d, o) => { const s = P.comprendre(d, o); return s ? s.quoi + (s.pouvoir ? ':' + s.pouvoir : '') + (s.facon ? '/' + s.facon : '') : null; };
 const voulu = {
   'nouveau': ['Qu\'est-ce que tu sais faire de nouveau ?', 'c\'est quoi tes nouvelles capacités', 'Quels sont tes nouveaux pouvoirs ?', 'que sais-tu faire que tu ne savais pas faire avant ?', 'qu\'as-tu appris à faire ces derniers jours'],
-  'tour': ['Qu\'est-ce que tu sais faire ?', 'Qu\'est-ce que tu es capable de faire ?', 'Flora, de quoi es-tu capable ?', 'je veux savoir ce que tu es capable de faire en ce moment', 'qu\'est-ce que tu es maintenant capable de faire ?', 'dis-moi ce que tu es capable de faire', 'tu sais faire quoi', 'tu peux faire quoi pour moi ?', 'à quoi tu sers au juste ?', 'tu fais quoi toi ?', 'c\'est quoi tes pouvoirs', 'dis-moi ce que tu sais faire', 'comment tu peux m\'aider ?', 'Flora, que sais-tu faire ?'],
+  'tour': ['donne-moi la liste complète de ce que tu sais faire', 'c\'est quoi tout ce que tu sais faire ?', 'rappelle-moi ce que tu sais faire', 'redonne-moi ta liste', 'dis-moi tout ce que tu sais faire', 'la liste de tes fonctions', 'fais-moi le tour de tout ce que tu peux faire', 'Qu\'est-ce que tu sais faire ?', 'Qu\'est-ce que tu es capable de faire ?', 'Flora, de quoi es-tu capable ?', 'je veux savoir ce que tu es capable de faire en ce moment', 'qu\'est-ce que tu es maintenant capable de faire ?', 'dis-moi ce que tu es capable de faire', 'tu sais faire quoi', 'tu peux faire quoi pour moi ?', 'à quoi tu sers au juste ?', 'tu fais quoi toi ?', 'c\'est quoi tes pouvoirs', 'dis-moi ce que tu sais faire', 'comment tu peux m\'aider ?', 'Flora, que sais-tu faire ?'],
   'qui': ['t\'es qui toi', 'qui es-tu ?', 'c\'est quoi Florilège ?', 'parle-moi de toi', 'c\'est quoi cette application'],
   'perdu': ['je sais pas trop quoi te demander', 'par où je commence ?', 'je sais pas par où commencer'],
   'limites': ['qu\'est-ce que tu sais pas faire ?', 'c\'est quoi tes limites ?'],
@@ -53,26 +51,22 @@ for (const d of ['retrouve ma note sur le levain', 'qu\'est-ce que je fais demai
   assert.equal(P.comprendre(d), null, `« ${d} » n'est pas une question sur elle`);
 
 // ── la suite d'une conversation sur elle ──
-const suite = (d, dernier = 'filles', dits = { filles: ['quoi'] }) => quoi(d, { ouverte: true, etat: { tour: 1, dernier, dits } });
+const suite = (d, dernier = 'filles', dits = { filles: ['quoi'] }) => quoi(d, { ouverte: true, etat: { liste: true, dernier, dits } });
 assert.equal(suite('et quoi d\'autre ?'), 'encore'); assert.equal(suite('ok, quoi d\'autre'), 'encore'); assert.equal(suite('tu sais faire autre chose ?'), 'encore');
 assert.equal(suite('qu\'est-ce que tu sais faire d\'autre ?'), 'encore');
 assert.equal(suite('ça me servirait à quoi ?'), 'pouvoir:filles/sert'); assert.equal(suite('donne-moi un exemple'), 'pouvoir:filles/vrai'); assert.equal(suite('je comprends pas'), 'pouvoir:filles/vrai');
 assert.equal(suite('comment je te demande ça ?'), 'pouvoir:filles/demander'); assert.equal(suite('pis avec mes photos ?'), 'pouvoir:accueillir'); assert.equal(suite('ça marche tu pour vrai ?'), 'marche:filles');
 assert.equal(suite('laquelle m\'aiderait, moi j\'oublie tout ce que je veux faire'), 'sesFilles'); assert.equal(suite('fait que me commander une pizza, oublie ça ?'), 'horsDePortee');
 assert.equal(suite('bof'), 'bof'); assert.equal(suite('ok vas-y'), 'encore'); assert.equal(suite('donne-moi un exemple avec mes affaires à moi'), 'mien:filles'); assert.equal(suite('pis si chu tanné au milieu ?'), 'arreter');
-assert.equal(suite('la deuxième, ça me servirait à quoi ?'), 'pouvoir:raconter/sert');
-assert.equal(P.comprendre('ok tu me parlais de toi, continue', { etat: { tour: 0, dits: {}, fin: 'x' } }).quoi, 'encore', 'après un détour');
+assert.equal(suite('la deuxième, ça me servirait à quoi ?'), 'numero');
+assert.equal(P.comprendre('ok tu me parlais de toi, continue', { etat: { dits: {}, fin: 'x' } }).quoi, 'encore', 'après un détour');
 // s'adresse-t-on à elle ?
 assert.ok(P.peutEtreDElle('toi, dors-tu des fois ?')); assert.ok(!P.peutEtreDElle('faut-tu brasser le compost souvent ?')); assert.ok(!P.peutEtreDElle('peux-tu me retrouver ma note sur le pain ?')); assert.ok(!P.peutEtreDElle('retrouve mon rêve, toi'));
 
 // ── répondre : jamais deux fois la même chose ──
 let e = P.lire({ getItem: () => null }), dits = [];
 const va = (sens, o = {}) => { const r = P.repliquer(sens, e, { sujet: 'levain', local: true, ...o }); e = r.etat; dits.push(r.texte); return r; };
-let r = va({ quoi: 'tour' });
-assert.match(r.texte, /« levain » \?$/); assert.match(r.essai, /« levain »/);
-for (let k = 0; k < 4; k++) va({ quoi: 'encore' });
-assert.match(va({ quoi: 'encore' }).texte, /le tour de l'essentiel/);
-assert.equal(new Set(dits).size, dits.length, 'six répliques différentes');
+let r;
 e = P.lire({ getItem: () => null }); dits = [];
 va({ quoi: 'pouvoir', pouvoir: 'filles' }); va({ quoi: 'pouvoir', pouvoir: 'filles' }); r = va({ quoi: 'pouvoir', pouvoir: 'filles', facon: 'vrai' });
 va({ quoi: 'pouvoir', pouvoir: 'filles' }, { fiches: { 'Les filles de Flora': 'J\'ai des filles. '.repeat(60) } }); va({ quoi: 'pouvoir', pouvoir: 'filles' });
@@ -81,7 +75,7 @@ assert.equal(new Set(dits).size, 5, dits.join('\n')); assert.ok(dits.every(t => 
 { const f = P.suivreFiche({}, 'Les filles de Flora', 'J\'ai des filles.'); assert.equal(f.dernier, 'filles'); assert.equal(f.fin, P.marque('J\'ai des filles.')); assert.equal(P.suivreFiche({}, 'Une fiche sans pouvoir', 'x'), null);
   assert.equal(quoi('à quoi ça sert ?', { ouverte: true, etat: f }), 'pouvoir:filles/sert'); }
 // ce qui n'a pas de sujet dans la carte ne s'offre pas avec un trou
-assert.ok(!/\{sujet\}|« »/.test(P.repliquer({ quoi: 'tour' }, {}, { sujet: '' }).texte));
+assert.ok(!/\{sujet\}|« »/.test(P.repliquer({ quoi: 'bof' }, {}, { sujet: '' }).texte));
 assert.match(P.repliquer({ quoi: 'marche', pouvoir: 'filles' }, {}, { couleurs: { 'Les filles de Flora': 'orange' } }).texte, /neuf/);
 assert.match(P.repliquer({ quoi: 'marche', pouvoir: 'garder' }, {}, { couleurs: { 'Écrire au présent': 'vert' } }).texte, /^Oui/);
 // sans IA : elle parle d'elle, et dit une fois ce qui lui manque
@@ -102,7 +96,7 @@ P.garder({ ...e, dernier: 'raconter' }, st); assert.equal(P.accepter('essaie ça
 const cartes = ['Levain trop liquide', 'Nourrir le levain', 'Le levain de Camille', 'Courges au four', 'Les courges', 'Souper chez Hubert', 'Hubert au quai', 'Appel Hubert'].map((titre, i) => ({ id: 'c' + i, type: 'note', titre }));
 const scene = { dernieres: () => cartes };
 assert.equal(P.sujetDeLaCarte(scene), 'levain'); assert.equal(P.sujetDeLaCarte(scene, { fixee: 'c3' }), 'courges', 'ce qu\'elle regarde d\'abord'); assert.equal(P.sujetDeLaCarte(null), '');
-assert.match(P.pourIA({ sujet: 'levain' }), /« levain »/); assert.ok(P.pourIA().length < 6500);
+assert.match(P.pourIA({ sujet: 'levain' }), /« levain »/); assert.ok(P.pourIA().length < 10500, String(P.pourIA().length));
 // la même question deux fois de suite : pas la même réponse
 {
   let x = P.repliquer({ quoi: 'prive' }, {}, { local: true }); const un = x.texte;
@@ -112,13 +106,12 @@ assert.match(P.pourIA({ sujet: 'levain' }), /« levain »/); assert.ok(P.pourIA(
   assert.equal(P.repliquer({ quoi: 'annuler' }, x.etat, { local: true }).texte, deux, 'plus tard, la même question reçoit la même réponse');
 }
 
-// la même question, un autre jour : la suite, pas la même réponse ; et chaque tour a été dit avant que le premier revienne
+// « bof » : on laisse, et une seule chose à essayer, jamais deux fois la même
 {
-  let e = {}; const dits = [];
-  for (let k = 0; k < TOURS.length + 1; k++) { const x = P.repliquer({ quoi: 'tour' }, e, { sujet: 'levain' }); e = x.etat; dits.push(x.texte); }
-  assert.equal(new Set(dits.slice(0, TOURS.length)).size, TOURS.length); assert.ok(dits.at(-1).startsWith(TOURS[0].texte), dits.at(-1));
-  // en ligne : ce qu'elle a déjà dit, des essais qui se font, et jamais une vidéo
+  let e = {}; const l = []; for (let k = 0; k < 4; k++) { const x = P.repliquer({ quoi: 'bof' }, e, { sujet: 'levain' }); e = x.etat; l.push(x.texte); assert.ok(x.essai); }
+  assert.equal(new Set(l).size, 4);
+  // en ligne : tout ce qu'elle sait faire, des essais qui se font, et jamais une vidéo
   const ia = P.pourIA({ sujet: 'levain', etat: e }); assert.match(ia, /Tu lui as déjà parlé de : retrouver/); assert.match(ia, /ne propose jamais d'en résumer une/); assert.match(ia, /« raconte-moi l'histoire de levain »/); assert.doesNotMatch(ia, /\{sujet\}|undefined/);
-  assert.doesNotMatch(P.pourIA({}), /\{sujet\}|undefined|déjà parlé/);
+  assert.doesNotMatch(P.pourIA({}), /\{sujet\}|undefined|déjà parlé/); assert.doesNotMatch(P.pourIA({}), /jardins »|Les jardins|Les aires/, 'les jardins et les aires restent entre nous');
 }
-console.log(`flora-parler : tout passe (${POUVOIRS.length} pouvoirs, ${TOURS.length} tours)`);
+console.log(`flora-parler : tout passe (${POUVOIRS.length} pouvoirs)`);

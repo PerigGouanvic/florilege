@@ -45,7 +45,7 @@ export function brancher({ intercepter, direChoix, remplacerChoix, dire, planter
       return;
     }
     if (n && f.etat === 'finie') return poser(f, null, carteDe(f, filles.aVoir(f)[0]));
-    if (filles.vivante(f)) { if (!cartes.has(f.id)) poser(f, null, { texte: `**La visiteuse**\nJe cherche dans ton passé ce qui répond${f.sujet ? ` à « ${f.sujet} »` : f.ancre?.titre ? ` à « ${f.ancre.titre} »` : ' à ce que tu vis en ce moment'}…`, choix: [['rappeler:' + f.id, 'Laisse']] }, { neuve: false }); return; }
+    if (filles.vivante(f)) { if (!cartes.has(f.id)) poser(f, null, { texte: `**La visiteuse**\nJe cherche dans ton passé ce qui répond${f.sujet ? ` à « ${f.sujet.replace(/[«»]/g, '').trim()} »` : f.ancre?.titre ? ` à « ${f.ancre.titre} »` : ' à ce que tu vis en ce moment'}…`, choix: [['rappeler:' + f.id, 'Laisse']] }, { neuve: false }); return; }
     if (f.etat === 'pause') return poser(f, null, { texte: `**La visiteuse**\n${filles.ouEnEst(f)}`, choix: [['reprendre:' + f.id, 'Qu\'elle reparte'], ['laisser:' + f.id, 'Laisser']] });
     if (f.etat === 'vide') return poser(f, null, { texte: f.total ? 'Rien d\'assez solide : aucun passage de plus de trois mois n\'y répond vraiment. J\'aime mieux me taire que de forcer.' : 'Dis-m\'en un peu plus, ou ouvre une carte : je n\'ai rien de récent d\'où partir.', choix: [] });
     if (f.etat === 'arretee') poser(f, null, { texte: 'D\'accord, je laisse.', choix: [] });

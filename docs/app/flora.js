@@ -35,12 +35,12 @@
 
 import * as nouvelleAppli from './nouvelle-appli.js?v=20261222-1';
 import { emettre, ecouter, laScene, CLES, MODELE_PAR_DEFAUT } from './flora-contrat.js';
-import { accepter as essaiAccepte } from './flora-parler.js?v=20261227-1';
+import { accepter as essaiAccepte } from './flora-parler.js?v=20261227-2';
 import { demande as demandePresent } from './present.js?v=2';
 import { initMenu } from './flora-menu.js?v=20261209-1828';
 import * as iaLocale from './flora-ia-locale.js?v=20261225-1';
-import * as floraSavoir from './flora-savoir.js?v=20261227-1';
-import * as floraRecolte from './flora-recolte.js?v=20261227-1';
+import * as floraSavoir from './flora-savoir.js?v=20261227-2';
+import * as floraRecolte from './flora-recolte.js?v=20261227-2';
 import { rendre, reglerImages } from './texte-riche.js?v=20261225-1803';
 import * as images from './images.js?v=20261212-2350';
 import * as conversations from './conversations.js?v=20261203-0500';
@@ -173,6 +173,7 @@ const commandesOuvertes = () => { const d = bulle.querySelector('.flora-bulle-co
 
 // La bulle s'ouvre vers le centre, au-dessus ou en dessous de la tête,
 // à la hauteur retenue, bornée par la place disponible.
+let ample = 0;   // ce qu'il faut de haut pour lire la réponse qui vient d'arriver (elle dépassait) ; la suivante, courte, rend la hauteur retenue
 function placerBulle() {
   if (seule) return;
   const p = pastille.getBoundingClientRect();
@@ -185,7 +186,7 @@ function placerBulle() {
   const place = versBas ? placeBas : placeHaut;
   // les commandes dépliées demandent de la place, sans changer la hauteur retenue
   const voulue = Math.max(lire(CLE_HAUTEUR, HAUTEUR_DEFAUT), HAUTEUR_MIN, commandesOuvertes() ? HAUTEUR_COMMANDES : 0);
-  const haut = Math.min(voulue, place);
+  const haut = Math.min(Math.max(voulue, ample), place);
   const st = bulle.style;
   st.left = x + 'px'; st.width = larg + 'px'; st.height = haut + 'px'; st.maxHeight = '';
   if (versBas) { st.top = (p.bottom + ECART) + 'px'; st.bottom = 'auto'; }
@@ -344,10 +345,7 @@ function entrerNouvelles() {
   peindreNouvelles();
   if (plierTout()) ecrire(CLE_FIL, messages);
   for (const { m } of l) ajouter(m, false);   // toutes ouvertes : c'est ce qu'on a demandé
-  descendre();
-  // plus haute que le fil (une visite, un texte) : on la lit depuis son début, pas depuis ses boutons
-  const li = fil.lastElementChild;
-  if (li && li.offsetHeight > fil.clientHeight) fil.scrollTop += li.getBoundingClientRect().top - fil.getBoundingClientRect().top - 6;
+  descendre(); depuisLeDebut();
 }
 
 function peindreProposition(li, m) {
@@ -539,6 +537,8 @@ function peindreTout() {
   for (const m of messages) peindre(m);
 }
 const descendre = () => { fil.scrollTop = fil.scrollHeight; };
+// plus haute que le fil (une visite, un texte, sa liste) : on la lit depuis son début, pas depuis sa fin
+const depuisLeDebut = () => { const li = fil.lastElementChild; if (li && li.offsetHeight > fil.clientHeight) fil.scrollTop += li.getBoundingClientRect().top - fil.getBoundingClientRect().top - 6; };
 
 function ajouter(m, plie = true) {
   m = { id: m.id || nouvelId(), quand: m.quand || Date.now(), ...m };
@@ -555,6 +555,12 @@ function ajouter(m, plie = true) {
   ecrire(CLE_FIL, messages);
   peindre(m);
   descendre();
+  if (m.de === 'flora' || (m.de === 'choix' && m.source === 'reponse')) {
+    if (ample) { ample = 0; placerBulle(); }
+    const manque = ouverte() ? fil.lastElementChild.offsetHeight + 12 - fil.clientHeight : 0;
+    if (manque > 0) { ample = bulle.offsetHeight + manque; placerBulle(); }
+    descendre(); depuisLeDebut();
+  }
   return m;
 }
 
@@ -2203,6 +2209,7 @@ function brancherPoignee() {
     if (!d) return;
     // bulle sous la tête : la poignée est en bas, tirer vers le bas agrandit ; l'inverse au-dessus
     const h = d.h + (d.haut ? d.y - e.clientY : e.clientY - d.y);
+    ample = 0;
     ecrire(CLE_HAUTEUR, Math.max(HAUTEUR_MIN, Math.round(h)));
     placerBulle();
   });
@@ -2298,7 +2305,7 @@ export function initFlora({ appuiLong = () => {}, lasso = null, pied = '', seule
   changerMode(lire(CLE_MODE, 'dire') === 'poser' ? 'poser' : 'dire');
 
   // le guide de Flora (guide.js) : à la demande, pas à pas, et ce qui est neuf
-  import('./guide.js?v=20261227-1').then(g => g.brancher({ direChoix, intercepter, copier, seule, ouvrir: () => ouvrir(true), fermer: () => ouvrir(false),
+  import('./guide.js?v=20261227-2').then(g => g.brancher({ direChoix, intercepter, copier, seule, ouvrir: () => ouvrir(true), fermer: () => ouvrir(false),
     fermerCommandes: () => { const d = bulle.querySelector('.flora-bulle-commandes'); for (let k = 0; k < 2 && d?.open; k++) d.querySelector('summary').click(); },
     aUnCerveau: () => { try { return !!localStorage.getItem(CLES.cleIA) || /local/.test(localStorage.getItem(CLES.cerveau) || ''); } catch (_) { return false; } },
   })).catch(() => { /* sans guide, Flora parle quand même */ });

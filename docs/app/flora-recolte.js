@@ -13,7 +13,7 @@ import { ecouter, emettre, laScene, CLES } from './flora-contrat.js';
 import * as filles from './flora-filles.js?v=20261227-1';
 import * as pieces from './flora-pieces.js?v=20261226-4';
 import { plat } from './flora-apprend.js?v=2';
-import * as visites from './flora-visites.js?v=20261227-1';
+import * as visites from './flora-visites.js?v=20261227-2';
 import { periodeDans } from './flora-periodes.js?v=1';
 import { jour, court } from './flora-consigne.js?v=20261227-1';
 

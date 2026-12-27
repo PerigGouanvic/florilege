@@ -41,7 +41,7 @@ import * as voie from './flora-court.js?v=20261226-2';
 import * as sures from './flora-reponses.js?v=20261226-1';
 import { voieCourte, questionALaPage, laSorte, lesSortesDites, lesSortes, CECI } from './flora-voie.js?v=20261227-1';
 import { periodeDans } from './flora-periodes.js?v=1';
-import * as parler from './flora-parler.js?v=20261227-1';
+import * as parler from './flora-parler.js?v=20261227-2';
 import * as oreille from './flora-oreille.js?v=20261226-4';
 import { creerMissions } from './flora-mission.js?v=20261227-1';
 import { creerFilles, JARDIN } from './flora-filles.js?v=20261227-1';
@@ -248,8 +248,8 @@ export function demarrerCerveau({
   fabriquerPrise,                           // pour une IA locale : () => prise ou null
   maintenant = () => Date.now(),
   delaiFait = DELAI_FAIT,
-  guideEntier = async () => { const g = await import('./guide.js?v=20261227-1'); return g.charger(); },
-  lireGuide = async mots => { const g = await import('./guide.js?v=20261227-1'); return g.pourIA(await g.charger(), mots); },
+  guideEntier = async () => { const g = await import('./guide.js?v=20261227-2'); return g.charger(); },
+  lireGuide = async mots => { const g = await import('./guide.js?v=20261227-2'); return g.pourIA(await g.charger(), mots); },
   lireGroupes = lireGroupesTel,             // les grands groupes (vecteurs.js) ; injectables pour les essais
   ecrireGroupes = ecrireGroupesTel,
   lirePages = () => wiki.charger({ stock: stockage }),   // les pages de la maison (flora-wiki.md)
@@ -291,7 +291,7 @@ export function demarrerCerveau({
   // la fiche qui répond : choisie par la petite IA, et seulement si ses mots y sont aussi
   async function ficheDuGuide(p, dit) {
     try {
-      const [g, m] = [await guideEntier(), await import('./guide.js?v=20261227-1')], q = m.aiguillage(g);
+      const [g, m] = [await guideEntier(), await import('./guide.js?v=20261227-2')], q = m.aiguillage(g);
       const f = q?.lire(await p.envoyer([{ role: 'user', content: q.question(dit) }], {}));
       return f && f.couleur !== 'rouge' && m.parente(f, dit) ? f : null;
     } catch (_) { return null; }
@@ -396,10 +396,10 @@ export function demarrerCerveau({
       if (sens) {
         let regard = null; try { regard = scene?.regard?.(); } catch (_) { /* rien */ }
         const sujet = parler.sujetDeLaCarte(scene, regard);
-        if (local || (parler.ECRITES.has(sens.quoi) && (suite || sens.demandee || !parler.RELANCES.has(sens.quoi)))) {
+        if (local || (parler.ECRITES.has(sens.quoi) && (suite || !parler.RELANCES.has(sens.quoi)))) {
           const g = await guideEntier().catch(() => null), r = parler.repliquer(sens, avecSoi, { sujet, local, ouverte, essayer: !!scene, couleurs: Object.fromEntries((g?.fiches || []).map(f => [f.titre, f.couleur])), fiches: Object.fromEntries((g?.fiches || []).map(f => [f.titre, f.texte])) });
           parler.garder(r.etat, stockage);
-          garder('user', memo); garder('assistant', r.texte); mem.pages = []; mem.proposees = []; garderMem();
+          garder('user', memo); garder('assistant', r.memoire || r.texte); mem.pages = []; mem.proposees = []; garderMem();
           garderTrace({ quand, dit: court(dit, 200), pages: ['Parler d\'elle'], lectures: [], cartes: 0, appels: 0, courte: true, taille: 0, ms: Date.now() - debutTour, modele: '' });
           const aToucher = parler.aToucher(r);   // les boutons disent le reste de la question
           dire(aToucher.length ? r.texte.replace(/ Tu me demandes [\s\S]*$/, ' Tu me demandes :') : r.texte, aToucher); changer('repos'); return;
@@ -494,7 +494,8 @@ export function demarrerCerveau({
     let trouvaille = null;
 
     // ── la voie courte : la page et les cartes suffisent, sans la grande question (flora-voie.js) ──
-    // en ligne aussi, quand on vient de dire oui à ce qu'elle proposait : ça doit arriver, sans que l'IA improvise
+    if (!local && dit && parler.ordreClair(` ${apprend.plat(dit)} `)) essai = true;
+    // en ligne aussi, à un ordre clair, ou quand on vient de dire oui à ce qu'elle proposait : ça doit arriver, sans que l'IA improvise
     if (dit && (local && piece('court') || essai) && !entretien && !enReponse && !correction) {
       const finir = (texte, v, choix = []) => {
         const ouElle = enDoute && /^Je ne trouve (?:rien|pas)[^.]*\. /.test(texte) ? parler.siCEtaitElle(enDoute) : '';

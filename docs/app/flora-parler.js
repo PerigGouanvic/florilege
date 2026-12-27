@@ -14,11 +14,13 @@
 // Essais : outils/tests/test_flora_parler.mjs, et le lot g du banc.
 import { plat, contenu, racine } from './flora-apprend.js?v=2';
 import { motsDAvance } from './flora-outils.js?v=20261226-1';
-import { POUVOIRS, TOURS, FIN_DU_TOUR, SUR_ELLE, EN_MOTS } from './flora-pouvoirs.js?v=20261227-1';
+import { POUVOIRS, APRES_LA_LISTE, APRES_BOF, SUR_ELLE, EN_MOTS } from './flora-pouvoirs.js?v=20261227-2';
+export { ordreClair } from './flora-inventaire.js?v=1';
+import { laListe, changements, numeros, ouvrir, pourIA as inventaire } from './flora-inventaire.js?v=1';
 import { entendre, dejaExpliquee } from './flora-oreille.js?v=20261226-4';
 
-export const CLE = 'florilege-flora-parler-v1';   // { tour, dits: { pouvoir: [façons] }, dernier, essai, fin }
-const NEUF = { tour: 0, dits: {}, dernier: '', essai: '', fin: '' };
+export const CLE = 'florilege-flora-parler-v1';   // { liste (elle vient de donner sa liste), vue (ce qu'elle disait : flora-inventaire.js), dits: { pouvoir: [façons] }, dernier, essai, fin }
+const NEUF = { liste: false, vue: null, dits: {}, dernier: '', essai: '', fin: '' };
 export function lire(stock = globalThis.localStorage) {
   try { const e = JSON.parse(stock.getItem(CLE) || 'null'); return e && typeof e === 'object' ? { ...NEUF, ...e, dits: { ...e.dits } } : { ...NEUF, dits: {} }; } catch (_) { return { ...NEUF, dits: {} }; }
 }
@@ -46,6 +48,9 @@ const NOUVEAU = new RegExp([
   ` tu (?:ne )?(?:savais|pouvais) pas (?:encore )?faire(?: avant| hier)?${FIN} $`, ` (?:tu (?:as|a)|as tu) appris a faire(?: \\w+){0,5} $`,
 ].join('|'));
 const TOUR = new RegExp([
+  // toute la liste : « redonne-moi ta liste », « c'est quoi tout ce que tu sais faire ? »
+  ` (?:ta liste|la liste (?:complete |entiere |au complet )?(?:de (?:tes|ses) \\w+|de (?:tout )?ce que tu (?:sais|peux|fais)(?: faire)?|des (?:choses|affaires|trucs) que tu (?:sais|peux) faire))(?: au complet| complete| entiere)?${FIN} $`,
+  ` (?:tout ce que tu (?:sais|peux) faire|(?:rappelle|redis|rappel)(?: moi)? (?:donc )?(?:tout )?ce que tu (?:sais|peux) faire)${FIN} $`,
   ` (?:que|quoi|ce que|de quoi|ce dont) (?:\\w+ ){0,2}?(?:tu es|t es|es tu) (?:\\w+ ){0,2}?capable(?: (?:de )?(?:me |m )?(?:faire|aider))?${FIN} $`,
   ` (?:qu est ce que|que|quoi|ce que|kes|kesse|quesse) (?:\\w+ ){0,3}?(?:tu (?:sais|peux|pourrais) (?:\\w+ )?faire|(?:sais|peux) tu faire)${FIN} $`,
   ` tu (?:sais|peux|pourrais) faire quoi${FIN} $`,
@@ -120,6 +125,8 @@ const facon = p => FACONS.find(([, re]) => re.test(p))?.[0] || '';
 export function comprendre(dit, { etat = null, ouverte = false, per = null } = {}) {
   const p = bord(dit), n = p.trim().split(' ').length;
   if (!p.trim() || n > 34) return null;
+  // « 3b », après sa liste ; un numéro seul (« 3 »), seulement si elle vient de la donner
+  if (etat?.vue || etat?.liste) { const l = numeros(p); if (l && (l.every(([, x]) => x) || (ouverte && etat.liste))) return { quoi: 'numero', refs: l }; }
   // elle vient de demander « ceci, ou cela ? »
   const touche = etat?.choix?.find(s => EN_MOTS[s] && plat(EN_MOTS[s]) === p.trim()); if (touche) return explique(touche, etat);
   if (ouverte && etat?.choix && n <= 7) {
@@ -156,10 +163,10 @@ export function comprendre(dit, { etat = null, ouverte = false, per = null } = {
   if (a(QUI)) return { quoi: 'qui' };
   // « un exemple avec mes affaires à moi » : le même pouvoir, essayé sur sa carte
   if (ouverte && !per && / exemples? /.test(p) && / (?:mes (?:\w+ )?(?:affaires|notes|choses|cartes|photos)|ma (?:carte|vie)|a moi) /.test(p)) return { quoi: 'mien', pouvoir: etat?.dernier || '' };
-  const f = facon(p) || facon(o), rang = ouverte && etat?.tour && !propre.length && p.match(RANG)?.[1];
-  if (rang) { const l = TOURS[etat.tour - 1].dits, k = /^prem/.test(rang) ? 0 : /^tro|^der/.test(rang) ? l.length - 1 : 1; return { quoi: 'pouvoir', pouvoir: l[k], facon: f }; }
+  const f = facon(p) || facon(o), rang = ouverte && etat?.liste && !propre.length && p.match(RANG)?.[1];
+  if (rang) return { quoi: 'numero', refs: [[/^prem/.test(rang) ? 1 : /^tro/.test(rang) ? 3 : /^der/.test(rang) ? 8 : 2, '']] };
   if (a(NOUVEAU)) return { quoi: 'nouveau' };
-  if (a(TOUR)) return x && !per && / avec | pour /.test(p) ? { quoi: 'pouvoir', pouvoir: x } : ouverte && etat?.tour ? { quoi: 'encore', demandee: true } : { quoi: 'tour' };
+  if (a(TOUR)) return x && !per && / avec | pour /.test(p) ? { quoi: 'pouvoir', pouvoir: x } : { quoi: 'tour' };
   if (ouverte && !ordre && DEHORS.test(p) && n <= 14 && propre.length <= 2 && !/ (?:mes|ma|mon|j ai|j avais|je|m avait\w*) /.test(p)) return { quoi: 'horsDePortee' };
   if (DEHORS.test(p) && SAIT.test(p) && n <= 18 && !/ (?:j avais|j ai voulu|m avait\w*|on me) /.test(p) && !/ (?:retrouv\w*|cherch\w*|ou est|dans ma carte|garde\w*|note\w*) /.test(p)) return { quoi: 'horsDePortee' };
   if (RESEAU.test(p) && (SAIT.test(p) || ouverte || / (?:tu|ca|florilege|flora) (?:\w+ )?(?:marche\w*|fonctionne\w*) /.test(p))) return { quoi: 'reseau' };
@@ -269,7 +276,7 @@ export function debutDeFiche(texte, max = 420) {
   let t = ''; for (const s of l) { if (t && t.length + s.length > max) break; t += (t ? ' ' : '') + s; }
   return t;
 }
-export function repliquer(sens, etat0 = {}, { sujet = '', local = false, couleurs = {}, fiches = {}, essayer = true, sansIA = false, ouverte = false } = {}) {
+export function repliquer(sens, etat0 = {}, { sujet = '', local = false, couleurs = {}, fiches = {}, essayer = true, sansIA = false, ouverte = false, maintenant = Date.now() } = {}) {
   const etat = { ...NEUF, ...etat0, dits: { ...(etat0.dits || {}) }, essai: '', choix: null, choixDit: '' };
   // la même question deux fois de suite : pas la même réponse
   const fini = t0 => { if (ouverte && marque(t0) === etat0.fin) t0 = SUR_ELLE[`${sens.quoi}Encore`] || SUR_ELLE.dejaDit; const dire = sansIA && !etat.sansIA; if (dire) etat.sansIA = true; const texte = dire ? `${t0} ${SUR_ELLE.sansIA}` : t0; return { texte, essai: etat.essai, etat: { ...etat, fin: marque(texte) } }; };
@@ -281,19 +288,26 @@ export function repliquer(sens, etat0 = {}, { sujet = '', local = false, couleur
     noter(nom, 'offre'); if (x.essai) etat.essai = avecSujet(x.essai, sujet);
     return ' ' + avecSujet(x.offre, sujet);
   };
-  const tour = debut => {
-    const t = TOURS[etat.tour];
-    if (!t) return fini(debut + FIN_DU_TOUR);
-    etat.tour++;
-    for (const d of t.dits) noter(d, 'nomme');
-    let o = ''; etat.dernier = t.dits.find(d => lePouvoir(d).essai && (o = offre(d))) || t.dits[0];
-    return fini(debut + t.texte + o);
-  };
+  // sa mémoire de la conversation garde le début : la liste entière ne repart pas à l'IA à chaque phrase
+  // et la redemander la redonne, au complet, autant de fois qu'on veut
+  const long = (texte, memoire) => { if (sansIA && !etat.sansIA) { etat.sansIA = true; texte += `\n\n${SUR_ELLE.sansIA}`; } return { texte, memoire, essai: etat.essai, etat: { ...etat, fin: marque(memoire) } }; };
+  etat.liste = sens.quoi === 'encore' && !!etat.liste;
   switch (sens.quoi) {
-    // redemandée, la même question continue où elle s'était arrêtée ; après le tour complet, elle recommence
-    case 'tour': if (etat.tour >= TOURS.length) etat.tour = 0; return tour('');
-    case 'encore': return tour('');
-    case 'bof': return tour(SUR_ELLE.laisse + ' ');
+    case 'encore': if (etat.liste) return fini(APRES_LA_LISTE);   // et sinon, la voici
+    case 'tour': {
+      const l = laListe({ couleurs, vue: etat.vue, maintenant }); Object.assign(etat, { liste: true, vue: l.vue });
+      return long(l.texte, `${l.texte.split('\n')[0]} (Flora a donné la liste complète et numérotée de ce qu'elle sait faire.)`);
+    }
+    case 'numero': {
+      const o = ouvrir(sens.refs, { couleurs, fiches, debut: debutDeFiche }); etat.liste = true; if (o.pouvoir) etat.dernier = o.pouvoir;
+      return long(o.texte + (o.pouvoir ? offre(o.pouvoir).replace(/^ /, '\n\n') : ''), court(o.texte.replace(/\*\*/g, ''), 400));
+    }
+    case 'nouveau': {
+      const ch = changements(etat.vue, couleurs, maintenant); if (!etat.vue) { etat.dernier = 'visites'; return fini(SUR_ELLE.nouveau); }
+      const jour = new Date(ch.depuis || etat.vue.quand).toLocaleDateString('fr-CA', { day: 'numeric', month: 'long' }); etat.vue = ch.vue;
+      return fini(ch.neuf.length ? `Depuis ma liste du ${jour} : ${ch.neuf.join(' ; ')}. Dis « qu'est-ce que tu sais faire ? », et je te redonne tout.` : `Rien n'a changé depuis ma liste du ${jour}. Elle est toujours complète.`);
+    }
+    case 'bof': { let o = ''; for (const x of POUVOIRS) if (x.essai && (o = offre(x.nom))) { etat.dernier = x.nom; break; } return fini(SUR_ELLE.laisse + (o || ' ' + APRES_BOF)); }
     case 'qui': etat.dernier = 'retrouver'; return fini(SUR_ELLE.qui + offre('retrouver'));
     case 'perdu': etat.dernier = 'retrouver'; return fini(SUR_ELLE.perdu + (offre('rapprocher') || offre('retrouver') || offre('promener')));
     case 'erreurs': return fini(local ? SUR_ELLE.erreursLocale : SUR_ELLE.erreurs);
@@ -303,7 +317,6 @@ export function repliquer(sens, etat0 = {}, { sujet = '', local = false, couleur
     case 'flou': { const n = etat.flou || 0; etat.flou = n + 1; return fini(n % 2 ? SUR_ELLE.flouEncore : SUR_ELLE.flou); }
     case 'source': return fini(sens.carte ? SUR_ELLE.source.replace('{carte}', sens.carte) : SUR_ELLE.sansSource);
     case 'limites': case 'horsDePortee': case 'oui': case 'voisTout': case 'corrige': case 'ensemble': case 'classer': case 'faireVenir': case 'voitPhotos': case 'pourVrai': case 'cava': case 'sesFilles': case 'dos': case 'jaser': case 'fermee': case 'annuler': case 'verifier': case 'arreter': case 'meilleure': case 'nature': case 'retient': case 'change': case 'autresIA': case 'prix': case 'perdre': return fini(SUR_ELLE[sens.quoi]);
-    case 'nouveau': noter('visites', 'nomme'); etat.dernier = 'visites'; return fini(SUR_ELLE.nouveau);
   }
   const nom = sens.pouvoir || etat.dernier || 'retrouver', x = lePouvoir(nom);
   etat.dernier = nom;
@@ -343,9 +356,9 @@ export function accepter(dit, stock = globalThis.localStorage) {
 
 // Ce qui se répond avec les mots écrits, même en ligne : la question la plus simple mérite une réponse vraie, qui avance
 // d'une fois à l'autre et dont l'essai marche. Le reste de la conversation est à l'IA, avec pourIA.
-export const ECRITES = new Set(['tour', 'encore', 'bof', 'mien', 'nouveau', 'limites', 'voitPhotos']);
+export const ECRITES = new Set(['tour', 'numero', 'encore', 'bof', 'mien', 'nouveau', 'limites', 'voitPhotos']);
 const dejaDits = etat => { const l = Object.keys(etat?.dits || {}).map(n => lePouvoir(n)?.titre).filter(Boolean); return l.length ? ` Tu lui as déjà parlé de : ${l.join(', ')} ; n'y reviens que si on te le demande.` : ''; };
 // Pour l'IA en ligne : de quoi parler d'elle avec ses mots.
 // etat : ce qu'elle a déjà dit d'elle, pour ne pas le redire (Perig, 27 déc. 2026 : « elle me répond toujours la même
 // chose »). Un essai proposé doit pouvoir se faire : elle ne propose que ceux-là, jamais une vidéo, qu'elle ne voit pas.
-export const pourIA = ({ sujet = '', sens = null, etat = null, local = false } = {}) => { const la = sens && SUR_ELLE[sens.quoi === 'prive' ? (local ? 'priveLocale' : 'priveEnLigne') : sens.quoi === 'reseau' ? (local ? 'reseauLocale' : 'reseauEnLigne') : sens.quoi], x = sens?.pouvoir && lePouvoir(sens.pouvoir); return `La personne te parle de toi. Discute avec elle, comme quelqu'un : deux à quatre phrases, pas de liste, pas de titre, une chose ou deux à la fois. Ne la renvoie ni à un guide, ni à un menu, ni au mode essais. Pars de ce qu'elle dit et de ce qu'elle regarde ${sujet ? ` (un sujet qui revient dans sa carte : « ${sujet} »)` : ''}. Ne t'attribue rien qui ne soit pas écrit ici. Tu ne vois pas et n'entends pas les vidéos : d'un TikTok, tu n'as que la légende ; ne propose jamais d'en résumer une ni d'en montrer une en exemple.${dejaDits(etat)} Si tu proposes un essai, un seul, pris dans cette liste, avec ses mots : ${POUVOIRS.filter(p => p.essai && (sujet || !/\{sujet\}/.test(p.essai))).map(p => `« ${p.essai.replace('{sujet}', sujet)} »`).join(', ')}.\n\nCe que tu sais faire, dans ta voix :\n${POUVOIRS.map(p => `- ${p.titre} : ${p.quoi} ${p.sert}`).join('\n')}\n\nTes limites : ${SUR_ELLE.limites} ${SUR_ELLE.erreurs}${typeof la === 'string' ? `\n\nSur ce qu'elle demande, voici ce qui est vrai : ${la}` : x ? `\n\nSur ce qu'elle demande, voici ce qui est vrai : ${x.quoi} ${x.vrai} ${x.sert}` : ''}`; };
+export const pourIA = ({ sujet = '', sens = null, etat = null, local = false } = {}) => { const la = sens && SUR_ELLE[sens.quoi === 'prive' ? (local ? 'priveLocale' : 'priveEnLigne') : sens.quoi === 'reseau' ? (local ? 'reseauLocale' : 'reseauEnLigne') : sens.quoi], x = sens?.pouvoir && lePouvoir(sens.pouvoir); return `La personne te parle de toi. Discute avec elle, comme quelqu'un : deux à quatre phrases, pas de liste, pas de titre, une chose ou deux à la fois. Ne la renvoie ni à un guide, ni à un menu, ni au mode essais. Pars de ce qu'elle dit et de ce qu'elle regarde ${sujet ? ` (un sujet qui revient dans sa carte : « ${sujet} »)` : ''}. Ne t'attribue rien qui ne soit pas écrit ici. Tu ne vois pas et n'entends pas les vidéos : d'un TikTok, tu n'as que la légende ; ne propose jamais d'en résumer une ni d'en montrer une en exemple.${dejaDits(etat)} Si tu proposes un essai, un seul, pris dans cette liste, avec ses mots : ${POUVOIRS.filter(p => p.essai && (sujet || !/\{sujet\}/.test(p.essai))).map(p => `« ${p.essai.replace('{sujet}', sujet)} »`).join(', ')}.\n\nTout ce que tu sais faire, au complet (à « qu'est-ce que tu sais faire ? », Florilège donne lui-même cette liste) :\n${inventaire()}\n\nTes limites : ${SUR_ELLE.limites} ${SUR_ELLE.erreurs}${typeof la === 'string' ? `\n\nSur ce qu'elle demande, voici ce qui est vrai : ${la}` : x ? `\n\nSur ce qu'elle demande, voici ce qui est vrai : ${x.quoi} ${x.vrai} ${x.sert}` : ''}`; };
