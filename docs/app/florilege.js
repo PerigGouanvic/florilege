@@ -27,13 +27,13 @@ import { lireLegendes, garderLegende, aDemander, depuisOembed, depuisPage, enVer
 import { reprendreExport, reprendre, garder } from './garde-export.js?v=11';
 import { infos, dessiner, THEMES, hacher } from './vignettes.js?v=11';
 import * as photos from './photos.js?v=12';
-import * as flora from './flora.js?v=20261226-4';
+import * as flora from './flora.js?v=20261227-1';
 import * as fonctions from './flora-fonctions.js?v=1';   // une fiche par fonction : où elle en est, comment la lancer
-import * as fiches from './flora-fiches.js?v=20261226-4';
+import * as fiches from './flora-fiches.js?v=20261227-1';
 import * as nouvelleAppli from './nouvelle-appli.js?v=20261222-1';   // une application plus récente dans Releases
 import { dateVersion } from './nouvelle-appli.js?v=20261222-1';
-import './flora-cerveau.js?v=20261226-4';   // le cerveau de Flora (sans clé, il se tait)
-import { brancherScene, sorteDe } from './flora-scene.js?v=20261226-4';   // l'espace prêté à Flora
+import './flora-cerveau.js?v=20261227-1';   // le cerveau de Flora (sans clé, il se tait)
+import { brancherScene, sorteDe } from './flora-scene.js?v=20261227-1';   // l'espace prêté à Flora
 import * as sauvegarde from './sauvegarde.js?v=20261226-2';
 import { initPastille } from './pastille.js?v=20261212-1330';
 import * as lentille from './loupe.js?v=20261213-0250';

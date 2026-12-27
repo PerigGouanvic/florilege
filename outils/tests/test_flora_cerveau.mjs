@@ -723,6 +723,9 @@ enregistrerScene(scene);
   // en ligne : l'IA parle, avec de quoi parler d'elle sous les yeux, même dans le doute
   const doute = ['combien de temps ça prend ton affaire', 'les affaires de même, ça finit-tu par finir', 'c\'est long ces patentes-là'].find(d => entend(d)?.sur === 'peut-être'); assert.ok(doute, 'une phrase douteuse');
   r = await converser([doute], { local: false }); assert.match(r.textes[0].demande, /Il se peut qu'on te parle de toi/);
+  // en ligne aussi, « de quoi es-tu capable ? » a sa réponse écrite, et avance d'une fois à l'autre (Perig, 27 déc. : « toujours la même chose »)
+  r = await converser(['Qu\'est-ce que tu es capable de faire ?', 'Il fait beau', 'Qu\'est-ce que tu es capable de faire ?', 'Que peux-tu faire ?'], { local: false });
+  assert.equal(r.textes[0].appels, 0); assert.equal(new Set([0, 2, 3].map(k => r.textes[k].texte)).size, 3, 'trois fois la question, trois réponses'); assert.match(r.textes[0].texte, /^Je vis dans ta carte/);
   // sur le téléphone, dans le doute, elle cherche d'abord dans la carte ; rien : elle demande si on parlait d'elle
   let vaine = '';
   for (vaine of ['c\'est quoi le nom de la patente', 'c\'est quoi le nom de l\'affaire', 'c\'est quoi le nom du bidule en arrière', 'c\'est quoi la marque de la bébelle', 'c\'est quoi le but de la patente', 'c\'est quoi le nom de ton patenteux']) { if (entend(vaine)?.sur !== 'peut-être') continue; r = await converser([vaine, 'je parle de toi']); if (/^Je ne trouve rien/.test(r.textes[0].texte)) break; }

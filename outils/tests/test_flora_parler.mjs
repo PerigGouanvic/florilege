@@ -24,7 +24,8 @@ assert.ok(!/perig|séance/i.test(toutDit));
 // ── comprendre, à froid ──
 const quoi = (d, o) => { const s = P.comprendre(d, o); return s ? s.quoi + (s.pouvoir ? ':' + s.pouvoir : '') + (s.facon ? '/' + s.facon : '') : null; };
 const voulu = {
-  'tour': ['Qu\'est-ce que tu sais faire ?', 'tu sais faire quoi', 'tu peux faire quoi pour moi ?', 'à quoi tu sers au juste ?', 'tu fais quoi toi ?', 'c\'est quoi tes pouvoirs', 'dis-moi ce que tu sais faire', 'comment tu peux m\'aider ?', 'Flora, que sais-tu faire ?'],
+  'nouveau': ['Qu\'est-ce que tu sais faire de nouveau ?', 'c\'est quoi tes nouvelles capacités', 'Quels sont tes nouveaux pouvoirs ?', 'que sais-tu faire que tu ne savais pas faire avant ?', 'qu\'as-tu appris à faire ces derniers jours'],
+  'tour': ['Qu\'est-ce que tu sais faire ?', 'Qu\'est-ce que tu es capable de faire ?', 'Flora, de quoi es-tu capable ?', 'je veux savoir ce que tu es capable de faire en ce moment', 'qu\'est-ce que tu es maintenant capable de faire ?', 'dis-moi ce que tu es capable de faire', 'tu sais faire quoi', 'tu peux faire quoi pour moi ?', 'à quoi tu sers au juste ?', 'tu fais quoi toi ?', 'c\'est quoi tes pouvoirs', 'dis-moi ce que tu sais faire', 'comment tu peux m\'aider ?', 'Flora, que sais-tu faire ?'],
   'qui': ['t\'es qui toi', 'qui es-tu ?', 'c\'est quoi Florilège ?', 'parle-moi de toi', 'c\'est quoi cette application'],
   'perdu': ['je sais pas trop quoi te demander', 'par où je commence ?', 'je sais pas par où commencer'],
   'limites': ['qu\'est-ce que tu sais pas faire ?', 'c\'est quoi tes limites ?'],
@@ -111,4 +112,13 @@ assert.match(P.pourIA({ sujet: 'levain' }), /« levain »/); assert.ok(P.pourIA(
   assert.equal(P.repliquer({ quoi: 'annuler' }, x.etat, { local: true }).texte, deux, 'plus tard, la même question reçoit la même réponse');
 }
 
+// la même question, un autre jour : la suite, pas la même réponse ; et chaque tour a été dit avant que le premier revienne
+{
+  let e = {}; const dits = [];
+  for (let k = 0; k < TOURS.length + 1; k++) { const x = P.repliquer({ quoi: 'tour' }, e, { sujet: 'levain' }); e = x.etat; dits.push(x.texte); }
+  assert.equal(new Set(dits.slice(0, TOURS.length)).size, TOURS.length); assert.ok(dits.at(-1).startsWith(TOURS[0].texte), dits.at(-1));
+  // en ligne : ce qu'elle a déjà dit, des essais qui se font, et jamais une vidéo
+  const ia = P.pourIA({ sujet: 'levain', etat: e }); assert.match(ia, /Tu lui as déjà parlé de : retrouver/); assert.match(ia, /ne propose jamais d'en résumer une/); assert.match(ia, /« raconte-moi l'histoire de levain »/); assert.doesNotMatch(ia, /\{sujet\}|undefined/);
+  assert.doesNotMatch(P.pourIA({}), /\{sujet\}|undefined|déjà parlé/);
+}
 console.log(`flora-parler : tout passe (${POUVOIRS.length} pouvoirs, ${TOURS.length} tours)`);

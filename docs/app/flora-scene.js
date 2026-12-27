@@ -94,6 +94,7 @@ export function brancherScene(m) {
     }
     const d = { id: idDe(i), type, t: s.t, titre: court(titre, 120), verso: court(m.versoDe(s.lien), 300) };
     if (s.conv && s.source) d.source = s.source;
+    if ((s.tiktok || s.videoPartagee) && !(mv && (mv.texte || mv.resume))) d.legende = true;   // une vidéo dont on n'a que la légende
     if (s.adresse) d.adresse = s.adresse;
     if (complet) d.texte = String(texte).slice(0, TEXTE_MAX);
     return d;

@@ -59,6 +59,8 @@ export function consigne({ carte = true, lu = '', pages = [], sommaire = [], pie
 
 // ── ce que la personne regarde, borné en taille ──────────────────────────────
 export const ligneCarte = c => `${c.id} | ${c.type || '?'} | ${Number.isFinite(c.t) ? date(c.t) : '?'} | ${court(c.titre, 80)}`;
+// Une vidéo dont Florilège n'a que la légende : elle ne la voit ni ne l'entend, et doit le dire plutôt qu'inventer
+export const LEGENDE = 'De cette vidéo, Florilège n\'a que la légende : tu ne l\'as ni vue ni entendue. Si on te demande de la résumer ou ce qu\'elle dit, réponds avec la légende, dis que tu n\'en as pas plus, et ne propose pas de la regarder.';
 export function contexte(scene, maintenant, posee, { max = 2800, visiblesMax = 20 } = {}) {
   const l = [`Maintenant : ${date(maintenant)} (${enLettres(maintenant)}).`];
   let r = null;
@@ -72,6 +74,7 @@ export function contexte(scene, maintenant, posee, { max = 2800, visiblesMax = 2
       let f = (r.visibles || []).find(v => v.id === r.fixee);
       if (!f) try { f = scene.spica?.(r.fixee); } catch (_) { /* rien */ }
       l.push(`Elle fixe, au milieu de l'écran (« cette carte », « celle-ci ») : ${f ? ligneCarte(f) + (f.verso ? ' | verso : ' + court(f.verso, 160) : '') : r.fixee}`);
+      if (f?.legende) l.push(LEGENDE);
     }
   }
   if (posee?.type === 'lieu') l.push(`Flora est posée sur un lieu vide, vers le ${date(posee.t)}.`);
@@ -123,7 +126,7 @@ export async function lecture(scene, a, { lireGuide, lireWiki, elargir = false, 
     if (a.action === 'lire') {
       const c = await (scene.lire ? scene.lire(a.args.id, a.args) : scene.spica?.(a.args.id));
       if (!c) return { pourIA: `lire ${a.args.id} : cette carte n'existe plus.`, memoire: `lire ${a.args.id} : introuvable.`, note: 'Je ne trouve plus cette carte.', cartes: [] };
-      const corps = `${ligneCarte(c)}${c.source ? ' | ' + c.source : ''}${c.adresse ? '\nAdresse : ' + c.adresse : ''}${c.verso ? '\nVerso de la personne : ' + c.verso : ''}\n${c.passages ? `Passages où sont ces mots (« ${a.args.mots} »)` : 'Texte'} :\n${c.texte || '(pas de texte)'}`;
+      const corps = `${ligneCarte(c)}${c.source ? ' | ' + c.source : ''}${c.adresse ? '\nAdresse : ' + c.adresse : ''}${c.verso ? '\nVerso de la personne : ' + c.verso : ''}\n${c.passages ? `Passages où sont ces mots (« ${a.args.mots} »)` : 'Texte'} :\n${c.texte || '(pas de texte)'}${c.legende ? '\n' + LEGENDE : ''}`;
       return { pourIA: 'lire : ' + corps, memoire: `lu ${c.id} « ${court(c.titre, 60)} » : ${court(c.texte, 500)}`, note: `Je lis « ${court(c.titre, 50)} »${c.partie > 1 ? ` (partie ${c.partie} sur ${c.parties})` : ''}.`, cartes: [c] };
     }
     if (a.action === 'echos') {

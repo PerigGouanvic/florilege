@@ -25,12 +25,12 @@
 import * as contrat from './flora-contrat.js';
 import { priseOpenRouter } from './flora-cerveau-prise.js?v=20261225-1';
 import * as iaLocale from './flora-ia-locale.js?v=20261225-1';
-import { lireReponse, ligneAction, extraire, lireJson, reponses, aToucher, verifier, enchainer } from './flora-cerveau-actions.js?v=20261226-4';
+import { lireReponse, ligneAction, extraire, lireJson, reponses, aToucher, verifier, enchainer } from './flora-cerveau-actions.js?v=20261227-1';
 import { lireGroupes as lireGroupesTel, ecrireGroupes as ecrireGroupesTel } from './vecteurs.js?v=20261205-2000';
 import { verifierOrdre } from './groupes.js?v=20261205-1800';
 import { annonceGeste } from './present.js?v=2';
 import { SANS_CARTE, DU_HARNAIS } from './flora-catalogue.js?v=20261226-4';
-import { consigne, contexte, lecture, nettoyer, date, jour, court, ligneCarte } from './flora-consigne.js?v=20261226-4';
+import { consigne, contexte, lecture, nettoyer, date, jour, court, ligneCarte } from './flora-consigne.js?v=20261227-1';
 import * as wiki from './flora-wiki.js?v=20261226-2';
 import * as apprend from './flora-apprend.js?v=2';
 import * as confiance from './flora-confiance.js?v=20261226-4';
@@ -39,15 +39,15 @@ import { calculer, chercherMieux, motsDAvance, nomsPropres } from './flora-outil
 import { trouver, questionChoix, lireChoix } from './flora-trouver.js?v=20261226-1';
 import * as voie from './flora-court.js?v=20261226-2';
 import * as sures from './flora-reponses.js?v=20261226-1';
-import { voieCourte, questionALaPage, laSorte, lesSortesDites, lesSortes, CECI } from './flora-voie.js?v=20261226-4';
+import { voieCourte, questionALaPage, laSorte, lesSortesDites, lesSortes, CECI } from './flora-voie.js?v=20261227-1';
 import { periodeDans } from './flora-periodes.js?v=1';
-import * as parler from './flora-parler.js?v=20261226-4';
+import * as parler from './flora-parler.js?v=20261227-1';
 import * as oreille from './flora-oreille.js?v=20261226-4';
-import { creerMissions } from './flora-mission.js?v=20261226-4';
-import { creerFilles, JARDIN } from './flora-filles.js?v=20261226-4';
-import { ajouterVeille } from './flora-veilles.js?v=20261226-4';
+import { creerMissions } from './flora-mission.js?v=20261227-1';
+import { creerFilles, JARDIN } from './flora-filles.js?v=20261227-1';
+import { ajouterVeille } from './flora-veilles.js?v=20261227-1';
 import * as fonctions from './flora-fonctions.js?v=1';
-import './flora-fiches.js?v=20261226-4';
+import './flora-fiches.js?v=20261227-1';
 const { emettre, ecouter, laScene, CLES, MODELE_PAR_DEFAUT } = contrat;
 
 const TOURS_MAX = 24, TOURS_LOCAL = 10;   // messages gardés tels quels (le modèle du téléphone en lit moins) ; avant, un résumé
@@ -248,8 +248,8 @@ export function demarrerCerveau({
   fabriquerPrise,                           // pour une IA locale : () => prise ou null
   maintenant = () => Date.now(),
   delaiFait = DELAI_FAIT,
-  guideEntier = async () => { const g = await import('./guide.js?v=20261226-4'); return g.charger(); },
-  lireGuide = async mots => { const g = await import('./guide.js?v=20261226-4'); return g.pourIA(await g.charger(), mots); },
+  guideEntier = async () => { const g = await import('./guide.js?v=20261227-1'); return g.charger(); },
+  lireGuide = async mots => { const g = await import('./guide.js?v=20261227-1'); return g.pourIA(await g.charger(), mots); },
   lireGroupes = lireGroupesTel,             // les grands groupes (vecteurs.js) ; injectables pour les essais
   ecrireGroupes = ecrireGroupesTel,
   lirePages = () => wiki.charger({ stock: stockage }),   // les pages de la maison (flora-wiki.md)
@@ -291,7 +291,7 @@ export function demarrerCerveau({
   // la fiche qui répond : choisie par la petite IA, et seulement si ses mots y sont aussi
   async function ficheDuGuide(p, dit) {
     try {
-      const [g, m] = [await guideEntier(), await import('./guide.js?v=20261226-4')], q = m.aiguillage(g);
+      const [g, m] = [await guideEntier(), await import('./guide.js?v=20261227-1')], q = m.aiguillage(g);
       const f = q?.lire(await p.envoyer([{ role: 'user', content: q.question(dit) }], {}));
       return f && f.couleur !== 'rouge' && m.parente(f, dit) ? f : null;
     } catch (_) { return null; }
@@ -348,7 +348,7 @@ export function demarrerCerveau({
   // ── un tour de conversation ──
   // demande : ce que l'IA lit ; memo : ce que la mémoire en garde ; dit : la phrase de la personne
   // (rien quand Flora est seulement posée sur une carte) ; correction : ce qu'elle a changé
-  async function tour(demande, memo = demande, defauts = {}, { dit = '', correction = '', repond = false } = {}) {
+  async function tour(demande, memo = demande, defauts = {}, { dit = '', correction = '', repond = false, essai = false } = {}) {
     const p = prise();
     if (!p) return;
     const scene = laScene(), quand = maintenant(), debutTour = Date.now(), entretien = enEntrevue();
@@ -376,7 +376,8 @@ export function demarrerCerveau({
 
     // ── on parle d'elle, de ce qu'elle sait faire : une conversation, pas un menu (flora-parler.js) ──
     const avecSoi = dit && !entretien && !correction && piece('causer') ? parler.lire(stockage) : null, dernierMot = mem.tours.at(-1);
-    const ouverte = !!(local ? avecSoi?.fin && dernierMot?.role === 'assistant' && parler.marque(dernierMot.content) === avecSoi.fin : mem.deSoi);
+    const suite = !!avecSoi?.fin && dernierMot?.role === 'assistant' && parler.marque(dernierMot.content) === avecSoi.fin;   // sa dernière réplique écrite
+    const ouverte = suite || (!local && !!mem.deSoi);
     let deSoi = '', enCas = '', enDoute = null, encore = false; mem.deSoi = false;
     if (avecSoi) {
       const per = periodeDans(dit, quand);
@@ -387,7 +388,7 @@ export function demarrerCerveau({
         const o = parler.parOreille(dit, { etat: avecSoi, ouverte, per, tournures: apprend.lire(stockage).tournures });
         if (o?.sur === 'oui') sens = o.sens;
         else if (o && local) enDoute = o;
-        else if (!local && (o || (ouverte && !per))) { encore = !!o; enCas = `Il se peut qu'on te parle de toi. Si c'est le cas, voici de quoi répondre ; sinon, ignore ce qui suit et occupe-toi de la demande.\n${parler.pourIA({})}`; }
+        else if (!local && (o || (ouverte && !per))) { encore = !!o; enCas = `Il se peut qu'on te parle de toi. Si c'est le cas, voici de quoi répondre ; sinon, ignore ce qui suit et occupe-toi de la demande.\n${parler.pourIA({ etat: avecSoi })}`; }
       }
       if (sens?.appris) apprend.garder(apprend.ajouterTournure(apprend.lire(stockage), ...sens.appris, quand), stockage);
       // « t'as pris ça où ? » : la carte que sa dernière réponse nomme
@@ -395,7 +396,7 @@ export function demarrerCerveau({
       if (sens) {
         let regard = null; try { regard = scene?.regard?.(); } catch (_) { /* rien */ }
         const sujet = parler.sujetDeLaCarte(scene, regard);
-        if (local) {
+        if (local || (parler.ECRITES.has(sens.quoi) && (suite || sens.demandee || !parler.RELANCES.has(sens.quoi)))) {
           const g = await guideEntier().catch(() => null), r = parler.repliquer(sens, avecSoi, { sujet, local, ouverte, essayer: !!scene, couleurs: Object.fromEntries((g?.fiches || []).map(f => [f.titre, f.couleur])), fiches: Object.fromEntries((g?.fiches || []).map(f => [f.titre, f.texte])) });
           parler.garder(r.etat, stockage);
           garder('user', memo); garder('assistant', r.texte); mem.pages = []; mem.proposees = []; garderMem();
@@ -403,7 +404,8 @@ export function demarrerCerveau({
           const aToucher = parler.aToucher(r);   // les boutons disent le reste de la question
           dire(aToucher.length ? r.texte.replace(/ Tu me demandes [\s\S]*$/, ' Tu me demandes :') : r.texte, aToucher); changer('repos'); return;
         }
-        mem.deSoi = true; deSoi = parler.pourIA({ sujet, sens });   // en ligne, l'IA en parle elle-même, avec ses mots sous les yeux
+        mem.deSoi = true; deSoi = parler.pourIA({ sujet, sens, etat: avecSoi });
+        if (sens.pouvoir) parler.garder({ ...avecSoi, dernier: sens.pouvoir, essai: '', dits: { ...avecSoi.dits, [sens.pouvoir]: [...new Set([...(avecSoi.dits[sens.pouvoir] || []), 'quoi'])] } }, stockage);     // en ligne, l'IA en parle elle-même, avec ses mots sous les yeux
       }
     }
 
@@ -484,14 +486,16 @@ export function demarrerCerveau({
       const r = await trouver({ dit: phrase, mots: m, scene, envoyer: demanderCourt, autres: apprend.autresMots(sait, m), propres: nomsPropres(phrase), sorte, entre: entre || (periode ? [periode.debut, periode.fin] : null), parmi,
         voulues: sures.combienVoulues(phrase), sens: piece('sens'), autrement: piece('autrement'), forcer: autrement, sauf, max: large ? 6 : 8, choisir: !large && piece('choisir'), plusieurs: ensemble || (!seule && !large && voie.plusieurs(page, phrase)) });
       nommees.push(...r.cartes); essais.push({ mots: m, n: r.cartes.length, comment: r.comment, ids: r.cartes.map(c => c.id) });
-      emettre('flora:message', { id: nouvelId('fl'), de: 'note', systeme: true, texte: `Je cherche « ${court(m, 40)} » dans ta carte : ${r.cartes.length ? `${r.cartes.length} trouvée${r.cartes.length > 1 ? 's' : ''}` : 'rien'}.`, quand: maintenant() });
+      // après un oui, en ligne : si l'IA prend la suite, sa lecture d'avance le dit déjà
+      if (!essai || local) emettre('flora:message', { id: nouvelId('fl'), de: 'note', systeme: true, texte: `Je cherche « ${court(m, 40)} » dans ta carte : ${r.cartes.length ? `${r.cartes.length} trouvée${r.cartes.length > 1 ? 's' : ''}` : 'rien'}.`, quand: maintenant() });
       return { ...r, mots: m };
     };
     const premiere = choisies.find(x => !x.page.toujours && !x.repli)?.page || null;
     let trouvaille = null;
 
     // ── la voie courte : la page et les cartes suffisent, sans la grande question (flora-voie.js) ──
-    if (dit && local && piece('court') && !entretien && !enReponse && !correction) {
+    // en ligne aussi, quand on vient de dire oui à ce qu'elle proposait : ça doit arriver, sans que l'IA improvise
+    if (dit && (local && piece('court') || essai) && !entretien && !enReponse && !correction) {
       const finir = (texte, v, choix = []) => {
         const ouElle = enDoute && /^Je ne trouve (?:rien|pas)[^.]*\. /.test(texte) ? parler.siCEtaitElle(enDoute) : '';
         if (ouElle) { texte = texte.replace('. ', `. ${ouElle} `); parler.garder(parler.enDoute(avecSoi, enDoute, dit), stockage); }
@@ -504,7 +508,7 @@ export function demarrerCerveau({
         if (t) dire(t, choix.length ? choix : plutot(t));
         if (v) proposer(v, { dit, correction, pages: cles, lectures: [], essais, libre }); else changer('repos');
       };
-      const x = { dit, per, quand, scene, regard, premiere, aiguille, rappel: drapeaux.has('rappel'), toutes, parlees, avant, derniere: [...mem.tours].reverse().find(t => t.role === 'assistant')?.content || '', proposees: mem.proposees || [], fait: [...mem.tours].reverse().find(t => /^\(Florilège\) Fait/.test(t.content))?.content || '', piece, finir, trouverPour, nommees, essais,
+      const x = { dit, per, quand, scene, regard, premiere, aiguille, rappel: drapeaux.has('rappel'), toutes, parlees, avant, derniere: [...mem.tours].reverse().find(t => t.role === 'assistant')?.content || '', proposees: mem.proposees || [], fait: [...mem.tours].reverse().find(t => /^\(Florilège\) Fait/.test(t.content))?.content || '', piece: n => piece(n) || essai && n === 'sures', finir, trouverPour, nommees, essais,
         sur: g => { if (!g) return null; const v = verifier(g[1], g[2], scene, { maintenant: quand }); return v.erreur ? null : v; },
         lancer: (nom, periode) => { garder('user', memo); garder('assistant', ligneAction({ action: 'lancer', args: { nom, ...(periode ? { periode } : {}) } })); mem.pages = cles; garderMem(); proposer({ action: 'lancer', args: { nom, periode } }); },
         autreSujet: async (q, rep) => { try { return /^\W*oui/i.test(extraire(await demanderCourt(sures.questionAutreSujet(q, rep))).texte); } catch (_) { return false; } },
@@ -1025,7 +1029,7 @@ export function demarrerCerveau({
   const arrets = [
     // ce que Flora a dit sans l'IA (flora.js) : la conversation s'en souvient, dans la mesure de sa fiche
     ecouter('flora:dit-sans-ia', ({ nom, dit, texte } = {}) => { if (!texte) return; garder('user', String(dit || '')); garder('assistant', texte); mem.fonction = { nom, t: maintenant() }; mem.pages = []; garderMem(); }),
-    ecouter('flora:dire', ({ texte, repond } = {}) => {
+    ecouter('flora:dire', ({ texte, repond, essai } = {}) => {
       if (!texte || !String(texte).trim()) return;
       if (reglage(String(texte))) return;
       if (!prise()) return;                  // sans clé : la bulle a sa note
@@ -1037,8 +1041,8 @@ export function demarrerCerveau({
       derniere = null;
       changer('ecoute');
       const defauts = posee?.type === 'lieu' ? { t: posee.t } : posee?.type === 'spica' ? { pres: posee.id } : {};
-      const phrase = parler.accepter(texte, stockage) || String(texte);   // « ok, vas-y » : l'essai qu'elle vient de proposer en parlant
-      enFile(() => tour(phrase, phrase, defauts, { dit: phrase, repond }));
+      const accepte = essai ? '' : parler.accepter(texte, stockage), phrase = accepte || String(texte);   // « ok, vas-y » : l'essai qu'elle vient de proposer en parlant
+      enFile(() => tour(phrase, phrase, defauts, { dit: phrase, repond, essai: !!(essai || accepte) }));
     }),
 
     // le butinage : posée sur une spica, Flora en propose la sève
