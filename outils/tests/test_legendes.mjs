@@ -100,6 +100,10 @@ assert.equal(CLE_LEGENDES, 'florilege-legendes-tiktok-v1');
   assert.deepEqual((await L.lireVideo('741', '', { chercher, garderImage: async () => 'abc.jpg' })).l, { legende: 'Semer des fèves #jardin', auteur: 'potager', paroles: 'On sème au printemps & en automne', image: 'abc.jpg', source: 'script', lu: 2 });
   assert.equal((await L.lireVideo('741', '', { chercher: async () => ({ statut: 0 }) })).l, undefined, 'hors ligne : rien de gardé');
   assert.equal((await L.lireVideo('741', '', { chercher: async () => ({ statut: 200, texte: page(null, undefined, 10204) }) })).l.vide, true);
+  const r = async rep => (await L.lireVideo('741', '', { chercher: async () => rep })).raison;
+  assert.equal(await r({ statut: 0 }), 'aucune réponse'); assert.equal(await r({ statut: 403 }), 'réponse 403');
+  assert.equal(await r({ statut: 200, url: 'https://www.tiktok.com/@x/video/741000000', texte: '<title>Connexion | TikTok</title>' }), 'page sans la vidéo (réponse 200, 33 caractères, « Connexion | TikTok », sans données, /@/video/N)');
+  assert.match(await r({ statut: 200, texte: page(null) }), /vidéo absente/); assert.match(await r({ statut: 200, texte: page({ ...item, id: '9' }) }), /autre vidéo/);
   assert.deepEqual(L.enVerso({ legende: 'a', auteur: 'b', paroles: 'c' }), { description: 'a', auteur: 'b', texte: 'c', legende: true });
   assert.ok(L.aDemander({ legende: 'a', quand: Date.now() }, Date.now(), L.LU), 'une ancienne lecture se refait'); assert.ok(!L.aDemander({ legende: 'a', lu: 2 }, Date.now(), L.LU));
 }

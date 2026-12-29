@@ -68,7 +68,8 @@ const f0 = n => n.toLocaleString('fr-CA'), s = (n, un, des) => `${f0(n)} ${n > 1
 export function direRecolte(b) {
   if (!b?.total) return '';
   return `Je suis allée chercher ce qui manquait : trouvé pour ${b.trouvees === b.total ? (b.total > 1 ? `les ${f0(b.total)} cartes` : 'la seule carte') : `${s(b.trouvees, 'carte', 'cartes')} sur ${f0(b.total)}`}.`
-    + (b.arret ? ' Les pages ne répondent plus : je me suis arrêtée, réessaie plus tard.' : '') + '\n\n';
+    + Object.entries(b.sources || {}).filter(([, x]) => x.trouvees < x.total || x.arret).map(([nom, x]) => `\n- **${nom} : ${f0(x.trouvees)} sur ${f0(x.total + (x.arret || 0))}.** `
+      + Object.entries(x.raisons).map(([r, n]) => `${f0(n)} fois : ${r}.`).join(' ') + (x.arret ? ` Trois refus de suite, j'ai laissé les ${f0(x.arret)} autres.` : '')).join('') + '\n\n';
 }
 export function dire(r, periode) {
   const titre = periode[0].toUpperCase() + periode.slice(1);

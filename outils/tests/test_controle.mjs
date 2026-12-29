@@ -28,4 +28,8 @@ assert.deepEqual(C.suites(r).map(x => x[0]), ['images', 'liens', 'lire', 'ranger
 assert.match(C.direCarte({ nom: 'une vidéo', texte: 'Goal', resume: 'Un but.', k: 1, n: 3 }), /sans voir la vidéo : « Un but\. »/);
 for (const p of ['contrôle les trois derniers jours', 'fais le contrôle', 'vérifie mes TikTok de la semaine', 'le contrôle', 'contrôle du 3 au 12 décembre']) assert.ok(C.demande(p, /jours|semaine|décembre/.test(p)), p);
 for (const p of ['je perds le contrôle de ma vie', 'c\'est sous contrôle', 'vérifie que tu m\'as bien compris', 'range mes notes']) assert.ok(!C.demande(p, false), p);
+{
+  const t = C.direRecolte({ total: 15, trouvees: 1, reste: 4, sources: { TikTok: { total: 3, trouvees: 0, arret: 4, raisons: { 'réponse 403': 3 } }, Facebook: { total: 7, trouvees: 0, raisons: { 'rien de lisible sur la page': 7 } }, Instagram: { total: 1, trouvees: 1, raisons: {} } } });
+  assert.match(t, /1 carte sur 15/); assert.match(t, /TikTok : 0 sur 7\.\*\* 3 fois : réponse 403\. Trois refus de suite, j'ai laissé les 4 autres/); assert.match(t, /Facebook : 0 sur 7/); assert.doesNotMatch(t, /Instagram/);
+}
 console.log('le contrôle : tout passe');

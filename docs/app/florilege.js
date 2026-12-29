@@ -23,12 +23,12 @@ import * as captures from './captures.js?v=21';
 import * as serie from './serie.js?v=4';   // réparer les images en série (20 déc.)
 import { imageARefaire, dejaLue } from './a-reparer.js?v=20261212-1030';
 import { aApercevoir, pageALire, lireApercu, depuisMain, avecApercu } from './apercus.js?v=1';
-import { lireLegendes, garderLegende, aDemander, depuisOembed, depuisPage, enVerso, adresseVideo, adresseOembed, lireVideo, LU } from './legendes.js?v=20261229-9';
+import { lireLegendes, garderLegende, aDemander, depuisOembed, depuisPage, enVerso, adresseVideo, adresseOembed, lireVideo, LU } from './legendes.js?v=20261229-10';
 import { chercher as chercherPage, possible as peutChercher } from './chercher.js?v=20261211-0300';
 import { reprendreExport, reprendre, garder } from './garde-export.js?v=11';
 import { infos, dessiner, THEMES, hacher } from './vignettes.js?v=11';
 import * as photos from './photos.js?v=12';
-import * as flora from './flora.js?v=20261229-9';
+import * as flora from './flora.js?v=20261229-10';
 import * as commandes from './flora-commandes.js?v=20261229-1';
 import * as fonctions from './flora-fonctions.js?v=20261229-2';   // une fiche par fonction : où elle en est, comment la lancer
 import * as fiches from './flora-fiches.js?v=20261229-8';
@@ -62,7 +62,7 @@ import * as captureLiens from './capture-liens.js?v=4';
 import * as apprendre from './apprendre-liens.js?v=2';   // Flora apprend des liens faits à la main   // lier dès la capture : liens et versos en attente
 import * as ranger from './ranger.js?v=20261229-8';
 import { periodeDans } from './flora-periodes.js?v=20261229-2';
-import * as controle from './controle.js?v=20261229-9';   // au point ou non, avant de ranger
+import * as controle from './controle.js?v=20261229-10';   // au point ou non, avant de ranger
 import * as etatEspace from './etat-espace.js?v=20261229-8';   // où en est l'espace, pour de vrai
 import * as approcher from './approcher.js?v=20261228-1';   // « approche-moi les cartes qui parlent de… »
 import * as placerOrdre from './placer-ordre.js?v=20261229-5';   // les cartes dans l'ordre de la personne
@@ -5200,14 +5200,21 @@ async function recolter(p, avance) {
       if (manque && !(connu?.lu >= LU && (connu.vide || !connu.image))) aLire.push({ s, refus });
     } else if (!s.tiktok && s.ecrit && controle.sourceImage(s) && (!s.apercu || s.apercu.vide) && captures.peutApercu() && !relusControle.has(s.adresse)) aLire.push({ s, lien: true });
   }
-  const total = Math.min(aLire.length, RECOLTE_MAX), b = { total, trouvees: 0, reste: aLire.length - total, arret: false };
+  const total = Math.min(aLire.length, RECOLTE_MAX), b = { total, trouvees: 0, reste: aLire.length - total, sources: {} };
+  const note = (nom, trouve, raison) => {
+    const x = b.sources[nom] ||= { total: 0, trouvees: 0, raisons: {} };
+    x.total++;
+    if (trouve) { x.trouvees++; b.trouvees++; } else if (raison) x.raisons[raison] = (x.raisons[raison] || 0) + 1;
+  };
   let refusSuite = 0;
   for (let k = 0; k < total; k++) {
-    avance(k, total);
     const { s, refus, lien } = aLire[k];
-    if (lien) { await relireLien(s); if (s.apercu && !s.apercu.vide) b.trouvees++; continue; }
-    const r = await lireUneVideo(s.idv, s.auteur || machineDe(s)?.auteur || '', { refus }).catch(() => ({ statut: 0 }));
-    if (r.l) { refusSuite = 0; if (!r.l.vide) b.trouvees++; } else if (++refusSuite >= 3) { b.arret = true; b.reste += total - k - 1; break; }
+    if (lien) { avance(k, total); await relireLien(s); note(controle.sourceImage(s), s.apercu && !s.apercu.vide, 'rien de lisible sur la page'); continue; }
+    if (refusSuite >= 3) { b.sources.TikTok.arret = (b.sources.TikTok.arret || 0) + 1; b.reste++; continue; }   // TikTok refuse : on le laisse, les autres continuent
+    avance(k, total);
+    const r = await lireUneVideo(s.idv, s.auteur || machineDe(s)?.auteur || '', { refus }).catch(e => ({ statut: 0, raison: 'panne chez moi : ' + (e?.message || e) }));
+    refusSuite = r.l ? 0 : refusSuite + 1;
+    note('TikTok', r.l && !r.l.vide, r.raison || 'page sans texte');
     await attendsControle(1200);
   }
   if (b.trouvees) emettreFlora('flora:legendes', {});

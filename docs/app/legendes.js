@@ -119,14 +119,26 @@ export function enParoles(vtt) {
   const t = decoder(l.join(' ')).replace(/\s+/g, ' ').trim();
   return t.length > PAROLES ? t.slice(0, PAROLES).replace(/\s+\S*$/, '') + '…' : t;
 }
+// Une page est venue, mais sans la vidéo : ce qu'elle était, en une ligne (Perig le voit sur son téléphone, sans console).
+export function raisonDe({ statut, texte = '', url = '' } = {}) {
+  const t = String(texte), m = /<script[^>]*id="__UNIVERSAL_DATA_FOR_REHYDRATION__"[^>]*>([\s\S]*?)<\/script>/.exec(t);
+  const titre = ligne((/<title[^>]*>([\s\S]*?)<\/title>/i.exec(t) || [])[1] || '').slice(0, 60);
+  let donnees = 'sans données';
+  if (m) try {
+    const d = JSON.parse(m[1])?.__DEFAULT_SCOPE__ || {}, v = Object.keys(d).filter(k => /detail/.test(k));
+    donnees = v.length ? `données ${v.join(', ')} : ${v.some(k => d[k]?.itemInfo?.itemStruct) ? 'autre vidéo' : 'vidéo absente'}` : `données ${Object.keys(d).slice(0, 4).join(', ') || 'vides'}`;
+  } catch (_) { donnees = 'données illisibles'; }
+  let chemin = ''; try { chemin = new URL(url).pathname.replace(/\d{6,}/g, 'N').replace(/@[^/]*/, '@').slice(0, 40); } catch (_) { /* sans adresse */ }
+  return `page sans la vidéo (réponse ${statut}, ${t.length} caractères, « ${titre || 'sans titre'} », ${donnees}${chemin ? `, ${chemin}` : ''})`;
+}
 // chercher(url) → { statut, texte } ; garderImage(url) → son nom dans le téléphone, ou ''
 // → { l } (à garder) ou { statut } (rien : 0 hors ligne ou refus, à redemander plus tard)
 export async function lireVideo(id, auteur, { chercher, garderImage = async () => '' }) {
   const r = await chercher(adresseVideo(id, auteur));
-  if (!r?.statut || r.statut >= 400 && r.statut !== 404) return { statut: 0, refus: !!r?.statut };
+  if (!(r?.statut > 0) || r.statut >= 400 && r.statut !== 404) return { statut: 0, refus: r?.statut > 0, raison: r?.statut > 0 ? `réponse ${r.statut}` : r?.delai ? 'aucune réponse en 45 secondes' : r?.statut === -1 ? 'adresse refusée' : 'aucune réponse' };
   const d = r.statut === 404 ? { retiree: true, statut: 404 } : depuisScript(r.texte, id);
-  if (!d) return { statut: 0, refus: true };
-  if (d.retiree) return { l: { vide: true, statut: d.statut, lu: LU } };
+  if (!d) return { statut: 0, refus: true, raison: raisonDe(r) };
+  if (d.retiree) return { l: { vide: true, statut: d.statut, lu: LU }, raison: `vidéo retirée ou restreinte (${d.statut})` };
   const [vtt, image] = await Promise.all([d.piste ? chercher(d.piste).catch(() => null) : null, d.image ? garderImage(d.image).catch(() => '') : '']);
   const paroles = vtt?.statut === 200 ? enParoles(vtt.texte) : '';
   const l = { legende: d.legende, auteur: d.auteur, ...(paroles ? { paroles } : {}), ...(image ? { image } : {}), source: 'script', lu: LU };
