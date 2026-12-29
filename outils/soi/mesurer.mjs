@@ -7,7 +7,7 @@
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 if (!globalThis.localStorage) globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
-const F = await import('../../docs/app/flora-fonctions.js?v=20261229-2'); await import('../../docs/app/flora-fiches.js?v=20261229-3');
+const F = await import('../../docs/app/flora-fonctions.js?v=20261229-2'); await import('../../docs/app/flora-fiches.js?v=20261229-4');
 
 export function mesurer(lot) {
   const r = { etat: { n: 0, dite: 0, jointe: 0 }, faire: { n: 0, dite: 0, jointe: 0 }, autre: { n: 0, prise: 0 }, ratees: [] };

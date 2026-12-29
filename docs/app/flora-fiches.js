@@ -173,7 +173,7 @@ declarer({
   sansGeste: 'la permission se donne dans une fenêtre du téléphone', memoire: 'etat',
 });
 declarer({
-  nom: 'espace', repondMieux: true, question: 'Où en est mon espace ?', titre: 'L\'état de ton espace', quoi: 'l\'état de son espace : combien de cartes sont reliées, prêtes à ranger, pas encore lues', deLaCarte: true,
+  nom: 'espace', repondMieux: true, question: 'Où en est mon espace ?', titre: ['L\'état de ton espace', 'Tes cartes dans ton ordre'], quoi: 'l\'état de son espace : combien de cartes sont reliées, prêtes à ranger, pas encore lues', deLaCarte: true,
   forts: ['(?:mon|l|ton) espace', 'etat des lieux'], faibles: ['ma carte', 'mes cartes', 'bordel', 'desordre', 'fouillis'],
   phrase: 'où en est mon espace ?', bouton: 'Voir l\'état', memoire: 'etat',
 });

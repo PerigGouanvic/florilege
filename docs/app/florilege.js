@@ -27,13 +27,13 @@ import { lireLegendes, garderLegende, aDemander, depuisOembed, depuisPage, enVer
 import { reprendreExport, reprendre, garder } from './garde-export.js?v=11';
 import { infos, dessiner, THEMES, hacher } from './vignettes.js?v=11';
 import * as photos from './photos.js?v=12';
-import * as flora from './flora.js?v=20261229-3';
+import * as flora from './flora.js?v=20261229-4';
 import * as commandes from './flora-commandes.js?v=20261229-1';
 import * as fonctions from './flora-fonctions.js?v=20261229-2';   // une fiche par fonction : où elle en est, comment la lancer
-import * as fiches from './flora-fiches.js?v=20261229-3';
+import * as fiches from './flora-fiches.js?v=20261229-4';
 import * as nouvelleAppli from './nouvelle-appli.js?v=20261222-1';   // une application plus récente dans Releases
 import { dateVersion } from './nouvelle-appli.js?v=20261222-1';
-import './flora-cerveau.js?v=20261229-3';   // le cerveau de Flora (sans clé, il se tait)
+import './flora-cerveau.js?v=20261229-4';   // le cerveau de Flora (sans clé, il se tait)
 import { brancherScene, sorteDe } from './flora-scene.js?v=20261229-2';   // l'espace prêté à Flora
 import * as sauvegarde from './sauvegarde.js?v=20261226-2';
 import { initPastille } from './pastille.js?v=20261212-1330';
@@ -62,7 +62,8 @@ import * as apprendre from './apprendre-liens.js?v=2';   // Flora apprend des li
 import * as ranger from './ranger.js?v=20261229-2';
 import * as etatEspace from './etat-espace.js?v=20261229-3';   // où en est l'espace, pour de vrai
 import * as approcher from './approcher.js?v=20261228-1';   // « approche-moi les cartes qui parlent de… »
-import * as airesFlora from './aires-flora.js?v=20261226-2';   // la phrase, les aires et leur flair
+import * as placerOrdre from './placer-ordre.js?v=20261229-4';   // les cartes dans l'ordre de la personne
+import * as airesFlora from './aires-flora.js?v=20261229-4';   // la phrase, les aires et leur flair
 import * as effacer from './effacer.js?v=1';   // supprimer une carte en le disant
 import * as present from './present.js?v=2';   // aller au présent
 import * as elastique from './elastique.js?v=2';
@@ -800,7 +801,16 @@ let occupation = [];   // pour chaque spica posée, combien de couloirs étaient
 // sens (s), pour qu'elle suive le reste quand la densité ou l'ordre change.
 const CLE_X_MAIN = 'florilege-x-main-v1';
 const mainsX = (() => { try { return JSON.parse(localStorage.getItem(CLE_X_MAIN)) || {}; } catch (_) { return {}; } })();
-const garderMainsX = () => { try { localStorage.setItem(CLE_X_MAIN, JSON.stringify(mainsX)); } catch (_) { /* rien */ } };
+// L'ordre de la personne (placer-ordre.js), quand elle l'a accepté : { actif, quand, avant, laissees }. Une
+// place faite à la main s'y garde pour de bon (a, le couloir), et non par rapport à une place qui changera.
+const CLE_PLACEMENT = 'florilege-placement-v1';
+let placement = (() => { try { const p = JSON.parse(localStorage.getItem(CLE_PLACEMENT)); return p && p.format === 1 ? p : null; } catch (_) { return null; } })();
+let placesOrdre = null;   // ce que le calcul a donné : { cle, x: { lien: couloir }, e: { lien: 'dite'… }, part }
+const dansSonOrdre = () => !!(placement?.actif && placesOrdre);
+const garderMainsX = () => {
+  if (dansSonOrdre()) for (const s of S) { const m = mainsX[s.lien]; if (m && m.a === undefined) m.a = s.centreX + (s.conv && m.s !== undefined && bilanX?.parUnite ? Math.round(m.s * bilanX.parUnite) : m.c || 0); }
+  try { localStorage.setItem(CLE_X_MAIN, JSON.stringify(mainsX)); } catch (_) { /* rien */ }
+};
 
 // Les conversations, et les vidéos TikTok et les événements de l'agenda dès que
 // certains de leur genre sont vectorisés : la position par le sens (sens-x.js) devient
@@ -815,6 +825,11 @@ const estNote = s => s.ecrit && !s.agenda && !s.guide;   // écrite dans Flora, 
 const GENRES_SENS = [['tiktok', s => s.tiktok, 'avecVideos'], ['agenda', s => s.agenda, 'avecAgenda'], ['ecrit', estNote, 'avecEcrits']];
 function couloirsDesConversations() {
   const centres = new Map();
+  if (dansSonOrdre()) {   // chacune chez le thème qui la réclame ; une carte neuve attend à part, jusqu'au prochain calcul
+    const { x, part } = placesOrdre, attente = MILIEU + Math.round(part.g + part.l / 2);
+    for (const s of S) if (!s.guide) centres.set(s.i, Math.max(0, Math.min(COULOIRS - 1, x[s.lien] === undefined ? attente : MILIEU + x[s.lien])));
+    return { centres, bilan: null };
+  }
   // un genre quitte sa place d'avant (faux thèmes, milieu) seulement quand certains des siens ont un vecteur
   const genres = sensX ? GENRES_SENS.filter(([, est]) => S.some(s => est(s) && sensX.x.has(cleSens(s)))) : [];
   const tous = S.filter(s => s.conv || genres.some(([, est]) => est(s)));
@@ -884,7 +899,7 @@ function pasParLeSens() {
 let ordreGroupesX = [], couloirsGroupesX = new Map();
 function placesDesGroupes(sens) {
   const g = lireGroupesAmas();
-  if (!g.groupes.length) { ordreGroupesX = []; couloirsGroupesX = new Map(); return { couloirs: new Map(), de: new Map(), ordre: [] }; }
+  if (!g.groupes.length || dansSonOrdre()) { ordreGroupesX = []; couloirsGroupesX = new Map(); return { couloirs: new Map(), de: new Map(), ordre: [] }; }
   const cartes = [];
   for (const s of S) { const c = sens(s.i); if (c !== null) cartes.push({ i: s.i, cle: cleSens(s), lien: s.lien, couloir: c }); }
   const r = placerGroupes(cartes, g.groupes, g.ordreX || [], { min: 0, max: COULOIRS - 1 });
@@ -963,7 +978,7 @@ function poser() {
       if (maison < 0) maison = chercher(centre, a, b, s.y);   // (tout réservé dans sa largeur)
     }
     const centreX = groupe !== undefined ? pg.couloirs.get(groupe) : centre;
-    const decal = !m ? 0 : s.conv && m.s !== undefined && parUniteX ? Math.round(m.s * parUniteX) : m.c || 0;
+    const decal = !m ? 0 : m.a !== undefined && dansSonOrdre() ? m.a - centreX : s.conv && m.s !== undefined && parUniteX ? Math.round(m.s * parUniteX) : m.c || 0;
     const choisi = decal ? chercher(Math.max(0, Math.min(COULOIRS - 1, centreX + decal)), 0, COULOIRS - 1, s.y) : maison;
     if (decal) recul = 0;
     s.centreX = centreX; s.xMaison = (maison - MILIEU) * PAS; s.groupeX = groupe;
@@ -5162,12 +5177,13 @@ async function bilanEspace() {
   }));
 }
 async function direEspace() {
+  if (placement?.actif) { const j = await jugerCartes(); if (j) { conversationAires.etat(j); flora.ouvrir(true); return; } }
   const b = await bilanEspace();
   let gardes = null;
   try { gardes = JSON.parse(localStorage.getItem(CLE_BILANS)); } catch (_) { /* aucun */ }
   const { avant, liste } = etatEspace.garder(gardes, b);
   try { localStorage.setItem(CLE_BILANS, JSON.stringify(liste)); } catch (_) { /* rien */ }
-  flora.direChoix({ source: 'etat-espace', texte: etatEspace.dire(b, { avant }), choix: etatEspace.suites(b), plie: false, garde: ['ranger:', 'lire'] });
+  flora.direChoix({ source: 'etat-espace', texte: 'Tes cartes ne suivent pas encore ton ordre. ' + (ordreActuel() ? 'Je l\'ai : je peux les placer dedans.' : 'Donne-le-moi : une ligne par thème, `thème | place de 0 à 100`, ou « mes jardins ».') + '\n\n' + etatEspace.dire(b, { avant }), choix: [...(ordreActuel() ? [['ordre', 'Les placer dans mon ordre']] : []), ...etatEspace.suites(b)], plie: false, garde: ['ranger:', 'lire', 'ordre'] });
   flora.ouvrir(true);
 }
 const lancerEtatEspace = () => direEspace().catch(e => direFlora('Je n\'ai pas pu compter ton espace : ' + (e?.message || e)));
@@ -5177,6 +5193,7 @@ fonctions.declarer({ nom: 'espace', etat: async () => { const t = (await bilanEs
 ecouterFlora('flora:choix', async ({ source, cle } = {}) => {
   if (source !== 'etat-espace') return;
   if (cle === 'lire') { emettreFlora('flora:vectoriser', {}); return; }
+  if (cle === 'ordre') { conversationAires.placer(); return; }
   const k = +String(cle).split(':')[1], temps = etatEspace.bilan([]).temps;
   if (!temps[k]) return;
   const r = await rangerAvecFlora({ debut: Number.isFinite(temps[k].debut) ? temps[k].debut : null, fin: k ? temps[k - 1].debut - 1 : null }).catch(e => ({ message: e?.message || String(e) }));
@@ -8218,7 +8235,10 @@ async function cartesPourAires() {
   });
 }
 const cartesDesAires = ids => ids.map(indiceDuLien).filter(i => i >= 0);
-airesFlora.brancher({ intercepter: flora.intercepter, direChoix: flora.direChoix, remplacerChoix: flora.remplacerChoix, dire: direFlora, espace: {
+const conversationAires = airesFlora.brancher({ intercepter: flora.intercepter, direChoix: flora.direChoix, remplacerChoix: flora.remplacerChoix, dire: direFlora, espace: {
+  ordre: () => ordreActuel(), nomsSansSens, demanderNoms, juger: jugerCartes, compter: j => compterPlaces(j), placer: placerDansLOrdre, revenir: revenirAvant,
+  refaire: refairePlaces, estPlace: () => !!placement?.actif, tenue: id => id in mainsX, laissee: id => !!placement?.laissees?.[id],
+  laisser: (id, oui = true) => { if (!placement) return; const l = { ...placement.laissees }; if (oui) l[id] = Date.now(); else delete l[id]; garderPlacement({ ...placement, laissees: l }); },
   zone: zoneRegardee, cartes: cartesPourAires, liens: () => liens.lireGardes(), pluriel: g => pluriel(g),
   nom: id => { const i = indiceDuLien(id); return i < 0 ? 'une carte partie' : nomCarte(i); },
   titre: id => { const i = indiceDuLien(id); return i < 0 ? 'une carte partie' : courtTitre(sceneFlora.decrire(i).titre || nomCarte(i), 60); },
@@ -8439,6 +8459,7 @@ window.__essai = {
   partagees: () => S.filter(s => s.videoPartagee).map(s => ({ i: s.i, idv: s.idv, tiktok: !!s.tiktok, ecrit: !!s.ecrit, t: s.t, capturee: !!s.capturee, url: s.url || '' })),
   conversations: () => S.filter(s => s.conv).map(s => ({ i: s.i, uuid: s.uuid, t: s.t, x: s.x, y: s.y })),
   videos: () => S.filter(s => s.tiktok).map(s => ({ i: s.i, id: s.idv || captures.idDe(s.lien), lien: s.lien, t: s.t, x: s.x, z: s.zBase })),
+  ordre: () => ({ actif: dansSonOrdre(), ...(placesOrdre || {}), milieu: MILIEU }),
   bilanX: () => bilanX, mainsX: () => ({ ...mainsX }), detente: () => ({ en_cours: !!detente, ...(derniereDetente || {}) }), modes: () => ({ modes: modesSaisie, mode: modeDeplace }), glisseX: () => dernierGlisseX, saisie: () => saisie,
   agenda: () => S.filter(s => s.agenda).map(s => ({ i: s.i, lien: s.lien, titre: s.titre, texte: s.texte, t: s.t, x: s.x, y: s.y, z: s.z })),
   guide: () => S.filter(s => s.guide).map(s => ({ i: s.i, lien: s.lien, sorte: s.sorteGuide, titre: s.titreGuide, groupe: s.groupeGuide, t: s.t, x: s.x, y: s.y, z: s.z, prof: s.prof, echelle: s.echelle, fleur: !!s.fleur })),
@@ -8568,6 +8589,7 @@ async function calculerSensX(g) {
   return r;
 }
 const groupesPret = lireGroupes().then(async g => {
+  if (placement?.actif) placesOrdre = await reprendre('placement').catch(() => null) || null;
   groupesX = g || null;
   sensX = await calculerSensX(groupesX).catch(() => null);
 }).catch(() => {});
@@ -8578,9 +8600,80 @@ ecouterFlora('flora:groupes', async ({ groupes } = {}) => {
   reposerX();
 });
 ecouterFlora('flora:vecteurs-elements', async () => {
+  if (placement?.actif) { refairePlaces().catch(() => null); return; }
   sensX = await calculerSensX(groupesX).catch(() => null);
   if (N) reposerX();
 });
+// ─── Les cartes dans l'ordre de la personne (placer-ordre.js ; Perig, 29 déc. : « placer les choses comme
+// il est établi qu'elles doivent être placées ») ───
+// L'ordre : sa phrase ou ses jardins, le plus récent. Les cartes d'un thème : ses aires et ses oui. Le sens
+// d'un nom de thème se demande une fois à OpenRouter, avec son accord (aires-flora.js), et reste ici.
+const garderPlacement = p => { placement = p; try { if (p) localStorage.setItem(CLE_PLACEMENT, JSON.stringify(p)); else localStorage.removeItem(CLE_PLACEMENT); return true; } catch (_) { return false; } };
+const jardinsGardes = () => { try { return JSON.parse(localStorage.getItem('florilege-jardins-v1'))?.versions?.at(-1) || null; } catch (_) { return null; } };
+const ordreActuel = () => placerOrdre.ordreDe({ phrase: airesFlora.lireEtat().phrases.at(-1), jardins: jardinsGardes() });
+const lireNomsSens = async () => (await reprendre('placement-noms').catch(() => null)) || { modele: null, v: {} };
+async function nomsSansSens() {
+  const o = ordreActuel(), n = await lireNomsSens(), modele = (await magasinTelephone().meta().catch(() => null))?.modele || null;
+  return !o ? [] : o.themes.filter(t => t.theme && !(n.v[placerOrdre.nomCle(t.theme)] && (!modele || n.modele === modele))).map(t => t.theme);
+}
+async function demanderNoms(noms) {   // les noms des thèmes, et rien d'autre
+  const cle = localStorage.getItem(CLES_FLORA.cleIA);
+  if (!cle) throw new Error('il me faut la clé OpenRouter (⋯ › Outils)');
+  const modele = (await magasinTelephone().meta().catch(() => null))?.modele || (await magasinElements('ecrit').meta().catch(() => null))?.modele || (await magasinElements('tiktok').meta().catch(() => null))?.modele;
+  if (!modele) throw new Error('aucune carte n\'a encore de vecteur (⋯ › Outils › Vectoriser)');
+  const { vecteurs } = await vectoriserPaquet({ cle, modele, textes: noms, fetch: globalThis.fetch.bind(globalThis) });
+  const n = await lireNomsSens(), v = n.modele === modele ? { ...n.v } : {};
+  noms.forEach((x, k) => { v[placerOrdre.nomCle(x)] = Array.from(vecteurs[k]); });
+  await garder('placement-noms', { modele, v });
+}
+async function jugerCartes() {
+  const o = ordreActuel();
+  if (!o) return null;
+  const etat = airesFlora.lireEtat(), n = await lireNomsSens(), cartes = await cartesPourAires(), d = cartes.find(c => c.v)?.v.length || 0;
+  const themes = o.themes.map(t => {
+    const v = t.theme ? n.v[placerOrdre.nomCle(t.theme)] : null, pareil = x => !!t.theme && placerOrdre.nomCle(x) === placerOrdre.nomCle(t.theme);
+    const non = new Set(etat.reponses.filter(r => !r.oui && pareil(r.theme)).map(r => r.carte));
+    return { ...t, v: v && d && v.length >= d ? Float32Array.from(v.slice(0, d)) : null, contre: [...non],
+      pour: [...new Set([...airesFlora.cartesDuTheme(etat, t.theme), ...etat.reponses.filter(r => r.oui && pareil(r.theme)).map(r => r.carte)])].filter(c => !non.has(c)) };
+  });
+  return { ordre: o, themes, cartes, juges: placerOrdre.juger(cartes, themes) };
+}
+async function calculerPlaces(j) {
+  const e = placerOrdre.etendre(j.juges, j.themes);
+  placesOrdre = { x: Object.fromEntries(e.x), e: Object.fromEntries([...j.juges].map(([id, x]) => [id, x.e])), part: e.part, zones: e.zones };
+  await garder('placement', placesOrdre).catch(() => null);
+  return e;
+}
+let refaitEnCours = null;
+function refairePlaces() {   // un oui, un vecteur, un thème déplacé : les places se refont, et les cartes y glissent
+  return refaitEnCours ??= (async () => { const j = await jugerCartes(); if (j && placement?.actif) { await calculerPlaces(j); if (!revue) glisserVersPlaces(); } return j; })().finally(() => { refaitEnCours = null; });
+}
+async function placerDansLOrdre() {
+  const j = await jugerCartes();
+  if (!j) return false;
+  const avant = JSON.parse(JSON.stringify(mainsX)), ici = new Map(S.map(s => [s.lien, couloirDe(s.i)]));
+  const gardes = liens.lireGardes(), { membres } = ranger.maillages(gardes), e = placerOrdre.etendre(j.juges, j.themes);
+  const zones = e.zones.map(z => ({ ...z, g: z.g + MILIEU }));
+  const tenues = placement?.actif ? null : placerOrdre.tenir({ juges: j.juges, zones, couloir: l => ici.get(l), maillages: membres, mains: new Set(Object.keys(mainsX)) });
+  if (!garderPlacement({ format: 1, actif: true, quand: Date.now(), avant: placement?.actif ? placement.avant : avant, laissees: placement?.laissees || {} })) return false;
+  if (tenues) for (const [lien, a] of tenues) mainsX[lien] = { c: 0, a: Math.max(0, Math.min(COULOIRS - 1, a)) };
+  await calculerPlaces(j);
+  try { localStorage.setItem(CLE_X_MAIN, JSON.stringify(mainsX)); } catch (_) { /* rien */ }
+  glisserVersPlaces();
+  return true;
+}
+function revenirAvant() {
+  if (!placement?.actif) return false;
+  for (const k of Object.keys(mainsX)) delete mainsX[k];
+  Object.assign(mainsX, placement.avant || {});
+  garderPlacement(null); placesOrdre = null;
+  garderMainsX();
+  calculerSensX(groupesX).then(x => { sensX = x; }).catch(() => null).finally(glisserVersPlaces);
+  return true;
+}
+// à l'ouverture : les cartes arrivées depuis le dernier calcul trouvent leur thème
+setTimeout(() => depart.then(() => { if (dansSonOrdre() && S.some(s => !s.guide && placesOrdre.x[s.lien] === undefined)) refairePlaces().catch(() => null); }), 6000);
+const compterPlaces = j => placerOrdre.compter(j.juges, { tenues: new Set(Object.keys(mainsX)), laissees: new Set(Object.keys(placement?.laissees || {})), themes: j.themes });
 // Les cartes glissent vers leur nouvelle place (Perig, 13 déc. : « 6a ») : après une page
 // gardée, un groupe nommé, nettoyé, effacé ou déplacé, l'espace se repose et chaque carte
 // qui change de place y va en GLISSE secondes ; celles qui sont en visite (la revue) y

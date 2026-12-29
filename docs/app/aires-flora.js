@@ -7,14 +7,18 @@
 //   « qu'est-ce que tu       elle dit, dépôt par dépôt, quelle aire le réclame et pourquoi ;
 //    attirerais ? »          oui ou non, c'est gardé, pour mesurer et pour apprendre.
 //
-// Rien ne bouge dans l'espace : aucune carte n'est déplacée, liée ni écrite. Rien ne part vers
-// l'IA : les thèmes et les cartes d'une aire restent dans le téléphone (CLE, donc dans la
-// sauvegarde). C'est pourquoi ces phrases passent avant toutes les autres (`premier`).
+//   « place mes cartes dans      les cartes vont chez les thèmes qui les réclament, de gauche à droite
+//    mon ordre »                 (placer-ordre.js, 29 déc.) ; le reste attend à part, et elle demande.
+//
+// Sans ce dernier geste, accepté, rien ne bouge dans l'espace. Les thèmes et les cartes d'une aire
+// restent dans le téléphone (CLE, donc dans la sauvegarde), sauf les noms des thèmes, envoyés une
+// fois pour en avoir le sens, si elle dit oui. C'est pourquoi ces phrases passent avant toutes les autres (`premier`).
 //
 // L'espace (florilege.js) prête `espace` ; la bulle seule n'en a pas : elle garde la phrase, et
 // renvoie à Florilège pour le reste.
 
 import * as A from './aires.js?v=1';
+import * as O from './placer-ordre.js?v=20261229-4';
 import { ecouter } from './flora-contrat.js';
 
 export const CLE = 'florilege-aires-v1';
@@ -92,6 +96,9 @@ export function deLaMain(liens, cartes) {
   return cartes.filter((c) => main.has(c));
 }
 
+// Les cartes que la personne a mises dans un thème.
+export const cartesDuTheme = (etat, theme) => theme ? etat.aires.filter((a) => A.memeTheme(a.theme, theme)).flatMap((a) => A.cartesDe(a)) : [];
+
 // ── La conversation ──────────────────────────────────────────────────────────
 const f0 = (n) => n.toLocaleString('fr-CA');
 const cartesEnMots = (n) => `${f0(n)} carte${n > 1 ? 's' : ''}`;
@@ -128,7 +135,8 @@ export function brancher({ intercepter, direChoix, remplacerChoix, dire: leDire,
     const hors = A.horsPhrase(etat).map((a) => a.theme);
     carte(A.direPhrase(phrase) + (avant.phrases.length ? '\n\nJ\'ai gardé celle d\'avant.' : '')
       + (hors.length ? ` ${hors.join(', ')} n'y ${hors.length > 1 ? 'sont' : 'est'} plus : je garde ${hors.length > 1 ? 'ces aires' : 'cette aire'}.` : ''),
-    [['oublier', 'Ce n\'est pas ma phrase']], () => {
+    [...(espace ? [['placer', 'Placer mes cartes dans cet ordre']] : []), ['oublier', 'Ce n\'est pas ma phrase']], (cle) => {
+      if (cle === 'placer') { ordonner().catch(rate); return; }
       dire(garder(A.defaire(lire(), t)) ? (avant.phrases.length ? 'Oubliée. Celle d\'avant est de nouveau la bonne.' : 'Oubliée.') : PLEIN);
     });
   }
@@ -137,6 +145,7 @@ export function brancher({ intercepter, direChoix, remplacerChoix, dire: leDire,
     const avant = lire(), etat = A.deplacerTheme(avant, d, maintenant());
     if (etat !== avant && !garder(etat)) { dire(PLEIN); return; }
     dire(`${etat === avant ? 'Il y est déjà. ' : ''}${A.direPhrase(A.phraseCourante(etat))}`);
+    if (etat !== avant && espace?.estPlace?.()) espace.refaire().catch(rate);   // les cartes suivent
   }
   const vivantes = (etat) => etat.aires.filter((a) => A.cartesDe(a).length);
   const commentNaitre = (etat) => `Regarde une carte d'une zone que tu as reliée (ou pose-moi dessus), puis dis-moi « c'est ${A.phraseCourante(etat).themes[0].theme} », ou un autre de tes thèmes.`;
@@ -275,11 +284,86 @@ export function brancher({ intercepter, direChoix, remplacerChoix, dire: leDire,
       autres.map((r) => ['aller:' + r.carte, espace.nom(r.carte) + (r.refus.length ? ` (${r.refus.join(', ')}, sans ton non)` : '')]), (cle) => espace.aller(cle.slice(6)), { liste: true });
   }
 
+  // ── les cartes dans son ordre (placer-ordre.js) ──
+  const SOURCE = { phrase: 'ta phrase', jardins: 'tes jardins' };
+  async function ordonner() {
+    if (!espace) { dire(AILLEURS); return; }
+    const o = espace.ordre();
+    if (!o) { dire(`Je n'ai pas encore ton ordre. ${LE_FORMAT} Ou dessine-le : « mes jardins ».`); return; }
+    const manque = await espace.nomsSansSens();
+    if (!manque.length) { await apercu(); return; }
+    carte(`Pour savoir quelles cartes vont à quel thème, il me faut le sens de ${manque.length > 1 ? `ces ${manque.length} noms` : 'ce nom'} : ${manque.join(', ')}.\n\nJe les envoie une fois à OpenRouter, sans rétention, et rien d'autre : ni tes cartes, ni l'ordre.`,
+      [['oui', 'Envoyer les noms'], ['non', 'Laisser']], (cle) => { if (cle === 'oui') espace.demanderNoms(manque).then(apercu).catch(rate); });
+  }
+  // ce que ça donnerait, avant que rien ne bouge
+  async function apercu() {
+    const id = direChoix({ texte: 'Je regarde où irait chaque carte…', choix: [], source: 'aires' });
+    await attendre(60);
+    const o = espace.ordre(), j = await espace.juger(), c = O.compter(j.juges, { themes: j.themes }), ex = j.themes.map(() => []);
+    for (const x of [...j.cartes].sort((a, b) => (b.depose || 0) - (a.depose || 0))) { const y = j.juges.get(x.id); if (y.e === 'nette' && ex[y.t].length < 2) ex[y.t].push(x.id); }
+    const l = j.themes.map((t, k) => t.theme ? `- **${t.theme}** : ${cartesEnMots(c.parTheme[k])}${ex[k].length ? `, dont ${ex[k].map((i) => `« ${espace.titre(i)} »`).join(' et ')}` : ''}` : '- *une place gardée vide*');
+    repeindre(id, { texte: `D'après ${SOURCE[o.source]}, de gauche à droite :\n\n${l.join('\n')}\n\nÀ part, à droite, après un vide : ${f0(c.disputee)} que deux thèmes se disputent, ${f0(c.part)} dont aucun ne veut, ${f0(c.sans)} dont je n'ai pas le sens.\n\nCe que tu as déplacé à la main ne bouge pas, ce que tu as relié reste d'un seul tenant, et les dates ne changent pas.`,
+      choix: [['oui', 'Les placer'], ['non', 'Laisser comme c\'est']] });
+    enCours.set(id, (cle) => { if (cle === 'oui') espace.placer().then((ok) => (ok ? place() : dire(PLEIN))).catch(rate); });
+  }
+  const place = () => carte('C\'est placé dans ton ordre. Les dernières déposées, on les regarde une par une ? C\'est de tes réponses que j\'apprends.',
+    [['trancher', 'Les dernières, une par une'], ['etat', 'Où on en est'], ['revenir', 'Revenir comme avant']], suite, { garde: ['trancher', 'etat', 'revenir'] });
+  function suite(cle) {
+    if (cle === 'trancher') trancher().catch(rate);
+    else if (cle === 'etat') espace.juger().then(etatPlace).catch(rate);
+    else if (cle === 'revenir') dire(espace.revenir() ? 'Tout est revenu comme avant, tes déplacements compris. Tes réponses sont gardées.' : 'Tes cartes ne sont pas dans ton ordre.');
+  }
+  function etatPlace(j) {
+    const c = espace.compter(j), reste = c.total - c.toi;
+    carte(O.direCompte(c), [...(reste ? [['trancher', 'Les dernières, une par une']] : []), ['revenir', 'Revenir comme avant']], suite, { garde: ['trancher', 'revenir'] });
+  }
+  // le récent d'abord : chaque dépôt qu'elle n'a pas encore tranché, avec la place proposée
+  async function trancher() {
+    const j = await espace.juger(), t0 = maintenant(), noms = j.themes.map((x) => x.theme);
+    const l = j.cartes.filter((c) => c.depose && c.depose <= t0 && j.juges.get(c.id).e !== 'dite' && !espace.tenue(c.id) && !espace.laissee(c.id)).sort((a, b) => b.depose - a.depose).slice(0, RECENTS);
+    if (!l.length) { dire('Tu as tranché tous tes dépôts.'); return; }
+    let k = 0, tous = false, faites = 0;
+    const texte = () => { const c = l[k], x = j.juges.get(c.id);
+      return `**${k + 1} sur ${l.length}** · ${espace.nom(c.id)}\n\n` + (tous ? 'Chez quel thème ?' : x.e === 'nette' ? `Je la vois chez **${noms[x.t]}**.` : x.e === 'disputee' ? `**${noms[x.t]}** et **${noms[x.u]}** se la disputent.`
+        : x.e === 'sans' ? 'Je n\'ai pas son sens. Chez quel thème ?' : `Aucun thème ne la réclame ; le plus proche est **${noms[x.t]}**.`); };
+    const choix = () => { const x = j.juges.get(l[k].id), th = (i) => ['theme:' + i, noms[i]];
+      const vus = tous || x.e === 'sans' ? noms.map((_, i) => i).filter((i) => noms[i]) : x.e === 'nette' ? [x.t] : [x.t, x.u].filter((i) => i !== undefined && noms[i]);
+      return [...vus.map(th), ...(tous || x.e === 'sans' ? [] : [['tous', 'Un autre thème']]), ['part', 'À part, pour l\'instant'], ['aller', 'Regarder la carte'], ...(k ? [['avant', '‹ La précédente']] : []), ['fin', 'Arrêter']]; };
+    const id = carte(texte(), choix(), (cle) => {
+      const c = l[k], x = j.juges.get(c.id);
+      if (cle === 'aller') { espace.aller(c.id); repeindre(id, { texte: texte(), choix: choix() }); return; }
+      if (cle === 'fin') { bilan(); return; }
+      if (cle === 'tous') tous = true;
+      else if (cle === 'avant') { k--; tous = false; }
+      else {
+        const t = maintenant(); let etat = lire();
+        // une réponse remplace la précédente : la carte n'est que d'un thème à la fois
+        etat = { ...etat, reponses: etat.reponses.filter((r) => r.carte !== c.id) };
+        if (cle === 'part') { if (x.e === 'nette') etat = A.repondre(etat, { carte: c.id, theme: noms[x.t], oui: false, t }); espace.laisser(c.id); }
+        else {
+          const i = +cle.slice(6);
+          espace.laisser(c.id, false);
+          if (x.e === 'nette' && x.t !== i) etat = A.repondre(etat, { carte: c.id, theme: noms[x.t], oui: false, t });
+          etat = A.repondre(etat, { carte: c.id, theme: noms[i], oui: true, t });
+        }
+        if (!garder(etat)) { dire(PLEIN); return; }
+        faites++; k++; tous = false;
+      }
+      if (k >= l.length) bilan(); else repeindre(id, { texte: texte(), choix: choix() });
+    }, { garde: ['aller'] });
+    async function bilan() {
+      repeindre(id, { choix: [], texte: faites ? 'Je replace, avec ce que tu viens de m\'apprendre…' : 'On s\'arrête là.' });
+      if (!faites) return;
+      try { const n = await espace.refaire(); repeindre(id, { choix: [], texte: `${f0(faites)} tranchée${faites > 1 ? 's' : ''}. L'espace a suivi.` }); etatPlace(n || await espace.juger()); } catch (e) { rate(e); }
+    }
+  }
+
   const rate = (e) => dire('Je n\'ai pas pu : ' + (e?.message || e));
   intercepter((texte) => {
     const phrase = A.lirePhrase(texte);
     if (phrase) { coller(phrase); return true; }
     if (A.uneSeuleLigne(texte)) { dire('Un seul thème : il m\'en faut au moins deux pour un ordre. Colle-moi toute la phrase.'); return true; }
+    if (O.demande(texte)) { ordonner().catch(rate); return true; }
     const etat = lire(), d = demandePlace(texte, etat);
     if (d) { placer(d); return true; }
     const n = demandeNaitre(texte, etat);
@@ -288,6 +372,7 @@ export function brancher({ intercepter, direChoix, remplacerChoix, dire: leDire,
     if (demandeAires(texte)) { lesAires(); return true; }
     return false;
   }, { premier: true, nom: 'aires' });
+  return { placer: () => ordonner().catch(rate), etat: etatPlace };
 }
 const attendre = (ms) => new Promise((ok) => setTimeout(ok, ms));
 // Un événement qui se répète a une carte par fois, toutes du même sens : une seule compte, avec

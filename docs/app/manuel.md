@@ -530,9 +530,24 @@ Dans la tête de Flora, chaque grand thème de ta vie a une aire : les cartes qu
 - **« Qu'est-ce que tu attirerais ? »** : tes vingt derniers dépôts qui ne sont dans aucune aire (l'agenda n'en est pas). Pour chacun, une aire le réclame, deux se le disputent, ou aucune n'en veut. **Voir les 3, une par une** : la raison (« proche de telle carte, que tu y as mise »), **Regarder la carte**, **Oui**, **Non**, **‹ La précédente**. Une carte dont le sens n'est pas encore calculé : elle le dit, sans deviner.
 - **Elle apprend de tes gestes**, jamais de ses propositions : tes oui, tes non, et les liens que tu fais à la main vers une carte d'une aire.
 - **« Mes aires »** : l'ordre, chaque aire avec ses cartes et tes oui ; toucher une ligne montre ses cartes, ✕ la vide.
-- Tout cela se dit sans l'IA, et n'en sort pas : la phrase et les aires restent dans le téléphone et dans la sauvegarde. Depuis la pastille, hors de Florilège, on peut coller la phrase ; le reste demande la carte.
+- Tout cela se dit sans l'IA, et n'en sort pas : la phrase et les aires restent dans le téléphone et dans la sauvegarde (seuls les noms des thèmes partent, avec ton accord, dans **Tes cartes dans ton ordre**). Depuis la pastille, hors de Florilège, on peut coller la phrase ; le reste demande la carte.
 
 *État : fait le 23 déc. (Perig : « des aires de pensée », avides des nouveaux contenus, « imaginées, pas visibles » ; l'ordre reste « flexible, toujours discutables avec flora »). Pas encore essayé. Le frein : une aire ne réclame jamais plus de 2 % de l'espace, si large soit-elle. Ensuite, après l'essai : attirer pour de vrai, à la demande ; une aire née d'orphelines qui se ressemblent ; voir ces aires pour les déplacer et les redimensionner.*
+
+### 🟠 Tes cartes dans ton ordre
+Les cartes vont chez les thèmes qui les réclament, de gauche à droite, dans l'ordre que tu as donné. Dis à Flora « place mes cartes dans mon ordre », ou touche **Placer mes cartes dans cet ordre** après avoir collé ta phrase.
+
+- **Ton ordre** : ta phrase (**Les aires de Flora**) ou tes jardins (**Les jardins**), le plus récent des deux. Un jardin agrandi prend plus de place, un jardin vide garde la sienne.
+- La première fois, Flora demande d'envoyer **les noms de tes thèmes** à OpenRouter, pour en avoir le sens ; rien d'autre ne part.
+- Elle montre d'abord **ce que ça donnerait** : chaque thème, combien de cartes, deux exemples. Rien ne bouge avant **Les placer**.
+- Une carte va chez un thème s'il est seul à la réclamer nettement. Si deux se la disputent, si aucun n'en veut, ou si Flora n'en a pas le sens (une photo, un lien seul), elle attend **à part**, à droite, après un vide. L'heure ne change jamais.
+- Ni colonnes ni noms dans l'espace : une carte penche du côté des thèmes voisins qui lui ressemblent, et les zones se mêlent par leurs bords.
+- Ce que tu as **déplacé à la main** ne bouge pas. Ce que tu as **relié** se déplace d'un bloc, sans se déformer.
+- **Les dernières, une par une** : tes vingt derniers dépôts non tranchés, avec la place proposée. Oui, **Un autre thème**, ou **À part, pour l'instant**. Flora apprend de tes réponses, jamais de ses propositions ; à la fin, l'espace suit.
+- **Revenir comme avant** remet toutes les cartes où elles étaient, tes déplacements d'alors compris. Tes réponses restent.
+- « Où en est mon espace ? » dit combien de cartes sont placées par toi, par Flora, disputées, ou à part.
+
+*État : fait le 29 déc. (Perig : « je veux placer les choses comme il est établi qu'elles doivent être placées ») ; vérifié sur des cartes inventées, pas encore essayé. L'ordre des groupes de l'entrevue du 5 déc. ne sert plus dès que celui-ci est accepté. À régler à l'usage : à partir de quand un thème réclame « nettement ».*
 
 ### 🟡 Les jardins
 Ta vie de gauche à droite, dessinée sans aucune carte : de grands nuages, les régions de ta vie, avec leur place et leur taille. Rien n'est écrit sous l'horizon : ce que veulent dire la gauche et la droite t'appartient. C'est une page à part ; rien ne change dans l'espace. Dire à Flora « mes jardins » ou « montre-moi mes jardins », dans Florilège ou dans la bulle seule ; **✕** ou le retour du téléphone referme.
@@ -569,6 +584,7 @@ Dis à Flora « montre-moi tous les liens » (ou « affiche les liens »). Chaqu
 ### 🟠 L'état de ton espace
 Savoir où en est l'espace, compté par Florilège, sans l'IA. Dis à Flora « où en est mon espace ? », ou **Flora › tout › Voir › État de l'espace**.
 
+- Dès que tes cartes suivent ton ordre (**Tes cartes dans ton ordre**), Flora dit plutôt ce qui est à sa place, ce qui est disputé et ce qui attend à part. Avant, elle propose de les y placer, et compte ainsi :
 - Chaque carte est comptée une seule fois : **reliée** à d'autres ; **prête à ranger** (Flora en lit le sens, elle n'est reliée à rien) ; **pas encore lue** (elle a un texte, mais pas de vecteur) ; **sans rien à lire** (une photo, un lien sans aperçu, une vidéo sans légende). L'agenda à venir et les cartes du guide ne comptent pas.
 - Le même compte par époque : depuis trois jours, le reste du mois, le reste de l'année, plus ancien.
 - Ce qui a bougé depuis la dernière fois qu'on l'a demandé, un autre jour.
