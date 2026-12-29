@@ -1094,6 +1094,34 @@ public class Liseuse extends AccessibilityService {
         } catch (Throwable e) { return null; }
         return null;
     }
+    // Une rangée de boutons plus large que l'écran (le menu Partager de TikTok) : la faire défiler d'un
+    // cran, pour montrer les suivants. Vrai si quelque chose a bougé.
+    static boolean defilerRangees(String[] paquets) {
+        Liseuse l = ici;
+        if (l == null) return false;
+        boolean bouge = false;
+        try {
+            for (AccessibilityWindowInfo w : l.getWindows()) {
+                AccessibilityNodeInfo racine = w.getRoot();
+                if (racine == null || racine.getPackageName() == null || !dans(paquets, racine.getPackageName())) continue;
+                java.util.ArrayDeque<AccessibilityNodeInfo> file = new java.util.ArrayDeque<>();
+                file.add(racine);
+                int n = 0;
+                while (!file.isEmpty() && n++ < 4000) {
+                    AccessibilityNodeInfo x = file.poll();
+                    if (x == null) continue;
+                    for (int k = 0; k < x.getChildCount(); k++) file.add(x.getChild(k));
+                    if (!x.isScrollable() || !x.isVisibleToUser()) continue;
+                    Rect r = new Rect();
+                    x.getBoundsInScreen(r);
+                    // une rangée : large et basse (la vidéo elle-même défile aussi : jamais elle)
+                    if (r.isEmpty() || r.height() * 2 > r.width()) continue;
+                    if (x.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)) bouge = true;
+                }
+            }
+        } catch (Throwable e) { /* ce qui a bougé */ }
+        return bouge;
+    }
     // Garder une vidéo dans TikTok (20 déc., 2a et 2b) : un motif se voit-il dans la fenêtre de ces
     // applis (le bouton Partager, donc l'affichage n'est pas effacé) ? Et la place de cette fenêtre.
     static boolean voitMotif(String[] paquets, java.util.regex.Pattern motif) {

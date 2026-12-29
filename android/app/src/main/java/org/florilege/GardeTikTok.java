@@ -31,6 +31,8 @@ final class GardeTikTok {
     static final boolean EFFACER_SOI = false;
     static final java.util.regex.Pattern EFFACER = java.util.regex.Pattern.compile("(?i)(effacer l.affichage|clear display|masquer l.affichage)");
     static final java.util.regex.Pattern LIEN = java.util.regex.Pattern.compile("https?://[^\\s]*tiktok\\.com/[^\\s]*");
+    // Lire la vidéo en entier (Perig, 29 déc. ; essai) : Flora touche aussi « Enregistrer la vidéo »
+    static final java.util.regex.Pattern ENREGISTRER = java.util.regex.Pattern.compile("(?i)(enregistrer (la |cette )?vid|t[ée]l[ée]charger (la )?vid|save video|download video)");
     static volatile boolean enCours;
     // la dernière vidéo gardée (pour la bulle : Lier dès la capture), ou null si rien n'a été gardé
     static volatile JSONObject garde;
@@ -141,6 +143,10 @@ final class GardeTikTok {
         java.util.regex.Matcher m = texte[0] == null ? null : LIEN.matcher(texte[0]);
         if (m == null || !m.find()) return liberer(photo[0], "Le lien n'est pas venu (presse-papiers : " + (texte[0] == null ? "vide" : "« " + texte[0].substring(0, Math.min(60, texte[0].length())) + " »") + ").");
         String lien = m.group();
+        // la vidéo entière, tant qu'elle est à l'écran : TikTok l'enregistre, LectureVideo la lira
+        long[] demandee = { 0 };
+        String lecture = "";
+        try { lecture = enregistrer(c, demandee); } catch (Throwable e) { lecture = " Je ne la lis pas en entier (" + e.getClass().getSimpleName() + ")."; }
         // 4. le numéro de la vidéo
         String[] r = resoudre(c, lien);
         String id = r[0], auteur = r[1];
@@ -154,10 +160,47 @@ final class GardeTikTok {
             if (!auteur.isEmpty()) g.put("auteur", auteur);
             garde = g;
         }
+        if (demandee[0] > 0) LectureVideo.lancer(c, new JSONObject().put("idv", id).put("auteur", auteur).put("lien", lien).put("ecran", ecran), demandee[0]);
         java.util.function.Consumer<String> page = SerieTikTok.versPage;
         if (page != null) Liseuse.PRINCIPAL.post(() -> { try { page.accept("window.florilegeRecu && window.florilegeRecu()"); } catch (Throwable e) { /* page partie */ } });
-        if (id.isEmpty()) return "Gardé le lien, mais je n'ai pas trouvé le numéro de la vidéo : je réessaierai à l'ouverture de Florilège.";
-        return "Gardée" + (auteur.isEmpty() ? "" : " : @" + auteur) + (image ? "" : " (sans image : la photo n'a pas pris)") + "." + note;
+        if (id.isEmpty()) return "Gardé le lien, mais je n'ai pas trouvé le numéro de la vidéo : je réessaierai à l'ouverture de Florilège." + lecture;
+        return "Gardée" + (auteur.isEmpty() ? "" : " : @" + auteur) + (image ? "" : " (sans image : la photo n'a pas pris)") + "." + note + lecture;
+    }
+
+    // Partager › Enregistrer la vidéo. demandee[0] : l'heure du toucher (0 : pas enregistrée).
+    // Rend ce que Flora en dit.
+    static String enregistrer(Context c, long[] demandee) throws Exception {
+        if (!AccordVideosActivity.accorde(c)) {
+            android.content.SharedPreferences p = c.getSharedPreferences("lectures", Context.MODE_PRIVATE);
+            int fois = p.getInt("demandes", 0);
+            if (fois < 2) {
+                p.edit().putInt("demandes", fois + 1).apply();
+                java.util.concurrent.CountDownLatch lu = new java.util.concurrent.CountDownLatch(1);
+                AccordVideosActivity.fini = lu::countDown;
+                c.startActivity(new Intent(c, AccordVideosActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION));
+                lu.await(60, java.util.concurrent.TimeUnit.SECONDS);
+                Thread.sleep(900);   // TikTok revient devant
+            }
+            if (!AccordVideosActivity.accorde(c)) return " Pour la lire en entier, il me faut l'accès à toutes les vidéos : Réglages › Applications › Florilège › Autorisations.";
+        }
+        Liseuse l = Liseuse.ici;
+        String menu = null;
+        for (int k = 0; k < 6 && menu == null; k++) { Thread.sleep(400); menu = Liseuse.toucherMotif(Liseuse.TIKTOK, PARTAGER); }   // TikTok revient devant
+        if (l == null || menu == null) return " Je ne la lis pas en entier : je n'ai pas retrouvé le bouton Partager.";
+        android.graphics.Rect vu = null;
+        for (int k = 0; k < 9 && vu == null; k++) {
+            Thread.sleep(400);
+            vu = Liseuse.rectMotif(Liseuse.TIKTOK, ENREGISTRER);
+            if (vu == null && k >= 2) Liseuse.defilerRangees(Liseuse.TIKTOK);
+        }
+        long t = System.currentTimeMillis();
+        if (vu != null && Liseuse.toucherMotif(Liseuse.TIKTOK, ENREGISTRER) != null) {
+            demandee[0] = t;
+            return " Je la lis en entier, je te dis quand c'est prêt.";
+        }
+        String boutons = Liseuse.vus(Liseuse.TIKTOK, 14);
+        l.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK);   // refermer le menu
+        return " Je ne la lis pas en entier : pas de « Enregistrer la vidéo » dans le menu (l'auteur l'interdit peut-être). Je vois : " + boutons;
     }
 
     // ce qui s'est passé, pour la séance : les étapes, l'appli devant, les fenêtres que la Liseuse voit

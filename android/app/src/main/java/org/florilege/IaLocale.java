@@ -287,6 +287,40 @@ final class IaLocale {
         });
     }
 
+    // Écouter un son du début à la fin (LectureVideo) : une demande par tranche de 30 s, Gemma chargé une
+    // seule fois. morceau(k, texte) après chacune (vide s'il n'y a pas de paroles), puis fin(erreur ou null).
+    static final String PAROLES = "Transcribe the speech in this audio, word for word, in the language that is spoken. "
+            + "Do not translate, summarize or comment. If nobody speaks (music, noise), answer only: [none]";
+    static void ecouter(Context c, List<File> sons, java.util.function.BiConsumer<Integer, String> morceau, java.util.function.Consumer<String> fini) {
+        fil.execute(() -> {
+            final String[] erreur = { null };
+            try {
+                charger(c, true);
+                if (!audio) throw new Exception("le modèle a été chargé sans l'oreille");
+                for (int k = 0; k < sons.size() && erreur[0] == null; k++) {
+                    List<Object> parts = new ArrayList<>();
+                    parts.add(k("Content$AudioFile").getConstructor(String.class).newInstance(sons.get(k).getAbsolutePath()));
+                    parts.add(k("Content$Text").getConstructor(String.class).newInstance(PAROLES));
+                    Object contenus = compagnon("Contents").getClass().getMethod("of", List.class).invoke(compagnon("Contents"), parts);
+                    Object msg = compagnon("Message").getClass().getMethod("user", k("Contents")).invoke(compagnon("Message"), contenus);
+                    StringBuilder t = new StringBuilder();
+                    lancer("lecture-" + k, "", new ArrayList<>(), msg, 0.1, System.currentTimeMillis(), (id, sorte, texte) -> {
+                        if ("morceau".equals(sorte)) t.append(texte);
+                        else if ("erreur".equals(sorte)) erreur[0] = texte;
+                    });
+                    String dit = t.toString().trim();
+                    if (dit.matches("(?i)\\[?\\s*(none|no speech|music|silence)\\s*\\]?\\.?")) dit = "";
+                    morceau.accept(k, dit);
+                }
+            } catch (Throwable e) {
+                Throwable c0 = e instanceof java.lang.reflect.InvocationTargetException && e.getCause() != null ? e.getCause() : e;
+                erreur[0] = c0.getMessage() == null ? c0.toString() : c0.getMessage();
+            }
+            fermer();   // Gemma prend beaucoup de mémoire : libéré
+            fini.accept(erreur[0]);
+        });
+    }
+
     // Une conversation, un envoi (texte ou message), les morceaux rendus au fur et à mesure. Sur le fil de l'IA.
     private static void lancer(String id, String systeme, List<Object> avant, Object envoi, double temp, long debut, Retour r) throws Exception {
         {

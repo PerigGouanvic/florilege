@@ -14,6 +14,12 @@
          demande par MicroActivity, la session de l'assistant ne peut pas le faire elle-même -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
+    <!-- lire en entier la vidéo que TikTok vient d'enregistrer (LectureVideo.java) ; demandé la première
+         fois seulement (AccordVideosActivity) -->
+    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+
     <!-- voir le nom des applications qu'on lance (pour dire « Tu regardais Brave ») -->
     <queries>
         <!-- l'application TikTok, où la série guidée ouvre les vidéos (SerieTikTok.java) -->
@@ -95,6 +101,24 @@
             android:taskAffinity=""
             android:noHistory="true"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <!-- Demander l'accès aux vidéos (LectureVideo), transparente, se referme aussitôt : on revient dans TikTok -->
+        <activity
+            android:name=".AccordVideosActivity"
+            android:label="Florilège"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:configChanges="orientation|screenSize|screenLayout"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <!-- Le texte qu'une vidéo a donné ; Retour ramène où l'on était -->
+        <activity
+            android:name=".LectureActivity"
+            android:label="Ce que dit la vidéo"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity="" />
 
         <!-- Le fil de Flora par-dessus l'écran, transparent (toucher la pastille) -->
         <activity
