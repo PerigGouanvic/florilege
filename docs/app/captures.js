@@ -95,6 +95,13 @@ export function partages() {
   if (typeof window !== 'undefined' && window.florilegeVisite) return [];   // l'espace inventé ne prend pas les vrais partages (ils seraient perdus)
   try { return JSON.parse(appeler('partages') || '[]'); } catch (_) { return []; }
 }
+// Les vidéos lues en entier (LectureVideo.java, lectures.js), la plus récente d'abord ; l'application
+// appelle window.florilegeLecture() quand l'une finit pendant que la page est ouverte.
+export function lectures() {
+  if (typeof window !== 'undefined' && window.florilegeVisite) return [];
+  try { return JSON.parse(appeler('lectures') || '[]'); } catch (_) { return []; }
+}
+export function quandLecture(f) { if (typeof window !== 'undefined') window.florilegeLecture = f; }
 export function quandPartage(f) { if (typeof window !== 'undefined') window.florilegeRecu = f; }
 
 // Suivre un lien court TikTok (vt.tiktok.com/…) jusqu'au numéro de la vidéo :

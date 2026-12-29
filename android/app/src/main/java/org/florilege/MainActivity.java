@@ -407,6 +407,8 @@ public class MainActivity extends Activity {
         // la pastille de Flora par-dessus l'écran (Pastille.java)
         @JavascriptInterface public String pastille() { return Pastille.basculer(MainActivity.this); }
         @JavascriptInterface public boolean pastilleActive() { return Pastille.active; }
+        // les vidéos lues en entier (LectureVideo) : la page met leur texte au dos des cartes (lectures.js)
+        @JavascriptInterface public String lectures() { return LectureVideo.toutes(MainActivity.this); }
         @JavascriptInterface public String partages() { return prendrePartages(); }
         @JavascriptInterface public String reserve(String geste, String arg) { return Reserve.geste(getApplicationContext(), geste, arg); }
         @JavascriptInterface public boolean dossierChoisi() { return Dossier.arbre(MainActivity.this) != null; }

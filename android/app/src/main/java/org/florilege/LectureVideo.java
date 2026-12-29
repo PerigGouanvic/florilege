@@ -57,8 +57,10 @@ final class LectureVideo {
             String id = String.valueOf(depuis), auteur = garde.optString("auteur");
             try {
                 r.put("id", id).put("idv", garde.optString("idv")).put("auteur", auteur).put("lien", garde.optString("lien"))
-                        .put("ecran", garde.optString("ecran")).put("t", depuis);
+                        .put("ecran", garde.optString("ecran")).put("t", depuis).put("etat", "en cours");
             } catch (Exception e) { return; }
+            vivantes.add(id);
+            ranger(c, r);
             File copie = null;
             long debut = System.currentTimeMillis();
             try {
@@ -78,6 +80,7 @@ final class LectureVideo {
                 }
                 try { ecrit(c, copie, auteur, r, id); }
                 catch (Throwable e) { r.put("erreurEcrit", dire(e)); }
+                ranger(c, r);   // l'écrit est gardé, même si Gemma fait fermer l'application
                 try { paroles(c, copie, d, r, id); }
                 catch (Throwable e) { r.put("erreurParoles", dire(e)); }
             } catch (Throwable e) {
@@ -86,12 +89,39 @@ final class LectureVideo {
                 File[] reste = new File(c.getCacheDir(), "lecture").listFiles();
                 if (reste != null) for (File f : reste) f.delete();
             }
-            try { r.put("ms", System.currentTimeMillis() - debut); } catch (Exception e) { /* rien */ }
+            try { r.put("ms", System.currentTimeMillis() - debut).put("etat", "fini"); } catch (Exception e) { /* rien */ }
             ranger(c, r);
+            vivantes.remove(id);
+            prevenirPage();
             String mot = r.has("erreur") ? "Je n'ai pas pu lire la vidéo. Touche pour voir pourquoi." : "J'ai lu la vidéo" + (auteur.isEmpty() ? "" : " de @" + auteur) + ". Touche pour lire le texte.";
             noter(c, id, mot, true);
             Liseuse.PRINCIPAL.post(() -> { Pastille p = Pastille.ici; if (p != null) p.direBref(mot, () -> ouvrir(p, id)); });
         });
+    }
+
+    // celles qu'on lit en ce moment : une lecture « en cours » qui n'y est pas a été coupée (application fermée)
+    static final java.util.Set<String> vivantes = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    // La vidéo n'a pas pu être enregistrée : gardé aussi, pour que Flora le dise dans Florilège.
+    static void echec(Context c, JSONObject garde, String raison) {
+        try {
+            String id = String.valueOf(System.currentTimeMillis());
+            ranger(c, new JSONObject().put("id", id).put("idv", garde.optString("idv")).put("auteur", garde.optString("auteur"))
+                    .put("lien", garde.optString("lien")).put("ecran", garde.optString("ecran")).put("etat", "fini").put("erreur", raison));
+            noter(c, id, "Pas lue en entier : " + raison, true);
+        } catch (Exception e) { return; }
+        prevenirPage();
+    }
+    static void prevenirPage() {
+        java.util.function.Consumer<String> page = SerieTikTok.versPage;
+        if (page != null) Liseuse.PRINCIPAL.post(() -> { try { page.accept("window.florilegeLecture && window.florilegeLecture()"); } catch (Throwable e) { /* page partie */ } });
+    }
+    static String toutes(Context c) {
+        try {
+            JSONArray a = new JSONArray(c.getSharedPreferences("lectures", Context.MODE_PRIVATE).getString("l", "[]"));
+            for (int k = 0; k < a.length(); k++) a.getJSONObject(k).put("vivante", vivantes.contains(a.getJSONObject(k).optString("id"))).remove("ecran");
+            return a.toString();
+        } catch (Exception e) { return "[]"; }
     }
 
     static String dire(Throwable e) { return e.getMessage() == null ? e.toString() : e.getMessage(); }
@@ -178,7 +208,8 @@ final class LectureVideo {
         android.content.SharedPreferences p = c.getSharedPreferences("lectures", Context.MODE_PRIVATE);
         try {
             JSONArray a = new JSONArray(p.getString("l", "[]")), b = new JSONArray().put(r);
-            for (int k = 0; k < a.length() && b.length() < 10; k++) b.put(a.get(k));
+            for (int k = 0; k < a.length() && b.length() < 10; k++)
+                if (!r.optString("id").equals(a.getJSONObject(k).optString("id"))) b.put(a.get(k));
             p.edit().putString("l", b.toString()).commit();
         } catch (Exception e) { /* rien */ }
     }
@@ -195,7 +226,20 @@ final class LectureVideo {
     static void ouvrir(Context c, String id) {
         try { c.startActivity(versLecture(c, id)); } catch (Exception e) { /* rien */ }
     }
+    // l'étape où elle en est, écrite aussi dans la lecture : si l'application est fermée en route, on saura où
+    static synchronized void etape(Context c, String id, String texte) {
+        android.content.SharedPreferences p = c.getSharedPreferences("lectures", Context.MODE_PRIVATE);
+        try {
+            JSONArray a = new JSONArray(p.getString("l", "[]"));
+            for (int k = 0; k < a.length(); k++) if (id.equals(a.getJSONObject(k).optString("id"))) {
+                a.getJSONObject(k).put("etape", texte);
+                p.edit().putString("l", a.toString()).commit();
+                return;
+            }
+        } catch (Exception e) { /* rien */ }
+    }
     static void noter(Context c, String id, String texte, boolean fini) {
+        if (!fini) etape(c, id, texte);
         NotificationManager nm = c.getSystemService(NotificationManager.class);
         if (nm == null) return;
         if (nm.getNotificationChannel(CANAL) == null) {

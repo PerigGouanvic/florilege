@@ -1,0 +1,20 @@
+// Les vidéos lues en entier (lectures.js). node outils/tests/test_lectures.mjs
+import assert from 'node:assert/strict';
+import * as L from '../../docs/app/lectures.js';
+const m = new Map(), stock = { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, v) };
+const a = { id: '100', idv: '7', auteur: 'potager', paroles: 'On sème au printemps', ecrit: 'Trois choses\n1. La terre' };
+let r = L.recevoir([a], stock);
+assert.deepEqual(r.nouvelles, ['7']); assert.equal(r.aDire.length, 1);
+r = L.recevoir([a], stock);
+assert.equal(r.nouvelles.length + r.aDire.length, 0, 'une seule fois');
+r = L.recevoir([{ id: '101', idv: '8', etat: 'en cours', vivante: true }], stock);
+assert.equal(r.aDire.length, 0, 'encore au travail');
+r = L.recevoir([{ id: '101', idv: '8', etat: 'en cours', etape: 'J\'écoute les paroles', ecrit: 'Bonjour' }], stock);
+assert.match(L.dire(r.aDire[0]), /Bonjour[\s\S]*arrêtée en route \(J'écoute les paroles\)/); assert.deepEqual(r.nouvelles, ['8'], 'l\'écrit déjà lu est gardé');
+assert.equal(L.avecLecture(null, null), null);
+assert.equal(L.avecLecture(null, L.lireLectures(stock)['7']).texte, 'On sème au printemps\nTrois choses\n1. La terre');
+assert.deepEqual(L.avecLecture({ description: 'd', auteur: 'b', texte: 'sous-titres' }, { paroles: '', ecrit: 'mot' }), { description: 'd', auteur: 'b', texte: 'sous-titres\nmot', lecture: { paroles: 'sous-titres', ecrit: 'mot' } });
+assert.match(L.dire(a), /@potager[\s\S]*Les paroles[\s\S]*au dos de sa carte/);
+assert.match(L.dire({ id: '1', erreur: 'pas de bouton' }), /^Je n'ai pas pu lire la vidéo\.[\s\S]*pas de bouton/);
+assert.match(L.dire({ id: '1', idv: '3' }), /personne ne parle/);
+console.log('les vidéos lues : tout passe');

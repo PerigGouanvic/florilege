@@ -19,16 +19,17 @@ import { contenuPret, photosDeLaVisite } from './visite-contenu.js?v=1';
 import * as THREE from './lib/three.module.min.js';
 import { importerExportTikTok, lireFichierExport, GESTES } from './importeur-tiktok.js?v=11';
 import { enVideo, aResoudre, sansDoubles } from './partages.js?v=2';
-import * as captures from './captures.js?v=21';
+import * as captures from './captures.js?v=22';
 import * as serie from './serie.js?v=4';   // réparer les images en série (20 déc.)
 import { imageARefaire, dejaLue } from './a-reparer.js?v=20261212-1030';
 import { aApercevoir, pageALire, lireApercu, depuisMain, avecApercu } from './apercus.js?v=1';
-import { lireLegendes, garderLegende, aDemander, depuisOembed, depuisPage, enVerso, adresseVideo, adresseOembed, lireVideo, LU } from './legendes.js?v=20261229-10';
+import { lireLegendes, garderLegende, aDemander, depuisOembed, depuisPage, enVerso, adresseVideo, adresseOembed, lireVideo, LU } from './legendes.js?v=20261229-11';
+import * as lectures from './lectures.js?v=20261229-11';
 import { chercher as chercherPage, possible as peutChercher } from './chercher.js?v=20261211-0300';
 import { reprendreExport, reprendre, garder } from './garde-export.js?v=11';
 import { infos, dessiner, THEMES, hacher } from './vignettes.js?v=11';
 import * as photos from './photos.js?v=12';
-import * as flora from './flora.js?v=20261229-10';
+import * as flora from './flora.js?v=20261229-11';
 import * as commandes from './flora-commandes.js?v=20261229-1';
 import * as fonctions from './flora-fonctions.js?v=20261229-2';   // une fiche par fonction : où elle en est, comment la lancer
 import * as fiches from './flora-fiches.js?v=20261229-8';
@@ -62,7 +63,7 @@ import * as captureLiens from './capture-liens.js?v=4';
 import * as apprendre from './apprendre-liens.js?v=2';   // Flora apprend des liens faits à la main   // lier dès la capture : liens et versos en attente
 import * as ranger from './ranger.js?v=20261229-8';
 import { periodeDans } from './flora-periodes.js?v=20261229-2';
-import * as controle from './controle.js?v=20261229-10';   // au point ou non, avant de ranger
+import * as controle from './controle.js?v=20261229-11';   // au point ou non, avant de ranger
 import * as etatEspace from './etat-espace.js?v=20261229-8';   // où en est l'espace, pour de vrai
 import * as approcher from './approcher.js?v=20261228-1';   // « approche-moi les cartes qui parlent de… »
 import * as placerOrdre from './placer-ordre.js?v=20261229-5';   // les cartes dans l'ordre de la personne
@@ -1637,11 +1638,12 @@ let versosGuide = new Map();   // le dos des cartes du guide : fabriqué (guide-
 // Sans verso de machine, la légende d'une vidéo partagée (legendes.js) en tient lieu.
 let versosMachine = {}, versosMachineLus = false;
 let legendes = lireLegendes();
+let videosLues = lectures.lireLectures();   // lues en entier par l'application (lectures.js)
 function machineDe(s) {
   if (!s.tiktok) return null;
   const id = s.idv || captures.idDe(s.lien);
   const m = id && versosMachine[id];
-  return m && !m.erreur ? m : (id && enVerso(legendes[id])) || null;
+  return lectures.avecLecture(m && !m.erreur ? m : (id && enVerso(legendes[id])) || null, videosLues[id]);
 }
 reprendre('versos-tiktok').then(v => {
   versosMachine = (v && v.donnees) || {};
@@ -1722,7 +1724,13 @@ function construireVerso(s) {
   if (mv) {
     if (mv.resume) { const r = document.createElement('p'); r.className = 'resume'; r.textContent = mv.resume; v.append(r); }
     if (mv.description) { const d = document.createElement('p'); d.className = 'description'; d.textContent = mv.description; v.append(d); }
-    if (mv.texte) {
+    if (mv.lecture) for (const [titre, texte] of [['Les paroles', mv.lecture.paroles], ['Écrit dans l\'image', mv.lecture.ecrit]]) {
+      if (!texte) continue;
+      const t = document.createElement('details'); t.className = 'transcription lue'; t.open = true;
+      const sm = document.createElement('summary'); sm.textContent = titre;
+      const p = document.createElement('p'); p.textContent = texte; p.style.whiteSpace = 'pre-line';
+      t.append(sm, p); v.append(t);
+    } else if (mv.texte) {
       const t = document.createElement('details'); t.className = 'transcription';
       const sm = document.createElement('summary'); sm.textContent = `Transcription (${mv.langue || '?'})`;
       const p = document.createElement('p'); p.textContent = mv.texte;
@@ -6546,6 +6554,20 @@ function recevoirPartages() {
   resoudrePartages();
 }
 captures.quandPartage(recevoirPartages);
+// ce que l'application a lu dans les vidéos gardées (lectures.js) : au dos des cartes, et Flora le dit
+function recevoirLectures() {
+  if (!N) return;
+  const r = lectures.recevoir(captures.lectures());
+  videosLues = r.lues;
+  if (r.nouvelles.length) {
+    oublierIndex();
+    emettreFlora('flora:legendes', {});
+    if (pageI >= 0 && r.nouvelles.includes(S[pageI]?.idv)) remplirPage(pageI);
+  }
+  for (const l of r.aDire) direFlora(lectures.dire(l));
+}
+captures.quandLecture(recevoirLectures);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(recevoirLectures, 800); });
 
 // Lier dès la capture (capture-liens.js) : dans TikTok, la bulle de Flora a lié deux vidéos
 // gardées par la pastille, ou gardé un mot pour un verso, avant que leurs cartes existent.
@@ -8690,6 +8712,7 @@ window.__essai = {
   version: () => verifierVersion({ toujours: true }),   // (la nouvelle version, sans attendre)
   appli: () => verifierAppli({ toujours: true }),
   occ: () => { const o = Array.from(occupation).sort((a, b) => a - b); return [0.5, 0.9, 0.95, 0.97, 0.99, 1].map(q => o[Math.min(o.length - 1, Math.floor(o.length * q))]); },
+  dos: idv => construireVerso(S.find(s => s.idv === idv)).textContent,
   partagees: () => S.filter(s => s.videoPartagee).map(s => ({ i: s.i, idv: s.idv, tiktok: !!s.tiktok, ecrit: !!s.ecrit, t: s.t, capturee: !!s.capturee, url: s.url || '' })),
   conversations: () => S.filter(s => s.conv).map(s => ({ i: s.i, uuid: s.uuid, t: s.t, x: s.x, y: s.y })),
   videos: () => S.filter(s => s.tiktok).map(s => ({ i: s.i, id: s.idv || captures.idDe(s.lien), lien: s.lien, t: s.t, x: s.x, z: s.zBase })),
@@ -9004,6 +9027,7 @@ depart.then(spicae => {
   if (mesures.photos || mesures.tiktok) return;   // un choix de l'usager est arrivé pendant le chargement
   installer(spicae);
   recevoirPartages();
+  setTimeout(recevoirLectures, 2500);
   if (params.get('parcours') === '1') parcours();
 }).catch(err => {
   const d = document.getElementById('erreur');

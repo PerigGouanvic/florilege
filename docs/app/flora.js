@@ -46,11 +46,12 @@ import * as images from './images.js?v=20261212-2350';
 import * as conversations from './conversations.js?v=20261203-0500';
 import { creerVectorisation, magasinTelephone, dollars, lireGroupes, ecrireGroupes } from './vecteurs.js?v=20261205-2000';
 import * as capture from './capture-liens.js?v=4';
-import * as captureFond from './capture-fond.js?v=20261229-10';
+import * as captureFond from './capture-fond.js?v=20261229-11';
 import { debroussailler } from './groupes.js?v=20261205-1800';
 import { passages as decouper, GRAIN } from './passages.js?v=20261205-2000';
 import * as corps from './corps.js?v=20261206-2300';
 import { reprendre } from './garde-export.js?v=11';
+import { lireLectures, avecLecture } from './lectures.js?v=20261229-11';
 import { creerVectorisationElements, magasinElements, texteVideo, cleVideo, texteAgenda, cleAgenda, versosVideosASoi, elementsEcrits, texteEcrit, cleEcrit } from './vecteurs-elements.js?v=20261209-7';
 import * as agenda from './agenda.js?v=20261210-0052';
 import * as sessionsAilleurs from './sessions.js?v=20261212-2350';
@@ -58,7 +59,7 @@ import * as corbeille from './corbeille.js?v=20261211-0231';
 import * as fleursVues from './fleurs.js?v=20261211-0231';
 import * as youtube from './youtube.js?v=20261211-1708';
 import { chercher } from './chercher.js?v=20261211-0300';
-import { lireLegendes, texteLegende } from './legendes.js?v=20261229-10';
+import { lireLegendes, texteLegende } from './legendes.js?v=20261229-11';
 import * as lemmes from './lemmes-dehors.js?v=2';
 import * as bouquet from './bouquet.js?v=20261214-1600';
 import { initBouquetVue } from './bouquet-vue.js?v=20261214-1600';
@@ -1929,8 +1930,8 @@ const GENRES_ELEMENTS = {
       try { aSoi = versosVideosASoi(JSON.parse(localStorage.getItem('florilege-versos-v1'))); } catch (_) { /* rien */ }
       // les vidéos partagées sans verso de machine : leur légende et leur auteur (legendes.js)
       const legendes = lireLegendes();
-      const texteDe = id => machine[id] && !machine[id].erreur ? machine[id] : legendes[id] && !legendes[id].vide ? { description: texteLegende(legendes[id]), texte: legendes[id].paroles || '' } : machine[id];
-      return [...new Set([...Object.keys(machine), ...aSoi.keys(), ...Object.keys(legendes)])]
+      const lues = lireLectures(), texteDe = id => avecLecture(machine[id] && !machine[id].erreur ? machine[id] : legendes[id] && !legendes[id].vide ? { description: texteLegende(legendes[id]), texte: legendes[id].paroles || '' } : machine[id], lues[id]);
+      return [...new Set([...Object.keys(machine), ...aSoi.keys(), ...Object.keys(legendes), ...Object.keys(lues)])]
         .map(id => ({ cle: cleVideo(id), texte: texteVideo(texteDe(id), aSoi.get(id)) })).filter(e => e.texte);
     },
     // après le premier oui, quelques versos changés (le tien, écrit au dos d'une carte) et les

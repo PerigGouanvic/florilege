@@ -160,7 +160,9 @@ final class GardeTikTok {
             if (!auteur.isEmpty()) g.put("auteur", auteur);
             garde = g;
         }
-        if (demandee[0] > 0) LectureVideo.lancer(c, new JSONObject().put("idv", id).put("auteur", auteur).put("lien", lien).put("ecran", ecran), demandee[0]);
+        JSONObject aLire = new JSONObject().put("idv", id).put("auteur", auteur).put("lien", lien).put("ecran", ecran);
+        if (demandee[0] > 0) LectureVideo.lancer(c, aLire, demandee[0]);
+        else LectureVideo.echec(c, aLire, lecture.trim().replaceFirst("\\.$", ""));
         java.util.function.Consumer<String> page = SerieTikTok.versPage;
         if (page != null) Liseuse.PRINCIPAL.post(() -> { try { page.accept("window.florilegeRecu && window.florilegeRecu()"); } catch (Throwable e) { /* page partie */ } });
         if (id.isEmpty()) return "Gardé le lien, mais je n'ai pas trouvé le numéro de la vidéo : je réessaierai à l'ouverture de Florilège." + lecture;
