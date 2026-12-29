@@ -98,6 +98,7 @@ export function direLeTri(t, quoi = 'cartes répondent à ta demande') {
   return [`**${n(t.total, quoi.replace(/^cartes répondent/, 'carte répond'), quoi)}.**`,
     t.nAmas ? `- ${n(t.amas, 'va', 'vont')} ensemble, en ${n(t.nAmas, 'amas', 'amas')} ;` : '- je n\'y vois aucun amas ;',
     t.seules && `- ${n(t.seules, 'ne ressemble', 'ne ressemblent')} pas assez aux autres ;`,
+    t.minces && `- ${n(t.minces, 'n\'a que quelques mots', 'n\'ont que quelques mots')} : trop peu pour comparer ;`,
     t.sansSens && `- ${n(t.sansSens, 'n\'a pas de sens que je lise', 'n\'ont pas de sens que je lise')} (une photo, un lien seul, une carte pas encore vectorisée) ;`,
     t.reliees && `- ${n(t.reliees, 'est déjà reliée', 'sont déjà reliées')} : je n'y touche pas ;`,
     t.trop && `- ${n(t.trop, 'plus ancienne attend', 'plus anciennes attendent')} : j'en prends ${CARTES_MAX} à la fois ;`,

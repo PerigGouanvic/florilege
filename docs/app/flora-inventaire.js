@@ -30,6 +30,7 @@ export const INVENTAIRE = [
   ] },
   { titre: 'Relier et ranger', points: [
     { dit: 'Je relie deux cartes : « relie ma note de ce matin avec la vidéo du pain ». « Montre-moi tous les liens » les trace.', p: 'relier', f: ['Lier deux cartes', 'Voir les liens', 'Voir tous les liens', 'Flora apprend des liens', 'Les liens élastiques', 'Déplacer ce qui est relié'] },
+    { dit: 'Avant de ranger, je contrôle une période : les images qui manquent, les textes trop minces, et de quoi les compléter. « Contrôle les trois derniers jours ».', p: 'menage', f: ['Le contrôle avant de ranger'] },
     { dit: 'Je compte où en est ton espace, ce qui est relié et ce qui reste : « où en est mon espace ? ».', p: 'menage', f: ['L\'état de ton espace'] },
     { dit: 'Je garde l\'ordre de tes thèmes, de gauche à droite. Placer les cartes dedans est en pause.', p: 'menage', f: ['Tes cartes dans ton ordre'] },
     { dit: 'Je range avec toi, un petit groupe à la fois : « range mes notes de la semaine ». Tu peux aussi déplacer une carte du doigt.', p: 'menage', f: ['Ranger avec Flora', 'Déplacer une carte à la main', 'Porter une carte avec Flora', 'La profondeur d\'une carte'] },

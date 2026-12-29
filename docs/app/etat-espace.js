@@ -58,7 +58,7 @@ export function dire(b, { avant = null, jour = t => new Date(t).toLocaleDateStri
 
 // ce qu'on peut faire ensuite : le plus récent qui a de quoi se ranger, puis ce qui attend d'être lu
 export function suites(b) {
-  const p = b.temps.findIndex(x => x.prete > 1), c = [];
+  const p = b.temps.slice(0, 2).findIndex(x => x.prete > 1), c = [];   // jamais au-delà d'un mois (Perig, 29 déc.)
   if (p >= 0) c.push([`ranger:${p}`, `Ranger : ${b.temps[p].nom.toLowerCase()} (${n(b.temps[p].prete)})`]);
   if (b.tout.attente) c.push(['lire', `Lire celles qui attendent (${n(b.tout.attente)})`]);
   return c;

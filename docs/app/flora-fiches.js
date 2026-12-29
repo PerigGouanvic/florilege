@@ -13,12 +13,12 @@ import * as corbeille from './corbeille.js?v=20261211-0231';
 import * as liens from './liens.js?v=20261222-1';
 import * as bouquet from './bouquet.js?v=20261214-1600';
 import * as jardins from './jardins.js?v=2';
-import * as filles from './flora-filles.js?v=20261229-2';
-import * as missions from './flora-mission.js?v=20261229-2';
-import * as veilles from './flora-veilles.js?v=20261229-2';
+import * as filles from './flora-filles.js?v=20261229-6';
+import * as missions from './flora-mission.js?v=20261229-6';
+import * as veilles from './flora-veilles.js?v=20261229-6';
 import * as iaLocale from './flora-ia-locale.js?v=20261225-1';
 import * as pieces from './flora-pieces.js?v=20261229-1';
-import * as visiteuse from './flora-visiteuse.js?v=20261229-2';
+import * as visiteuse from './flora-visiteuse.js?v=20261229-6';
 import { doutesARevoir } from './correction.js?v=20261226-2';
 
 const stock = () => globalThis.localStorage;
@@ -171,6 +171,11 @@ declarer({
   nom: 'agenda', question: 'Mon agenda est-il branché ?', titre: ['L\'agenda du téléphone', 'L\'agenda par le sens'], quoi: 'l\'agenda du téléphone', deLaCarte: true,
   forts: ['(?:mon|l|ton) agenda', '(?:mon|le) calendrier', 'rendez vous (?:\\w+ ){0,3}(?:ramasse\\w*|rentre\\w*|repris|sont|t as|tu as|tu vois)', 'combien de rendez vous'], faibles: ['agenda', 'calendrier', 'rendez vous', 'evenements'],
   sansGeste: 'la permission se donne dans une fenêtre du téléphone', memoire: 'etat',
+});
+declarer({
+  nom: 'controle', repondMieux: true, question: 'Où en est le contrôle ?', titre: 'Le contrôle avant de ranger', quoi: 'le contrôle des cartes d\'une période : images et textes au point, ou non', deLaCarte: true,
+  forts: ['(?:le|un) controle', 'controles?'], faibles: ['au point', 'verifi\\w+'],
+  phrase: 'fais le contrôle', bouton: 'Faire le contrôle', memoire: 'etat',
 });
 declarer({
   nom: 'espace', repondMieux: true, question: 'Où en est mon espace ?', titre: ['L\'état de ton espace', 'Tes cartes dans ton ordre'], quoi: 'l\'état de son espace : combien de cartes sont reliées, prêtes à ranger, pas encore lues', deLaCarte: true,

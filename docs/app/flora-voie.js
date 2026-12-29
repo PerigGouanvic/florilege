@@ -11,9 +11,9 @@
 import { plat, racine } from './flora-apprend.js?v=20261229-2';
 import { motsDAvance, calculer } from './flora-outils.js?v=20261229-2';
 import { periodeDans } from './flora-periodes.js?v=20261229-2';
-import { jour, court } from './flora-consigne.js?v=20261229-2';
+import { jour, court } from './flora-consigne.js?v=20261229-6';
 import { motsDIci } from './flora-mots-dici.js?v=20261229-2';
-import { enchainer } from './flora-cerveau-actions.js?v=20261229-5';
+import { enchainer } from './flora-cerveau-actions.js?v=20261229-6';
 import * as voie from './flora-court.js?v=20261229-2';
 import * as sures from './flora-reponses.js?v=20261229-2';
 import * as wiki from './flora-wiki.js?v=20261226-2';

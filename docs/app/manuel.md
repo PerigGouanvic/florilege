@@ -583,6 +583,18 @@ Dis à Flora « montre-moi tous les liens » (ou « affiche les liens »). Chaqu
 
 *État : fait le 20 déc. (Perig : « une fonction pour voir tous les liens sous forme de ligne que l'on peut voir sur une vue », après n'avoir vu aucune bille) ; pas encore essayé. Au passage : les liens posés depuis TikTok ne se voyaient qu'après avoir rechargé la page (corrigé).*
 
+### 🟠 Le contrôle avant de ranger
+Dire quelles cartes d'une période sont au point, et ce qui manque aux autres. Rien ne bouge. Dis à Flora « contrôle les trois derniers jours », « contrôle du 3 au 12 décembre », ou **Flora › tout › Voir › Contrôle du récent**.
+
+- **Une période, toujours** : Flora redit de quelle date à quelle date elle a compris. Sans période, elle la demande ; au-delà de deux mois, elle refuse. C'est vrai aussi pour **Ranger avec Flora**.
+- **À ranger dès maintenant** : un texte assez riche pour se comparer, et déjà lu.
+- **Texte à compléter** : moins de douze mots, sans compter les #mots-clics ni les @noms, ou rien du tout. Ces cartes ne sont comparées à rien. Ce que tu écris toi-même suffit toujours, même court.
+- **Images à prendre** : les vidéos TikTok sans image ou à l'écran de refus, les publications Instagram et Facebook sans image. Une image manquante est signalée, elle n'empêche pas de ranger.
+- **Des boutons pour chaque manque**, sans formule à retenir. **Prendre les images TikTok** lance la série (**Réparer les images en série**) et Flora explique les gestes. **Voir les Instagram et Facebook** ouvre chaque page, une à la fois (**Revoir un lien**). **Compléter les textes** montre chaque carte avec tout ce que Flora en a, et une case : tes quelques mots vont au dos.
+- **Le résumé automatique** d'une vidéo est fait d'après son texte seul, sans la voir. Sur un texte mince, il répète ou devine : il est montré, et ne compte que si tu touches **Le résumé est juste**.
+
+*État : fait le 29 déc. (Perig : « ça prend un contrôle en premier » ; une période « précise et limitée ») ; pas encore essayé. Douze mots et deux mois sont des valeurs de départ. Pas encore : une série guidée pour Instagram et Facebook, comme pour TikTok (il faudra une nouvelle application) ; la transcription des vidéos gardées depuis l'export, qui n'ont que leur légende.*
+
 ### 🟠 L'état de ton espace
 Savoir où en est l'espace, compté par Florilège, sans l'IA. Dis à Flora « où en est mon espace ? », ou **Flora › tout › Voir › État de l'espace**.
 
@@ -590,7 +602,7 @@ Savoir où en est l'espace, compté par Florilège, sans l'IA. Dis à Flora « o
 - Chaque carte est comptée une seule fois : **reliée** à d'autres ; **prête à ranger** (Flora en lit le sens, elle n'est reliée à rien) ; **pas encore lue** (elle a un texte, mais pas de vecteur) ; **sans rien à lire** (une photo, un lien sans aperçu, une vidéo sans légende). L'agenda à venir et les cartes du guide ne comptent pas.
 - Le même compte par époque : depuis trois jours, le reste du mois, le reste de l'année, plus ancien.
 - Ce qui a bougé depuis la dernière fois qu'on l'a demandé, un autre jour.
-- Deux boutons : **Ranger** l'époque la plus récente qui a de quoi (voir **Ranger avec Flora**), et **Lire celles qui attendent** (Flora propose de les vectoriser, avec le prix quand elle le connaît ; rien ne part sans ton oui).
+- Deux boutons : **Ranger** l'époque la plus récente qui a de quoi, dans le dernier mois (voir **Ranger avec Flora**), et **Lire celles qui attendent** (Flora propose de les vectoriser, avec le prix quand elle le connaît ; rien ne part sans ton oui).
 
 *État : fait le 29 déc. (Perig : « une fonctionnalité qui permette de savoir où on en est pour de vrai ») ; pas encore essayé.*
 
@@ -599,7 +611,8 @@ Demander à Flora de ranger ce qu'on a posé : elle trouve ce qui va ensemble, o
 
 - Dis à Flora ce que tu veux ranger, par sorte, par période et/ou par sujet : « range ce que j'ai posé de TikTok cette semaine », « range mes notes sur le jardin depuis un mois ». Elle propose **Ranger…** : touche Accepter.
 - Florilège choisit les cartes (sauf celles qui sont déjà reliées) et les répartit en amas.
-- **Le compte d'abord** : s'il y a des cartes hors des amas, Flora dit combien répondent à ta demande et ce que chacune devient : dans un amas, sans ressemblance assez forte, sans sens lisible (une photo, un lien seul, une carte pas encore vectorisée), ou déjà reliée. Tu choisis : **Les amas, un à un**, **Toutes ensemble**, ou **Rien pour l'instant**. Après les amas, elle offre de voir celles qui restent.
+- **Une période, toujours**, de deux mois au plus ; et seulement les cartes au texte assez riche (**Le contrôle avant de ranger**).
+- **Le compte d'abord** : s'il y a des cartes hors des amas, Flora dit combien répondent à ta demande et ce que chacune devient : dans un amas, sans ressemblance assez forte, au texte trop mince, sans sens lisible (une photo, un lien seul, une carte pas encore vectorisée), ou déjà reliée. Tu choisis : **Les amas, un à un**, **Toutes ensemble**, ou **Rien pour l'instant**. Après les amas, elle offre de voir celles qui restent.
 - Chaque amas vient à son tour dans la grille de la revue (**Amas 1 sur 3**). Lance vers le haut ou vers le bas les cartes qui n'en sont pas : elles rentrent chez elles. Puis **✓ Garder ces N**, page par page, ou **Fin** pour t'arrêter avec ce qui est déjà gardé.
 - Flora dit ensuite à quoi l'amas s'accroche, par le sens, parmi ce qui est déjà relié. Il **prolonge** un groupe : il se pose contre lui, et ses cartes se lient à leurs voisines, celles de ce groupe comprises. Il **part en branche** d'un groupe : il se pose à côté, avec un ou deux liens vers les cartes les plus proches. Il **unit** deux groupes : il se pose entre eux, avec des liens vers chacun. Ou bien **il ne ressemble à rien** de déjà relié.
 - **Accepter, avec l'accroche**, **Accepter sans l'accroche** ou **Écarter**. Accepté, l'amas se resserre en X (son heure et sa profondeur ne bougent pas) près de ce à quoi il s'accroche, sinon là où sont ses cartes. Chaque carte se lie à ses voisines directes, comme un quadrillage, pas toutes à toutes. Un éclat doré montre les liens qui naissent.

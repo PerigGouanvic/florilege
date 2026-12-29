@@ -27,13 +27,13 @@ import { lireLegendes, garderLegende, aDemander, depuisOembed, depuisPage, enVer
 import { reprendreExport, reprendre, garder } from './garde-export.js?v=11';
 import { infos, dessiner, THEMES, hacher } from './vignettes.js?v=11';
 import * as photos from './photos.js?v=12';
-import * as flora from './flora.js?v=20261229-5';
+import * as flora from './flora.js?v=20261229-6';
 import * as commandes from './flora-commandes.js?v=20261229-1';
 import * as fonctions from './flora-fonctions.js?v=20261229-2';   // une fiche par fonction : où elle en est, comment la lancer
-import * as fiches from './flora-fiches.js?v=20261229-5';
+import * as fiches from './flora-fiches.js?v=20261229-6';
 import * as nouvelleAppli from './nouvelle-appli.js?v=20261222-1';   // une application plus récente dans Releases
 import { dateVersion } from './nouvelle-appli.js?v=20261222-1';
-import './flora-cerveau.js?v=20261229-5';   // le cerveau de Flora (sans clé, il se tait)
+import './flora-cerveau.js?v=20261229-6';   // le cerveau de Flora (sans clé, il se tait)
 import { brancherScene, sorteDe } from './flora-scene.js?v=20261229-2';   // l'espace prêté à Flora
 import * as sauvegarde from './sauvegarde.js?v=20261226-2';
 import { initPastille } from './pastille.js?v=20261212-1330';
@@ -59,8 +59,10 @@ import * as corbeille from './corbeille.js?v=20261211-0231';
 import * as liens from './liens.js?v=20261222-1';   // les liens bruts (deux doigts) et les floriliens de contiguïté
 import * as captureLiens from './capture-liens.js?v=4';
 import * as apprendre from './apprendre-liens.js?v=2';   // Flora apprend des liens faits à la main   // lier dès la capture : liens et versos en attente
-import * as ranger from './ranger.js?v=20261229-2';
-import * as etatEspace from './etat-espace.js?v=20261229-3';   // où en est l'espace, pour de vrai
+import * as ranger from './ranger.js?v=20261229-6';
+import { periodeDans } from './flora-periodes.js?v=20261229-2';
+import * as controle from './controle.js?v=20261229-6';   // au point ou non, avant de ranger
+import * as etatEspace from './etat-espace.js?v=20261229-6';   // où en est l'espace, pour de vrai
 import * as approcher from './approcher.js?v=20261228-1';   // « approche-moi les cartes qui parlent de… »
 import * as placerOrdre from './placer-ordre.js?v=20261229-5';   // les cartes dans l'ordre de la personne
 import * as airesFlora from './aires-flora.js?v=20261229-5';   // la phrase, les aires et leur flair
@@ -4764,7 +4766,7 @@ setTimeout(choixEnAttente, 2500);
 // planche : toucher une image la refait à la main. Au premier refus de TikTok, arrêt net.
 const aLancer = new Map();   // carte de Flora → { liste, nom }
 let serieEnCours = null;      // { liste, nom, faites }
-async function preparerSerie(texte = '') {
+async function preparerSerie(texte = '', periode = null) {
   if (!captures.peutSerie() && !captures.peutSerieTikTok()) {
     if (captures.dansLAppli) flora.direChoix({ source: 'appli', choix: [['telecharger', 'Télécharger'], ['plus-tard', 'Plus tard']],
       texte: 'Cette version de l\'application ne sait pas encore réparer en série : il faut la nouvelle. Ouvre-la une fois téléchargée : elle s\'installe par-dessus l\'ancienne, rien n\'est perdu. Puis redemande-le-moi.' });
@@ -4775,6 +4777,7 @@ async function preparerSerie(texte = '') {
   const etat = serie.lireEtat();
   let p = texte ? serie.periodeDe(texte) : null;
   if (texte && serie.estReprise(texte) && etat.periode && !/\bpass[ée]s? r[ée]cents?\b|semaine|mois|jours?|hier|aujourd|janvier|f[ée]vrier|mars|avril|mai|juin|juillet|ao[uû]t|septembre|octobre|novembre|d[ée]cembre/i.test(texte)) p = etat.periode;
+  if (periode) p = periode;   // celle du contrôle
   if (!p) p = serie.periodeDe('');
   if (p.recent) {   // le passé récent : les 2 000 cartes les plus récentes (comme Lire le passé récent)
     const ts = S.map(s => s.t).filter(Number.isFinite).sort((a, b) => b - a);
@@ -5164,6 +5167,89 @@ flora.intercepter(texte => {
   return true;
 }, { nom: 'lecture' });
 document.getElementById('passe-recent').addEventListener('click', () => direLecture().catch(e => direFlora('Je n\'ai pas pu lire le passé récent : ' + (e?.message || e))));
+
+// ─── Le contrôle avant le rangement (controle.js ; Perig, 29 déc. : « ça prend un contrôle en premier ») ───
+const texteAuPoint = s => controle.etatTexte({ conv: s.conv, texte: s.conv ? '' : texteLu(s.i),
+  mien: [versoDe(s.lien), s.ecrit && !s.partage && !s.adresse && !s.imageRecue && !s.videoPartagee ? String(s.note ?? s.texte ?? '') : '', s.agenda ? s.titre : ''].filter(Boolean).join(' ') });
+async function controlerPeriode(p) {
+  const conv = await magasinTelephone().tous().catch(() => new Map()), autres = await magasinElements().tous().catch(() => new Map());
+  const l = S.filter(s => !s.guide && s.t >= p.debut && s.t <= Math.min(p.fin ?? Infinity, Date.now())).sort((a, b) => b.t - a.t), cartes = [];
+  for (const s of l) {
+    const source = controle.sourceImage(s), k = cleSens(s);
+    let image = null;
+    if (source === 'TikTok') image = !s.capturee ? 'absente' : (await imageARefaire(s.urlPetite || s.url))?.refus ? 'refus' : 'bonne';
+    else if (source) image = s.apercu?.image || s.imageRecue ? 'bonne' : 'absente';
+    cartes.push({ id: s.lien, source, image, texte: texteAuPoint(s), vecteur: !!k && (s.conv ? conv : autres).has(k) });
+  }
+  return controle.controler(cartes);
+}
+const controles = new Map();   // carte de Flora → { p, r }
+async function direControle(p) {
+  const h = p ? controle.horsBornes(p) : 'sans';
+  if (h) {
+    flora.direChoix({ source: 'controle-periode', texte: controle.refusDe(h, p), choix: [['3', 'Les trois derniers jours'], ['7', 'La dernière semaine'], ['30', 'Les trente derniers jours']] });
+    flora.ouvrir(true); return;
+  }
+  const r = await controlerPeriode(p), choix = controle.suites(r);
+  const id = flora.direChoix({ source: 'controle', texte: controle.dire(r, controle.direPeriode(p)), choix, garde: choix.map(c => c[0]) });
+  controles.set(id, { p, r });
+  flora.ouvrir(true);
+}
+const rateControle = e => direFlora('Je n\'ai pas pu faire le contrôle : ' + (e?.message || e));
+const derniersJours = n => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - n); return { debut: +d, fin: Date.now() }; };
+flora.intercepter(texte => {
+  const p = periodeDans(texte);
+  if (!controle.demande(texte, !!p)) return false;
+  direControle(p && { debut: p.debut, fin: p.fin }).catch(rateControle);
+  return true;
+}, { nom: 'controle' });
+document.getElementById('controle').addEventListener('click', () => direControle(null).catch(rateControle));
+fonctions.declarer({ nom: 'controle', etat: async () => { const r = await controlerPeriode(derniersJours(3)); return `Depuis trois jours : ${f0(r.total)} cartes, dont ${f0(r.pret.length)} prêtes à ranger et ${f0(r.mince.length + r.rien.length)} au texte à compléter ; ${f0(Object.values(r.images).flat().length)} images à prendre.`; } });
+ecouterFlora('flora:choix', ({ id, source, cle, mot } = {}) => {
+  if (source === 'controle-periode') { direControle(derniersJours(+cle)).catch(rateControle); return; }
+  if (source === 'controle-carte') { suivreControle(id, cle, mot); return; }
+  if (source !== 'controle') return;
+  const c = controles.get(id);
+  if (!c) { direFlora('Ce contrôle date d\'avant le dernier chargement : redemande-le-moi.'); return; }
+  if (cle === 'images') preparerSerie('', { ...c.p, nom: `la période ${controle.direPeriode(c.p)}` }).catch(rateControle);
+  else if (cle === 'textes') uneParUneControle('textes', [...c.r.mince, ...c.r.rien], c.p);
+  else if (cle === 'liens') uneParUneControle('liens', [...c.r.images.Instagram, ...c.r.images.Facebook], c.p);
+  else if (cle === 'lire') emettreFlora('flora:vectoriser', {});
+  else if (cle === 'ranger') rangerAvecFlora(c.p).then(r => { if (r.message) direFlora(r.message); }).catch(rateControle);
+});
+// une carte à la fois : ce que j'en ai, et ce qu'il faut pour la compléter
+const enSerie = new Map();   // carte de Flora → { quoi, l, k, p, faites }
+function uneParUneControle(quoi, l, p) { montrerControle({ quoi, l, k: 0, p, faites: 0 }); }
+function montrerControle(c) {
+  while (c.k < c.l.length && indiceDuLien(c.l[c.k]) < 0) c.k++;
+  if (c.k >= c.l.length) { finControle(c); return; }
+  const s = S[indiceDuLien(c.l[c.k])], resume = c.quoi === 'textes' && s.tiktok ? machineDe(s)?.resume || '' : '', src = controle.sourceImage(s);
+  const base = { nom: nomCarte(s.i), k: c.k + 1, n: c.l.length, source: '' };
+  const texte = c.quoi === 'textes' ? controle.direCarte({ ...base, texte: texteLu(s.i), resume })
+    : `**${base.k} sur ${base.n}** · ${base.nom} · ${src}\n\n` + (captures.peutRevoir() ? `**Ouvrir la page**, fais venir l'image dans le milieu clair, puis **Garder le texte et l'image**. Si ${src} le demande, connecte-toi une fois : la connexion reste là.` : 'La page ne s\'ouvre avec sa photo que dans l\'application, sur le téléphone.');
+  const id = flora.direChoix({ source: 'controle-carte', texte, champ: c.quoi === 'textes' ? 'De quoi ça parle…' : '', annonce: false,
+    choix: [...(c.quoi === 'textes' ? [['garder', 'Garder au dos'], ...(resume ? [['resume', 'Le résumé est juste']] : [])] : captures.peutRevoir() ? [['ouvrir', 'Ouvrir la page']] : []),
+      ['aller', 'Regarder la carte'], ['passer', c.quoi === 'liens' ? 'La suivante' : 'Passer'], ['fin', 'Arrêter']], garde: ['aller', 'ouvrir'] });
+  enSerie.set(id, c);
+}
+function suivreControle(id, cle, mot = '') {
+  const c = enSerie.get(id), i = c ? indiceDuLien(c.l[c.k]) : -1;
+  if (!c || i < 0) { direFlora('Cette carte date d\'avant le dernier chargement : refais le contrôle.'); return; }
+  const s = S[i];
+  if (cle === 'aller') { flora.ouvrir(false); volerVers(cadrerSpica(i, 0.55)).then(() => sceneFlora.montrerIndices([i], 6000)); return; }
+  if (cle === 'ouvrir') { captures.revoir(s.adresse); return; }
+  enSerie.delete(id);
+  if (cle === 'fin') { finControle(c); return; }
+  const ajout = cle === 'garder' ? String(mot).trim() : cle === 'resume' ? machineDe(s)?.resume || '' : '';
+  if (cle === 'garder' && !ajout) { direFlora('Écris ou dicte d\'abord quelques mots dans la case.'); montrerControle(c); return; }
+  if (ajout) { garderVerso(s.lien, [versoDe(s.lien), ajout].filter(Boolean).join('\n')); c.faites++; }
+  c.k++;
+  montrerControle(c);
+}
+function finControle(c) {
+  if (c.quoi === 'textes' && c.faites) direFlora(`${c.faites > 1 ? `${f0(c.faites)} cartes complétées` : 'Une carte complétée'}, au dos.`);
+  direControle(c.p).catch(rateControle);
+}
 
 // ─── Où en est l'espace, pour de vrai (etat-espace.js ; Perig, 29 déc.) ───
 const CLE_BILANS = 'florilege-etat-espace-v1';
@@ -5707,6 +5793,7 @@ const PAS_X = L * 1.12;
 const couloirDe = i => Math.round(S[i].xDroit / PAS_X) + MILIEU;
 async function rangerAvecFlora(args = {}) {
   if (revue) return { ok: false, message: 'une revue est en cours : finis-la d\'abord' };
+  { const h = controle.horsBornes(args); if (h) return { ok: false, message: controle.refusDe(h, args) }; }   // jamais tout l'espace
   const { elements } = await elementsRecents();
   if (!elements.length && args.sujet) return { ok: false, message: 'aucune carte n\'a encore de vecteur (⋯ › Outils › Vectoriser) : je ne peux pas chercher un sujet' };
   const base = baseSansSorte(elements), els = sansLaSorte(elements);
@@ -5718,14 +5805,17 @@ async function rangerAvecFlora(args = {}) {
   // tout ce qui répond à la demande, y compris ce dont Florilège ne lit pas le sens : rien ne disparaît sans le dire
   const nb = es => es.reduce((k, e) => k + e.cartes.length, 0), nCartes = nb(choisis), sortesVoulues = new Set(args.sortes || []);
   const demandee = s => !s.guide && s.t <= Date.now() && (args.debut == null || s.t >= args.debut) && (args.fin == null || s.t <= args.fin) && (!sortesVoulues.size || sortesVoulues.has(sorteDe(s)[0]));
+  // un texte trop mince ressemble à n'importe quoi : la carte n'est comparée à rien (controle.js)
+  const minces = choisis.filter(e => !e.cartes.some(c => texteAuPoint(S[c.i]) === 'bon')), pasAuPoint = new Set(minces);
+  const bons = choisis.filter(e => !pasAuPoint.has(e));
   const toutes = S.filter(demandee), lues = new Set(els.flatMap(e => e.cartes.map(c => c.lien)));
   // avec un sujet, une carte sans sens ne peut pas être jugée : elle n'est pas dans la demande
   const muettes = args.sujet ? [] : toutes.filter(s => !lues.has(s.lien) && !mailles.has(s.lien)).map(s => ({ cle: 'sans:' + s.lien, v: null, cartes: [carteLue(s, sorteDe(s)[0])] }));
   const reliees = args.sujet ? 0 : toutes.filter(s => mailles.has(s.lien)).length;
   const trop = args.sujet ? 0 : Math.max(0, toutes.length - muettes.length - reliees - nCartes);   // au-delà de CARTES_MAX
   if (nCartes + muettes.length < 2) return { ok: false, message: `${nCartes + muettes.length ? 'une seule carte répond à la demande' : 'aucune carte ne répond à la demande'}${reliees ? `, à part ${f0(reliees)} déjà reliée${reliees > 1 ? 's' : ''}` : ''}` };
-  const { amas, isolees, seules } = ranger.amasDe(choisis);
-  const restes = [...seules, ...muettes];
+  const { amas, isolees, seules } = ranger.amasDe(bons);
+  const restes = [...seules, ...minces, ...muettes];
   rangement = { amas, k: 0, vecParLien: new Map(els.flatMap(e => e.cartes.map(c => [c.lien, e.v]))), isolees, restes, demande: args };
   dernierRangement = { cartes: nCartes, amas: amas.map(nb), isolees, sansSens: muettes.length, reliees, accroches: [] };
   if (!restes.length && !reliees && !trop) {
@@ -5733,7 +5823,7 @@ async function rangerAvecFlora(args = {}) {
     return { ok: true, message: `${f0(nCartes)} cartes, en ${amas.length} amas. Je te les montre un à un : lance vers le haut ou le bas celles qui n'en sont pas, puis garde les autres.` };
   }
   // la bulle se ferme dès que la grille s'ouvre : le compte se lit avant, et c'est elle qui choisit
-  const tri = { total: nCartes + muettes.length + reliees + trop, trop, amas: nb(amas.flat()), nAmas: amas.length, seules: nb(seules), sansSens: muettes.length, reliees }, libres = nCartes + muettes.length;
+  const tri = { total: nCartes + muettes.length + reliees + trop, trop, amas: nb(amas.flat()), nAmas: amas.length, seules: nb(seules), minces: nb(minces), sansSens: muettes.length, reliees }, libres = nCartes + muettes.length;
   const id = flora.direChoix({ source: 'ranger-tri', texte: ranger.direLeTri(tri, args.sujet ? 'cartes parlent de ce sujet' : undefined),
     choix: [...(amas.length ? [['amas', amas.length > 1 ? `Les amas, un à un (${f0(amas.length)})` : 'L\'amas']] : []), ...(restes.length ? [['toutes', `Toutes ensemble (${f0(libres)})`]] : []), ['non', 'Rien pour l\'instant']] });
   rangement.tri = id;
