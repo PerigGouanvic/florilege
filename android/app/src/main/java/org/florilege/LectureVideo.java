@@ -57,7 +57,7 @@ final class LectureVideo {
             String id = String.valueOf(depuis), auteur = garde.optString("auteur");
             try {
                 r.put("id", id).put("idv", garde.optString("idv")).put("auteur", auteur).put("lien", garde.optString("lien"))
-                        .put("ecran", garde.optString("ecran")).put("t", depuis).put("etat", "en cours");
+                        .put("ecran", garde.optString("ecran")).put("t", depuis).put("etat", "en cours").put("appli", Version.DATE);
             } catch (Exception e) { return; }
             vivantes.add(id);
             ranger(c, r);
@@ -68,6 +68,7 @@ final class LectureVideo {
                 Uri u = attendre(c, depuis);
                 if (u == null) throw new Exception("aucune vidéo n'est arrivée dans le téléphone (TikTok : " + Liseuse.vus(Liseuse.TIKTOK, 12) + ")");
                 r.put("uri", u.toString());
+                fermerPartage();
                 File d = new File(c.getCacheDir(), "lecture");
                 d.mkdirs();
                 File[] vieux = d.listFiles();
@@ -107,7 +108,7 @@ final class LectureVideo {
         try {
             String id = String.valueOf(System.currentTimeMillis());
             ranger(c, new JSONObject().put("id", id).put("idv", garde.optString("idv")).put("auteur", garde.optString("auteur"))
-                    .put("lien", garde.optString("lien")).put("ecran", garde.optString("ecran")).put("etat", "fini").put("erreur", raison));
+                    .put("lien", garde.optString("lien")).put("ecran", garde.optString("ecran")).put("etat", "fini").put("appli", Version.DATE).put("erreur", raison));
             noter(c, id, "Pas lue en entier : " + raison, true);
         } catch (Exception e) { return; }
         prevenirPage();
@@ -143,6 +144,24 @@ final class LectureVideo {
             Thread.sleep(1200);
         }
         return null;
+    }
+
+    // La vidéo enregistrée, TikTok ouvre « Partager sur » par-dessus (capture de Perig, 29 déc.) : on le referme,
+    // pour rendre la vidéo. « Copier le lien » visible : le menu est là ; sinon, on ne touche à rien.
+    static void fermerPartage() throws Exception {
+        for (int k = 0; k < 8; k++) {
+            if (GardeTikTok.devant() && Liseuse.voitMotif(Liseuse.TIKTOK, MotsTikTok.COPIER)) {
+                Liseuse l = Liseuse.ici;
+                if (l != null) l.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK);
+                return;
+            }
+            Thread.sleep(500);
+        }
+    }
+    static String memoireLibre(Context c) {
+        android.app.ActivityManager.MemoryInfo m = new android.app.ActivityManager.MemoryInfo();
+        ((android.app.ActivityManager) c.getSystemService(Context.ACTIVITY_SERVICE)).getMemoryInfo(m);
+        return String.format(java.util.Locale.FRANCE, "%.1f Go libres sur %.1f", m.availMem / 1e9, m.totalMem / 1e9);
     }
 
     // ce qui est écrit dans l'image
@@ -189,12 +208,12 @@ final class LectureVideo {
         if (n == 0) { r.put("paroles", ""); return; }
         final String[] morceaux = new String[n], erreur = { null };
         CountDownLatch fini = new CountDownLatch(1);
-        noter(c, id, "J'écoute les paroles : 0 sur " + n + " (Gemma se réveille)…", false);
+        noter(c, id, "J'écoute les paroles : 0 sur " + n + " (Gemma se réveille, " + memoireLibre(c) + ")…", false);
         IaLocale.ecouter(c, son.tranches, (k, t) -> {
             morceaux[k] = t;
             noter(c, id, "J'écoute les paroles : " + (k + 1) + " sur " + n + ".", false);
         }, e -> { erreur[0] = e; fini.countDown(); });
-        boolean aTemps = fini.await(n * 11L + 5, TimeUnit.MINUTES);
+        boolean aTemps = fini.await(n * 4L + 5, TimeUnit.MINUTES);
         StringBuilder s = new StringBuilder();
         for (String t : morceaux) if (t != null && !t.isEmpty()) s.append(s.length() == 0 ? "" : "\n").append(t);
         r.put("paroles", s.toString()).put("msParoles", System.currentTimeMillis() - t0);

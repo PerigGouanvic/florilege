@@ -27,7 +27,8 @@ export function recevoir(liste, stock = globalThis.localStorage) {
       lues[idv] = { id: String(l.id), paroles, ecrit, auteur: String(l.auteur || '') };
       nouvelles.push(idv);
     }
-    if (!enCours(l) && !dites.includes(String(l.id))) { aDire.push(l); dites.push(String(l.id)); }
+    const cle = String(l.id) + (enCours(l) ? ':cours' : '');   // en route, puis finie : dite aux deux moments
+    if (!dites.includes(cle)) { aDire.push(l); dites.push(cle); }
   }
   try {
     if (nouvelles.length) stock.setItem(CLE_LECTURES, JSON.stringify(lues));
@@ -45,8 +46,12 @@ export function avecLecture(m, l) {
 }
 
 const court = (t, n) => (t.length > n ? t.slice(0, n).replace(/\s+\S*$/, '') + '…' : t);
-export function dire(l) {
+// l'heure de l'essai et la version de l'application : on sait de quel essai elle parle
+const quand = l => { const t = new Date(+l.id); return +l.id > 1e12 ? `\n\nEssai de ${t.getHours()} h ${String(t.getMinutes()).padStart(2, '0')}${l.appli ? `, appli ${l.appli}` : ''}.` : ''; };
+export const dire = l => corps(l) + quand(l);
+function corps(l) {
   const qui = l.auteur ? `la vidéo de @${l.auteur}` : 'la vidéo', paroles = net(l.paroles), ecrit = net(l.ecrit);
+  if (enCours(l)) return `Je lis ${qui} en ce moment : ${l.etape || 'je commence.'} Je te dis ici quand c'est fini, tu n'as pas à attendre.`;
   const morceaux = [];
   if (paroles) morceaux.push(`**Les paroles** : ${court(paroles, 500)}`);
   if (ecrit) morceaux.push(`**Écrit dans l'image** : ${court(ecrit.replace(/\n/g, ' · '), 400)}`);

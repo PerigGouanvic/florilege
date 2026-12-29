@@ -8,7 +8,7 @@ assert.deepEqual(r.nouvelles, ['7']); assert.equal(r.aDire.length, 1);
 r = L.recevoir([a], stock);
 assert.equal(r.nouvelles.length + r.aDire.length, 0, 'une seule fois');
 r = L.recevoir([{ id: '101', idv: '8', etat: 'en cours', vivante: true }], stock);
-assert.equal(r.aDire.length, 0, 'encore au travail');
+assert.match(L.dire(r.aDire[0]), /^Je lis la vidéo en ce moment/); assert.equal(L.recevoir([{ id: '101', idv: '8', etat: 'en cours', vivante: true }], stock).aDire.length, 0);
 r = L.recevoir([{ id: '101', idv: '8', etat: 'en cours', etape: 'J\'écoute les paroles', ecrit: 'Bonjour' }], stock);
 assert.match(L.dire(r.aDire[0]), /Bonjour[\s\S]*arrêtée en route \(J'écoute les paroles\)/); assert.deepEqual(r.nouvelles, ['8'], 'l\'écrit déjà lu est gardé');
 assert.equal(L.avecLecture(null, null), null);
@@ -17,4 +17,5 @@ assert.deepEqual(L.avecLecture({ description: 'd', auteur: 'b', texte: 'sous-tit
 assert.match(L.dire(a), /@potager[\s\S]*Les paroles[\s\S]*au dos de sa carte/);
 assert.match(L.dire({ id: '1', erreur: 'pas de bouton' }), /^Je n'ai pas pu lire la vidéo\.[\s\S]*pas de bouton/);
 assert.match(L.dire({ id: '1', idv: '3' }), /personne ne parle/);
+assert.match(L.dire({ id: '1798575720000', appli: '20261229-1518', erreur: 'x' }), /Essai de \d+ h \d\d, appli 20261229-1518\.$/);
 console.log('les vidéos lues : tout passe');

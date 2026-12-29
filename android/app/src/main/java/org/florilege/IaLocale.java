@@ -43,6 +43,7 @@ final class IaLocale {
     private static String erreur = "";
     private static long msChargement = 0;
     private static volatile boolean charge = false, enChargement = false, vision = false, audio = false;
+    private static long limiteMs = 10 * 60000;   // une demande, au plus (sur le fil de l'IA)
     private static Object enCours;   // la conversation en cours (LiteRT-LM, par réflexion)
     private static String idEnCours;
     private static final ExecutorService fil = Executors.newSingleThreadExecutor();
@@ -145,9 +146,12 @@ final class IaLocale {
     // Charger le moteur. Pour converser (sens = false) : le texte seul, comme avant le regard, sur le GPU
     // d'abord, le CPU s'il refuse. Pour regarder une vidéo (sens = true) : avec la vision et l'oreille, puis
     // la vision seule. Un moteur déjà chargé sans ce qu'il faut est refermé et rechargé. Sur le fil de l'IA.
-    private static void charger(Context c) throws Exception { charger(c, false); }
-    private static void charger(Context c, boolean sens) throws Exception {
-        if (charge && (!sens || vision)) return;
+    private static void charger(Context c) throws Exception { charger(c, TEXTE); }
+    // l'oreille : le son sans la vision, et une mémoire courte (une tranche de 30 s à la fois). Tout chargé,
+    // Android a fermé la page de Florilège faute de mémoire (essai de Perig, 29 déc., 15 h 22).
+    static final int TEXTE = 0, REGARD = 1, OREILLE = 2;
+    private static void charger(Context c, int besoin) throws Exception {
+        if (charge && (besoin == TEXTE || (besoin == REGARD && vision) || (besoin == OREILLE && audio))) return;
         if (charge) fermer();
         File f = modele(c);
         if (!f.exists()) throw new Exception("modèle absent");
@@ -165,10 +169,11 @@ final class IaLocale {
         // l'ancienne marque (avant le 8 déc.) refusait tout le GPU : on l'oublie, elle peut venir d'un regard
         if (p.contains("ia-gpu-refuse") || p.contains("ia-gpu-essai")) p.edit().remove("ia-gpu-refuse").remove("ia-gpu-essai").commit();
         // « + » : vision et son ; « = » : vision ; « - » : texte seul
-        String[] noms = sens ? new String[]{"GPU+", "GPU=", "CPU+", "CPU="} : new String[]{"GPU-", "CPU-"};
+        // « ~ » : le son seul
+        String[] noms = besoin == REGARD ? new String[]{"GPU+", "GPU=", "CPU+", "CPU="} : besoin == OREILLE ? new String[]{"GPU~", "CPU~"} : new String[]{"GPU-", "CPU-"};
         for (String nom0 : noms) {
             if (refusees.contains(nom0)) continue;
-            boolean avecVision = !nom0.endsWith("-"), avecSon = nom0.endsWith("+");
+            boolean avecVision = nom0.endsWith("+") || nom0.endsWith("="), avecSon = nom0.endsWith("+") || nom0.endsWith("~");
             String nom = nom0.substring(0, 3);
             if (nom.equals("GPU")) p.edit().putString("ia-essai", nom0).commit();
             try {
@@ -176,7 +181,7 @@ final class IaLocale {
                 Object bv = avecVision ? k("Backend$" + nom).getConstructor().newInstance() : null;
                 Object ba = avecSon ? k("Backend$CPU").getConstructor().newInstance() : null;   // l'audio sur le CPU
                 Object config = k("EngineConfig").getConstructor(String.class, k("Backend"), k("Backend"), k("Backend"),
-                        Integer.class, Integer.class, String.class).newInstance(f.getPath(), b, bv, ba, 8192, null, cache);
+                        Integer.class, Integer.class, String.class).newInstance(f.getPath(), b, bv, ba, besoin == OREILLE ? 2048 : 8192, null, cache);
                 Object e = k("Engine").getConstructor(k("EngineConfig")).newInstance(config);
                 appeler(e, "initialize");
                 moteur = e;
@@ -268,7 +273,7 @@ final class IaLocale {
         fil.execute(() -> {
             long debut = System.currentTimeMillis();
             try {
-                charger(c, true);
+                charger(c, REGARD);
                 if (!vision) throw new Exception("le modèle a été chargé sans la vision");
                 List<Object> parts = new ArrayList<>();
                 for (File f : images) parts.add(k("Content$ImageFile").getConstructor(String.class).newInstance(f.getAbsolutePath()));
@@ -295,7 +300,8 @@ final class IaLocale {
         fil.execute(() -> {
             final String[] erreur = { null };
             try {
-                charger(c, true);
+                charger(c, OREILLE);
+                limiteMs = 3 * 60000;   // une tranche de 30 s qui en prend plus : on s'arrête, et on le dit
                 if (!audio) throw new Exception("le modèle a été chargé sans l'oreille");
                 for (int k = 0; k < sons.size() && erreur[0] == null; k++) {
                     List<Object> parts = new ArrayList<>();
@@ -316,6 +322,7 @@ final class IaLocale {
                 Throwable c0 = e instanceof java.lang.reflect.InvocationTargetException && e.getCause() != null ? e.getCause() : e;
                 erreur[0] = c0.getMessage() == null ? c0.toString() : c0.getMessage();
             }
+            limiteMs = 10 * 60000;
             fermer();   // Gemma prend beaucoup de mémoire : libéré
             fini.accept(erreur[0]);
         });
@@ -381,7 +388,7 @@ final class IaLocale {
                 else conv.getClass().getMethod("sendMessageAsync", k("Message"), kRappel).invoke(conv, envoi, rappel);
                 // le fil de l'IA attend la fin : une seule demande à la fois
                 // (dix minutes au plus : une annulation sans réponse ne bloque pas les suivantes)
-                long limite = System.currentTimeMillis() + 10 * 60000;
+                long limite = System.currentTimeMillis() + limiteMs;
                 synchronized (fin) { while (!fini[0] && System.currentTimeMillis() < limite) fin.wait(1000); }
                 if (!fini[0]) r.rendre(id, "erreur", "trop long, abandonné");
             }
