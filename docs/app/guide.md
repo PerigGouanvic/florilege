@@ -223,6 +223,9 @@ Emporte-moi sur une carte : je te montre ses liens, et les liens de ses liens, l
 ### Voir tous les liens
 Dis-moi « montre-moi tous les liens » : je trace chaque lien en ligne dorée et je recule pour que tu les voies tous d'un coup. Un double toucher dans le vide les efface.
 
+### L'état de ton espace
+Demande-moi « où en est mon espace ? » et je compte tout, une carte à la fois : celles qui sont reliées, celles que je peux ranger avec toi, celles que je n'ai pas encore lues, et celles où il n'y a rien à lire. Je te le dis aussi par époque, et je te montre ce qui a bougé depuis la dernière fois. De là, tu peux ranger ce qui est récent, ou me faire lire ce qui attend.
+
 ### Ranger avec Flora
 Dis-moi ce que tu veux ranger : « range ce que j'ai posé de TikTok cette semaine », ou « mes notes sur le jardin depuis un mois ». Je te dis d'abord combien de cartes j'ai trouvées, et combien n'entrent dans aucun amas : tu peux aller amas par amas, ou les prendre toutes ensemble. Je trouve ce qui va ensemble et je te montre chaque amas à son tour. Lance vers le haut ou le bas ce qui n'en est pas, garde le reste. Puis je te dis à quoi il s'accroche dans ce qui est déjà relié : il prolonge un groupe, en part comme une branche, en unit deux, ou il est nouveau. Accepte, et ses cartes se resserrent et se lient à leurs voisines. Je ne donne pas de nom : ce sont les liens qui font le groupe.
 

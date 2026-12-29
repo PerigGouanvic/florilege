@@ -25,7 +25,7 @@
 import * as contrat from './flora-contrat.js';
 import { priseOpenRouter } from './flora-cerveau-prise.js?v=20261225-1';
 import * as iaLocale from './flora-ia-locale.js?v=20261225-1';
-import { lireReponse, ligneAction, extraire, lireJson, reponses, aToucher, verifier, enchainer } from './flora-cerveau-actions.js?v=20261229-2';
+import { lireReponse, ligneAction, extraire, lireJson, reponses, aToucher, verifier, enchainer } from './flora-cerveau-actions.js?v=20261229-3';
 import { lireGroupes as lireGroupesTel, ecrireGroupes as ecrireGroupesTel } from './vecteurs.js?v=20261205-2000';
 import { verifierOrdre } from './groupes.js?v=20261205-1800';
 import { annonceGeste } from './present.js?v=2';
@@ -40,15 +40,15 @@ import { calculer, chercherMieux, motsDAvance, nomsPropres } from './flora-outil
 import { trouver, questionChoix, lireChoix, parLeSens, sensPuisMots } from './flora-trouver.js?v=20261229-2';
 import * as voie from './flora-court.js?v=20261229-2';
 import * as sures from './flora-reponses.js?v=20261229-2';
-import { voieCourte, questionALaPage, laSorte, lesSortesDites, lesSortes, CECI } from './flora-voie.js?v=20261229-2';
+import { voieCourte, questionALaPage, laSorte, lesSortesDites, lesSortes, CECI } from './flora-voie.js?v=20261229-3';
 import { periodeDans } from './flora-periodes.js?v=20261229-2';
-import * as parler from './flora-parler.js?v=20261229-2';
+import * as parler from './flora-parler.js?v=20261229-3';
 import * as oreille from './flora-oreille.js?v=20261229-2';
 import { creerMissions } from './flora-mission.js?v=20261229-2';
 import { creerFilles, JARDIN } from './flora-filles.js?v=20261229-2';
 import { ajouterVeille } from './flora-veilles.js?v=20261229-2';
 import * as fonctions from './flora-fonctions.js?v=20261229-2';
-import './flora-fiches.js?v=20261229-2';
+import './flora-fiches.js?v=20261229-3';
 const { emettre, ecouter, laScene, CLES, MODELE_PAR_DEFAUT } = contrat;
 
 const TOURS_MAX = 24, TOURS_LOCAL = 10;   // messages gardés tels quels (le modèle du téléphone en lit moins) ; avant, un résumé
@@ -251,8 +251,8 @@ export function demarrerCerveau({
   fabriquerPrise,                           // pour une IA locale : () => prise ou null
   maintenant = () => Date.now(),
   delaiFait = DELAI_FAIT,
-  guideEntier = async () => { const g = await import('./guide.js?v=20261229-2'); return g.charger(); },
-  lireGuide = async mots => { const g = await import('./guide.js?v=20261229-2'); return g.pourIA(await g.charger(), mots); },
+  guideEntier = async () => { const g = await import('./guide.js?v=20261229-3'); return g.charger(); },
+  lireGuide = async mots => { const g = await import('./guide.js?v=20261229-3'); return g.pourIA(await g.charger(), mots); },
   lireGroupes = lireGroupesTel,             // les grands groupes (vecteurs.js) ; injectables pour les essais
   ecrireGroupes = ecrireGroupesTel,
   lirePages = () => wiki.charger({ stock: stockage }),   // les pages de la maison (flora-wiki.md)
@@ -294,7 +294,7 @@ export function demarrerCerveau({
   // la fiche qui répond : choisie par la petite IA, et seulement si ses mots y sont aussi
   async function ficheDuGuide(p, dit) {
     try {
-      const [g, m] = [await guideEntier(), await import('./guide.js?v=20261229-2')], q = m.aiguillage(g);
+      const [g, m] = [await guideEntier(), await import('./guide.js?v=20261229-3')], q = m.aiguillage(g);
       const f = q?.lire(await p.envoyer([{ role: 'user', content: q.question(dit) }], {}));
       return f && f.couleur !== 'rouge' && m.parente(f, dit) ? f : null;
     } catch (_) { return null; }

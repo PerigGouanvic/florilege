@@ -123,12 +123,35 @@ async def essai(port):
             await pg.click(f"{FIL}[data-vu='tri'] >> nth=-1 >> button[data-choix=amas]")
             return tri
 
+        # ── où en est l'espace : chaque carte comptée une fois, et de quoi ranger ──
+        await pg.click("#flora")
+        await pg.wait_for_timeout(250)
+        await pg.fill("#texte", "où en est mon espace ?")
+        await pg.click("#poser")
+        await pg.wait_for_function(f"[...document.querySelectorAll('{FIL}')].some(l => l.textContent.includes('dans ton espace.'))", timeout=8000)
+        etat = await pg.evaluate(f"(() => {{ const l = [...document.querySelectorAll('{FIL}')].filter(l => l.textContent.includes('dans ton espace.')).at(-1); return {{ texte: l.innerText, choix: [...l.querySelectorAll('button[data-choix]')].map(b => b.dataset.choix) }}; }})()")
+        await pg.screenshot(path=str(SORTIE / "0-etat.png"))
+        nombre = lambda m: int(re.sub(r"\D", "", re.search(m, etat["texte"])[1]))
+        N = r"([\d\s\u00a0\u202f]+) "
+        assert nombre(N + "cartes? dans ton espace") == sum(nombre(N + m) for m in ("reliées? à", "prêtes? à ranger :", "que je n'ai pas encore", "sans rien à lire(?: :|\\.)")), etat
+        assert nombre(N + "que je n'ai pas encore") >= 3 and etat["choix"] == ["ranger:0", "lire"], etat   # les trois sans vecteur
+        # « Lire celles qui attendent » propose, sans rien envoyer
+        await pg.click(f"{FIL} >> button[data-choix=lire]")
+        await pg.wait_for_function(f"[...document.querySelectorAll('{FIL}')].some(l => /^Tes notes et partages|^Notes : /.test(l.textContent.trim()))", timeout=8000)
+        # « Ranger : depuis trois jours » ouvre le compte de cette époque
+        await pg.evaluate("document.querySelector(\".flora-bulle-fil button[data-choix='ranger:0']\").click()")   # (la carte s'est repliée)
+        await pg.wait_for_function(f"!!({TRI})", timeout=8000)
+        assert "répondent à ta demande" in await pg.evaluate(f"({TRI}).textContent")
+        await pg.wait_for_timeout(500)
+        await pg.evaluate(f"({TRI}).querySelector('button[data-choix=non]').click()")
+        await pg.wait_for_timeout(300)
+
         # ── la demande : Flora propose ranger ──
         pid = await dire("range mes notes du mois")
         texte = await pg.text_content(f"li.proposition[data-id='{pid}']")
         assert re.search(r"Ranger les notes (?:depuis le|du) ", texte), texte
         await accepter(pid)
-        tri = await par_amas()
+        tri = await par_amas(1 if await pg.evaluate(f"!!({TRI})") else 0)
         assert f"{len(NOTES) + 3} cartes répondent à ta demande" in tri and "3 n'ont pas de sens que je lise" in tri and f"Toutes ensemble ({len(NOTES) + 3})" in tri, tri
         await pg.wait_for_function("__essai.revue() && __essai.revue().sorte === 'ranger'", timeout=8000)
         rg = await pg.evaluate("__essai.rangement()")

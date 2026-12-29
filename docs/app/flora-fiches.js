@@ -173,6 +173,11 @@ declarer({
   sansGeste: 'la permission se donne dans une fenêtre du téléphone', memoire: 'etat',
 });
 declarer({
+  nom: 'espace', repondMieux: true, question: 'Où en est mon espace ?', titre: 'L\'état de ton espace', quoi: 'l\'état de son espace : combien de cartes sont reliées, prêtes à ranger, pas encore lues', deLaCarte: true,
+  forts: ['(?:mon|l|ton) espace', 'etat des lieux'], faibles: ['ma carte', 'mes cartes', 'bordel', 'desordre', 'fouillis'],
+  phrase: 'où en est mon espace ?', bouton: 'Voir l\'état', memoire: 'etat',
+});
+declarer({
   nom: 'sens', question: 'Où en est le classement par le sens ?', titre: ['Vectoriser les conversations', 'Les vidéos par le sens', 'Les notes par le sens'], quoi: 'le classement des conversations par le sens (les vecteurs)', deLaCarte: true,
   forts: ['vecteurs?', 'vectoris\\w+', 'index\\w+', 'par (?:signification|idee)', 'par le sens', 'selon (?:le sens|ce qu)', 'le sens de (?:toutes )?(?:mes|les)', 'ce qu(?:e|elles| elles) veulent dire'], faibles: ['classement', 'comprendre'],
   sansGeste: 'cela coûte de l\'argent : Flora le propose avec son prix, dans le fil', memoire: 'etat',

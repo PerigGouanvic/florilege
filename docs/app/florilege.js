@@ -27,13 +27,13 @@ import { lireLegendes, garderLegende, aDemander, depuisOembed, depuisPage, enVer
 import { reprendreExport, reprendre, garder } from './garde-export.js?v=11';
 import { infos, dessiner, THEMES, hacher } from './vignettes.js?v=11';
 import * as photos from './photos.js?v=12';
-import * as flora from './flora.js?v=20261229-2';
+import * as flora from './flora.js?v=20261229-3';
 import * as commandes from './flora-commandes.js?v=20261229-1';
 import * as fonctions from './flora-fonctions.js?v=20261229-2';   // une fiche par fonction : où elle en est, comment la lancer
-import * as fiches from './flora-fiches.js?v=20261229-2';
+import * as fiches from './flora-fiches.js?v=20261229-3';
 import * as nouvelleAppli from './nouvelle-appli.js?v=20261222-1';   // une application plus récente dans Releases
 import { dateVersion } from './nouvelle-appli.js?v=20261222-1';
-import './flora-cerveau.js?v=20261229-2';   // le cerveau de Flora (sans clé, il se tait)
+import './flora-cerveau.js?v=20261229-3';   // le cerveau de Flora (sans clé, il se tait)
 import { brancherScene, sorteDe } from './flora-scene.js?v=20261229-2';   // l'espace prêté à Flora
 import * as sauvegarde from './sauvegarde.js?v=20261226-2';
 import { initPastille } from './pastille.js?v=20261212-1330';
@@ -60,6 +60,7 @@ import * as liens from './liens.js?v=20261222-1';   // les liens bruts (deux doi
 import * as captureLiens from './capture-liens.js?v=4';
 import * as apprendre from './apprendre-liens.js?v=2';   // Flora apprend des liens faits à la main   // lier dès la capture : liens et versos en attente
 import * as ranger from './ranger.js?v=20261229-2';
+import * as etatEspace from './etat-espace.js?v=20261229-3';   // où en est l'espace, pour de vrai
 import * as approcher from './approcher.js?v=20261228-1';   // « approche-moi les cartes qui parlent de… »
 import * as airesFlora from './aires-flora.js?v=20261226-2';   // la phrase, les aires et leur flair
 import * as effacer from './effacer.js?v=1';   // supprimer une carte en le disant
@@ -5148,6 +5149,39 @@ flora.intercepter(texte => {
   return true;
 }, { nom: 'lecture' });
 document.getElementById('passe-recent').addEventListener('click', () => direLecture().catch(e => direFlora('Je n\'ai pas pu lire le passé récent : ' + (e?.message || e))));
+
+// ─── Où en est l'espace, pour de vrai (etat-espace.js ; Perig, 29 déc.) ───
+const CLE_BILANS = 'florilege-etat-espace-v1';
+async function bilanEspace() {
+  const conv = await magasinTelephone().tous().catch(() => new Map()), autres = await magasinElements().tous().catch(() => new Map());
+  const relies = new Set(liens.lireGardes().flatMap(l => [l.a, l.b]));
+  return etatEspace.bilan(S.filter(s => !s.guide).map(s => {
+    const k = cleSens(s), vecteur = !!k && (s.conv ? conv : autres).has(k);
+    // une photo n'a pas de clé : ce qui est écrit au dos n'est pas encore lu pour son sens
+    return { t: s.t, sorte: sorteDe(s)[0], reliee: relies.has(s.lien), vecteur, texte: !vecteur && !!k && (s.conv || !!texteLu(s.i).trim()) };
+  }));
+}
+async function direEspace() {
+  const b = await bilanEspace();
+  let gardes = null;
+  try { gardes = JSON.parse(localStorage.getItem(CLE_BILANS)); } catch (_) { /* aucun */ }
+  const { avant, liste } = etatEspace.garder(gardes, b);
+  try { localStorage.setItem(CLE_BILANS, JSON.stringify(liste)); } catch (_) { /* rien */ }
+  flora.direChoix({ source: 'etat-espace', texte: etatEspace.dire(b, { avant }), choix: etatEspace.suites(b), plie: false, garde: ['ranger:', 'lire'] });
+  flora.ouvrir(true);
+}
+const lancerEtatEspace = () => direEspace().catch(e => direFlora('Je n\'ai pas pu compter ton espace : ' + (e?.message || e)));
+flora.intercepter(texte => { if (!etatEspace.demande(texte)) return false; lancerEtatEspace(); return true; }, { nom: 'espace' });
+document.getElementById('etat-espace').addEventListener('click', lancerEtatEspace);
+fonctions.declarer({ nom: 'espace', etat: async () => { const t = (await bilanEspace()).tout; return `${f0(t.total)} cartes : ${f0(t.reliee)} reliées, ${f0(t.prete)} prêtes à ranger, ${f0(t.attente)} pas encore lues, ${f0(t.muette)} sans rien à lire.`; } });
+ecouterFlora('flora:choix', async ({ source, cle } = {}) => {
+  if (source !== 'etat-espace') return;
+  if (cle === 'lire') { emettreFlora('flora:vectoriser', {}); return; }
+  const k = +String(cle).split(':')[1], temps = etatEspace.bilan([]).temps;
+  if (!temps[k]) return;
+  const r = await rangerAvecFlora({ debut: Number.isFinite(temps[k].debut) ? temps[k].debut : null, fin: k ? temps[k - 1].debut - 1 : null }).catch(e => ({ message: e?.message || String(e) }));
+  if (r.message) direFlora(r.message);
+});
 
 // ─── La revue des amas (Perig, 12 déc. : « on recycle le même processus ! ») ───
 // Revoir un amas : sa carte la plus centrale vient dans la première case, les autres

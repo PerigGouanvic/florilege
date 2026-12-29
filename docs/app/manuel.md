@@ -566,6 +566,16 @@ Dis à Flora « montre-moi tous les liens » (ou « affiche les liens »). Chaqu
 
 *État : fait le 20 déc. (Perig : « une fonction pour voir tous les liens sous forme de ligne que l'on peut voir sur une vue », après n'avoir vu aucune bille) ; pas encore essayé. Au passage : les liens posés depuis TikTok ne se voyaient qu'après avoir rechargé la page (corrigé).*
 
+### 🟠 L'état de ton espace
+Savoir où en est l'espace, compté par Florilège, sans l'IA. Dis à Flora « où en est mon espace ? », ou **Flora › tout › Voir › État de l'espace**.
+
+- Chaque carte est comptée une seule fois : **reliée** à d'autres ; **prête à ranger** (Flora en lit le sens, elle n'est reliée à rien) ; **pas encore lue** (elle a un texte, mais pas de vecteur) ; **sans rien à lire** (une photo, un lien sans aperçu, une vidéo sans légende). L'agenda à venir et les cartes du guide ne comptent pas.
+- Le même compte par époque : depuis trois jours, le reste du mois, le reste de l'année, plus ancien.
+- Ce qui a bougé depuis la dernière fois qu'on l'a demandé, un autre jour.
+- Deux boutons : **Ranger** l'époque la plus récente qui a de quoi (voir **Ranger avec Flora**), et **Lire celles qui attendent** (Flora propose de les vectoriser, avec le prix quand elle le connaît ; rien ne part sans ton oui).
+
+*État : fait le 29 déc. (Perig : « une fonctionnalité qui permette de savoir où on en est pour de vrai ») ; pas encore essayé.*
+
 ### 🟡 Ranger avec Flora
 Demander à Flora de ranger ce qu'on a posé : elle trouve ce qui va ensemble, on retire les intrus, et ce qu'on accepte se resserre et se relie. Aucun nom : un groupe, ce n'est que des cartes reliées entre elles.
 
