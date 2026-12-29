@@ -46,7 +46,7 @@ for (const t of ['Dis-moi « le site sera exemple.org ».', 'Dis-moi « retiens 
 // ── Flora sait où en sont ses fonctions (flora-fiches.js), et l'IA aussi ──
 {
   const FF = await import('../../docs/app/flora-fonctions.js?v=20261229-2');
-  await import('../../docs/app/flora-fiches.js?v=20261229-4');
+  await import('../../docs/app/flora-fiches.js?v=20261229-5');
   const vrai = { doi: FF.fiche('doi').etat, images: FF.fiche('images').etat };
   FF.declarer({ nom: 'doi', etat: () => ({ dit: '32 DOI reçus en tout, 28 encore à coller. Le site : biblio.example.', ia: '32 DOI reçus en tout, 28 encore à coller, 4 déjà collés' }) });
   FF.declarer({ nom: 'images', etat: () => '3 de tes 10 vidéos n\'ont pas encore d\'image.' });

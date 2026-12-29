@@ -19,7 +19,7 @@ import { periodeDe } from './flora-periodes.js?v=20261229-2';
 import { RECETTES, recetteDe, rythmeDe } from './flora-recettes.js?v=1';
 import { fiche as laFiche, lancables } from './flora-fonctions.js?v=20261229-2';
 import { preparer as preparerCommande } from './flora-commandes.js?v=20261229-1';
-import './flora-fiches.js?v=20261229-4';
+import './flora-fiches.js?v=20261229-5';
 import { METIERS, JARDIN, la, metierDe, plan } from './flora-filles.js?v=20261229-2';
 
 const NOMS = [...Object.keys(GESTES), ...Object.keys(LECTURES), 'ordonnerGroupes', 'regrouper'];

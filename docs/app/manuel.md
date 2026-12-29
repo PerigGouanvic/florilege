@@ -534,7 +534,9 @@ Dans la tête de Flora, chaque grand thème de ta vie a une aire : les cartes qu
 
 *État : fait le 23 déc. (Perig : « des aires de pensée », avides des nouveaux contenus, « imaginées, pas visibles » ; l'ordre reste « flexible, toujours discutables avec flora »). Pas encore essayé. Le frein : une aire ne réclame jamais plus de 2 % de l'espace, si large soit-elle. Ensuite, après l'essai : attirer pour de vrai, à la demande ; une aire née d'orphelines qui se ressemblent ; voir ces aires pour les déplacer et les redimensionner.*
 
-### 🟠 Tes cartes dans ton ordre
+### 🔴 Tes cartes dans ton ordre
+**En pause** : Flora ne déplace plus tout l'espace d'un coup. Ton ordre reste gardé. Ce qui suit décrit la fonction telle qu'elle dort.
+
 Les cartes vont chez les thèmes qui les réclament, de gauche à droite, dans l'ordre que tu as donné. Dis à Flora « place mes cartes dans mon ordre », ou touche **Placer mes cartes dans cet ordre** après avoir collé ta phrase.
 
 - **Ton ordre** : ta phrase (**Les aires de Flora**) ou tes jardins (**Les jardins**), le plus récent des deux. Un jardin agrandi prend plus de place, un jardin vide garde la sienne.
@@ -547,7 +549,7 @@ Les cartes vont chez les thèmes qui les réclament, de gauche à droite, dans l
 - **Revenir comme avant** remet toutes les cartes où elles étaient, tes déplacements d'alors compris. Tes réponses restent.
 - « Où en est mon espace ? » dit combien de cartes sont placées par toi, par Flora, disputées, ou à part.
 
-*État : fait le 29 déc. (Perig : « je veux placer les choses comme il est établi qu'elles doivent être placées ») ; vérifié sur des cartes inventées, pas encore essayé. L'ordre des groupes de l'entrevue du 5 déc. ne sert plus dès que celui-ci est accepté. À régler à l'usage : à partir de quand un thème réclame « nettement ».*
+*État : fait le 29 déc. (Perig : « je veux placer les choses comme il est établi qu'elles doivent être placées ») ; vérifié sur des cartes inventées. Aperçu essayé par Perig la même nuit, rien n'a été placé : une carte sur dix trouvait un thème, souvent le mauvais. Deux défauts : tout l'espace d'un coup (« bien trop dangereux »), et un thème reconnu à son seul nom. En pause : il faut d'abord un contrôle des cartes récentes (image, texte). L'ordre des groupes de l'entrevue du 5 déc. ne sert plus dès que celui-ci est accepté. À régler à l'usage : à partir de quand un thème réclame « nettement ».*
 
 ### 🟡 Les jardins
 Ta vie de gauche à droite, dessinée sans aucune carte : de grands nuages, les régions de ta vie, avec leur place et leur taille. Rien n'est écrit sous l'horizon : ce que veulent dire la gauche et la droite t'appartient. C'est une page à part ; rien ne change dans l'espace. Dire à Flora « mes jardins » ou « montre-moi mes jardins », dans Florilège ou dans la bulle seule ; **✕** ou le retour du téléphone referme.
@@ -584,7 +586,7 @@ Dis à Flora « montre-moi tous les liens » (ou « affiche les liens »). Chaqu
 ### 🟠 L'état de ton espace
 Savoir où en est l'espace, compté par Florilège, sans l'IA. Dis à Flora « où en est mon espace ? », ou **Flora › tout › Voir › État de l'espace**.
 
-- Dès que tes cartes suivent ton ordre (**Tes cartes dans ton ordre**), Flora dit plutôt ce qui est à sa place, ce qui est disputé et ce qui attend à part. Avant, elle propose de les y placer, et compte ainsi :
+- Dès que tes cartes suivent ton ordre (**Tes cartes dans ton ordre**), Flora dit plutôt ce qui est à sa place, ce qui est disputé et ce qui attend à part. Sinon, elle compte ainsi :
 - Chaque carte est comptée une seule fois : **reliée** à d'autres ; **prête à ranger** (Flora en lit le sens, elle n'est reliée à rien) ; **pas encore lue** (elle a un texte, mais pas de vecteur) ; **sans rien à lire** (une photo, un lien sans aperçu, une vidéo sans légende). L'agenda à venir et les cartes du guide ne comptent pas.
 - Le même compte par époque : depuis trois jours, le reste du mois, le reste de l'année, plus ancien.
 - Ce qui a bougé depuis la dernière fois qu'on l'a demandé, un autre jour.

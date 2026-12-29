@@ -18,7 +18,7 @@
 // renvoie à Florilège pour le reste.
 
 import * as A from './aires.js?v=1';
-import * as O from './placer-ordre.js?v=20261229-4';
+import * as O from './placer-ordre.js?v=20261229-5';
 import { ecouter } from './flora-contrat.js';
 
 export const CLE = 'florilege-aires-v1';
@@ -135,7 +135,7 @@ export function brancher({ intercepter, direChoix, remplacerChoix, dire: leDire,
     const hors = A.horsPhrase(etat).map((a) => a.theme);
     carte(A.direPhrase(phrase) + (avant.phrases.length ? '\n\nJ\'ai gardé celle d\'avant.' : '')
       + (hors.length ? ` ${hors.join(', ')} n'y ${hors.length > 1 ? 'sont' : 'est'} plus : je garde ${hors.length > 1 ? 'ces aires' : 'cette aire'}.` : ''),
-    [...(espace ? [['placer', 'Placer mes cartes dans cet ordre']] : []), ['oublier', 'Ce n\'est pas ma phrase']], (cle) => {
+    [...(espace && !enPause() ? [['placer', 'Placer mes cartes dans cet ordre']] : []), ['oublier', 'Ce n\'est pas ma phrase']], (cle) => {
       if (cle === 'placer') { ordonner().catch(rate); return; }
       dire(garder(A.defaire(lire(), t)) ? (avant.phrases.length ? 'Oubliée. Celle d\'avant est de nouveau la bonne.' : 'Oubliée.') : PLEIN);
     });
@@ -285,8 +285,12 @@ export function brancher({ intercepter, direChoix, remplacerChoix, dire: leDire,
   }
 
   // ── les cartes dans son ordre (placer-ordre.js) ──
+  // En pause (Perig, 29 déc. : tout l'espace d'un coup, « c'est bien trop dangereux » ; et un thème ne se
+  // reconnaît pas à son nom). Seuls les essais l'ouvrent, en attendant le contrôle des cartes récentes.
+  const enPause = () => { try { return stock.getItem('florilege-placement-essai') !== '1'; } catch (_) { return true; } };
   const SOURCE = { phrase: 'ta phrase', jardins: 'tes jardins' };
   async function ordonner() {
+    if (enPause()) { dire('C\'est en pause : je ne déplace plus tout ton espace d\'un coup. Ton ordre est gardé.'); return; }
     if (!espace) { dire(AILLEURS); return; }
     const o = espace.ordre();
     if (!o) { dire(`Je n'ai pas encore ton ordre. ${LE_FORMAT} Ou dessine-le : « mes jardins ».`); return; }

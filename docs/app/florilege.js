@@ -27,13 +27,13 @@ import { lireLegendes, garderLegende, aDemander, depuisOembed, depuisPage, enVer
 import { reprendreExport, reprendre, garder } from './garde-export.js?v=11';
 import { infos, dessiner, THEMES, hacher } from './vignettes.js?v=11';
 import * as photos from './photos.js?v=12';
-import * as flora from './flora.js?v=20261229-4';
+import * as flora from './flora.js?v=20261229-5';
 import * as commandes from './flora-commandes.js?v=20261229-1';
 import * as fonctions from './flora-fonctions.js?v=20261229-2';   // une fiche par fonction : où elle en est, comment la lancer
-import * as fiches from './flora-fiches.js?v=20261229-4';
+import * as fiches from './flora-fiches.js?v=20261229-5';
 import * as nouvelleAppli from './nouvelle-appli.js?v=20261222-1';   // une application plus récente dans Releases
 import { dateVersion } from './nouvelle-appli.js?v=20261222-1';
-import './flora-cerveau.js?v=20261229-4';   // le cerveau de Flora (sans clé, il se tait)
+import './flora-cerveau.js?v=20261229-5';   // le cerveau de Flora (sans clé, il se tait)
 import { brancherScene, sorteDe } from './flora-scene.js?v=20261229-2';   // l'espace prêté à Flora
 import * as sauvegarde from './sauvegarde.js?v=20261226-2';
 import { initPastille } from './pastille.js?v=20261212-1330';
@@ -62,8 +62,8 @@ import * as apprendre from './apprendre-liens.js?v=2';   // Flora apprend des li
 import * as ranger from './ranger.js?v=20261229-2';
 import * as etatEspace from './etat-espace.js?v=20261229-3';   // où en est l'espace, pour de vrai
 import * as approcher from './approcher.js?v=20261228-1';   // « approche-moi les cartes qui parlent de… »
-import * as placerOrdre from './placer-ordre.js?v=20261229-4';   // les cartes dans l'ordre de la personne
-import * as airesFlora from './aires-flora.js?v=20261229-4';   // la phrase, les aires et leur flair
+import * as placerOrdre from './placer-ordre.js?v=20261229-5';   // les cartes dans l'ordre de la personne
+import * as airesFlora from './aires-flora.js?v=20261229-5';   // la phrase, les aires et leur flair
 import * as effacer from './effacer.js?v=1';   // supprimer une carte en le disant
 import * as present from './present.js?v=2';   // aller au présent
 import * as elastique from './elastique.js?v=2';
@@ -5183,7 +5183,7 @@ async function direEspace() {
   try { gardes = JSON.parse(localStorage.getItem(CLE_BILANS)); } catch (_) { /* aucun */ }
   const { avant, liste } = etatEspace.garder(gardes, b);
   try { localStorage.setItem(CLE_BILANS, JSON.stringify(liste)); } catch (_) { /* rien */ }
-  flora.direChoix({ source: 'etat-espace', texte: 'Tes cartes ne suivent pas encore ton ordre. ' + (ordreActuel() ? 'Je l\'ai : je peux les placer dedans.' : 'Donne-le-moi : une ligne par thème, `thème | place de 0 à 100`, ou « mes jardins ».') + '\n\n' + etatEspace.dire(b, { avant }), choix: [...(ordreActuel() ? [['ordre', 'Les placer dans mon ordre']] : []), ...etatEspace.suites(b)], plie: false, garde: ['ranger:', 'lire', 'ordre'] });
+  flora.direChoix({ source: 'etat-espace', texte: etatEspace.dire(b, { avant }), choix: etatEspace.suites(b), plie: false, garde: ['ranger:', 'lire'] });
   flora.ouvrir(true);
 }
 const lancerEtatEspace = () => direEspace().catch(e => direFlora('Je n\'ai pas pu compter ton espace : ' + (e?.message || e)));
@@ -5193,7 +5193,6 @@ fonctions.declarer({ nom: 'espace', etat: async () => { const t = (await bilanEs
 ecouterFlora('flora:choix', async ({ source, cle } = {}) => {
   if (source !== 'etat-espace') return;
   if (cle === 'lire') { emettreFlora('flora:vectoriser', {}); return; }
-  if (cle === 'ordre') { conversationAires.placer(); return; }
   const k = +String(cle).split(':')[1], temps = etatEspace.bilan([]).temps;
   if (!temps[k]) return;
   const r = await rangerAvecFlora({ debut: Number.isFinite(temps[k].debut) ? temps[k].debut : null, fin: k ? temps[k - 1].debut - 1 : null }).catch(e => ({ message: e?.message || String(e) }));

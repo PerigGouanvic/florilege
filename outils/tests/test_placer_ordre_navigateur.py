@@ -82,7 +82,7 @@ async def essai(port):
         mailles = [{"a": x, "b": y, "quand": MAINTENANT, "de": "", "vers": ""} for x, y in zip(relies, relies[1:])]
         main = lien["Jardin : le compost"]
         await pg.evaluate("""([n, l, m]) => { for (const k of ['florilege-flora-bulle-fil', 'florilege-flora-conversation', 'florilege-aires-v1', 'florilege-placement-v1']) localStorage.removeItem(k);
-          localStorage.setItem('florilege-flora-cle-openrouter', 'sk-or-v1-essai'); localStorage.setItem('florilege-x-main-v1', JSON.stringify({ [m]: { c: 7 } }));
+          localStorage.setItem('florilege-flora-cle-openrouter', 'sk-or-v1-essai'); localStorage.setItem('florilege-placement-essai', '1'); localStorage.setItem('florilege-x-main-v1', JSON.stringify({ [m]: { c: 7 } }));
           localStorage.setItem('florilege-ecrits-v1', JSON.stringify(n.map(({ sujet, ...x }) => x))); localStorage.setItem('florilege-liens-v1', JSON.stringify(l)); }""", [NOTES, mailles, main])
         noms.update(await pg.evaluate(POSER, NOTES))
 
