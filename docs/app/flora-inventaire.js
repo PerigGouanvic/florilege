@@ -49,7 +49,7 @@ export const INVENTAIRE = [
   { titre: 'Entre nous', points: [
     { dit: 'Je retiens ce que tu m\'apprends : « retiens que mon voisin s\'appelle Hubert ». « Qu\'est-ce que tu as appris ? » montre tout.', p: 'apprendre', f: ['Flora apprend'] },
     { dit: 'Je te dis où j\'en suis : « la sauvegarde date de quand ? », « où en sont tes filles ? ».', p: 'repondre', f: ['Demander à Flora où elle en est'] },
-    { dit: 'On se parle, et tu me règles à ta façon : « tes pièces », « qu\'est-ce que tu fais sans demander ? ».', p: '', f: ['Parler à Flora', 'Discuter avec Flora de ce qu\'elle sait faire', 'Flora, la pastille et sa bulle', 'Les réponses à toucher', 'Les cartes qui se replient', 'Le guide de Flora', 'Ce que Flora fait sans demander', 'Les pièces de Flora', 'Le wiki de Flora', 'Flora sur le téléphone', 'Flora regarde une vidéo'] },
+    { dit: 'On se parle, et tu me règles à ta façon : « tes pièces », « qu\'est-ce que tu fais sans demander ? ».', p: '', f: ['Parler à Flora', 'Discuter avec Flora de ce qu\'elle sait faire', 'Flora, la pastille et sa bulle', 'Les réponses à toucher', 'Les cartes qui se replient', 'Le guide de Flora', 'Ce que Flora fait sans demander', 'Dire une commande à ta façon', 'Les pièces de Flora', 'Le wiki de Flora', 'Flora sur le téléphone', 'Flora regarde une vidéo'] },
   ] },
   { titre: 'L\'application', points: [
     { dit: 'Je sauvegarde ta carte dans un dossier de ton téléphone : ⋯ › tout › Outils › Sauvegarde.', p: '', f: ['La sauvegarde'] },

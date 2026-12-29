@@ -25,29 +25,30 @@
 import * as contrat from './flora-contrat.js';
 import { priseOpenRouter } from './flora-cerveau-prise.js?v=20261225-1';
 import * as iaLocale from './flora-ia-locale.js?v=20261225-1';
-import { lireReponse, ligneAction, extraire, lireJson, reponses, aToucher, verifier, enchainer } from './flora-cerveau-actions.js?v=20261228-1';
+import { lireReponse, ligneAction, extraire, lireJson, reponses, aToucher, verifier, enchainer } from './flora-cerveau-actions.js?v=20261229-1';
 import { lireGroupes as lireGroupesTel, ecrireGroupes as ecrireGroupesTel } from './vecteurs.js?v=20261205-2000';
 import { verifierOrdre } from './groupes.js?v=20261205-1800';
 import { annonceGeste } from './present.js?v=2';
-import { SANS_CARTE, DU_HARNAIS } from './flora-catalogue.js?v=20261226-4';
-import { consigne, contexte, lecture, nettoyer, date, jour, court, ligneCarte } from './flora-consigne.js?v=20261228-1';
+import { preparer as preparerCommande, montre as montreCommande } from './flora-commandes.js?v=20261229-1';
+import { SANS_CARTE, DU_HARNAIS } from './flora-catalogue.js?v=20261229-1';
+import { consigne, contexte, lecture, nettoyer, date, jour, court, ligneCarte } from './flora-consigne.js?v=20261229-1';
 import * as wiki from './flora-wiki.js?v=20261226-2';
 import * as apprend from './flora-apprend.js?v=2';
-import * as confiance from './flora-confiance.js?v=20261226-4';
-import { allumee, lireChoix as lirePieces } from './flora-pieces.js?v=20261228-1';
+import * as confiance from './flora-confiance.js?v=20261229-1';
+import { allumee, lireChoix as lirePieces } from './flora-pieces.js?v=20261229-1';
 import { calculer, chercherMieux, motsDAvance, nomsPropres } from './flora-outils.js?v=20261226-1';
 import { trouver, questionChoix, lireChoix, parLeSens, sensPuisMots } from './flora-trouver.js?v=20261228-1';
 import * as voie from './flora-court.js?v=20261226-2';
 import * as sures from './flora-reponses.js?v=20261226-1';
-import { voieCourte, questionALaPage, laSorte, lesSortesDites, lesSortes, CECI } from './flora-voie.js?v=20261228-1';
+import { voieCourte, questionALaPage, laSorte, lesSortesDites, lesSortes, CECI } from './flora-voie.js?v=20261229-1';
 import { periodeDans } from './flora-periodes.js?v=1';
-import * as parler from './flora-parler.js?v=20261227-2';
+import * as parler from './flora-parler.js?v=20261229-1';
 import * as oreille from './flora-oreille.js?v=20261226-4';
-import { creerMissions } from './flora-mission.js?v=20261228-1';
-import { creerFilles, JARDIN } from './flora-filles.js?v=20261228-1';
-import { ajouterVeille } from './flora-veilles.js?v=20261228-1';
+import { creerMissions } from './flora-mission.js?v=20261229-1';
+import { creerFilles, JARDIN } from './flora-filles.js?v=20261229-1';
+import { ajouterVeille } from './flora-veilles.js?v=20261229-1';
 import * as fonctions from './flora-fonctions.js?v=1';
-import './flora-fiches.js?v=20261228-1';
+import './flora-fiches.js?v=20261229-1';
 const { emettre, ecouter, laScene, CLES, MODELE_PAR_DEFAUT } = contrat;
 
 const TOURS_MAX = 24, TOURS_LOCAL = 10;   // messages gardés tels quels (le modèle du téléphone en lit moins) ; avant, un résumé
@@ -248,8 +249,8 @@ export function demarrerCerveau({
   fabriquerPrise,                           // pour une IA locale : () => prise ou null
   maintenant = () => Date.now(),
   delaiFait = DELAI_FAIT,
-  guideEntier = async () => { const g = await import('./guide.js?v=20261227-2'); return g.charger(); },
-  lireGuide = async mots => { const g = await import('./guide.js?v=20261227-2'); return g.pourIA(await g.charger(), mots); },
+  guideEntier = async () => { const g = await import('./guide.js?v=20261229-1'); return g.charger(); },
+  lireGuide = async mots => { const g = await import('./guide.js?v=20261229-1'); return g.pourIA(await g.charger(), mots); },
   lireGroupes = lireGroupesTel,             // les grands groupes (vecteurs.js) ; injectables pour les essais
   ecrireGroupes = ecrireGroupesTel,
   lirePages = () => wiki.charger({ stock: stockage }),   // les pages de la maison (flora-wiki.md)
@@ -291,7 +292,7 @@ export function demarrerCerveau({
   // la fiche qui répond : choisie par la petite IA, et seulement si ses mots y sont aussi
   async function ficheDuGuide(p, dit) {
     try {
-      const [g, m] = [await guideEntier(), await import('./guide.js?v=20261227-2')], q = m.aiguillage(g);
+      const [g, m] = [await guideEntier(), await import('./guide.js?v=20261229-1')], q = m.aiguillage(g);
       const f = q?.lire(await p.envoyer([{ role: 'user', content: q.question(dit) }], {}));
       return f && f.couleur !== 'rouge' && m.parente(f, dit) ? f : null;
     } catch (_) { return null; }
@@ -606,7 +607,7 @@ export function demarrerCerveau({
     // voyage donc avec la demande, dans le dernier message de la personne.
     const ceQuElleSait = !entretien && dit ? apprend.pourIA(sait, dit, { faits: piece('memoire'), exemples: piece('exemples'), lecons: piece('lecons'), budget: local ? 600 : 1800 }) : '';
     const messages = [{ role: 'system', content: consigne({
-      carte: !!scene, pages, lu: !davance ? '' : davance.r.rien || !davance.r.cartes?.length && davance.a.action !== 'guide' ? 'rien' : 'trouvé', pieces: piece, sans: new Set([!piece('missions') && 'mission', !piece('filles') && 'fille', !piece('veilles') && 'veille'].filter(Boolean)),
+      carte: !!scene, pages, lu: !davance ? '' : davance.r.rien || !davance.r.cartes?.length && davance.a.action !== 'guide' ? 'rien' : 'trouvé', pieces: piece, sans: new Set([local && 'commande', !piece('missions') && 'mission', !piece('filles') && 'fille', !piece('veilles') && 'veille'].filter(Boolean)),
       sommaire: !entretien && piece('sommaire') ? wiki.sommaire(toutes, pages) : [], plus: ceQuElleSait, resume: mem.resume,
     }) + (entretien ? consignesEntrevue(entrevue) : '') }];
     messages.push(...mem.tours.slice(local ? -TOURS_LOCAL : -TOURS_MAX));
@@ -798,7 +799,8 @@ export function demarrerCerveau({
     for (const x of memoLectures) { garder('assistant', x.ligne); garder('user', '(Florilège) ' + x.memoire); }
     garder('assistant', [texte, lu.action && ligneAction(lu.action)].filter(Boolean).join('\n') || '…');
     mem.pages = cles; retenirParlees(texte, nommees);
-    garderTrace({ quand, dit: court(dit, 200), pages: pages.map(x => x.nom), aiguille, appris: ceQuElleSait, avance: davance ? davance.r.memoire : '', lectures, cartes: vu.cartes.length, parlees: parlees.length, resume: !!mem.resume, page: !!pageVue, ...trace, ms: Date.now() - debutTour, modele: trace.modele || p.nom });
+    // « qu'avais-tu sous les yeux ? », dit autrement : il s'agit de la réponse d'avant, pas de celle-ci
+    if (!(lu.action?.action === 'commande' && lu.action.args.nom === 'yeux')) garderTrace({ quand, dit: court(dit, 200), pages: pages.map(x => x.nom), aiguille, appris: ceQuElleSait, avance: davance ? davance.r.memoire : '', lectures, cartes: vu.cartes.length, parlees: parlees.length, resume: !!mem.resume, page: !!pageVue, ...trace, ms: Date.now() - debutTour, modele: trace.modele || p.nom });
     if (dit) { mem.depuis = [...(mem.depuis || []), court(dit, 600)].slice(-20); garderMem(); }
 
     const libre = lu.action && scene && piece('confiance') && confiance.libre(confiance.lire(stockage), lu.action);
@@ -815,6 +817,8 @@ export function demarrerCerveau({
   function proposer(a, { libre = false, ...d } = {}) {
     // ouvrir une de ses fonctions, comme si la personne en avait dit la phrase : tout de suite, sans carte à accepter
     if (a.action === 'lancer') { changer('repos'); emettre('flora:lancer', { ...a.args, dit: '' }); return; }
+    // une commande qui ne fait que montrer : aussitôt, elle aussi
+    if (a.action === 'commande' && montreCommande(a.args.nom)) { const r = commander(a.args); if (!r.ok) dire(`Je n'ai pas pu : ${r.message}.`); changer('repos'); return; }
     const id = nouvelId('fp');
     attente.set(id, { ...a, ...d }); derniere = id;
     const vue = a.action === 'enchainer' && a.args.etapes.some(e => !DU_HARNAIS.has(e.action) && e.action !== 'poserFleur');
@@ -913,6 +917,13 @@ export function demarrerCerveau({
       emettre('flora:executer', { id, action: a.action, args });
     });
   }
+  // une commande : sa phrase, donnée à elle seule par la bulle (flora.js), qui répond tout de suite
+  function commander(args) {
+    const c = preparerCommande(args), r = {};
+    if (c.erreur) return { ok: false, message: c.erreur };
+    emettre('flora:commande', { phrase: c.phrase, par: c.par, r });
+    return r.fait ? { ok: true, message: '' } : { ok: false, message: r.absente && !laScene() ? 'ta carte n\'est pas ouverte ici ; ouvre Florilège, et redemande-le-moi là' : c.rate || 'je n\'ai pas su le faire d\'ici' };
+  }
   // le harnais : retenir, lancer une mission, garder une veille, placer les groupes de l'entrevue
   async function parLeHarnais(a) {
     if (a.action === 'retenir') {
@@ -920,6 +931,7 @@ export function demarrerCerveau({
       apprendre(m => (r = apprend.ajouterFait(m, { ...a.args, de: 'accepte' }, maintenant())).m);
       return r.fait ? { ok: true, message: r.remplace ? `Je le savais autrement : « ${court(r.remplace.texte, 80)} ». C'est remplacé.` : '' } : { ok: false, message: r.plein ? 'ma mémoire est pleine ; demande-moi ce que j\'ai appris, pour en effacer' : 'rien à retenir' };
     }
+    if (a.action === 'commande') return commander(a.args);
     if (a.action === 'mission') return missions.lancer(a.args);
     if (a.action === 'fille') return envoyerFilles(a.args.metier === 'jardin' ? JARDIN : [a.args.metier], a.args);
     if (a.action === 'veille') return ajouterVeille(a.args, { stock: stockage, maintenant: maintenant() });

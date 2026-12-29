@@ -14,9 +14,9 @@
 // Essais : outils/tests/test_flora_parler.mjs, et le lot g du banc.
 import { plat, contenu, racine } from './flora-apprend.js?v=2';
 import { motsDAvance } from './flora-outils.js?v=20261226-1';
-import { POUVOIRS, APRES_LA_LISTE, APRES_BOF, SUR_ELLE, EN_MOTS } from './flora-pouvoirs.js?v=20261227-2';
-export { ordreClair } from './flora-inventaire.js?v=1';
-import { laListe, changements, numeros, ouvrir, pourIA as inventaire } from './flora-inventaire.js?v=1';
+import { POUVOIRS, APRES_LA_LISTE, APRES_BOF, SUR_ELLE, EN_MOTS } from './flora-pouvoirs.js?v=20261229-1';
+export { ordreClair } from './flora-inventaire.js?v=20261229-1';
+import { laListe, changements, numeros, ouvrir, pourIA as inventaire } from './flora-inventaire.js?v=20261229-1';
 import { entendre, dejaExpliquee } from './flora-oreille.js?v=20261226-4';
 
 export const CLE = 'florilege-flora-parler-v1';   // { liste (elle vient de donner sa liste), vue (ce qu'elle disait : flora-inventaire.js), dits: { pouvoir: [façons] }, dernier, essai, fin }

@@ -35,12 +35,12 @@
 
 import * as nouvelleAppli from './nouvelle-appli.js?v=20261222-1';
 import { emettre, ecouter, laScene, CLES, MODELE_PAR_DEFAUT } from './flora-contrat.js';
-import { accepter as essaiAccepte } from './flora-parler.js?v=20261227-2';
+import { accepter as essaiAccepte } from './flora-parler.js?v=20261229-1';
 import { demande as demandePresent } from './present.js?v=2';
 import { initMenu } from './flora-menu.js?v=20261209-1828';
 import * as iaLocale from './flora-ia-locale.js?v=20261225-1';
-import * as floraSavoir from './flora-savoir.js?v=20261228-1';
-import * as floraRecolte from './flora-recolte.js?v=20261228-1';
+import * as floraSavoir from './flora-savoir.js?v=20261229-1';
+import * as floraRecolte from './flora-recolte.js?v=20261229-1';
 import { rendre, reglerImages } from './texte-riche.js?v=20261225-1803';
 import * as images from './images.js?v=20261212-2350';
 import * as conversations from './conversations.js?v=20261203-0500';
@@ -63,7 +63,7 @@ import * as lemmes from './lemmes-dehors.js?v=2';
 import * as bouquet from './bouquet.js?v=20261214-1600';
 import { initBouquetVue } from './bouquet-vue.js?v=20261214-1600';
 import * as fonctions from './flora-fonctions.js?v=1';   // une fiche par fonction : où elle en est, comment la lancer
-import './flora-fiches.js?v=20261228-1';
+import './flora-fiches.js?v=20261229-1';
 import * as doi from './doi.js?v=20261226-2';   // les DOI à coller un à un
 import * as dictees from './correction.js?v=20261226-2';   // la correction de ce qui est dicté
 import * as airesFlora from './aires-flora.js?v=20261226-2';   // la phrase et les aires (l'espace les branche dans florilege.js)
@@ -661,6 +661,16 @@ function lancerFonction(nom, { periode = '', dit = '' } = {}) {
   if (!fait) ajouter({ de: 'flora', texte: seule ? 'Ta carte n\'est pas ouverte ici. Ouvre Florilège, et redemande-le-moi là.' : 'Je n\'ai pas su le faire d\'ici.' });
   return true;
 }
+// une commande que l'IA a comprise (flora-commandes.js) : la phrase va à celle qui la connaît, et à elle seule
+ecouter('flora:commande', ({ phrase, par, r } = {}) => {
+  const c = intercepteurs.filter(x => x.nom === par);
+  if (!c.length) { r.absente = true; return; }
+  for (const { f, nom } of c) {
+    suspens = { nom, dit: phrase, t: Date.now() };
+    try { if (f(phrase)) { r.fait = true; return; } } catch (_) { /* dit plus bas : elle n'a pas pu */ }
+  }
+  suspens = null;
+});
 ecouter('flora:lancer', ({ nom, periode, dit } = {}) => lancerFonction(nom, { periode, dit }));
 ecouter('flora:choix', ({ source, cle } = {}) => { suspens = null; if (source === 'fonction' && String(cle).startsWith('lancer:')) lancerFonction(String(cle).slice(7)); });
 function dire() {
@@ -2305,7 +2315,7 @@ export function initFlora({ appuiLong = () => {}, lasso = null, pied = '', seule
   changerMode(lire(CLE_MODE, 'dire') === 'poser' ? 'poser' : 'dire');
 
   // le guide de Flora (guide.js) : à la demande, pas à pas, et ce qui est neuf
-  import('./guide.js?v=20261227-2').then(g => g.brancher({ direChoix, intercepter, copier, seule, ouvrir: () => ouvrir(true), fermer: () => ouvrir(false),
+  import('./guide.js?v=20261229-1').then(g => g.brancher({ direChoix, intercepter, copier, seule, ouvrir: () => ouvrir(true), fermer: () => ouvrir(false),
     fermerCommandes: () => { const d = bulle.querySelector('.flora-bulle-commandes'); for (let k = 0; k < 2 && d?.open; k++) d.querySelector('summary').click(); },
     aUnCerveau: () => { try { return !!localStorage.getItem(CLES.cleIA) || /local/.test(localStorage.getItem(CLES.cerveau) || ''); } catch (_) { return false; } },
   })).catch(() => { /* sans guide, Flora parle quand même */ });

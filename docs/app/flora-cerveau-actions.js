@@ -12,14 +12,15 @@
 // mot ACTION oublié ou au milieu d'une phrase, un titre à la place d'un identifiant, un
 // identifiant recopié avec une faute, une période dite en mots.
 
-import { GESTES, LECTURES } from './flora-catalogue.js?v=20261226-4';
+import { GESTES, LECTURES } from './flora-catalogue.js?v=20261229-1';
 import { sorteDuMot, SORTES } from './ranger.js?v=20261225-1';
 import { EFFACER_MAX } from './effacer.js?v=1';
 import { periodeDe } from './flora-periodes.js?v=1';
 import { RECETTES, recetteDe, rythmeDe } from './flora-recettes.js?v=1';
 import { fiche as laFiche, lancables } from './flora-fonctions.js?v=1';
-import './flora-fiches.js?v=20261228-1';
-import { METIERS, JARDIN, la, metierDe, plan } from './flora-filles.js?v=20261228-1';
+import { preparer as preparerCommande } from './flora-commandes.js?v=20261229-1';
+import './flora-fiches.js?v=20261229-1';
+import { METIERS, JARDIN, la, metierDe, plan } from './flora-filles.js?v=20261229-1';
 
 const NOMS = [...Object.keys(GESTES), ...Object.keys(LECTURES), 'ordonnerGroupes', 'regrouper'];
 const UN_NOM = '(' + NOMS.join('|') + ')';
@@ -339,6 +340,11 @@ export function verifier(nomBrut, args, scene, defauts = {}) {
       if (!f) return { erreur: `lancer : "nom" doit être l'un de ${lancables().join(', ')}` };
       const periode = mots('periode', 'quand');
       return { action, args: { nom: f, ...(periode ? { periode: court(periode, 40) } : {}) }, resume: laFiche(f).bouton || laFiche(f).quoi };
+    }
+    case 'commande': {
+      const c = preparerCommande(args);
+      if (c.erreur) return { erreur: c.erreur };
+      return { action, args: { nom: c.nom, ...(c.a ? { a: c.a } : {}), ...(c.b ? { b: c.b } : {}) }, resume: c.resume };
     }
     case 'veille': {
       const sujet = mots('sujet', 'mots', 'texte'), rythme = rythmeDe(mots('rythme', 'quand', 'chaque')), recette = recetteDe(mots('recette', 'quoi')) || (rythme ? 'bilan' : null);

@@ -285,6 +285,9 @@ J'apprends de toi. Dis-moi « retiens que mon voisin s'appelle Hubert », « qua
 ### Ce que Flora fait sans demander
 Je te demande toujours avant d'agir. Si tu me dis oui six fois de suite pour le même geste, je te propose de ne plus demander pour celui-là. Seulement ce qui se défait d'un mot : jamais effacer, ni écrire à ta place. « Qu'est-ce que tu fais sans demander ? » te montre la liste, et tu reprends ta permission quand tu veux.
 
+### Dire une commande à ta façon
+Tu n'as pas à connaître mes formules. Quand je pense avec l'IA en ligne, dis-le comme ça te vient : « tu t'appuyais sur quoi, tantôt ? », « lâche-moi avec tes visites », « elles ont trouvé quelque chose ? ». Ce qui ne fait que montrer, je l'ouvre tout de suite ; ce qui change quelque chose attend ton oui. Ta clé, tes jardins et tes aires restent en dehors.
+
 ### Le wiki de Flora
 Ce que je sais faire est écrit dans mon wiki, en petites pages. Dis « ton wiki » pour les lire. Tu peux en endormir une si elle te gêne, ou en réveiller une qui dort : j'ai là des façons de faire à essayer avec toi. Et tu peux m'en écrire : « ajoute une page : Le matin. Quand je parle de ma routine, cherche mes notes du matin. »
 

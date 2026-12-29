@@ -27,12 +27,13 @@ import { lireLegendes, garderLegende, aDemander, depuisOembed, depuisPage, enVer
 import { reprendreExport, reprendre, garder } from './garde-export.js?v=11';
 import { infos, dessiner, THEMES, hacher } from './vignettes.js?v=11';
 import * as photos from './photos.js?v=12';
-import * as flora from './flora.js?v=20261228-1';
+import * as flora from './flora.js?v=20261229-1';
+import * as commandes from './flora-commandes.js?v=20261229-1';
 import * as fonctions from './flora-fonctions.js?v=1';   // une fiche par fonction : où elle en est, comment la lancer
-import * as fiches from './flora-fiches.js?v=20261228-1';
+import * as fiches from './flora-fiches.js?v=20261229-1';
 import * as nouvelleAppli from './nouvelle-appli.js?v=20261222-1';   // une application plus récente dans Releases
 import { dateVersion } from './nouvelle-appli.js?v=20261222-1';
-import './flora-cerveau.js?v=20261228-1';   // le cerveau de Flora (sans clé, il se tait)
+import './flora-cerveau.js?v=20261229-1';   // le cerveau de Flora (sans clé, il se tait)
 import { brancherScene, sorteDe } from './flora-scene.js?v=20261228-1';   // l'espace prêté à Flora
 import * as sauvegarde from './sauvegarde.js?v=20261226-2';
 import { initPastille } from './pastille.js?v=20261212-1330';
@@ -5142,7 +5143,7 @@ ecouterFlora('flora:amas-nommes', ({ id, tour, noms } = {}) => {
   repeindreLecture();
 });
 flora.intercepter(texte => {
-  if (!/\bpass[ée]s? r[ée]cents?\b|\b(?:les|mes|tes) amas\b/i.test(texte)) return false;
+  if (!commandes.demandePasseRecent(texte)) return false;
   direLecture().catch(e => direFlora('Je n\'ai pas pu lire le passé récent : ' + (e?.message || e)));
   return true;
 }, { nom: 'lecture' });
@@ -6282,9 +6283,8 @@ function poserCapturesEnAttente() {
 // sous forme de ligne que l'on peut voir sur une vue ») : chaque lien devient une ligne de
 // constellation, et la vue recule jusqu'à les voir toutes. Sans l'IA. Un double toucher dans le
 // vide les efface, comme les lignes tracées une à une.
-const DEMANDE_TOUS_LIENS = /\b(montre|montrez|affiche|trace|voir|vois|dessine)\b.*\bliens\b|^\s*(tous\s+)?(les\s+)?liens\s*[?!.]*\s*$/i;
 flora.intercepter(texte => {
-  if (!DEMANDE_TOUS_LIENS.test(texte) || /reli[ée]/i.test(texte)) return false;
+  if (!commandes.demandeTousLesLiens(texte)) return false;
   montrerTousLesLiens();
   return true;
 }, { nom: 'liens' });
@@ -8211,9 +8211,8 @@ ecouterFlora('flora:lachee', async ({ px, py } = {}) => {
 // « répare son image », « change l'image »… vaut pour la carte où Flora vient d'être
 // lâchée (trois minutes), sinon pour celle qui est ouverte devant soi. Une vidéo TikTok :
 // la réparation (la planche) ; une note avec un lien : « Revoir le lien ».
-const DEMANDE_IMAGE = /\b(?:r[ée]par\w*|refai\w*|chang\w*|remplac\w*)\b[^.?!]{0,30}\bimages?\b|\b(?:une )?autre image\b/i;
 flora.intercepter(texte => {
-  if (!DEMANDE_IMAGE.test(texte)) return false;
+  if (!commandes.demandeImage(texte)) return false;
   const i = dernierePosee.i >= 0 && Date.now() - dernierePosee.t < 180000 ? dernierePosee.i : pageI;
   const s = S[i];
   if (!s) { direFlora('Pose-moi sur la carte dont tu veux changer l\'image (ou ouvre-la), puis redemande-le-moi.'); return true; }

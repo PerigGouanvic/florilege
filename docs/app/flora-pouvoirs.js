@@ -28,7 +28,7 @@ export const POUVOIRS = [
     essai: 'raconte-moi l\'histoire de {sujet}', offre: 'Je te raconte ce que tu as gardé sur {sujet} ?', fiches: ['Flora cherche et lit dans ta carte', 'Les réponses sûres de Flora'] },
   { nom: 'rapprocher', titre: 'rapprocher ce qui est loin', mots: / (?:rapproch\w*|rassembl\w*|approcher|pli(?:er|e|es|s)(?: le temps)?|deplier|entour\w*|cote a cote|les soeurs) /,
     quoi: 'Je peux faire venir devant toi les cartes qui parlent d\'une même chose, même à des années de distance. Je peux aussi plier le temps, pour que deux moments éloignés se retrouvent l\'un à côté de l\'autre.',
-    vrai: 'Tu dis « rassemble ce qui parle du jardin », tu touches Oui, et les cartes viennent. Tu dis « range », et chacune retourne chez elle : rien n\'a été déplacé pour de bon.',
+    vrai: 'Tu dis « rassemble ce qui parle du jardin », et les cartes viennent. Tu dis « range », et chacune retourne chez elle : rien n\'a été déplacé pour de bon.',
     sert: 'Deux cartes qui se répondent à trois ans d\'écart, tu ne les verrais jamais ensemble autrement. C\'est souvent là qu\'une idée apparaît.',
     essai: 'rassemble ce qui parle de {sujet}', offre: 'Je te rassemble ce qui parle de {sujet} ?', fiches: ['Approcher les cartes d\'un sujet', 'Flora t\'emmène, entoure, rassemble', 'Plier le temps avec Flora', 'Appeler les sœurs', 'Avancer, reculer, plier jusqu\'au lasso d\'avant'] },
   { nom: 'garder', titre: 'garder ce que tu me dis', mots: / (?:gard(?:er|es)|not(?:er|es)|prendre (?:en |des )?notes?|fleurs?|dict\w*|ecrire (?:une note|au present|dans ma carte)|planter|journal) /,

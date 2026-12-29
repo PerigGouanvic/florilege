@@ -805,6 +805,17 @@ Flora demande toujours. Après six **Oui** de suite pour le même geste, elle pr
 
 *État : fait le 25 déc. ; vérifié par les essais. Pas encore essayé.*
 
+### 🟠 Dire une commande à ta façon
+Avec l'IA en ligne, aucune formule n'est nécessaire : elle comprend la demande et lance elle-même la commande qui y répond. « Tu t'appuyais sur quoi, tantôt ? » montre ce qu'elle avait sous les yeux ; « lâche-moi avec tes visites » les arrête ; « elles ont trouvé quelque chose ? » ouvre la récolte de ses filles.
+
+- **Montrer** se fait aussitôt : ce qu'elle a appris, ses pièces, son wiki et ses pages, ce qu'elle a lu, ses permissions, la récolte, le dictionnaire, le passé récent, le journal des liens, les groupes, un centre d'intérêt, le guide, les favoris, la visite, le labo.
+- **Changer** passe par un **Oui** : oublier, une règle (« quand je dis… »), deux mots qui se valent, un mot de la dictée, allumer ou éteindre une pièce, écrire, réveiller ou endormir une page, repartir à neuf, redemander toujours, arrêter ou reprendre les visites, rappeler ses filles, changer une image, placer un groupe, poser ou retirer le guide.
+- **Jamais par l'IA** : la clé, le modèle, les jardins et les aires.
+
+Les formules courtes marchent toujours, sans l'IA. Trois d'entre elles ne prennent plus une phrase ordinaire : « montre-moi les liens entre mon jardin et mon dos » ou « dans mon passé récent, est-ce que je parlais de… ? » vont à l'IA, et parler de l'image qu'on a de quelqu'un ne lance plus de réparation.
+
+*État : fait le 29 déc. ; vérifié par les essais, et par un petit modèle qui a joué Flora sur des phrases libres. Pas encore essayé.*
+
 ### 🟠 Le wiki de Flora
 Ce que Flora sait faire est écrit en pages courtes ; elle n'ouvre que celles qui servent à la demande. Dire « ton wiki » pour les voir. Toucher une page : la lire, **Endormir** (elle ne s'en sert plus) ou **Réveiller**. Une quinzaine dorment au départ : des façons de faire à essayer (Digression, Une fleur du soir, Très bref, Comparer deux époques…).
 

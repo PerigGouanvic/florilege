@@ -13,12 +13,12 @@ import * as corbeille from './corbeille.js?v=20261211-0231';
 import * as liens from './liens.js?v=20261222-1';
 import * as bouquet from './bouquet.js?v=20261214-1600';
 import * as jardins from './jardins.js?v=2';
-import * as filles from './flora-filles.js?v=20261228-1';
-import * as missions from './flora-mission.js?v=20261228-1';
-import * as veilles from './flora-veilles.js?v=20261228-1';
+import * as filles from './flora-filles.js?v=20261229-1';
+import * as missions from './flora-mission.js?v=20261229-1';
+import * as veilles from './flora-veilles.js?v=20261229-1';
 import * as iaLocale from './flora-ia-locale.js?v=20261225-1';
-import * as pieces from './flora-pieces.js?v=20261228-1';
-import * as visiteuse from './flora-visiteuse.js?v=20261228-1';
+import * as pieces from './flora-pieces.js?v=20261229-1';
+import * as visiteuse from './flora-visiteuse.js?v=20261229-1';
 import { doutesARevoir } from './correction.js?v=20261226-2';
 
 const stock = () => globalThis.localStorage;
@@ -56,7 +56,7 @@ declarer({
     const d = Math.max(...l.map(x => x.quand || 0)), c = new Set(l.flatMap(x => [x.a, x.b])).size;
     return `${pl(l.length, 'lien')} entre ${pl(c, 'carte')}${d ? `, le dernier fait le ${jour(d)}` : ''}.`;
   },
-  phrase: 'montre tous les liens', bouton: 'Les montrer tous', memoire: 'mots',
+  phrase: 'montre tous les liens', bouton: 'Les montrer tous, d\'un coup', memoire: 'mots',
 });
 declarer({
   nom: 'sauvegarde', question: 'De quand date ma sauvegarde ?', titre: 'La sauvegarde', quoi: 'la sauvegarde de tout Florilège hors de l\'application',
@@ -85,7 +85,7 @@ declarer({
 declarer({
   nom: 'visites', repondMieux: true, question: 'Où en sont tes visites du passé ?', titre: 'Une visite du passé', quoi: 'les visites du passé, une ancienne conversation qui revient',
   // jamais « la visite » toute seule : c'est celle du guide (« on refait la visite »)
-  forts: ['visites? du passe', '(?:ta|tes|ces|les) visites', 'ta (?:derniere )?visite', 'visiteuse', 'visites? (?:du jour|que tu (?:m )?(?:as|a) \\w+)'], faibles: [],
+  forts: ['visites? du passe', '(?:ta|tes|ces|les) visites(?! (?:de |d |chez |a |au |aux ))', 'ta (?:derniere )?visite', 'visiteuse', 'visites? (?:du jour|que tu (?:m )?(?:as|a) \\w+)'], faibles: [],
   etat: () => {
     if (!pieces.allumee('elan', { stock: stock() })) return 'Les visites du passé sont arrêtées. Dis « reprends les visites », et elles reviennent.';
     const l = filles.lire(stock()).filles.filter(f => f.metier === 'visiteuse'), n = l.reduce((s, f) => s + filles.aVoir(f).length, 0), t = visiteuse.lire(stock()).visite;
