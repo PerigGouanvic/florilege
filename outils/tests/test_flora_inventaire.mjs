@@ -4,7 +4,7 @@ import fs from 'node:fs';
 const I = await import('../../docs/app/flora-inventaire.js'), P = await import('../../docs/app/flora-parler.js');
 const n0 = x => ({ ...x, texte: x.texte.replace(/\u00a0/g, ' ') });   // les espaces insécables se lisent comme les autres
 const lire = f => fs.readFileSync(new URL('../../docs/app/' + f, import.meta.url), 'utf8');
-const { plat } = await import('../../docs/app/flora-apprend.js?v=2');
+const { plat } = await import('../../docs/app/flora-apprend.js?v=20261229-2');
 const SORTES = { '🟢': 'vert', '🟡': 'jaune', '🟠': 'orange', '🔴': 'rouge' };
 const couleurs = Object.fromEntries([...lire('manuel.md').matchAll(/^### (🟢|🟡|🟠|🔴) (.+)$/gmu)].map(m => [m[2].trim(), SORTES[m[1]]]));
 const fiches = Object.fromEntries(lire('guide.md').split(/^### /m).slice(1).map(b => [b.split('\n')[0].trim(), b.slice(b.indexOf('\n') + 1).split(/^## /m)[0].trim()]));

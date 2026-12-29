@@ -10,7 +10,7 @@
 // Pour lui apprendre un sujet ou une tournure : ajouter des lignes à flora-oreille-phrases.js, c'est tout.
 // Quand elle demande « ceci, ou cela ? » et qu'on lui répond, elle garde aussi la phrase, avec le reste de ce qu'elle a
 // appris (flora-apprend.js). Essais : outils/tests/test_flora_oreille.mjs ; mesure : outils/oreille/mesurer.mjs.
-import { plat, racine } from './flora-apprend.js?v=2';
+import { plat, racine } from './flora-apprend.js?v=20261229-2';
 
 // ce qu'on écrit au téléphone, ramené à des mots
 const ORAL = [

@@ -12,8 +12,8 @@
 // Logique seule ; essai : outils/tests/test_flora_veilles.mjs.
 
 import { RECETTES } from './flora-recettes.js?v=1';
-import { racines, plat } from './flora-apprend.js?v=2';
-import { jour, court } from './flora-consigne.js?v=20261229-1';
+import { racines, plat } from './flora-apprend.js?v=20261229-2';
+import { jour, court } from './flora-consigne.js?v=20261229-2';
 
 export const CLE = 'florilege-flora-veilles-v1';   // { veilles: [{ id, sujet?, rythme?, recette?, quand, vu, derniere? }] }
 export const VEILLES_MAX = 20, ESPACE = 12 * 3600e3;

@@ -45,8 +45,8 @@ for (const t of ['Dis-moi « le site sera exemple.org ».', 'Dis-moi « retiens 
 
 // ── Flora sait où en sont ses fonctions (flora-fiches.js), et l'IA aussi ──
 {
-  const FF = await import('../../docs/app/flora-fonctions.js?v=1');
-  await import('../../docs/app/flora-fiches.js?v=1');
+  const FF = await import('../../docs/app/flora-fonctions.js?v=20261229-2');
+  await import('../../docs/app/flora-fiches.js?v=20261229-2');
   const vrai = { doi: FF.fiche('doi').etat, images: FF.fiche('images').etat };
   FF.declarer({ nom: 'doi', etat: () => ({ dit: '32 DOI reçus en tout, 28 encore à coller. Le site : biblio.example.', ia: '32 DOI reçus en tout, 28 encore à coller, 4 déjà collés' }) });
   FF.declarer({ nom: 'images', etat: () => '3 de tes 10 vidéos n\'ont pas encore d\'image.' });
@@ -755,5 +755,30 @@ enregistrerScene(scene);
   assert.deepEqual((await jouer(true)).demandes, [], 'sur le téléphone, rien ne sort');
   const sans = await jouer(false, { alEchos: async () => ({ parLeSens: false, echos: [] }) });
   assert.match(sans.vus[0], /des courges/); assert.doesNotMatch(sans.vus[0], /même sens/);
+}
+// ── « combien » : un compte exact, sans l'IA ; et l'IA n'en fait jamais un rangement (Perig, 29 déc.) ──
+{
+  const demandes = [];
+  const jouer = async (dits, reponses, local = false) => {
+    let appels = 0; const j = journal();
+    enregistrerScene({ ...scene, periode: async a => { demandes.push(a); return { n: 47, reliees: 4, parSorte: { photo: 20, 'vidéo TikTok': 27 }, parMois: {}, cartes: [] }; } });
+    const c = demarrerCerveau({ stockage: stockage(), fabriquerPrise: () => ({ nom: 'x', local, envoyer: async () => { appels++; return reponses.shift() || 'Voilà.'; } }) });
+    for (const d of dits) { emettre('flora:dire', { texte: d }); await c.attendre(); }
+    c.arreter(); j.arreter(); enregistrerScene(null);
+    return { appels, propositions: j.de('flora:proposition').map(p => p.action), dit: j.de('flora:message').filter(m => m.de === 'flora').at(-1)?.texte };
+  };
+  for (const local of [false, true]) {
+    const r = await jouer(['compte simplement combien il y en a depuis trois jours'], [], local);
+    assert.equal(r.appels, 0); assert.deepEqual(r.propositions, []);
+    assert.match(r.dit, /^47 cartes, depuis le [^:]+ : 27 vidéos TikTok et 20 photos\. 4 sont déjà reliées\.$/);
+    const { debut, fin } = demandes.at(-1);
+    assert.ok(fin - debut > 3 * 864e5 - 36e5 && fin - debut < 4 * 864e5 + 36e5 && fin <= Date.now(), 'trois jours entiers, jusqu\'à maintenant');
+  }
+  // un sujet reste à l'IA, mais elle ne range pas à la place de compter
+  const s = await jouer(['combien de cartes parlent du jardin depuis trois jours'], ['Je regarde.\nACTION ranger {"periode": "ces trois derniers jours"}']);
+  assert.ok(s.appels >= 1); assert.ok(!s.propositions.includes('ranger'), s.propositions.join());
+  // juste après un rangement demandé, « et il y en a combien ? » reprend sa période
+  const e = await jouer(['range mes cartes depuis trois jours', 'et il y en a combien ?'], ['ACTION ranger {"periode": "ces trois derniers jours"}']);
+  assert.ok(e.propositions.includes('ranger'), e.propositions.join()); assert.match(e.dit, /^47 cartes, depuis le /);
 }
 console.log('flora-cerveau : tout passe');

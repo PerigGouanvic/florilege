@@ -10,7 +10,7 @@
 //   agenda, combienDe, items, demandeQuand, demandeLecture.
 //
 // Logique seule : flora-cerveau.js cherche les cartes, vérifie et propose. Essai : outils/tests/test_flora_reponses.mjs.
-import { plat, contenu, racine } from './flora-apprend.js?v=2';
+import { plat, contenu, racine } from './flora-apprend.js?v=20261229-2';
 
 const court = (t, n) => { const s = String(t || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s; };
 const bord = dit => ` ${plat(dit)} `;
@@ -129,6 +129,24 @@ export function agenda(cartes, per) {
 // ── combien de photos ────────────────────────────────────────────────────────
 const NOMS = { photo: ['photo', 'photos'], video: ['vidéo', 'vidéos'], note: ['note', 'notes'], conversation: ['conversation', 'conversations'], agenda: ['rendez-vous', 'rendez-vous'] };
 export const demandeCombien = dit => /(?:^| )(?:combien (?:de|d|j ai|ai je|y a)|le nombre de|compte(?:z| moi)? (?:mes|les|toutes|tous|combien)) /.test(bord(dit)) && !/ (?:fois|jours?|semaines|mois|dodos|temps|heures?|ans|annees) (?!derniere?|passee?|prochaine?)/.test(bord(dit).replace(/ (?:depuis|en|cette|ce|cet|dans|pendant|durant|l) .*$/, ' '));
+// « Simplement compter combien il y en a depuis trois jours » (Perig, 29 déc.) : un compte de cartes, en ligne
+// comme sur le téléphone, jamais un rangement. Le reste de la phrase ne doit rien dire d'autre (reste : les
+// mots qui portent un sujet, sans ceux d'ici).
+export const MOTS_DU_COMPTE = 'combien compte compter comptes comptez comptage nombre total carte cartes element elements chose choses truc trucs affaire affaires simplement juste seulement exactement vraiment depuis pose posee posees poses mis mise mises ajoute ajoutee ajoutees ajoutes garde gardee gardees tout toutes tous peux veux voudrais dis dire donne flora florilege espace dedans date dates datent datant deja sorte sortes ranger range rangees demande demandais';
+export function demandeDeCompte(dit) {
+  const p = bord(dit);
+  if (!/ (?:combien|le nombre|compte[rsz]?(?: (?:moi|les|simplement|juste|seulement|mes|toutes|tous|combien|donc))+) /.test(p) || / compter? sur /.test(p)) return false;
+  if (/ (?:range|classe|trie|regroupe|relie|efface|supprime)[rsz]? (?:les|mes|moi|ces|tout\w*|la|le) /.test(p)) return false;
+  return !/ combien (?:de |d )?(?:fois|jours?|semaines?|mois|dodos|temps|heures?|minutes?|ans|annees?|liens?|dois?|amas|groupes?) /.test(p);
+}
+export function direLeCompte(r, { sorte = null, quand = '' } = {}) {
+  if (!r.n) return `Aucune carte${sorte ? ' de cette sorte' : ''}${quand ? `, ${quand}` : ''}.`;
+  const NOM = { 'vidéo TikTok': ['vidéo TikTok', 'vidéos TikTok'], 'vidéo partagée': ['vidéo partagée', 'vidéos partagées'], 'agenda': ['événement d\'agenda', 'événements d\'agenda'], 'image reçue': ['image reçue', 'images reçues'], 'session ailleurs': ['session ailleurs', 'sessions ailleurs'] };
+  const l = Object.entries(r.parSorte).sort((a, b) => b[1] - a[1]).map(([s, n]) => `${n} ${(NOM[s] || [s, s + 's'])[n > 1 ? 1 : 0]}`);
+  const enL = l.length > 1 ? `${l.slice(0, -1).join(', ')} et ${l.at(-1)}` : l[0];
+  const total = l.length > 1 ? `${r.n} cartes${quand ? `, ${quand}` : ''} : ${enL}.` : `${enL}${quand ? `, ${quand}` : ''}.`;
+  return total[0].toUpperCase() + total.slice(1) + (r.reliees ? ` ${r.reliees === r.n ? 'Toutes sont déjà reliées' : r.reliees > 1 ? `${r.reliees} sont déjà reliées` : 'Une est déjà reliée'}.` : '');
+}
 export function combienDe(sorte, n, cartes, periode) {
   const nom = NOMS[sorte] || ['carte', 'cartes'];
   if (!n) return `Aucun${/^(?:agenda)$/.test(sorte) ? '' : 'e'} ${nom[0]}${periode ? ` ${periode}` : ''}.`;

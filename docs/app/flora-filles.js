@@ -19,11 +19,11 @@
 //
 // Les métiers sont dans METIERS. Essai : outils/tests/test_flora_filles.mjs.
 
-import { choisirCartes, noterCarte, extraireNotes, datesInconnues } from './flora-mission.js?v=20261229-1';
-import { chercherMieux } from './flora-outils.js?v=20261226-1';
-import { nettoyer, jour, court } from './flora-consigne.js?v=20261229-1';
-import { plat, racines } from './flora-apprend.js?v=2';
-import { creerVisiteuse } from './flora-visiteuse.js?v=20261229-1';
+import { choisirCartes, noterCarte, extraireNotes, datesInconnues } from './flora-mission.js?v=20261229-2';
+import { chercherMieux } from './flora-outils.js?v=20261229-2';
+import { nettoyer, jour, court } from './flora-consigne.js?v=20261229-2';
+import { plat, racines } from './flora-apprend.js?v=20261229-2';
+import { creerVisiteuse } from './flora-visiteuse.js?v=20261229-2';
 
 export const CLE = 'florilege-flora-filles-v1';       // { filles: [fille], refus: [cle], traces: [t], jour, appels }
 export const GARDEES = 8, REFUS_MAX = 1500, TRACES_MAX = 600;

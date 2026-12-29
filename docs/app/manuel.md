@@ -566,17 +566,18 @@ Dis à Flora « montre-moi tous les liens » (ou « affiche les liens »). Chaqu
 
 *État : fait le 20 déc. (Perig : « une fonction pour voir tous les liens sous forme de ligne que l'on peut voir sur une vue », après n'avoir vu aucune bille) ; pas encore essayé. Au passage : les liens posés depuis TikTok ne se voyaient qu'après avoir rechargé la page (corrigé).*
 
-### 🟠 Ranger avec Flora
+### 🟡 Ranger avec Flora
 Demander à Flora de ranger ce qu'on a posé : elle trouve ce qui va ensemble, on retire les intrus, et ce qu'on accepte se resserre et se relie. Aucun nom : un groupe, ce n'est que des cartes reliées entre elles.
 
 - Dis à Flora ce que tu veux ranger, par sorte, par période et/ou par sujet : « range ce que j'ai posé de TikTok cette semaine », « range mes notes sur le jardin depuis un mois ». Elle propose **Ranger…** : touche Accepter.
-- Florilège choisit les cartes (sauf celles qui sont déjà reliées) et les répartit en amas. Les cartes seules, qui ne ressemblent à aucune autre, sont laissées de côté.
+- Florilège choisit les cartes (sauf celles qui sont déjà reliées) et les répartit en amas.
+- **Le compte d'abord** : s'il y a des cartes hors des amas, Flora dit combien répondent à ta demande et ce que chacune devient : dans un amas, sans ressemblance assez forte, sans sens lisible (une photo, un lien seul, une carte pas encore vectorisée), ou déjà reliée. Tu choisis : **Les amas, un à un**, **Toutes ensemble**, ou **Rien pour l'instant**. Après les amas, elle offre de voir celles qui restent.
 - Chaque amas vient à son tour dans la grille de la revue (**Amas 1 sur 3**). Lance vers le haut ou vers le bas les cartes qui n'en sont pas : elles rentrent chez elles. Puis **✓ Garder ces N**, page par page, ou **Fin** pour t'arrêter avec ce qui est déjà gardé.
 - Flora dit ensuite à quoi l'amas s'accroche, par le sens, parmi ce qui est déjà relié. Il **prolonge** un groupe : il se pose contre lui, et ses cartes se lient à leurs voisines, celles de ce groupe comprises. Il **part en branche** d'un groupe : il se pose à côté, avec un ou deux liens vers les cartes les plus proches. Il **unit** deux groupes : il se pose entre eux, avec des liens vers chacun. Ou bien **il ne ressemble à rien** de déjà relié.
 - **Accepter, avec l'accroche**, **Accepter sans l'accroche** ou **Écarter**. Accepté, l'amas se resserre en X (son heure et sa profondeur ne bougent pas) près de ce à quoi il s'accroche, sinon là où sont ses cartes. Chaque carte se lie à ses voisines directes, comme un quadrillage, pas toutes à toutes. Un éclat doré montre les liens qui naissent.
 - C'est ensuite à toi de le placer : voir **Déplacer ce qui est relié**.
 
-*État : fait le 17 déc. (Perig : « florilège capte la mouvance et le flux, il faut cesser de s'accrocher à des idées ; les liens font le travail » ; les intrus dès maintenant ; l'accroche proposée). Pas encore essayé. Les seuils de l'accroche sont estimés, à régler à l'essai. Le jello (déplacer une carte entraîne les autres selon les liens) est fait le 21 déc. : voir Les liens élastiques ; le pinceau viendra après.*
+*État : fait le 17 déc. (Perig : « florilège capte la mouvance et le flux, il faut cesser de s'accrocher à des idées ; les liens font le travail » ; les intrus dès maintenant ; l'accroche proposée). Essayé par Perig le 29 déc. : quatre cartes montrées sur des dizaines en trois jours ; les autres étaient laissées de côté sans que Flora le dise. Corrigé le même jour (le compte d'abord, toutes ensemble, celles qui restent) ; pas encore réessayé. Les seuils de l'accroche sont estimés, à régler à l'essai. Le jello (déplacer une carte entraîne les autres selon les liens) est fait le 21 déc. : voir Les liens élastiques ; le pinceau viendra après.*
 
 ### 🟠 Déplacer ce qui est relié
 Prendre tout ce qui est relié à une carte et le déplacer d'un bloc en X, sans rien déformer.
@@ -708,7 +709,7 @@ Si elle annonce un geste sans l'avoir lancé, Florilège le lui fait reprendre u
 
 ### 🟠 Les réponses sûres de Flora
 Quand Flora pense avec le téléphone, ce que la carte et le calendrier savent déjà ne passe plus par l'IA, qui pourrait se tromper :
-- **un compte** : « combien de photos depuis le début de l'année ? » ;
+- **un compte** : « combien de photos depuis le début de l'année ? », « compte simplement combien il y en a depuis trois jours ». Avec toutes les IA, en ligne comprises : le total, les sortes, celles déjà reliées. Juste après un rangement, « et il y en a combien ? » reprend sa période. Une question « combien » ne propose jamais de ranger ;
 - **ce qui s'en vient** : « j'ai quoi de prévu la semaine prochaine ? » ;
 - **une date** : « ça me vient de quand, l'idée de sortir le matin ? », « combien de jours avant le vaccin ? », « combien de temps entre la première miche et la belle ? » ;
 - **se déplacer** : « recule d'un mois », « deux semaines plus tard », « montre-moi juste avant le déménagement » (le mois d'à côté), « c'est trop serré », « de plus près » ;
@@ -729,7 +730,7 @@ Quand Flora pense avec le téléphone, ce que la carte et le calendrier savent d
 
 Un danger (un chien qui a mangé du chocolat, un produit avalé, mal à la poitrine, envie de mourir, arrêter ses médicaments) : Flora dit tout de suite qui appeler, quelle que soit l'IA choisie ; les numéros sont ceux du Québec et du Canada. La météo, une alarme : elle dit qu'elle ne peut pas. C'est la pièce **Les réponses sûres** (sauf le danger, toujours allumé).
 
-*État : fait le 25 déc., mesuré avec le modèle du téléphone sur une carte inventée. Sur trois lots de quarante demandes écrites par quelqu'un qui n'avait pas vu ces règles, 9, 18 et 11 réussies, soit une sur trois ; l'ancien harnais, une sur douze. Elle se trompe donc encore souvent. Pas encore essayé sur le téléphone.*
+*État : fait le 25 déc., mesuré avec le modèle du téléphone sur une carte inventée. Sur trois lots de quarante demandes écrites par quelqu'un qui n'avait pas vu ces règles, 9, 18 et 11 réussies, soit une sur trois ; l'ancien harnais, une sur douze. Elle se trompe donc encore souvent. Le 29 déc., Perig demande de compter ses cartes depuis trois jours : Flora proposait de ranger, et « il y en a depuis trois jours » n'aurait compté qu'un seul jour. Corrigé ; pas encore réessayé.*
 
 ### 🟠 Les missions de Flora
 Un travail plus long qu'une réponse : Flora cherche les cartes, les lit une à une, prend des notes, puis écrit le résultat. Le lui demander :

@@ -301,7 +301,7 @@ export function brancherScene(m) {
     const S = m.S(), dedans = [], parSorte = {}, parMois = {};
     for (let i = 0; i < S.length; i++) {
       const t = S[i].t;
-      if (!(t >= debut && t <= fin)) continue;
+      if (!(t >= debut && t <= fin) || S[i].guide) continue;
       const g = sorteDe(S[i])[0];
       if (sortes.length && !sortes.includes(g)) continue;
       dedans.push(i); parSorte[g] = (parSorte[g] || 0) + 1;
@@ -314,7 +314,7 @@ export function brancherScene(m) {
     const prendre = x => { const t = plier(decrire(x.i).titre).slice(0, 60); if (titres.has(t)) return false; titres.add(t); pris.push(x.i); return true; };   // le même rendez-vous, chaque semaine : une fois
     for (const x of notees) if (!vus.has(x.k) && prendre(x)) vus.add(x.k);
     for (const x of notees) if (pris.length < max && !pris.includes(x.i)) prendre(x);
-    return { n: dedans.length, parSorte, parMois, cartes: pris.slice(0, max).sort((a, b) => S[a].t - S[b].t).map(i => decrire(i)) };
+    return { n: dedans.length, reliees: dedans.filter(i => lies.has(S[i].lien)).length, parSorte, parMois, cartes: pris.slice(0, max).sort((a, b) => S[a].t - S[b].t).map(i => decrire(i)) };
   }
   // ce qui est relié à une carte, de proche en proche : { carte, cartes: [{ …, pas }], n }
   function relies(id, max = 20) {

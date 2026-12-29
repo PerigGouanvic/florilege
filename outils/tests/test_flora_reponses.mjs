@@ -56,6 +56,10 @@ assert.ok(!r.demandeAgenda('qu\'est-ce que j\'ai fait en mai', { debut: T('2026-
 assert.match(r.agenda([{ titre: 'Vétérinaire', t: T('2026-12-15T10:30') }], sem), /« Vétérinaire », mardi 15 décembre à 10 h 30/);
 assert.match(r.agenda([], sem), /rien de prévu.*lundi 14 décembre au dimanche 20 décembre/);
 assert.ok(r.demandeCombien('j\'ai mis combien de photos depuis le début de l\'année'));
+for (const s of ['combien il y en a depuis trois jours', 'je veux simplement compter combien il y en a', 'compte les cartes de la semaine', 'donne-moi le nombre de cartes']) assert.ok(r.demandeDeCompte(s), s);
+for (const s of ['combien de fois je parle du pain', 'reste combien de jours avant Noël', 'range les cartes depuis trois jours', 'je compte sur toi']) assert.ok(!r.demandeDeCompte(s), s);
+assert.equal(r.direLeCompte({ n: 47, parSorte: { photo: 20, 'vidéo TikTok': 26, note: 1 }, reliees: 4 }, { quand: 'depuis le 26 décembre' }), '47 cartes, depuis le 26 décembre : 26 vidéos TikTok, 20 photos et 1 note. 4 sont déjà reliées.');
+assert.equal(r.direLeCompte({ n: 0, parSorte: {} }, { quand: 'depuis hier' }), 'Aucune carte, depuis hier.');
 for (const s of ['combien de fois je parle du pain', 'reste combien de jours avant Noël', 'ça m\'a pris combien de temps', 'cette note compte beaucoup pour moi']) assert.ok(!r.demandeCombien(s), s);
 assert.equal(r.combienDe('photo', 2, [{ titre: 'a' }, { titre: 'b' }], 'en mai'), '2 photos en mai : « a », « b ».');
 assert.equal(r.combienDe('note', 0, [], ''), 'Aucune note.');

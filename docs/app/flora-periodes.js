@@ -47,6 +47,9 @@ function laFete(nom, a, ici) {
 function une(s, ici) {
   const n = new Date(ici), A = n.getFullYear(), M = n.getMonth(), D = n.getDate();
   const lundi = D - ((n.getDay() + 6) % 7);
+  // « … en a depuis trois jours » : jusqu'à maintenant, pas ce seul jour-là (Perig, 29 déc.)
+  const dep = s.match(/^(?:tout |tous |toute |toutes |ca |ce |que |qu |il |en |y |a |ont |ai )*depuis (.+)$/);
+  if (dep) { const a = une(dep[1], ici); return a ? [a[0], Math.max(ici, a[0] + J)] : null; }
   s = s.replace(/^(?:toute? |tous |pendant |durant |dans |en |au |aux |a |vers |autour de |autour du |le |la |les |l |cours de |du |de la |de l |de |des |mois de |mois d |annee (?=\d)|courant )+/, '').trim();
   let m;
   // « en août, il y a deux ans », « l'été d'il y a trois ans », « Pâques, cette année » : le moment, puis son année

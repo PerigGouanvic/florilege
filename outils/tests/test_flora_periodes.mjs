@@ -38,6 +38,9 @@ va('l\'été 2025', '2025-06-21', '2025-09-21');
 va('l\'été dernier', '2026-06-21', '2026-09-21');
 va('l\'hiver 2025', '2024-12-21', '2025-03-19');
 va('il y a deux ans', '2024-01-01', '2024-12-31');
+// « depuis » va jusqu'à maintenant, même avec « il y en a » devant (Perig, 29 déc. : un seul jour était compté)
+for (const t of ['combien il y en a depuis trois jours', 'compte ce qu\'il y a depuis trois jours', 'range tout depuis trois jours']) { const p = periodeDans(t, ICI); assert.deepEqual([d(p.debut), d(p.fin)], ['2026-12-07', '2026-12-10'], t); }
+{ const p = periodeDans('il y a trois jours', ICI); assert.deepEqual([d(p.debut), d(p.fin)], ['2026-12-07', '2026-12-07']); }
 va('il y a trois semaines', '2026-11-16', '2026-11-22');
 va('les trois derniers mois', '2026-09-10', '2026-12-10');
 va('début mai 2024', '2024-05-01', '2024-05-10');

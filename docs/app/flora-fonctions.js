@@ -21,7 +21,7 @@
 // }
 // Essais : outils/tests/test_flora_fonctions.mjs ; mesure : outils/soi/mesurer.mjs.
 
-import { plat } from './flora-apprend.js?v=2';
+import { plat } from './flora-apprend.js?v=20261229-2';
 
 const fiches = new Map();
 export const declarer = f => { fiches.set(f.nom, { ...fiches.get(f.nom), ...f }); };   // une page complète la fiche avec ce qu'elle seule voit

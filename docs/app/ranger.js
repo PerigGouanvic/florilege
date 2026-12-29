@@ -78,14 +78,30 @@ export function choisir(elements, { sortes = [], debut = null, fin = null, q = n
 // Peu de cartes (moins de six) : un seul amas. Les isolées ne sont pas proposées.
 export const UN_SEUL_SOUS = 6;
 export function amasDe(elements) {
-  if (elements.length < 2) return { amas: [], isolees: elements.length };
-  if (elements.length < UN_SEUL_SOUS) return { amas: [elements], isolees: 0 };
+  if (elements.length < 2) return { amas: [], isolees: elements.length, seules: [...elements] };
+  if (elements.length < UN_SEUL_SOUS) return { amas: [elements], isolees: 0, seules: [] };
   const r = lireAmas(elements);
-  if (!r || !r.amas.length) return { amas: [elements], isolees: 0 };
+  if (!r || !r.amas.length) return { amas: [elements], isolees: 0, seules: [] };
   const parLien = new Map(elements.flatMap(e => e.cartes.map(c => [c.lien, e])));
   const amas = r.amas.map(a => [...new Set(a.cartes.map(c => parLien.get(c.lien)).filter(Boolean))]).filter(l => l.length >= 2);
   const dedans = new Set(amas.flat());
-  return { amas, isolees: elements.filter(e => !dedans.has(e)).length };
+  const seules = elements.filter(e => !dedans.has(e));
+  return { amas, isolees: seules.length, seules };
+}
+
+// ── Dire le compte ──────────────────────────────────────────────────────────
+// (Perig, 29 déc. : « il m'en a fourni seulement 4 alors qu'il y en a des dizaines ».) Ce qui répond à la
+// demande, et ce que chaque carte devient : rien n'est écarté sans le dire. t : { total, amas, nAmas, seules,
+// sansSens, reliees, trop } (des cartes).
+export function direLeTri(t, quoi = 'cartes répondent à ta demande') {
+  const n = (k, un, des) => `${k.toLocaleString('fr-CA')} ${k > 1 ? des : un}`;
+  return [`**${n(t.total, quoi.replace(/^cartes répondent/, 'carte répond'), quoi)}.**`,
+    t.nAmas ? `- ${n(t.amas, 'va', 'vont')} ensemble, en ${n(t.nAmas, 'amas', 'amas')} ;` : '- je n\'y vois aucun amas ;',
+    t.seules && `- ${n(t.seules, 'ne ressemble', 'ne ressemblent')} pas assez aux autres ;`,
+    t.sansSens && `- ${n(t.sansSens, 'n\'a pas de sens que je lise', 'n\'ont pas de sens que je lise')} (une photo, un lien seul, une carte pas encore vectorisée) ;`,
+    t.reliees && `- ${n(t.reliees, 'est déjà reliée', 'sont déjà reliées')} : je n'y touche pas ;`,
+    t.trop && `- ${n(t.trop, 'plus ancienne attend', 'plus anciennes attendent')} : j'en prends ${CARTES_MAX} à la fois ;`,
+  ].filter(Boolean).join('\n').replace(/ ;$/, '.');
 }
 
 // ── Les maillages ───────────────────────────────────────────────────────────

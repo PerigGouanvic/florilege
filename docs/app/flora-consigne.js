@@ -2,9 +2,9 @@
 // demande, et ce que la personne regarde. Rien ici ne parle à l'IA ni ne garde quoi que ce soit :
 // le cerveau (flora-cerveau.js) compose et envoie.
 
-import { EN_COURT, SANS_CARTE, GESTES, LECTURES } from './flora-catalogue.js?v=20261229-1';
+import { EN_COURT, SANS_CARTE, GESTES, LECTURES } from './flora-catalogue.js?v=20261229-2';
 import { dire as direPage } from './flora-wiki.js?v=20261226-2';
-import { calculer, chercherMieux } from './flora-outils.js?v=20261226-1';
+import { calculer, chercherMieux } from './flora-outils.js?v=20261229-2';
 
 const deux = n => String(n).padStart(2, '0');
 export const date = t => { const d = new Date(t); return `${d.getFullYear()}-${deux(d.getMonth() + 1)}-${deux(d.getDate())} ${deux(d.getHours())}:${deux(d.getMinutes())}`; };

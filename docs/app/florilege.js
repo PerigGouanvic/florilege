@@ -27,14 +27,14 @@ import { lireLegendes, garderLegende, aDemander, depuisOembed, depuisPage, enVer
 import { reprendreExport, reprendre, garder } from './garde-export.js?v=11';
 import { infos, dessiner, THEMES, hacher } from './vignettes.js?v=11';
 import * as photos from './photos.js?v=12';
-import * as flora from './flora.js?v=20261229-1';
+import * as flora from './flora.js?v=20261229-2';
 import * as commandes from './flora-commandes.js?v=20261229-1';
-import * as fonctions from './flora-fonctions.js?v=1';   // une fiche par fonction : où elle en est, comment la lancer
-import * as fiches from './flora-fiches.js?v=20261229-1';
+import * as fonctions from './flora-fonctions.js?v=20261229-2';   // une fiche par fonction : où elle en est, comment la lancer
+import * as fiches from './flora-fiches.js?v=20261229-2';
 import * as nouvelleAppli from './nouvelle-appli.js?v=20261222-1';   // une application plus récente dans Releases
 import { dateVersion } from './nouvelle-appli.js?v=20261222-1';
-import './flora-cerveau.js?v=20261229-1';   // le cerveau de Flora (sans clé, il se tait)
-import { brancherScene, sorteDe } from './flora-scene.js?v=20261228-1';   // l'espace prêté à Flora
+import './flora-cerveau.js?v=20261229-2';   // le cerveau de Flora (sans clé, il se tait)
+import { brancherScene, sorteDe } from './flora-scene.js?v=20261229-2';   // l'espace prêté à Flora
 import * as sauvegarde from './sauvegarde.js?v=20261226-2';
 import { initPastille } from './pastille.js?v=20261212-1330';
 import * as lentille from './loupe.js?v=20261213-0250';
@@ -59,7 +59,7 @@ import * as corbeille from './corbeille.js?v=20261211-0231';
 import * as liens from './liens.js?v=20261222-1';   // les liens bruts (deux doigts) et les floriliens de contiguïté
 import * as captureLiens from './capture-liens.js?v=4';
 import * as apprendre from './apprendre-liens.js?v=2';   // Flora apprend des liens faits à la main   // lier dès la capture : liens et versos en attente
-import * as ranger from './ranger.js?v=20261225-1';
+import * as ranger from './ranger.js?v=20261229-2';
 import * as approcher from './approcher.js?v=20261228-1';   // « approche-moi les cartes qui parlent de… »
 import * as airesFlora from './aires-flora.js?v=20261226-2';   // la phrase, les aires et leur flair
 import * as effacer from './effacer.js?v=1';   // supprimer une carte en le disant
@@ -5658,32 +5658,62 @@ const couloirDe = i => Math.round(S[i].xDroit / PAS_X) + MILIEU;
 async function rangerAvecFlora(args = {}) {
   if (revue) return { ok: false, message: 'une revue est en cours : finis-la d\'abord' };
   const { elements } = await elementsRecents();
-  if (!elements.length) return { ok: false, message: 'aucune carte n\'a encore de vecteur (⋯ › Outils › Vectoriser)' };
+  if (!elements.length && args.sujet) return { ok: false, message: 'aucune carte n\'a encore de vecteur (⋯ › Outils › Vectoriser) : je ne peux pas chercher un sujet' };
   const base = baseSansSorte(elements), els = sansLaSorte(elements);
   let q = null;
   if (args.sujet) q = projeter(await vecteurDuNom(args.sujet), base);
   const tousLiens = liens.lireGardes();   // ranger : les liens de la personne, pas ceux du guide
   const mailles = new Set(tousLiens.flatMap(l => [l.a, l.b]));
   const choisis = ranger.choisir(els, { sortes: args.sortes || [], debut: args.debut ?? null, fin: args.fin ?? null, q, exclure: mailles });
-  const nCartes = choisis.reduce((k, e) => k + e.cartes.length, 0);
-  if (nCartes < 2) return { ok: false, message: nCartes ? 'une seule carte répond à la demande (hors de celles déjà reliées) : rien à ranger' : 'aucune carte ne répond à la demande (hors de celles déjà reliées)' };
-  const { amas, isolees } = ranger.amasDe(choisis);
-  if (!amas.length) return { ok: false, message: 'ces cartes ne se ressemblent pas assez pour faire un amas' };
-  rangement = { amas, k: 0, vecParLien: new Map(els.flatMap(e => e.cartes.map(c => [c.lien, e.v]))), isolees, demande: args };
-  dernierRangement = { cartes: nCartes, amas: amas.map(a => a.reduce((k, e) => k + e.cartes.length, 0)), isolees, accroches: [] };
-  setTimeout(montrerAmasSuivant, 400);
-  return { ok: true, message: `${f0(nCartes)} cartes, en ${amas.length} amas${isolees ? ` (et ${f0(isolees)} seules, que je laisse)` : ''}. Je te les montre un à un : lance vers le haut ou le bas celles qui n'en sont pas, puis garde les autres.` };
+  // tout ce qui répond à la demande, y compris ce dont Florilège ne lit pas le sens : rien ne disparaît sans le dire
+  const nb = es => es.reduce((k, e) => k + e.cartes.length, 0), nCartes = nb(choisis), sortesVoulues = new Set(args.sortes || []);
+  const demandee = s => !s.guide && s.t <= Date.now() && (args.debut == null || s.t >= args.debut) && (args.fin == null || s.t <= args.fin) && (!sortesVoulues.size || sortesVoulues.has(sorteDe(s)[0]));
+  const toutes = S.filter(demandee), lues = new Set(els.flatMap(e => e.cartes.map(c => c.lien)));
+  // avec un sujet, une carte sans sens ne peut pas être jugée : elle n'est pas dans la demande
+  const muettes = args.sujet ? [] : toutes.filter(s => !lues.has(s.lien) && !mailles.has(s.lien)).map(s => ({ cle: 'sans:' + s.lien, v: null, cartes: [carteLue(s, sorteDe(s)[0])] }));
+  const reliees = args.sujet ? 0 : toutes.filter(s => mailles.has(s.lien)).length;
+  const trop = args.sujet ? 0 : Math.max(0, toutes.length - muettes.length - reliees - nCartes);   // au-delà de CARTES_MAX
+  if (nCartes + muettes.length < 2) return { ok: false, message: `${nCartes + muettes.length ? 'une seule carte répond à la demande' : 'aucune carte ne répond à la demande'}${reliees ? `, à part ${f0(reliees)} déjà reliée${reliees > 1 ? 's' : ''}` : ''}` };
+  const { amas, isolees, seules } = ranger.amasDe(choisis);
+  const restes = [...seules, ...muettes];
+  rangement = { amas, k: 0, vecParLien: new Map(els.flatMap(e => e.cartes.map(c => [c.lien, e.v]))), isolees, restes, demande: args };
+  dernierRangement = { cartes: nCartes, amas: amas.map(nb), isolees, sansSens: muettes.length, reliees, accroches: [] };
+  if (!restes.length && !reliees && !trop) {
+    setTimeout(montrerAmasSuivant, 400);
+    return { ok: true, message: `${f0(nCartes)} cartes, en ${amas.length} amas. Je te les montre un à un : lance vers le haut ou le bas celles qui n'en sont pas, puis garde les autres.` };
+  }
+  // la bulle se ferme dès que la grille s'ouvre : le compte se lit avant, et c'est elle qui choisit
+  const tri = { total: nCartes + muettes.length + reliees + trop, trop, amas: nb(amas.flat()), nAmas: amas.length, seules: nb(seules), sansSens: muettes.length, reliees }, libres = nCartes + muettes.length;
+  const id = flora.direChoix({ source: 'ranger-tri', texte: ranger.direLeTri(tri, args.sujet ? 'cartes parlent de ce sujet' : undefined),
+    choix: [...(amas.length ? [['amas', amas.length > 1 ? `Les amas, un à un (${f0(amas.length)})` : 'L\'amas']] : []), ...(restes.length ? [['toutes', `Toutes ensemble (${f0(libres)})`]] : []), ['non', 'Rien pour l\'instant']] });
+  rangement.tri = id;
+  setTimeout(() => flora.ouvrir(true), 300);
+  return { ok: true, message: '' };
 }
+ecouterFlora('flora:choix', ({ id, source, cle } = {}) => {
+  if (source !== 'ranger-tri' || !rangement || rangement.tri !== id) return;
+  rangement.tri = null;
+  if (cle === 'non') { rangement = null; return; }
+  if (cle === 'toutes') { rangement.amas = [[...rangement.amas.flat(), ...rangement.restes]]; rangement.k = 0; rangement.restes = []; rangement.toutes = true; }
+  if (cle === 'restes') { rangement.amas = [rangement.restes]; rangement.k = 0; rangement.restes = []; rangement.toutes = true; }
+  montrerAmasSuivant();
+});
 let dernierRangement = null;   // pour les essais et l'analyse
 function montrerAmasSuivant() {
   const r = rangement;
   if (!r) return;
+  if (r.k >= r.amas.length && r.restes?.length > 1) {   // les amas sont vus : il reste des cartes, et elle le dit
+    const n = r.restes.reduce((k, e) => k + e.cartes.length, 0);
+    r.tri = flora.direChoix({ source: 'ranger-tri', texte: `Les amas sont vus. Il reste ${f0(n)} cartes qui n'étaient dans aucun.`, choix: [['restes', `Les voir (${f0(n)})`], ['non', 'Fini']] });
+    flora.ouvrir(true);
+    return;
+  }
   if (r.k >= r.amas.length) { rangement = null; direFlora('Le rangement est fini. Pour déplacer ce qui est relié, demande-moi de sélectionner tout ce qui est relié à une carte.'); return; }
-  const a = r.amas[r.k], c = new Float32Array(a[0].v.length);
-  for (const e of a) for (let j = 0; j < c.length; j++) c[j] += e.v[j];
-  const nc = Math.hypot(...c) || 1, ress = e => { let d = 0; for (let j = 0; j < c.length; j++) d += e.v[j] * c[j]; return d / nc; };
+  const a = r.amas[r.k], c = new Float32Array((a.find(e => e.v)?.v || [0]).length);
+  for (const e of a) if (e.v) for (let j = 0; j < c.length; j++) c[j] += e.v[j];
+  const nc = Math.hypot(...c) || 1, ress = e => { if (!e.v) return -1; let d = 0; for (let j = 0; j < c.length; j++) d += e.v[j] * c[j]; return d / nc; };
   const { centrale, suite } = ordreDeRevue(a.map(e => itemRevue(e, ress(e))));
-  commencerRevue({ sorte: 'ranger', nom: r.amas.length > 1 ? `Amas ${r.k + 1} sur ${r.amas.length}` : 'Amas', centrale, suite, centraleAGarder: true, q: centreBrut(a) });
+  commencerRevue({ sorte: 'ranger', nom: r.toutes ? 'Cartes' : r.amas.length > 1 ? `Amas ${r.k + 1} sur ${r.amas.length}` : 'Amas', centrale, suite, centraleAGarder: true, q: centreBrut(a) });
 }
 // après la revue d'un amas : l'accroche, à accepter ou non
 const aRanger = new Map();   // carte de Flora → { liens de l'amas, accroche, membres des maillages }

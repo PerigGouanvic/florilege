@@ -12,12 +12,12 @@
 //   repliquer(sens, etat, { sujet, local, couleurs, fiches }) → { texte, essai, etat }
 //   accepter(dit, stock) → la phrase de l'essai proposé, si elle vient de dire « vas-y »
 // Essais : outils/tests/test_flora_parler.mjs, et le lot g du banc.
-import { plat, contenu, racine } from './flora-apprend.js?v=2';
-import { motsDAvance } from './flora-outils.js?v=20261226-1';
+import { plat, contenu, racine } from './flora-apprend.js?v=20261229-2';
+import { motsDAvance } from './flora-outils.js?v=20261229-2';
 import { POUVOIRS, APRES_LA_LISTE, APRES_BOF, SUR_ELLE, EN_MOTS } from './flora-pouvoirs.js?v=20261229-1';
 export { ordreClair } from './flora-inventaire.js?v=20261229-1';
 import { laListe, changements, numeros, ouvrir, pourIA as inventaire } from './flora-inventaire.js?v=20261229-1';
-import { entendre, dejaExpliquee } from './flora-oreille.js?v=20261226-4';
+import { entendre, dejaExpliquee } from './flora-oreille.js?v=20261229-2';
 
 export const CLE = 'florilege-flora-parler-v1';   // { liste (elle vient de donner sa liste), vue (ce qu'elle disait : flora-inventaire.js), dits: { pouvoir: [façons] }, dernier, essai, fin }
 const NEUF = { liste: false, vue: null, dits: {}, dernier: '', essai: '', fin: '' };

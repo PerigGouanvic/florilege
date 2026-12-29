@@ -18,7 +18,7 @@
 // téléphone (CLE, donc dans la sauvegarde), et rien n'agit sans elle : un réflexe reste une
 // proposition. Logique seule ; essai : outils/tests/test_flora_apprend.mjs.
 
-import { periodeDans } from './flora-periodes.js?v=1';
+import { periodeDans } from './flora-periodes.js?v=20261229-2';
 
 export const CLE = 'florilege-flora-memoire-v1';
 export const FAITS_MAX = 150, REGLES_MAX = 60, GESTES_MAX = 200, LECONS_MAX = 60, MOTS_MAX = 120, TOURNURES_MAX = 100;

@@ -48,6 +48,9 @@ for t in ["Acheter du pain", "Appeler le garagiste"]:
     k += 1
 NOTES.append({"t": MAINTENANT - (k + 1) * 3 * 3600000, "recu": MAINTENANT, "texte": INTRUSE, "sujet": "physique"})
 
+# sans vecteur, comme une photo ou un lien seul (Perig, 29 déc. : « 4 alors qu'il y en a des dizaines »)
+SANS_SENS = [{"t": MAINTENANT - (k + 2 + j) * 3 * 3600000, "recu": MAINTENANT, "texte": f"Sans vecteur {j}"} for j in range(3)]
+
 FIL = ".flora-bulle-fil > li"
 
 
@@ -76,7 +79,7 @@ async def essai(port):
         await pg.goto(f"http://127.0.0.1:{port}/app/?jeu=petit")
         await pg.wait_for_timeout(2000)
         await pg.evaluate("localStorage.setItem('florilege-flora-cle-openrouter', 'sk-or-v1-essai'); localStorage.removeItem('florilege-flora-bulle-fil'); localStorage.removeItem('florilege-flora-conversation'); localStorage.removeItem('florilege-liens-v1')")
-        await pg.evaluate("n => localStorage.setItem('florilege-ecrits-v1', JSON.stringify(n.map(({ sujet, ...x }) => x)))", NOTES)
+        await pg.evaluate("n => localStorage.setItem('florilege-ecrits-v1', JSON.stringify(n.map(({ sujet, ...x }) => x)))", NOTES + SANS_SENS)
         await pg.evaluate(POSER, NOTES)
         await pg.reload()
         await pg.wait_for_timeout(3000)
@@ -108,11 +111,25 @@ async def essai(port):
         async def choisir(cle):
             await pg.click(f"{FIL}[data-vu='1'] >> nth=-1 >> button[data-choix={cle}]")
 
+        TRI = f"[...document.querySelectorAll('{FIL}')].filter(l => l.querySelector('button[data-choix=toutes]')).at(-1)"
+
+        async def par_amas(avant=0):
+            """le compte de tout vient d'abord, et c'est la personne qui choisit : ici, amas par amas"""
+            await pg.wait_for_function(f"n => [...document.querySelectorAll('{FIL}')].filter(l => l.querySelector('button[data-choix=toutes]')).length > n", arg=avant, timeout=8000)
+            tri = await pg.evaluate(f"({TRI}).textContent")
+            assert not await pg.evaluate("!!__essai.revue()"), "elle choisit d'abord"
+            await pg.wait_for_timeout(600)
+            await pg.evaluate(f"({TRI}).dataset.vu = 'tri'")
+            await pg.click(f"{FIL}[data-vu='tri'] >> nth=-1 >> button[data-choix=amas]")
+            return tri
+
         # ── la demande : Flora propose ranger ──
         pid = await dire("range mes notes du mois")
         texte = await pg.text_content(f"li.proposition[data-id='{pid}']")
         assert re.search(r"Ranger les notes (?:depuis le|du) ", texte), texte
         await accepter(pid)
+        tri = await par_amas()
+        assert f"{len(NOTES) + 3} cartes répondent à ta demande" in tri and "3 n'ont pas de sens que je lise" in tri and f"Toutes ensemble ({len(NOTES) + 3})" in tri, tri
         await pg.wait_for_function("__essai.revue() && __essai.revue().sorte === 'ranger'", timeout=8000)
         rg = await pg.evaluate("__essai.rangement()")
         assert rg["dernier"]["cartes"] == len(NOTES), rg   # toutes les notes ont un vecteur
@@ -150,7 +167,27 @@ async def essai(port):
             await choisir("sans")
             await pg.wait_for_timeout(1500)
             acceptes.append(cartes)
+        # les amas vus, les cartes qui n'étaient dans aucun sont offertes, celles sans vecteur comprises
+        await pg.wait_for_function(f"[...document.querySelectorAll('{FIL}')].some(l => l.textContent.includes('Les amas sont vus') && l.querySelector('button[data-choix=restes]'))", timeout=8000)
+        await pg.wait_for_timeout(600)
+        await pg.click(f"{FIL} >> button[data-choix=restes]")
+        await pg.wait_for_function("__essai.revue() && __essai.revue().sorte === 'ranger'", timeout=8000)
+        rv = await pg.evaluate("__essai.revue()")
+        sans = {n["i"] for n in await pg.evaluate("__essai.notes().map(n => ({ i: n.i, texte: n.texte }))") if (n["texte"] or "").startswith("Sans vecteur")}
+        assert len(sans) == 3 and sans <= {rv["i0"], *rv["page"]}, (sans, rv)
+        while await pg.evaluate("!!__essai.revue()"):
+            await pg.click("#revue button[data-quoi=garder]")
+            await pg.wait_for_timeout(300)
+        await pg.wait_for_timeout(400)
+        await pg.evaluate(f"[...document.querySelectorAll('{FIL}')].filter(l => l.querySelector('button[data-choix=non]')).at(-1).dataset.vu = '1'")
+        await choisir("non")
         await pg.wait_for_function(f"[...document.querySelectorAll('{FIL}')].some(l => l.textContent.includes('Le rangement est fini'))", timeout=8000)
+        # « combien » : un compte, sans l'IA, jamais un nouveau rangement
+        avant_n = await pg.evaluate(f"document.querySelectorAll('{FIL}.proposition').length")
+        await pg.fill("#texte", "compte simplement combien il y en a depuis trois jours")
+        await pg.click("#poser")
+        await pg.wait_for_function(f"[...document.querySelectorAll('{FIL}')].some(l => /^\\d+ (?:cartes|notes), depuis le /.test(l.textContent.trim()))", timeout=8000)
+        assert await pg.evaluate(f"document.querySelectorAll('{FIL}.proposition').length") == avant_n, "aucune proposition"
         await pg.screenshot(path=str(SORTIE / "2-relie.png"))
 
         # les liens : de contiguïté, entre les cartes de chaque amas accepté, jamais vers l'intruse
@@ -359,6 +396,8 @@ async def essai(port):
         await pg.evaluate("__essai.lenteur(0.15)")
         pid = await dire("range mes notes du mois")
         await accepter(pid)
+        tri = await par_amas(1 if await pg.evaluate(f"!!({TRI})") else 0)
+        assert "déjà reliées" in tri, tri
         await pg.wait_for_function("__essai.revue() && __essai.revue().sorte === 'ranger'", timeout=8000)
         rg = await pg.evaluate("__essai.rangement()")
         n_relies = len({x["a"] for x in ls} | {x["b"] for x in ls})
