@@ -7,7 +7,7 @@
 
 import * as capture from './capture-liens.js?v=4';
 import { vectoriserPaquet, normaliserA, DIM, magasinTelephone, ErreurVecteurs } from './vecteurs.js?v=20261205-2000';
-import { adresseOembed, depuisOembed, garderLegende, lireLegendes } from './legendes.js?v=1';
+import { adresseOembed, depuisOembed, garderLegende, lireLegendes } from './legendes.js?v=20261229-9';
 import { empreinte } from './vecteurs-elements.js?v=20261209-7';
 import { lire as lireLiens } from './liens.js?v=20261217-1';
 import { CLES } from './flora-contrat.js';

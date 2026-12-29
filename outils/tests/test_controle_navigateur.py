@@ -32,8 +32,7 @@ ECRITS = [
     {"t": M - 7 * H, "recu": M, "texte": "Acheter du pain"},
     {"t": M - 40 * 24 * H, "recu": M, "texte": "Une vieille note"},
 ]
-LEGENDES = {str(ID[0]): {"legende": "Comment je sème mes fèves au printemps, une par une, dans une terre bien réchauffée par le soleil", "auteur": "jardin", "quand": M},
-            str(ID[1]): {"legende": "Quel but #foot #goal #fyp", "auteur": "but", "quand": M}}
+LEGENDES = {str(ID[1]): {"legende": "Quel but", "auteur": "but", "quand": M}}   # une ancienne lecture, à refaire
 
 
 async def essai(port):
@@ -47,8 +46,13 @@ async def essai(port):
         pg, erreurs = await ctx.new_page(), []
         pg.on("pageerror", lambda e: erreurs.append(str(e)))
         # l'application, imitée : Instagram donne sa légende à la relecture, Facebook refuse, et la page s'ouvre
-        await pg.add_init_script("""(() => { window.__ouverts = []; window.__lus = [];
-          window.Florilege = { apercu: (a, p) => { __lus.push(a); setTimeout(() => window.florilegeApercu(a, a.includes('instagram') ? { statut: 200, url: a, html: '<div class="Caption"><a class="CaptionUsername">@bois</a>Comment je restaure une vieille chaise en noyer, du décapage jusqu à la dernière couche de cire, sans abîmer la patine<div class="CaptionComments"></div></div>' } : { statut: 200, url: a, html: '<title>Facebook</title>' }), 200); },
+        await pg.add_init_script(r"""(() => { window.__ouverts = []; window.__lus = [];
+          const page = (id, desc, piste) => '<script id="__UNIVERSAL_DATA_FOR_REHYDRATION__" type="application/json">' + JSON.stringify({ __DEFAULT_SCOPE__: { 'webapp.reflow.video.detail': { statusCode: 0, itemInfo: { itemStruct: { id, desc, author: { uniqueId: 'x' }, video: { originCover: 'https://image.test/' + id + '.jpg', subtitleInfos: piste ? [{ Url: 'https://sous-titres.test/a', Format: 'webvtt', Source: 'ASR' }] : [] } } } } } }) + '</' + 'script>';
+          window.__pages = []; window.Florilege = {
+            chercher: (n, u) => { __pages.push(u); const id = (u.match(/video\/(\d+)/) || [])[1];
+              setTimeout(() => window.florilegeChercher(n, { statut: 200, url: u, texte: id ? page(id, id.endsWith('0') ? 'Mes fèves #jardin' : 'Quel but #foot #goal #fyp', id.endsWith('0')) : 'WEBVTT\n\n00:00:00.000 --> 00:00:09.000\nComment je sème mes fèves au printemps, une par une, dans une terre bien réchauffée par le soleil' }), 50); },
+            apercuImage: (a, i) => setTimeout(() => window.florilegeApercuImage(a, '0123456789abcdef0123456789abcdef.jpg'), 50),
+            apercu: (a, p) => { __lus.push(a); setTimeout(() => window.florilegeApercu(a, a.includes('instagram') ? { statut: 200, url: a, html: '<div class="Caption"><a class="CaptionUsername">@bois</a>Comment je restaure une vieille chaise en noyer, du décapage jusqu à la dernière couche de cire, sans abîmer la patine<div class="CaptionComments"></div></div>' } : { statut: 200, url: a, html: '<title>Facebook</title>' }), 200); },
             revoir: a => { __ouverts.push(a); setTimeout(() => window.florilegeApercuGarde(a, { titre: 'Facebook', texte: 'Une chorale de quartier répète un vieux chant de Noël dans une église presque vide, et on entend chaque voix' }), 400); } }; })()""")
         await pg.goto(f"http://127.0.0.1:{port}/app/?jeu=petit")
         await pg.wait_for_timeout(1500)
@@ -59,7 +63,7 @@ async def essai(port):
         await pg.evaluate("document.getElementById('proposition').classList.remove('visible')")
 
         async def attendre(texte):
-            await pg.wait_for_function(f"t => [...document.querySelectorAll('{FIL}:not(.personne)')].at(-1)?.textContent.includes(t)", arg=texte, timeout=15000)
+            await pg.wait_for_function(f"t => [...document.querySelectorAll('{FIL}:not(.personne)')].at(-1)?.textContent.includes(t)", arg=texte, timeout=20000)
             await pg.wait_for_timeout(350)
             return re.sub("[\u00a0\u202f]", " ", await pg.locator(FIL).last.inner_text())
 
@@ -85,10 +89,13 @@ async def essai(port):
         t = await attendre("Je n'ai rien déplacé")
         await pg.screenshot(path=str(SORTIE / "1-controle.png"))
         n = int(re.search(r": ([\d ]+) cartes", t)[1].replace(" ", ""))
-        assert n >= 5 and "Instagram 1, Facebook 1" in t and "TikTok" in t, t
+        # Flora est allée chercher elle-même : le texte, les paroles et l'image des deux vidéos, et la légende du reel Instagram
+        assert n >= 5 and re.search(r"ce qui manquait : trouvé pour (?:2 cartes sur 3|3 cartes sur 4)", t) and "Images à prendre : 2. Instagram 1, Facebook 1" in t, t
+        l = await pg.evaluate("JSON.parse(localStorage.getItem('florilege-legendes-tiktok-v1'))")
+        assert "une par une" in l[str(ID[0])]["paroles"] and l[str(ID[1])]["image"] and l[str(ID[1])]["lu"] == 2, l
+        assert all(x["capturee"] and "__image/" in x["url"] for x in await pg.evaluate("__essai.partagees()")), "l'image de TikTok est sur la carte"
         mince = int(re.search(r"compléter : ([\d ]+)\.", t)[1].replace(" ", ""))
-        assert mince >= 3, t
-        await pg.evaluate("JSON.stringify(1)")
+        assert mince == 2, t
 
         # ── compléter un texte ──
         await choisir("textes")
@@ -112,7 +119,7 @@ async def essai(port):
         # le reel Instagram : sa page relue suffit, rien n'est demandé ; Facebook refuse : sa légende se prend sur la page
         t = await attendre("Prendre sa légende sur la page")
         assert "Facebook ne m'a pas laissé lire la page" in t, t
-        assert any("instagram" in x for x in await pg.evaluate("__lus")), "la page est relue avant de demander"
+        assert "vieille chaise" in await pg.evaluate("localStorage.getItem('florilege-ecrits-v1')"), "la légende du reel est lue sans rien demander"
         await pg.screenshot(path=str(SORTIE / "3-lien.png"))
         await choisir("ouvrir")
         t = await attendre("Je n'ai rien déplacé")

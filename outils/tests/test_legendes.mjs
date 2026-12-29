@@ -85,4 +85,22 @@ assert.deepEqual(lireLegendes(casse), {});
 assert.equal(garderLegende('73', l, casse), false);
 assert.equal(CLE_LEGENDES, 'florilege-legendes-tiktok-v1');
 
+// ── la page telle quelle (29 déc.) : TikTok ne met la légende que dans son script ──
+{
+  const L = await import('../../docs/app/legendes.js');
+  const page = (item, cle = 'webapp.reflow.video.detail', code = 0) => `<html><title>TikTok - Make Your Day</title><script id="__UNIVERSAL_DATA_FOR_REHYDRATION__" type="application/json">${JSON.stringify({ __DEFAULT_SCOPE__: { [cle]: { statusCode: code, ...(item ? { itemInfo: { itemStruct: item } } : {}) } } })}</script></html>`;
+  const item = { id: '741', desc: 'Semer des fèves  #jardin', author: { uniqueId: 'potager' }, video: { originCover: 'https://i.test/o.jpg', cover: 'https://i.test/c.jpg', subtitleInfos: [{ Url: 'https://s.test/mt', Format: 'webvtt', Source: 'MT' }, { Url: 'https://s.test/asr', Format: 'webvtt', Source: 'ASR' }] } };
+  for (const cle of ['webapp.reflow.video.detail', 'webapp.video-detail']) assert.deepEqual(L.depuisScript(page(item, cle), '741'), { legende: 'Semer des fèves #jardin', auteur: 'potager', image: 'https://i.test/o.jpg', piste: 'https://s.test/asr' });
+  assert.equal(L.depuisScript(page(item), '742'), null, 'une autre vidéo');
+  assert.equal(L.depuisScript('<title>Connexion</title>', '741'), null);
+  assert.deepEqual(L.depuisScript(page(null, undefined, 10204), '741'), { retiree: true, statut: 10204 });
+  const vtt = 'WEBVTT\n\n\n00:00:00.340 --> 00:00:01.820\nOn sème\n\n00:00:01.821 --> 00:00:03.461\nOn sème\nau printemps &amp; en automne\n';
+  assert.equal(L.enParoles(vtt), 'On sème au printemps & en automne'); assert.equal(L.enParoles('<html>'), '');
+  const chercher = async u => /tiktok/.test(u) ? { statut: 200, texte: page(item) } : { statut: 200, texte: vtt };
+  assert.deepEqual((await L.lireVideo('741', '', { chercher, garderImage: async () => 'abc.jpg' })).l, { legende: 'Semer des fèves #jardin', auteur: 'potager', paroles: 'On sème au printemps & en automne', image: 'abc.jpg', source: 'script', lu: 2 });
+  assert.equal((await L.lireVideo('741', '', { chercher: async () => ({ statut: 0 }) })).l, undefined, 'hors ligne : rien de gardé');
+  assert.equal((await L.lireVideo('741', '', { chercher: async () => ({ statut: 200, texte: page(null, undefined, 10204) }) })).l.vide, true);
+  assert.deepEqual(L.enVerso({ legende: 'a', auteur: 'b', paroles: 'c' }), { description: 'a', auteur: 'b', texte: 'c', legende: true });
+  assert.ok(L.aDemander({ legende: 'a', quand: Date.now() }, Date.now(), L.LU), 'une ancienne lecture se refait'); assert.ok(!L.aDemander({ legende: 'a', lu: 2 }, Date.now(), L.LU));
+}
 console.log('légendes TikTok : oEmbed, page (anglais, français, titre), verso, stockage — ok');

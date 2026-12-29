@@ -64,6 +64,12 @@ export function controler(cartes) {
   return r;
 }
 const f0 = n => n.toLocaleString('fr-CA'), s = (n, un, des) => `${f0(n)} ${n > 1 ? des : un}`;
+// ce que Flora est allée chercher elle-même
+export function direRecolte(b) {
+  if (!b?.total) return '';
+  return `Je suis allée chercher ce qui manquait : trouvé pour ${b.trouvees === b.total ? (b.total > 1 ? `les ${f0(b.total)} cartes` : 'la seule carte') : `${s(b.trouvees, 'carte', 'cartes')} sur ${f0(b.total)}`}.`
+    + (b.arret ? ' Les pages ne répondent plus : je me suis arrêtée, réessaie plus tard.' : '') + '\n\n';
+}
 export function dire(r, periode) {
   const titre = periode[0].toUpperCase() + periode.slice(1);
   if (!r.total) return `**${titre}** : aucune carte.`;
@@ -78,9 +84,9 @@ export function suites(r) {
   const c = [], t = r.images.TikTok.length, l = r.images.Instagram.length + r.images.Facebook.length, m = r.mince.length + r.rien.length;
   if (t) c.push(['images', `Prendre les images TikTok (${f0(t)})`]);
   if (l) c.push(['liens', `Voir les Instagram et Facebook (${f0(l)})`]);
-  if (m) c.push(['textes', `Compléter les textes, un par un (${f0(m)})`]);
   if (r.attente.length) c.push(['lire', `Faire lire celles qui attendent (${f0(r.attente.length)})`]);
   if (r.pret.length > 1) c.push(['ranger', `Ranger celles qui sont prêtes (${f0(r.pret.length)})`]);
+  if (m) c.push(['textes', `Écrire moi-même un mot (${f0(m)})`]);
   return c;
 }
 // ce que Flora explique en montrant un texte à compléter

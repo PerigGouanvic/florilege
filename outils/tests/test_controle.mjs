@@ -24,7 +24,7 @@ const r = C.controler([{ id: 1, source: 'TikTok', image: 'absente', texte: 'minc
 assert.deepEqual([r.pret, r.attente, r.mince, r.rien, r.images.TikTok, r.images.Instagram, r.refus], [[2, 4, 6], [5], [1], [3], [1, 2], [3], 1]);
 const t = C.dire(r, 'du 26 au 29 décembre');
 assert.match(t, /^\*\*Du 26 au 29 décembre : 6 cartes\.\*\*/); assert.match(t, /À ranger dès maintenant : 3/); assert.match(t, /TikTok 2, Instagram 1 \(dont 1 écran de refus\)/);
-assert.deepEqual(C.suites(r).map(x => x[0]), ['images', 'liens', 'textes', 'lire', 'ranger']);
+assert.deepEqual(C.suites(r).map(x => x[0]), ['images', 'liens', 'lire', 'ranger', 'textes']);
 assert.match(C.direCarte({ nom: 'une vidéo', texte: 'Goal', resume: 'Un but.', k: 1, n: 3 }), /sans voir la vidéo : « Un but\. »/);
 for (const p of ['contrôle les trois derniers jours', 'fais le contrôle', 'vérifie mes TikTok de la semaine', 'le contrôle', 'contrôle du 3 au 12 décembre']) assert.ok(C.demande(p, /jours|semaine|décembre/.test(p)), p);
 for (const p of ['je perds le contrôle de ma vie', 'c\'est sous contrôle', 'vérifie que tu m\'as bien compris', 'range mes notes']) assert.ok(!C.demande(p, false), p);

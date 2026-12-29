@@ -227,7 +227,7 @@ Emporte-moi sur une carte : je te montre ses liens, et les liens de ses liens, l
 Dis-moi « montre-moi tous les liens » : je trace chaque lien en ligne dorée et je recule pour que tu les voies tous d'un coup. Un double toucher dans le vide les efface.
 
 ### Le contrôle avant de ranger
-Avant de ranger, dis-moi « contrôle les trois derniers jours », ou n'importe quelle période de deux mois au plus. Je regarde chaque carte sans rien déplacer : a-t-elle son image, et assez de texte pour que je sache de quoi elle parle ? Trois mots et des mots-clics, ça ressemble à tout. Pour ce qui manque, je te donne un bouton : prendre les images, ouvrir les liens, ou m'écrire quelques mots au dos. Ensuite, on range ce qui est prêt.
+Avant de ranger, dis-moi « contrôle les trois derniers jours », ou n'importe quelle période de deux mois au plus. Je regarde chaque carte sans rien déplacer : a-t-elle son image, et assez de texte pour que je sache de quoi elle parle ? Trois mots et des mots-clics, ça ressemble à tout. Ce qui manque, je vais le chercher moi-même sur la page de chaque vidéo : sa légende, ses paroles, son image. Je te dis à la fin ce que je n'ai pas trouvé. Ensuite, on range ce qui est prêt.
 
 ### L'état de ton espace
 Demande-moi « où en est mon espace ? » et je compte tout, une carte à la fois : celles qui sont reliées, celles que je peux ranger avec toi, celles que je n'ai pas encore lues, et celles où il n'y a rien à lire. Je te le dis aussi par époque, et je te montre ce qui a bougé depuis la dernière fois. De là, tu peux ranger ce qui est récent, ou me faire lire ce qui attend.

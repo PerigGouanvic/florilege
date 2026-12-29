@@ -23,11 +23,12 @@ import * as captures from './captures.js?v=21';
 import * as serie from './serie.js?v=4';   // réparer les images en série (20 déc.)
 import { imageARefaire, dejaLue } from './a-reparer.js?v=20261212-1030';
 import { aApercevoir, pageALire, lireApercu, depuisMain, avecApercu } from './apercus.js?v=1';
-import { lireLegendes, garderLegende, aDemander, depuisOembed, depuisPage, enVerso, adresseVideo, adresseOembed } from './legendes.js?v=1';
+import { lireLegendes, garderLegende, aDemander, depuisOembed, depuisPage, enVerso, adresseVideo, adresseOembed, lireVideo, LU } from './legendes.js?v=20261229-9';
+import { chercher as chercherPage, possible as peutChercher } from './chercher.js?v=20261211-0300';
 import { reprendreExport, reprendre, garder } from './garde-export.js?v=11';
 import { infos, dessiner, THEMES, hacher } from './vignettes.js?v=11';
 import * as photos from './photos.js?v=12';
-import * as flora from './flora.js?v=20261229-8';
+import * as flora from './flora.js?v=20261229-9';
 import * as commandes from './flora-commandes.js?v=20261229-1';
 import * as fonctions from './flora-fonctions.js?v=20261229-2';   // une fiche par fonction : où elle en est, comment la lancer
 import * as fiches from './flora-fiches.js?v=20261229-8';
@@ -61,7 +62,7 @@ import * as captureLiens from './capture-liens.js?v=4';
 import * as apprendre from './apprendre-liens.js?v=2';   // Flora apprend des liens faits à la main   // lier dès la capture : liens et versos en attente
 import * as ranger from './ranger.js?v=20261229-8';
 import { periodeDans } from './flora-periodes.js?v=20261229-2';
-import * as controle from './controle.js?v=20261229-8';   // au point ou non, avant de ranger
+import * as controle from './controle.js?v=20261229-9';   // au point ou non, avant de ranger
 import * as etatEspace from './etat-espace.js?v=20261229-8';   // où en est l'espace, pour de vrai
 import * as approcher from './approcher.js?v=20261228-1';   // « approche-moi les cartes qui parlent de… »
 import * as placerOrdre from './placer-ordre.js?v=20261229-5';   // les cartes dans l'ordre de la personne
@@ -5184,16 +5185,50 @@ async function controlerPeriode(p) {
   return controle.controler(cartes);
 }
 const controles = new Map();   // carte de Flora → { p, r }
+// Avant de rien signaler, Flora va chercher elle-même ce qui manque : la page de chaque vidéo TikTok (texte, paroles,
+// image) et celle des liens sans aperçu. Lentement, les plus récentes d'abord ; trois refus de suite : elle s'arrête.
+const RECOLTE_MAX = 150;
+let recolteEnCours = null;
+async function recolter(p, avance) {
+  const l = S.filter(s => !s.guide && s.t >= p.debut && s.t <= Math.min(p.fin ?? Infinity, Date.now())).sort((a, b) => b.t - a.t);
+  const vus = new Set(), aLire = [];
+  for (const s of l) {
+    if (s.tiktok && s.idv && peutChercher() && !vus.has(s.idv)) {
+      vus.add(s.idv);
+      const refus = !!s.capturee && !legendes[s.idv]?.couvre && !!(await imageARefaire(s.urlPetite || s.url))?.refus, m = versosMachine[s.idv], connu = legendes[s.idv];
+      const manque = !s.capturee || refus || !(m && !m.erreur) && !(connu?.lu >= LU);
+      if (manque && !(connu?.lu >= LU && (connu.vide || !connu.image))) aLire.push({ s, refus });
+    } else if (!s.tiktok && s.ecrit && controle.sourceImage(s) && (!s.apercu || s.apercu.vide) && captures.peutApercu() && !relusControle.has(s.adresse)) aLire.push({ s, lien: true });
+  }
+  const total = Math.min(aLire.length, RECOLTE_MAX), b = { total, trouvees: 0, reste: aLire.length - total, arret: false };
+  let refusSuite = 0;
+  for (let k = 0; k < total; k++) {
+    avance(k, total);
+    const { s, refus, lien } = aLire[k];
+    if (lien) { await relireLien(s); if (s.apercu && !s.apercu.vide) b.trouvees++; continue; }
+    const r = await lireUneVideo(s.idv, s.auteur || machineDe(s)?.auteur || '', { refus }).catch(() => ({ statut: 0 }));
+    if (r.l) { refusSuite = 0; if (!r.l.vide) b.trouvees++; } else if (++refusSuite >= 3) { b.arret = true; b.reste += total - k - 1; break; }
+    await attendsControle(1200);
+  }
+  if (b.trouvees) emettreFlora('flora:legendes', {});
+  return b;
+}
 async function direControle(p) {
   const h = p ? controle.horsBornes(p) : 'sans';
   if (h) {
     flora.direChoix({ source: 'controle-periode', texte: controle.refusDe(h, p), choix: [['3', 'Les trois derniers jours'], ['7', 'La dernière semaine'], ['30', 'Les trente derniers jours']] });
     flora.ouvrir(true); return;
   }
-  const r = await controlerPeriode(p), choix = controle.suites(r);
-  const id = flora.direChoix({ source: 'controle', texte: controle.dire(r, controle.direPeriode(p)), choix, garde: choix.map(c => c[0]) });
-  controles.set(id, { p, r });
+  if (recolteEnCours) { direFlora('Un contrôle est déjà en cours.'); return; }
+  const periode = controle.direPeriode(p), id = flora.direChoix({ source: 'controle', texte: `Je regarde ${periode}…`, choix: [] });
   flora.ouvrir(true);
+  let b = null;
+  try {
+    b = await (recolteEnCours = recolter(p, (k, n) => flora.remplacerChoix(id, { texte: `**Je vais chercher ce qui manque : ${f0(k + 1)} sur ${f0(n)}.** Le texte, les paroles et l'image, sur la page de chaque vidéo. Tu peux faire autre chose dans Florilège.`, choix: [] }, { discret: true })));
+  } finally { recolteEnCours = null; }
+  const r = await controlerPeriode(p), choix = [...(b.reste ? [['encore', `Continuer (${f0(b.reste)})`]] : []), ...controle.suites(r)];
+  flora.remplacerChoix(id, { texte: controle.direRecolte(b) + controle.dire(r, periode), choix, garde: choix.map(c => c[0]) });
+  controles.set(id, { p, r });
 }
 const rateControle = e => direFlora('Je n\'ai pas pu faire le contrôle : ' + (e?.message || e));
 const derniersJours = n => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - n); return { debut: +d, fin: Date.now() }; };
@@ -5211,6 +5246,7 @@ ecouterFlora('flora:choix', ({ id, source, cle, mot } = {}) => {
   if (source !== 'controle') return;
   const c = controles.get(id);
   if (!c) { direFlora('Ce contrôle date d\'avant le dernier chargement : redemande-le-moi.'); return; }
+  if (cle === 'encore') { direControle(c.p).catch(rateControle); return; }
   if (cle === 'images') preparerSerie('', { ...c.p, nom: `la période ${controle.direPeriode(c.p)}` }).catch(rateControle);
   else if (cle === 'textes') uneParUneControle('textes', [...c.r.mince, ...c.r.rien], c.p);
   else if (cle === 'liens') uneParUneControle('liens', [...c.r.images.Instagram, ...c.r.images.Facebook], c.p);
@@ -6112,6 +6148,17 @@ function marquerCapturee(s, version = 0) {
   if (pageI === s.i) remplirPage(s.i);   // la page ouverte se repeint avec la vraie image
   photos.demanderPetite(s, false);   // sa couleur de loin
 }
+// L'image que TikTok donne avec la page de la vidéo (legendes.js), gardée dans le téléphone : pour celles qui n'ont
+// pas été photographiées, ou dont la photo est l'écran de refus (couvre)
+function poserCouverture(s, force = false) {
+  const l = legendes[s.idv];
+  if (!l?.image || (s.capturee && !force && !l.couvre)) return false;
+  marquerCapturee(s, 1);
+  s.url = s.urlPetite = images.urlImage(l.image);
+  photos.oublier(s); libererCases(s.i); photos.demanderPetite(s, false);
+  if (pageI === s.i) remplirPage(s.i);
+  return true;
+}
 let minuteurPriorite = 0, minuteurArrivees = 0;
 // Pour tout le monde, pas pour le débogage : combien de vidéos ont déjà leur
 // image, et ce qui se passe quand rien n'avance.
@@ -6155,6 +6202,7 @@ function brancherCaptures() {
     if (!parId.has(s.idv)) parId.set(s.idv, []);
     parId.get(s.idv).push(k);
     if (deja.has(s.idv)) marquerCapturee(s); else attente.push(s.idv);
+    poserCouverture(s);
   }
   captures.quandCapturee(id => {   // aussi une image réparée à la main, ou en série
     for (const k of parId.get(String(id)) || []) marquerCapturee(S[k], S[k].capturee ? Date.now() : 0);
@@ -6650,6 +6698,7 @@ captures.quandApercu(
     apercuFini(adresse);
   },
   (adresse, nom) => {
+    if (attendsImage.has(adresse)) { attendsImage.get(adresse)(nom); attendsImage.delete(adresse); return; }
     const a = apercusImages.get(adresse);
     if (!a) return;
     apercusImages.delete(adresse);
@@ -6700,8 +6749,39 @@ function chercherLegendes(delai = PAS_LEGENDES) {
   clearTimeout(minuteurLegendes);
   minuteurLegendes = setTimeout(legendeSuivante, delai);
 }
+// La page d'une vidéo, lue par l'application : légende, auteur, paroles, image (Perig, 29 déc. : « ne pas les jeter »)
+const attendsImage = new Map();
+const garderImageDistante = url => new Promise(ok => {
+  if (!captures.peutApercu()) { ok(''); return; }
+  const cle = 'video:' + url, fin = setTimeout(() => { attendsImage.delete(cle); ok(''); }, 30e3);
+  attendsImage.set(cle, nom => { clearTimeout(fin); ok(nom || ''); });
+  captures.apercuImage(cle, url);
+});
+async function lireUneVideo(id, auteur, { refus = false } = {}) {
+  const r = await lireVideo(id, auteur, { chercher: chercherPage, garderImage: garderImageDistante });
+  if (!r.l) return r;
+  const avant = legendes[id];
+  garderLegende(id, { ...(r.l.vide && avant && !avant.vide ? { ...avant, lu: LU } : r.l), ...(refus && r.l.image ? { couvre: true } : {}) });
+  legendes = lireLegendes();
+  for (const s of S) if (s.idv === id) poserCouverture(s, refus);
+  oublierIndex();
+  return r;
+}
 async function legendeSuivante() {
   if (legendeEnCours) return;
+  if (peutChercher()) {   // l'application lit la page telle quelle
+    const v = videosPartagees().find(x => !legendesEssayees.has(x.id) && aDemander(legendes[x.id], Date.now(), LU) && !(versosMachine[x.id] && !versosMachine[x.id].erreur));
+    if (!v) return;
+    legendesEssayees.add(v.id); legendeEnCours = v.id;
+    const r = await lireUneVideo(v.id, v.auteur).catch(() => ({ statut: 0 }));
+    legendeEnCours = null;
+    if (r.l && !r.l.vide) {
+      clearTimeout(minuteurLegendesLues);
+      minuteurLegendesLues = setTimeout(() => { emettreFlora('flora:legendes', {}); if (coteDos) changerCote(true); }, 3000);
+    }
+    chercherLegendes(r.l ? PAS_LEGENDES : 60e3);
+    return;
+  }
   const maintenant = Date.now();
   const v = videosPartagees().find(x => !legendesEssayees.has(x.id) && !(versosMachine[x.id] && !versosMachine[x.id].erreur)
     && aDemander(legendes[x.id], maintenant));

@@ -10,8 +10,13 @@
 // (Apercu.java, comme l'aperçu d'un lien), dont la description dit l'auteur et la
 // légende. Une vidéo à la fois, lentement. Rien n'est envoyé ailleurs.
 //
-// Gardé dans le téléphone (CLE_LEGENDES) : { numéro: { legende, auteur, source, quand } }
-// ou { vide: true, statut, quand } si rien n'a été trouvé.
+// Depuis le 29 déc. : la page lue telle quelle (Chercheur.java, chercher.js), avec son script. TikTok ne met la
+// légende que là ; l'aperçu d'un lien ôte les scripts et ne la trouvait donc jamais. Le même script donne l'auteur,
+// l'image de la vidéo et les sous-titres (les paroles). Vérifié sur 26 vraies pages, lues comme un téléphone.
+//
+// Gardé dans le téléphone (CLE_LEGENDES) : { numéro: { legende, auteur, paroles?, image?, source, quand, lu } }
+// ou { vide: true, statut, quand, lu } si rien n'a été trouvé. lu : la façon de lire (LU), pour relire une fois ce
+// qu'une ancienne façon avait manqué.
 
 import { metas, decoder } from './apercus.js?v=1';
 
@@ -82,9 +87,55 @@ export function depuisPage(rep) {
   return null;
 }
 
+// ── La page telle quelle ──
+export const LU = 2;
+const PAROLES = 1200;   // ce qui se compare (vecteurs-elements.js) ; gardé dans le téléphone pour chaque vidéo
+// Le script de la page → { legende, auteur, image, piste } ; { retiree: true } si TikTok dit que la vidéo n'est
+// plus là ou se refuse ; null si la page n'a pas son script (un refus, une page de connexion).
+export function depuisScript(html, id) {
+  const m = /<script[^>]*id="__UNIVERSAL_DATA_FOR_REHYDRATION__"[^>]*>([\s\S]*?)<\/script>/.exec(String(html || ''));
+  if (!m) return null;
+  let d;
+  try { d = JSON.parse(m[1])?.__DEFAULT_SCOPE__; } catch (_) { return null; }
+  const details = [d?.['webapp.video-detail'], d?.['webapp.reflow.video.detail']].filter(Boolean);
+  const v = details.map(x => x.itemInfo?.itemStruct).find(x => x && (!id || String(x.id) === String(id)));
+  if (!v) return details.some(x => x.statusCode) ? { retiree: true, statut: details.find(x => x.statusCode).statusCode } : null;
+  const photo = v.imagePost?.images?.[0]?.imageURL?.urlList?.[0] || '';
+  return { legende: couper(String(v.desc || '').replace(/\s+/g, ' ').trim()), auteur: String(v.author?.uniqueId || ''),
+    image: [photo, v.video?.originCover, v.video?.cover].find(u => /^https:\/\//.test(u || '')) || '', piste: choisirPiste(v.video?.subtitleInfos) };
+}
+// Les paroles : ce qui a été entendu ou écrit par l'auteur, plutôt qu'une traduction automatique (MT)
+export function choisirPiste(l) {
+  const p = (Array.isArray(l) ? l : []).filter(x => /^https:\/\//.test(x?.Url || '') && /vtt/i.test(x.Format || ''));
+  return (p.find(x => x.Source !== 'MT') || p[0])?.Url || '';
+}
+export function enParoles(vtt) {
+  if (!/^\uFEFF?WEBVTT/.test(String(vtt || ''))) return '';
+  const l = [];
+  for (const x of String(vtt).split(/\r?\n/).slice(1)) {
+    const t = x.replace(/<[^>]+>/g, '').trim();
+    if (t && !/-->/.test(t) && !/^\d+$/.test(t) && !/^(?:NOTE|Kind:|Language:)/.test(t) && t !== l.at(-1)) l.push(t);
+  }
+  const t = decoder(l.join(' ')).replace(/\s+/g, ' ').trim();
+  return t.length > PAROLES ? t.slice(0, PAROLES).replace(/\s+\S*$/, '') + '…' : t;
+}
+// chercher(url) → { statut, texte } ; garderImage(url) → son nom dans le téléphone, ou ''
+// → { l } (à garder) ou { statut } (rien : 0 hors ligne ou refus, à redemander plus tard)
+export async function lireVideo(id, auteur, { chercher, garderImage = async () => '' }) {
+  const r = await chercher(adresseVideo(id, auteur));
+  if (!r?.statut || r.statut >= 400 && r.statut !== 404) return { statut: 0, refus: !!r?.statut };
+  const d = r.statut === 404 ? { retiree: true, statut: 404 } : depuisScript(r.texte, id);
+  if (!d) return { statut: 0, refus: true };
+  if (d.retiree) return { l: { vide: true, statut: d.statut, lu: LU } };
+  const [vtt, image] = await Promise.all([d.piste ? chercher(d.piste).catch(() => null) : null, d.image ? garderImage(d.image).catch(() => '') : '']);
+  const paroles = vtt?.statut === 200 ? enParoles(vtt.texte) : '';
+  const l = { legende: d.legende, auteur: d.auteur, ...(paroles ? { paroles } : {}), ...(image ? { image } : {}), source: 'script', lu: LU };
+  return { l: d.legende || paroles ? l : { ...l, vide: true, statut: 200 } };
+}
+
 // Le verso de machine d'une légende (comme ceux du dépôt : description, auteur), et son
 // texte pour le sens : l'auteur compte (Perig : les mêmes auteurs font des zones cohérentes).
-export const enVerso = l => (l && !l.vide && l.legende ? { description: l.legende, auteur: l.auteur || '', legende: true } : null);
+export const enVerso = l => (l && !l.vide && (l.legende || l.paroles) ? { description: l.legende || '', auteur: l.auteur || '', ...(l.paroles ? { texte: l.paroles } : {}), legende: true } : null);
 export const texteLegende = l => (l && !l.vide && l.legende ? (l.auteur ? `@${l.auteur} : ` : '') + l.legende : '');
 
 export function lireLegendes(stockage = globalThis.localStorage) {
@@ -96,7 +147,7 @@ export function garderLegende(id, l, stockage = globalThis.localStorage) {
   try { stockage.setItem(CLE_LEGENDES, JSON.stringify(tout)); return true; } catch (_) { return false; }
 }
 // À demander : pas de légende, ou une recherche vide d'il y a plus d'une semaine.
-export function aDemander(l, maintenant = Date.now()) {
-  if (!l) return true;
+export function aDemander(l, maintenant = Date.now(), lu = 0) {
+  if (!l || (l.lu || 0) < lu) return true;
   return !!l.vide && maintenant - (l.quand || 0) > REESSAI_VIDE;
 }
