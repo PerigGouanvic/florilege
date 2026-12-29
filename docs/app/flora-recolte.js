@@ -10,12 +10,12 @@
 // Essais : outils/tests/test_flora_recolte.mjs.
 
 import { ecouter, emettre, laScene, CLES } from './flora-contrat.js';
-import * as filles from './flora-filles.js?v=20261229-6';
+import * as filles from './flora-filles.js?v=20261229-7';
 import * as pieces from './flora-pieces.js?v=20261229-1';
 import { plat } from './flora-apprend.js?v=20261229-2';
-import * as visites from './flora-visites.js?v=20261229-6';
+import * as visites from './flora-visites.js?v=20261229-7';
 import { periodeDans } from './flora-periodes.js?v=20261229-2';
-import { jour, court } from './flora-consigne.js?v=20261229-6';
+import { jour, court } from './flora-consigne.js?v=20261229-7';
 
 export const CLE_CARTES = 'florilege-flora-filles-cartes';   // { fille: la carte de la bulle qui la montre }
 

@@ -27,13 +27,13 @@ import { lireLegendes, garderLegende, aDemander, depuisOembed, depuisPage, enVer
 import { reprendreExport, reprendre, garder } from './garde-export.js?v=11';
 import { infos, dessiner, THEMES, hacher } from './vignettes.js?v=11';
 import * as photos from './photos.js?v=12';
-import * as flora from './flora.js?v=20261229-6';
+import * as flora from './flora.js?v=20261229-7';
 import * as commandes from './flora-commandes.js?v=20261229-1';
 import * as fonctions from './flora-fonctions.js?v=20261229-2';   // une fiche par fonction : où elle en est, comment la lancer
-import * as fiches from './flora-fiches.js?v=20261229-6';
+import * as fiches from './flora-fiches.js?v=20261229-7';
 import * as nouvelleAppli from './nouvelle-appli.js?v=20261222-1';   // une application plus récente dans Releases
 import { dateVersion } from './nouvelle-appli.js?v=20261222-1';
-import './flora-cerveau.js?v=20261229-6';   // le cerveau de Flora (sans clé, il se tait)
+import './flora-cerveau.js?v=20261229-7';   // le cerveau de Flora (sans clé, il se tait)
 import { brancherScene, sorteDe } from './flora-scene.js?v=20261229-2';   // l'espace prêté à Flora
 import * as sauvegarde from './sauvegarde.js?v=20261226-2';
 import { initPastille } from './pastille.js?v=20261212-1330';
@@ -59,10 +59,10 @@ import * as corbeille from './corbeille.js?v=20261211-0231';
 import * as liens from './liens.js?v=20261222-1';   // les liens bruts (deux doigts) et les floriliens de contiguïté
 import * as captureLiens from './capture-liens.js?v=4';
 import * as apprendre from './apprendre-liens.js?v=2';   // Flora apprend des liens faits à la main   // lier dès la capture : liens et versos en attente
-import * as ranger from './ranger.js?v=20261229-6';
+import * as ranger from './ranger.js?v=20261229-7';
 import { periodeDans } from './flora-periodes.js?v=20261229-2';
-import * as controle from './controle.js?v=20261229-6';   // au point ou non, avant de ranger
-import * as etatEspace from './etat-espace.js?v=20261229-6';   // où en est l'espace, pour de vrai
+import * as controle from './controle.js?v=20261229-7';   // au point ou non, avant de ranger
+import * as etatEspace from './etat-espace.js?v=20261229-7';   // où en est l'espace, pour de vrai
 import * as approcher from './approcher.js?v=20261228-1';   // « approche-moi les cartes qui parlent de… »
 import * as placerOrdre from './placer-ordre.js?v=20261229-5';   // les cartes dans l'ordre de la personne
 import * as airesFlora from './aires-flora.js?v=20261229-5';   // la phrase, les aires et leur flair
@@ -5220,15 +5220,43 @@ ecouterFlora('flora:choix', ({ id, source, cle, mot } = {}) => {
 // une carte à la fois : ce que j'en ai, et ce qu'il faut pour la compléter
 const enSerie = new Map();   // carte de Flora → { quoi, l, k, p, faites }
 function uneParUneControle(quoi, l, p) { montrerControle({ quoi, l, k: 0, p, faites: 0 }); }
-function montrerControle(c) {
+// Un lien sans texte : Flora relit d'abord la page elle-même, une fois, avant de rien demander (Perig, 29 déc. :
+// « il y a rien, je peux juste aller sur la vidéo »)
+const relusControle = new Set();
+const attendsControle = ms => new Promise(ok => setTimeout(ok, ms));
+async function relireLien(s) {
+  if (!s.ecrit || !s.adresse || (s.apercu && !s.apercu.vide) || !captures.peutApercu() || relusControle.has(s.adresse)) return;
+  relusControle.add(s.adresse);
+  const avant = s.apercu;
+  captures.apercu(s.adresse, pageALire(s.adresse));
+  for (let k = 0; k < 20 && s.apercu === avant; k++) await attendsControle(400);   // sa réponse, même vide
+}
+// la légende vient d'arriver (relue, ou gardée depuis la vraie page) : la carte de Flora suit
+function controleRelu(adresse) {
+  for (const [id, c] of enSerie) {
+    const i = indiceDuLien(c.l[c.k]);
+    if (c.quoi !== 'textes' || i < 0 || S[i].adresse !== adresse) continue;
+    enSerie.delete(id);
+    if (texteAuPoint(S[i]) === 'bon') { direFlora(`J'ai sa légende : « ${courtTitre(texteLu(i).replace(/\s+/g, ' '), 200)} ». Rien à écrire.`); c.faites++; c.k++; }
+    montrerControle(c);
+    return;
+  }
+}
+async function montrerControle(c) {
   while (c.k < c.l.length && indiceDuLien(c.l[c.k]) < 0) c.k++;
   if (c.k >= c.l.length) { finControle(c); return; }
-  const s = S[indiceDuLien(c.l[c.k])], resume = c.quoi === 'textes' && s.tiktok ? machineDe(s)?.resume || '' : '', src = controle.sourceImage(s);
+  const s = S[indiceDuLien(c.l[c.k])];
+  if (c.quoi === 'textes') {
+    await relireLien(s);
+    if (texteAuPoint(s) === 'bon') { c.faites++; c.k++; await montrerControle(c); return; }   // relue : assez de texte, rien à demander
+  }
+  const lien = c.quoi === 'textes' && s.ecrit && s.adresse && captures.peutRevoir();
+  const resume = c.quoi === 'textes' && s.tiktok ? machineDe(s)?.resume || '' : '', src = controle.sourceImage(s);
   const base = { nom: nomCarte(s.i), k: c.k + 1, n: c.l.length, source: '' };
-  const texte = c.quoi === 'textes' ? controle.direCarte({ ...base, texte: texteLu(s.i), resume })
+  const texte = c.quoi === 'textes' ? controle.direCarte({ ...base, source: src || '', texte: texteLu(s.i), resume, lien })
     : `**${base.k} sur ${base.n}** · ${base.nom} · ${src}\n\n` + (captures.peutRevoir() ? `**Ouvrir la page**, fais venir l'image dans le milieu clair, puis **Garder le texte et l'image**. Si ${src} le demande, connecte-toi une fois : la connexion reste là.` : 'La page ne s\'ouvre avec sa photo que dans l\'application, sur le téléphone.');
   const id = flora.direChoix({ source: 'controle-carte', texte, champ: c.quoi === 'textes' ? 'De quoi ça parle…' : '', annonce: false,
-    choix: [...(c.quoi === 'textes' ? [['garder', 'Garder au dos'], ...(resume ? [['resume', 'Le résumé est juste']] : [])] : captures.peutRevoir() ? [['ouvrir', 'Ouvrir la page']] : []),
+    choix: [...(lien ? [['ouvrir', 'Prendre sa légende sur la page']] : []), ...(c.quoi === 'textes' ? [['garder', 'Garder au dos'], ...(resume ? [['resume', 'Le résumé est juste']] : [])] : captures.peutRevoir() ? [['ouvrir', 'Ouvrir la page']] : []),
       ['aller', 'Regarder la carte'], ['passer', c.quoi === 'liens' ? 'La suivante' : 'Passer'], ['fin', 'Arrêter']], garde: ['aller', 'ouvrir'] });
   enSerie.set(id, c);
 }
@@ -6564,7 +6592,7 @@ function garderApercu(adresse, a, main = false) {
   const touchees = [];
   for (const e of liste) {
     if (e.image || e.idv || premierLien(e.texte) !== adresse) continue;
-    if (e.apercu && !main) continue;
+    if (e.apercu && !e.apercu.vide && !main) continue;   // un aperçu vide se relit (le contrôle)
     if (a.vide && e.apercu && !e.apercu.vide) continue;   // jamais un aperçu vide à la place d'un plein
     e.apercu = { ...a, quand: Date.now() };
     touchees.push(e);
@@ -6581,6 +6609,7 @@ function garderApercu(adresse, a, main = false) {
     if (pageI === s.i) remplirPage(s.i);   // la page ouverte se repeint avec l'aperçu
   }
   if (!a.vide) emettreFlora('flora:ecrits', {});   // son texte nouveau se place par le sens (flora.js)
+  if (!a.vide) controleRelu(adresse);
 }
 captures.quandApercu(
   (adresse, rep) => {

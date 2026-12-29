@@ -84,10 +84,10 @@ export function suites(r) {
   return c;
 }
 // ce que Flora explique en montrant un texte à compléter
-export function direCarte({ nom, texte, resume, k, n, source }) {
+export function direCarte({ nom, texte, resume, k, n, source, lien = false }) {
   const court = t => { const x = String(t || '').replace(/!\[[^\]]*\]\([^)]*\)/g, '').replace(/\s+/g, ' ').trim(); return x.length > 280 ? x.slice(0, 279) + '…' : x; };
   const t = court(texte), v = court(resume);
-  return `**${k} sur ${n}** · ${nom}${source ? ` · ${source}` : ''}\n\n${t ? `Tout ce que j'ai : « ${t} »` : 'Je n\'ai aucun texte.'}${v && v !== t ? `\n\nRésumé automatique, fait sans voir la vidéo : « ${v} »` : ''}\n\nDe quoi ça parle ? Quelques mots suffisent.`;
+  return `**${k} sur ${n}** · ${nom}${source ? ` · ${source}` : ''}\n\n${t ? `Tout ce que j'ai : « ${t} »` : 'Je n\'ai aucun texte.'}${v && v !== t ? `\n\nRésumé automatique, fait sans voir la vidéo : « ${v} »` : ''}\n\n${lien ? `${source || 'Le site'} ne m'a pas laissé lire la page. **Prendre sa légende sur la page** l'ouvre : touche **Garder le texte et l'image**, et c'est fini. Ou écris quelques mots toi-même.` : 'De quoi ça parle ? Quelques mots suffisent.'}`;
 }
 
 const plat = t => ` ${String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()} `;

@@ -8,11 +8,11 @@
 // Essais : outils/tests/test_flora_visiteuse.mjs, test_visiteuse_navigateur.py.
 
 import { ecouter, emettre, laScene } from './flora-contrat.js';
-import * as filles from './flora-filles.js?v=20261229-6';
+import * as filles from './flora-filles.js?v=20261229-7';
 import * as pieces from './flora-pieces.js?v=20261229-1';
-import * as V from './flora-visiteuse.js?v=20261229-6';
+import * as V from './flora-visiteuse.js?v=20261229-7';
 import * as liens from './liens.js?v=20261222-1';
-import { court } from './flora-consigne.js?v=20261229-6';
+import { court } from './flora-consigne.js?v=20261229-7';
 
 const GARDE = ['venir:', 'autour:', 'moins:', 'oui:', 'non:', 'suivante:'];
 export function brancher({ intercepter, direChoix, remplacerChoix, dire, planter, ouvrirVue = () => {}, dernierMot = () => null, seule = false, allumee = () => true, stock = globalThis.localStorage, maintenant = () => Date.now() }) {

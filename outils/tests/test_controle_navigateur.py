@@ -46,6 +46,10 @@ async def essai(port):
         await ctx.route("https://openrouter.ai/**", lambda r: (ia.append(1), r.abort())[1])
         pg, erreurs = await ctx.new_page(), []
         pg.on("pageerror", lambda e: erreurs.append(str(e)))
+        # l'application, imitée : Instagram donne sa légende à la relecture, Facebook refuse, et la page s'ouvre
+        await pg.add_init_script("""(() => { window.__ouverts = []; window.__lus = [];
+          window.Florilege = { apercu: (a, p) => { __lus.push(a); setTimeout(() => window.florilegeApercu(a, a.includes('instagram') ? { statut: 200, url: a, html: '<div class="Caption"><a class="CaptionUsername">@bois</a>Comment je restaure une vieille chaise en noyer, du décapage jusqu à la dernière couche de cire, sans abîmer la patine<div class="CaptionComments"></div></div>' } : { statut: 200, url: a, html: '<title>Facebook</title>' }), 200); },
+            revoir: a => { __ouverts.push(a); setTimeout(() => window.florilegeApercuGarde(a, { titre: 'Facebook', texte: 'Une chorale de quartier répète un vieux chant de Noël dans une église presque vide, et on entend chaque voix' }), 400); } }; })()""")
         await pg.goto(f"http://127.0.0.1:{port}/app/?jeu=petit")
         await pg.wait_for_timeout(1500)
         await pg.evaluate("""([e, l]) => { localStorage.setItem('florilege-ecrits-v1', JSON.stringify(e)); localStorage.setItem('florilege-legendes-tiktok-v1', JSON.stringify(l));
@@ -98,11 +102,14 @@ async def essai(port):
         await pg.screenshot(path=str(SORTIE / "2-completer.png"))
         await pg.locator(FIL).last.locator("input").fill("soccer, une reprise de volée")
         await choisir("garder")
-        await pg.wait_for_timeout(300)
-        await choisir("fin")
+        # le reel Instagram : sa page relue suffit, rien n'est demandé ; Facebook refuse : sa légende se prend sur la page
+        t = await attendre("Prendre sa légende sur la page")
+        assert "Facebook ne m'a pas laissé lire la page" in t, t
+        assert any("instagram" in x for x in await pg.evaluate("__lus")), "la page est relue avant de demander"
+        await pg.screenshot(path=str(SORTIE / "3-lien.png"))
+        await choisir("ouvrir")
         t = await attendre("Je n'ai rien déplacé")
-        apres = int(re.search(r"compléter : ([\d ]+)\.", t)[1].replace(" ", ""))
-        assert apres == mince - 1, (mince, apres)
+        assert "rien à compléter" in t and await pg.evaluate("__ouverts.length") == 1, t
         assert "soccer, une reprise de volée" in await pg.evaluate("localStorage.getItem('florilege-versos-v1')")
 
         # ── ranger est borné aussi ──
