@@ -289,7 +289,7 @@ Je te demande toujours avant d'agir. Si tu me dis oui six fois de suite pour le 
 Ce que je sais faire est écrit dans mon wiki, en petites pages. Dis « ton wiki » pour les lire. Tu peux en endormir une si elle te gêne, ou en réveiller une qui dort : j'ai là des façons de faire à essayer avec toi. Et tu peux m'en écrire : « ajoute une page : Le matin. Quand je parle de ma routine, cherche mes notes du matin. »
 
 ### Les pièces de Flora
-Ma tête est faite de pièces que tu peux allumer ou éteindre : dis « tes pièces ». Si une chose que je fais t'agace, éteins-la ; si tout devient étrange, remets tout comme au départ. L'une d'elles dort, **Chercher par le sens** : je trouverais mieux, mais ta phrase sortirait du téléphone. À toi de voir. Et si ma réponse t'étonne, demande-moi « qu'est-ce que tu avais sous les yeux ? » : je te dis ce que j'avais lu. « On repart à neuf », et je laisse notre conversation derrière nous.
+Ma tête est faite de pièces que tu peux allumer ou éteindre : dis « tes pièces ». Si une chose que je fais t'agace, éteins-la ; si tout devient étrange, remets tout comme au départ. L'une d'elles, **Chercher par le sens**, me fait trouver une carte même si tu ne te souviens d'aucun de ses mots ; elle dort quand je pense avec le téléphone, parce que ta phrase en sortirait. À toi de voir. Et si ma réponse t'étonne, demande-moi « qu'est-ce que tu avais sous les yeux ? » : je te dis ce que j'avais lu. « On repart à neuf », et je laisse notre conversation derrière nous.
 
 ### Planter un message de Flora
 Touche un de mes messages : ⧉ le copie, ✿ le plante dans l'espace, maintenant. Si je parle d'une carte (« note ça à côté »), je le plante juste dessous.

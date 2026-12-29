@@ -668,9 +668,11 @@ Demander « où est ma conversation sur… » ou « retrouve… » : Flora cherc
 - **ce qui est relié** à une carte, de proche en proche ;
 - **calculer** : « combien de jours entre le 3 mai et le 12 juin ? », « quel jour tombait le 14 juin 2019 ? », « 15 fois 38 ». Florilège fait le compte, pas l'IA.
 
-La recherche se desserre un cran à la fois : les mots, leur singulier ou leur pluriel, les mots que Flora a appris, puis chaque mot séparément, les plus rares d'abord.
+**Avec l'IA en ligne, le sens d'abord, puis les mots** : les cartes qui veulent dire la même chose viennent en tête, avec le passage qui répond, puis celles qui portent les mots dits. Il y faut la clé et les cartes vectorisées ; sinon, les mots seuls. Sur le téléphone, la phrase ne sort pas : les mots seuls aussi (voir **Les pièces de Flora**).
 
-*État : fait le 10 déc. ; la période, le compte, les liens, le calcul et la recherche desserrée, le 25 déc. (vérifiés avec le modèle du téléphone, joué dans une machine sur une carte inventée). Pas encore essayé.*
+Par les mots, la recherche se desserre un cran à la fois : les mots, leur singulier ou leur pluriel, les mots que Flora a appris, puis chaque mot séparément, les plus rares d'abord.
+
+*État : fait le 10 déc. ; la période, le compte, les liens, le calcul et la recherche desserrée, le 25 déc. (vérifiés avec le modèle du téléphone, joué dans une machine sur une carte inventée). Le 28 déc. (Perig : « Faudrait toujours faire la recherche par le sens et ensuite par les mots »), le sens passe d'abord en ligne. Pas encore essayé.*
 
 ### 🟠 Approcher les cartes d'un sujet
 Pour lier deux cartes éloignées : dire à Flora « approche-moi toutes les cartes qui parlent de… ». Elle les fait venir aussitôt, sans demander « Oui ». Rien n'est déplacé pour de bon.
@@ -678,11 +680,12 @@ Pour lier deux cartes éloignées : dire à Flora « approche-moi toutes les car
 - **combien** : six à la fois, entières, de la plus ancienne à la plus récente ; **Les suivantes ›** montre les autres (trente au plus par sujet).
 - **lier** : toucher deux d'entre elles avec deux doigts ; elles restent là pour en lier d'autres.
 - **Renvoyer** : chacune rentre chez elle.
+- **autrement dit** : « rassemble ce qui parle de… », « fais venir tout ce que j'ai sur… » font la même chose ;
 - **préciser** : « mes notes qui parlent de… » (ou conversations, vidéos, photos) ; « de X, Y et Z », avec une virgule, cherche les trois sujets.
 
 La recherche se fait par le sens, avec la clé et les cartes vectorisées ; sinon par les mots, et la barre le dit.
 
-*État : fait le 22 déc.*
+*État : fait le 22 déc. ; « ce qui parle de… » et « ce que j'ai sur… » reconnus le 28 déc., pas encore essayé.*
 
 ### 🟠 Flora t'emmène, entoure, rassemble
 Ce qu'elle propose, elle le fait quand on touche **Oui**, et la bulle se referme pour laisser voir :
@@ -812,7 +815,7 @@ En ajouter une : « ajoute une page : Le matin. Quand je parle de ma routine, ch
 ### 🟠 Les pièces de Flora
 Le harnais de Flora est fait de pièces qu'on allume et qu'on éteint : chercher d'avance, retenir, réflexes, missions, veilles, se relire… Dire « tes pièces » : ● allumée, ○ éteinte ; toucher pour changer. **Tout remettre comme au départ** est en bas. Les pièces de départ dépendent de l'IA (en ligne, ou sur le téléphone).
 
-**Chercher par le sens** dort au départ. Allumée, elle retrouve une carte dont aucun mot n'est dans la demande ; mais la phrase passe alors par OpenRouter, même quand Flora pense avec le téléphone. Il y faut la clé et les cartes vectorisées.
+**Chercher par le sens** retrouve une carte dont aucun mot n'est dans la demande. Allumée au départ avec l'IA en ligne ; endormie sur le téléphone, parce que la phrase passe alors par OpenRouter. Il y faut la clé et les cartes vectorisées.
 
 « Qu'est-ce que tu avais sous les yeux ? » dit ce que Flora a lu pour sa dernière réponse : pages, cartes, recherches, temps passé. « On repart à neuf » efface la conversation de sa mémoire, pas ce qu'elle a appris.
 

@@ -1,7 +1,7 @@
 // Les missions (Perig, 25 déc. 2026 : « faut que ça aille au-delà du simple discours, l'agentivité
 // aussi »). Un but accepté devient un travail en petits pas, que Flora mène seule :
 //
-//   chercher   les cartes du sujet (par les mots, puis par le sens) ou de la période, sans l'IA ;
+//   chercher   les cartes du sujet (par le sens, puis par les mots) ou de la période, sans l'IA ;
 //   lire       une carte à la fois, et n'en garder que quelques notes ;
 //   écrire     le résultat, à partir des notes, et de rien d'autre.
 //
@@ -14,7 +14,7 @@
 
 import { RECETTES } from './flora-recettes.js?v=1';
 import { chercherMieux } from './flora-outils.js?v=20261226-1';
-import { nettoyer, jour, court } from './flora-consigne.js?v=20261227-1';
+import { nettoyer, jour, court } from './flora-consigne.js?v=20261228-1';
 
 export const CLE = 'florilege-flora-missions-v1';   // { missions: [mission] }
 export const GARDEES = 12, REPRENDRE = 3 * 864e5;   // au-delà de trois jours, une mission coupée reste où elle est
@@ -30,7 +30,7 @@ export const vivante = m => VIVANTES.has(m.etat);
 export const oublier = (id, stock = globalThis.localStorage) => garder(lire(stock).filter(m => m.id !== id), stock);
 
 // ── choisir les cartes ───────────────────────────────────────────────────────
-// Les plus sûres d'abord (tous les mots, puis le sens), puis étalées dans le temps : un dossier
+// Les plus sûres d'abord (le sens, puis les mots), puis étalées dans le temps : un dossier
 // fait de huit cartes de la même semaine ne dit rien de l'histoire.
 export async function choisirCartes(scene, m, { autresMots = () => [], n = RECETTES[m.recette]?.cartes || 12 } = {}) {
   const dedans = c => (m.debut == null || c.t >= m.debut) && (m.fin == null || c.t <= m.fin);
@@ -38,8 +38,10 @@ export async function choisirCartes(scene, m, { autresMots = () => [], n = RECET
   const poser = (l, poids) => l.filter(dedans).forEach((c, k) => { const y = notes.get(c.id), s = poids / (1 + k * 0.08); notes.set(c.id, y ? { ...y, s: y.s + s } : { c, s }); });
   if (m.sujet) {
     const r = chercherMieux(scene, m.sujet, { autres: autresMots(m.sujet), max: 24 });
-    poser(r.cartes, r.comment === 'separes' ? 0.45 : 1);
-    try { poser((await scene.echos?.({ texte: m.sujet }))?.echos || [], 0.5); } catch (_) { /* les mots suffisent */ }
+    let sens = null;
+    try { sens = await scene.echos?.({ texte: m.sujet }); } catch (_) { /* les mots suffisent */ }
+    poser((sens?.echos || []).slice().sort((a, b) => (b.force || 0) - (a.force || 0)), sens?.parLeSens ? 1 : 0.5);
+    poser(r.cartes, r.comment === 'separes' ? 0.4 : sens?.parLeSens ? 0.8 : 1);
   } else poser((await scene.periode?.({ debut: m.debut, fin: m.fin, max: n }))?.cartes || [], 1);
   const l = [...notes.values()].sort((a, b) => b.s - a.s);
   if (l.length <= n) return l.map(x => x.c).sort((a, b) => a.t - b.t);

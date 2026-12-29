@@ -66,4 +66,19 @@ assert.equal(r.cartes.length, 2, 'ses mots exacts y sont : « aucune » n\'est p
 r = await T.trouver({ dit: 'gâter ma chum', mots: 'gater chum', scene, envoyer: async () => { throw new Error('coupé'); } });
 assert.equal(r.comment, 'rien', 'l\'IA coupée : les mots seuls');
 assert.deepEqual(T.lireChoix('2, 3 et 9', 3, { plusieurs: true }), [1, 2]); assert.equal(T.lireChoix('je ne sais pas', 3), null); assert.deepEqual(T.lireChoix('0', 3), []);
+// ── le sens d'abord, puis les mots (28 déc.) ──
+{
+  const { parLeSens, sensPuisMots } = await import('../../docs/app/flora-trouver.js');
+  const c = (id, plus = {}) => ({ id, titre: id, type: 'note', t: 1, ...plus });
+  // les échos arrivent du plus ancien au plus récent : ici, la plus proche d'abord
+  const l = await parLeSens({ echos: async () => ({ parLeSens: true, echos: [c('a', { force: 0.4 }), c('b', { force: 0.9 })] }) }, 'une idée');
+  assert.deepEqual(l.map(x => x.id), ['b', 'a']);
+  const r = sensPuisMots(l, { cartes: [c('m'), c('a', { ou: 'titre', extrait: 'le mot' })], comment: 'exact' });
+  assert.deepEqual(r.cartes.map(x => x.id), ['b', 'a', 'm']);
+  assert.equal(r.comment, 'sens'); assert.equal(r.cartes[1].extrait, 'le mot');
+  // sans vecteurs, en erreur ou trop lent : les mots, tels quels
+  const mots = { cartes: [c('m')], comment: 'exact' };
+  for (const echos of [async () => ({ parLeSens: false, echos: [c('a')] }), async () => { throw new Error('réseau'); }, () => new Promise(() => {})])
+    assert.equal(sensPuisMots(await parLeSens({ echos }, 'x', { delai: 20 }), mots), mots);
+}
 console.log('flora-court et flora-trouver : tout passe');

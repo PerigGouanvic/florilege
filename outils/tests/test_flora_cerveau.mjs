@@ -734,4 +734,26 @@ enregistrerScene(scene);
   assert.doesNotMatch(r.textes[1].texte, /Je ne trouve/); assert.equal(r.textes[1].appels, 0); assert.equal(r.memoire.tournures[0].dit, vaine);
 }
 
+// ── en ligne, le sens d'abord, puis les mots ; sur le téléphone, la phrase n'en sort pas (28 déc.) ──
+{
+  const wiki = await import('../../docs/app/flora-wiki.js'), { readFileSync } = await import('node:fs');
+  const lePages = wiki.lirePages(readFileSync(new URL('../../docs/app/flora-wiki.md', import.meta.url), 'utf8'));
+  const loin = { id: 'z9', type: 'conversation', t: Date.UTC(2022, 5, 1, 12), titre: 'Une miche', verso: '', extrait: 'elle chante en refroidissant', force: 0.8 };
+  const jouer = async (local, { alEchos = async () => ({ parLeSens: true, echos: [loin] }) } = {}) => {
+    const demandes = [], vus = [], st = stockage();
+    enregistrerScene({ ...scene, spica: id => id === 'z9' ? loin : SPICAE[id] || null, lire: async () => loin, chercher: m => /courges/.test(m) ? [{ ...SPICAE.s2, extrait: 'des courges' }] : [], echos: async a => { demandes.push(a.texte); return alEchos(a); } });
+    const c = demarrerCerveau({ stockage: st, lirePages: () => wiki.assembler(lePages), fabriquerPrise: () => ({ nom: 'x', local, envoyer: async ms => { vus.push(ms.at(-1).content); return 'Voilà.'; } }) });
+    emettre('flora:dire', { texte: 'Retrouve la conversation sur les courges' });
+    await c.attendre(); c.arreter(); enregistrerScene(null);
+    return { demandes, vus };
+  };
+  const enLigne = await jouer(false);
+  assert.equal(enLigne.demandes.length, 1);
+  assert.match(enLigne.vus[0], /chercher « [^\n]*\n- z9 \|[^\n]*\n- s2 \|/, 'le sens avant les mots');
+  assert.match(enLigne.vus[0], /elle chante en refroidissant/);
+  assert.match(enLigne.vus[0], /D'abord celles du même sens/);
+  assert.deepEqual((await jouer(true)).demandes, [], 'sur le téléphone, rien ne sort');
+  const sans = await jouer(false, { alEchos: async () => ({ parLeSens: false, echos: [] }) });
+  assert.match(sans.vus[0], /des courges/); assert.doesNotMatch(sans.vus[0], /même sens/);
+}
 console.log('flora-cerveau : tout passe');

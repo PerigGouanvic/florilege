@@ -11,6 +11,9 @@ for (const [t, sujet, sorte = null] of [
   ['Peux-tu m\'amener mes notes sur l\'été dernier ?', 'été dernier', 'note'],
   ['Fais venir mes conversations à propos du sommeil', 'sommeil', 'conv'],
   ['Rassemble tout ce qui parle d\'échecs s\'il te plaît', 'échecs'],
+  ['Rassemble ce qui parle du jardin', 'jardin'],
+  ['approche-moi ce qui parle de la mémoire', 'mémoire'],
+  ['Fais venir près de moi tout ce que j\'ai sur le violoncelle', 'violoncelle'],
   ['Amène-moi les vidéos qui concernent la guitare', 'guitare', 'video'],
   ['Je voudrais que tu me rapproches toutes les cartes où il est question de Félix', 'Félix'],
 ]) {

@@ -15,7 +15,7 @@
 // Essais : outils/tests/test_flora_visiteuse.mjs.
 
 import { plat, racines } from './flora-apprend.js?v=2';
-import { court } from './flora-consigne.js?v=20261227-1';
+import { court } from './flora-consigne.js?v=20261228-1';
 import { estLemme } from './lemmes-dehors.js?v=2';
 
 const J = 864e5;

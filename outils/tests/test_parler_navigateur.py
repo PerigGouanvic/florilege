@@ -89,7 +89,7 @@ async def essai(port):
 
         # les ordres que la liste cite : en ligne aussi, ils font ce qu'ils disent
         avant = len(recus)
-        for q, voulu in [("emmène-moi en juin 2025", "Montrer la période"), ("rassemble ce qui parle du levain", "Rassembler près de toi 3"), ("garde-moi ça : le fleuve était gelé ce matin", "Poser une fleur"), ("supprime la note sur l'île", "Elle ira dans la corbeille")]:
+        for q, voulu in [("emmène-moi en juin 2025", "Montrer la période"), ("rassemble ce qui parle du levain", "3 cartes parlent de « levain »"), ("garde-moi ça : le fleuve était gelé ce matin", "Poser une fleur"), ("supprime la note sur l'île", "Elle ira dans la corbeille")]:
             r = await dire(q)
             bavard(f"\n[{q}]\n{r}")
             assert voulu in r, f"{q} : {r}"

@@ -25,29 +25,29 @@
 import * as contrat from './flora-contrat.js';
 import { priseOpenRouter } from './flora-cerveau-prise.js?v=20261225-1';
 import * as iaLocale from './flora-ia-locale.js?v=20261225-1';
-import { lireReponse, ligneAction, extraire, lireJson, reponses, aToucher, verifier, enchainer } from './flora-cerveau-actions.js?v=20261227-1';
+import { lireReponse, ligneAction, extraire, lireJson, reponses, aToucher, verifier, enchainer } from './flora-cerveau-actions.js?v=20261228-1';
 import { lireGroupes as lireGroupesTel, ecrireGroupes as ecrireGroupesTel } from './vecteurs.js?v=20261205-2000';
 import { verifierOrdre } from './groupes.js?v=20261205-1800';
 import { annonceGeste } from './present.js?v=2';
 import { SANS_CARTE, DU_HARNAIS } from './flora-catalogue.js?v=20261226-4';
-import { consigne, contexte, lecture, nettoyer, date, jour, court, ligneCarte } from './flora-consigne.js?v=20261227-1';
+import { consigne, contexte, lecture, nettoyer, date, jour, court, ligneCarte } from './flora-consigne.js?v=20261228-1';
 import * as wiki from './flora-wiki.js?v=20261226-2';
 import * as apprend from './flora-apprend.js?v=2';
 import * as confiance from './flora-confiance.js?v=20261226-4';
-import { allumee, lireChoix as lirePieces } from './flora-pieces.js?v=20261226-4';
+import { allumee, lireChoix as lirePieces } from './flora-pieces.js?v=20261228-1';
 import { calculer, chercherMieux, motsDAvance, nomsPropres } from './flora-outils.js?v=20261226-1';
-import { trouver, questionChoix, lireChoix } from './flora-trouver.js?v=20261226-1';
+import { trouver, questionChoix, lireChoix, parLeSens, sensPuisMots } from './flora-trouver.js?v=20261228-1';
 import * as voie from './flora-court.js?v=20261226-2';
 import * as sures from './flora-reponses.js?v=20261226-1';
-import { voieCourte, questionALaPage, laSorte, lesSortesDites, lesSortes, CECI } from './flora-voie.js?v=20261227-1';
+import { voieCourte, questionALaPage, laSorte, lesSortesDites, lesSortes, CECI } from './flora-voie.js?v=20261228-1';
 import { periodeDans } from './flora-periodes.js?v=1';
 import * as parler from './flora-parler.js?v=20261227-2';
 import * as oreille from './flora-oreille.js?v=20261226-4';
-import { creerMissions } from './flora-mission.js?v=20261227-1';
-import { creerFilles, JARDIN } from './flora-filles.js?v=20261227-1';
-import { ajouterVeille } from './flora-veilles.js?v=20261227-1';
+import { creerMissions } from './flora-mission.js?v=20261228-1';
+import { creerFilles, JARDIN } from './flora-filles.js?v=20261228-1';
+import { ajouterVeille } from './flora-veilles.js?v=20261228-1';
 import * as fonctions from './flora-fonctions.js?v=1';
-import './flora-fiches.js?v=20261227-1';
+import './flora-fiches.js?v=20261228-1';
 const { emettre, ecouter, laScene, CLES, MODELE_PAR_DEFAUT } = contrat;
 
 const TOURS_MAX = 24, TOURS_LOCAL = 10;   // messages gardés tels quels (le modèle du téléphone en lit moins) ; avant, un résumé
@@ -484,7 +484,7 @@ export function demarrerCerveau({
       }
       if (!mots.length) return null;
       const r = await trouver({ dit: phrase, mots: m, scene, envoyer: demanderCourt, autres: apprend.autresMots(sait, m), propres: nomsPropres(phrase), sorte, entre: entre || (periode ? [periode.debut, periode.fin] : null), parmi,
-        voulues: sures.combienVoulues(phrase), sens: piece('sens'), autrement: piece('autrement'), forcer: autrement, sauf, max: large ? 6 : 8, choisir: !large && piece('choisir'), plusieurs: ensemble || (!seule && !large && voie.plusieurs(page, phrase)) });
+        voulues: sures.combienVoulues(phrase), sens: piece('sens'), sensAussi: !local && (ensemble || (!seule && !large && voie.plusieurs(page, phrase))), autrement: piece('autrement'), forcer: autrement, sauf, max: large ? 6 : 8, choisir: !large && piece('choisir'), plusieurs: ensemble || (!seule && !large && voie.plusieurs(page, phrase)) });
       nommees.push(...r.cartes); essais.push({ mots: m, n: r.cartes.length, comment: r.comment, ids: r.cartes.map(c => c.id) });
       // après un oui, en ligne : si l'IA prend la suite, sa lecture d'avance le dit déjà
       if (!essai || local) emettre('flora:message', { id: nouvelId('fl'), de: 'note', systeme: true, texte: `Je cherche « ${court(m, 40)} » dans ta carte : ${r.cartes.length ? `${r.cartes.length} trouvée${r.cartes.length > 1 ? 's' : ''}` : 'rien'}.`, quand: maintenant() });
@@ -546,7 +546,10 @@ export function demarrerCerveau({
 
     // ── chercher d'avance : ce qu'elle demande est souvent dans ses mots ──
     let aLecran = [];
+    // en ligne, le sens d'abord, puis les mots ; sur le téléphone, la phrase n'en sort pas
+    const parSens = !local && piece('sens');
     const lireLa = async (a, trouvees) => {
+      if (parSens && a.action === 'chercher' && !trouvees) trouvees = sensPuisMots(await parLeSens(scene, a.args.mots), chercherMieux(scene, a.args.mots, { autres: apprend.autresMots(appris(), a.args.mots), propres: nomsPropres(dit) }));
       const r = await lecture(scene, a, { lireGuide, lireWiki: async nom => wiki.pourIA(toutes, nom), elargir: piece('elargir'), autresMots: m => apprend.autresMots(appris(), m), propres: nomsPropres(dit), trouvees, maintenant: quand });
       if (a.action === 'chercher') essais.push({ mots: a.args.mots, n: (r.cartes || []).length, comment: r.comment, ids: (r.cartes || []).map(c => c.id) });
       nommees.push(...(r.cartes || []));
@@ -575,6 +578,7 @@ export function demarrerCerveau({
         // une petite IA : d'autres mots s'il le faut, et la bonne carte choisie d'un chiffre
         if (a.action === 'chercher' && local && !trouvaille && premiere.gestes[0] !== 'montrer' && (piece('autrement') || piece('choisir'))) trouvaille = await trouverPour(dit, premiere, per);
         let t = a.action === 'chercher' && trouvaille ? trouvaille : a.action === 'chercher' && piece('elargir') ? chercherMieux(scene, m, { autres: apprend.autresMots(sait, m), propres: nomsPropres(dit), max: local ? 8 : 12 }) : undefined;
+        if (parSens && a.action === 'chercher' && !trouvaille && premiere.gestes[0] !== 'montrer') t = sensPuisMots(await parLeSens(scene, dit), t || chercherMieux(scene, m, { propres: nomsPropres(dit) }));
         // « lesquelles, à l'écran ? » : seulement parmi celles qu'elle voit
         if (a.action === 'chercher' && premiere.gestes[0] === 'montrer' && regard?.visibles?.length) {
           const la = new Set(regard.visibles.map(c => String(c.id))), l = chercherMieux(scene, m, { autres: apprend.autresMots(sait, m), max: 400 });

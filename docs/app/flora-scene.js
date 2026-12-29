@@ -203,7 +203,12 @@ export function brancherScene(m) {
     const i = id != null ? indiceDe(id) : -1;
     if (id != null && i < 0) return null;
     const r = await echosDe(i >= 0 ? texteDe(i) : String(texte || ''), { exclure: i, rares: true });
-    return { carte: i >= 0 ? decrire(i) : null, texte: i >= 0 ? '' : String(texte || ''), echos: r.echos.map(e => ({ ...decrire(e.i), force: e.score })), parLeSens: r.parLeSens };
+    // le passage qui a répondu, pour les plus proches : sans lui, d'une conversation on ne verrait que le titre
+    const S = m.S(), extraits = new Map(), bout = t => court(nettoyer(t), 220);
+    if (r.parLeSens && m.lireConversation) await Promise.all(r.echos.filter(e => S[e.i].conv && e.tour >= 0).sort((a, b) => b.score - a.score).slice(0, 8).map(async e => {
+      try { const t = (await m.lireConversation(S[e.i].uuid))?.[e.tour]?.[1]; if (t) extraits.set(e.i, bout(groupes(t)[e.part || 0] || t)); } catch (_) { /* le titre suffit */ }
+    }));
+    return { carte: i >= 0 ? decrire(i) : null, texte: i >= 0 ? '' : String(texte || ''), echos: r.echos.map(e => ({ ...decrire(e.i), ...(extraits.has(e.i) ? { extrait: extraits.get(e.i) } : {}), force: e.score })), parLeSens: r.parLeSens };
   }
 
   // ── le passé qui répond (la visiteuse, flora-visiteuse.js) ──

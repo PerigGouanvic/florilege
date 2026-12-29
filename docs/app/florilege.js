@@ -27,13 +27,13 @@ import { lireLegendes, garderLegende, aDemander, depuisOembed, depuisPage, enVer
 import { reprendreExport, reprendre, garder } from './garde-export.js?v=11';
 import { infos, dessiner, THEMES, hacher } from './vignettes.js?v=11';
 import * as photos from './photos.js?v=12';
-import * as flora from './flora.js?v=20261227-2';
+import * as flora from './flora.js?v=20261228-1';
 import * as fonctions from './flora-fonctions.js?v=1';   // une fiche par fonction : où elle en est, comment la lancer
-import * as fiches from './flora-fiches.js?v=20261227-1';
+import * as fiches from './flora-fiches.js?v=20261228-1';
 import * as nouvelleAppli from './nouvelle-appli.js?v=20261222-1';   // une application plus récente dans Releases
 import { dateVersion } from './nouvelle-appli.js?v=20261222-1';
-import './flora-cerveau.js?v=20261227-2';   // le cerveau de Flora (sans clé, il se tait)
-import { brancherScene, sorteDe } from './flora-scene.js?v=20261227-1';   // l'espace prêté à Flora
+import './flora-cerveau.js?v=20261228-1';   // le cerveau de Flora (sans clé, il se tait)
+import { brancherScene, sorteDe } from './flora-scene.js?v=20261228-1';   // l'espace prêté à Flora
 import * as sauvegarde from './sauvegarde.js?v=20261226-2';
 import { initPastille } from './pastille.js?v=20261212-1330';
 import * as lentille from './loupe.js?v=20261213-0250';
@@ -59,7 +59,7 @@ import * as liens from './liens.js?v=20261222-1';   // les liens bruts (deux doi
 import * as captureLiens from './capture-liens.js?v=4';
 import * as apprendre from './apprendre-liens.js?v=2';   // Flora apprend des liens faits à la main   // lier dès la capture : liens et versos en attente
 import * as ranger from './ranger.js?v=20261225-1';
-import * as approcher from './approcher.js?v=20261226-4';   // « approche-moi les cartes qui parlent de… »
+import * as approcher from './approcher.js?v=20261228-1';   // « approche-moi les cartes qui parlent de… »
 import * as airesFlora from './aires-flora.js?v=20261226-2';   // la phrase, les aires et leur flair
 import * as effacer from './effacer.js?v=1';   // supprimer une carte en le disant
 import * as present from './present.js?v=2';   // aller au présent
@@ -6970,7 +6970,7 @@ async function echosParLeSens(texte, { exclure = null, t = Date.now() } = {}) {
   if (!meta || !meta.modele) return null;
   const q = await vecteurPour(texte);
   const convs = (await chercheur().chercher(q, { max: 40, exclure }))
-    .map(x => ({ i: indiceConv(x.uuid), score: x.score, tour: x.tour })).filter(x => x.i !== undefined);
+    .map(x => ({ i: indiceConv(x.uuid), score: x.score, tour: x.tour, part: x.part })).filter(x => x.i !== undefined);
   const autres = await elementsParLeSens(texte, { t, max: 40, plancher: 0, relatif: 0 }).catch(() => null) || [];
   const r = [...convs, ...autres].sort((a, b) => b.score - a.score);
   if (!r.length) return [];

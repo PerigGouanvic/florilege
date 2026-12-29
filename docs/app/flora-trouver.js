@@ -47,10 +47,27 @@ function recolles(dit, scene) {
   return null;
 }
 
+// Le sens d'abord, les mots ensuite (Perig, 28 déc. 2026). Les cartes du même sens, la plus proche
+// d'abord ; null sans clé, sans vecteurs, ou si le réseau tarde : les mots suffisent alors.
+export async function parLeSens(scene, texte, { max = 8, delai = 4000 } = {}) {
+  if (!scene?.echos || !String(texte || '').trim()) return null;
+  let minuteur = null;
+  try {
+    const s = await Promise.race([scene.echos({ texte }), new Promise(r => { minuteur = setTimeout(r, delai); })]);
+    return s?.parLeSens && s.echos?.length ? s.echos.slice().sort((a, b) => (b.force || 0) - (a.force || 0)).slice(0, max) : null;
+  } catch (_) { return null; } finally { clearTimeout(minuteur); }
+}
+// r : ce que les mots ont trouvé (chercherMieux). Une carte que les deux trouvent garde l'extrait des mots.
+export function sensPuisMots(sens, r, max = 12) {
+  if (!sens?.length) return r;
+  const mots = new Map(r.cartes.map(c => [c.id, c])), vus = new Set(sens.map(c => c.id));
+  return { ...r, cartes: [...sens.map(c => mots.has(c.id) ? { ...c, ...mots.get(c.id) } : { ...c, ou: c.ou || 'sens' }), ...r.cartes.filter(c => !vus.has(c.id))].slice(0, max), comment: 'sens' };
+}
+
 // scene : chercher(mots), echos({ texte }) ; envoyer : (question) → Promise<string>
 // → { cartes (la ou les choisies d'abord), choisies: [id] | null, comment, avec, appels, autres }
 //   comment : 'exact' | 'racines' | 'appris' (les mots ont suffi) | 'sens' | 'autrement' | 'separes' | 'rien'
-export async function trouver({ dit, mots = '', scene, envoyer, autres = [], propres = [], sorte = '', entre = null, parmi = [], sauf = [], forcer = false, sens = false, voulues = 0, autrement = true, choisir = true, plusieurs = false, max = 8 }) {
+export async function trouver({ dit, mots = '', scene, envoyer, autres = [], propres = [], sorte = '', entre = null, parmi = [], sauf = [], forcer = false, sens = false, sensAussi = false, voulues = 0, autrement = true, choisir = true, plusieurs = false, max = 8 }) {
   // « la vidéo du compost », « la photo de la neige » : d'abord parmi les vidéos, parmi les photos
   const estDuGenre = c => plat(c.type).startsWith(plat(sorte)), nette = /^(?:video|photo)$/.test(plat(sorte)) || (plat(sorte) === 'conversation' && / (?:chat ?gpt|claude|gemini|perplexity|conversations?) /.test(` ${plat(dit)} `));
   let t = { cartes: [], comment: 'rien', avec: '' };
@@ -66,7 +83,7 @@ export async function trouver({ dit, mots = '', scene, envoyer, autres = [], pro
   t.cartes.forEach((c, k) => compter(c, juste ? 3 - k * 0.1 : 1 / (1 + k * 0.4)));
   let appels = 0, siens = [], parLeSens = false;
   // le sens, si le téléphone a de quoi : les plus proches comptent le plus, et les synonymes ne servent plus
-  if ((!juste || forcer) && sens && scene?.echos) {
+  if ((!juste || forcer || sensAussi) && sens && scene?.echos) {
     try {
       const s = await Promise.race([scene.echos({ texte: dit }), new Promise(r => setTimeout(r, 4000))]);
       if (s?.parLeSens && s.echos?.length) { parLeSens = true; const l = s.echos.slice().sort((a, b) => (b.force || 0) - (a.force || 0)).slice(0, 10), haut = l[0].force || 1; l.forEach((c, k) => compter(c, 2 * ((c.force || haut) / haut) ** 3 / (1 + k * 0.08))); }

@@ -14,8 +14,8 @@ const SORTES = { note: 'note', conversation: 'conv', echange: 'conv', video: 'vi
 const AVANT = '(?:(?:ok|bon|alors|et|flora|stp|s[ \']il te plait|maintenant)[ ,]+)*'
   + '(?:(?:est[ -]ce que )?(?:tu peux|peux[ -]tu|tu pourrais|pourrais[ -]tu|tu veux|veux[ -]tu|je veux que tu|je voudrais que tu|j[ \']aimerais que tu) (?:bien )?)?';
 const VERBE = '(?:(?:me|m[ \']|nous) ?)?(?:rapproche[rs]?|approche[rs]?|rassemble[rs]?|reuni[rst]|reunisse[s]?|amene[rs]?|ramene[rs]?|apporte[rs]?|(?:fai[st]|faire|fasses) venir|appelle[rs]?|appeler)(?:[ -](?:moi|nous))?(?: (?:ici|pres de moi|a cote|autour de moi|vers moi))?';
-const QUOI = '(?:(?:a|de) )?(?:tou(?:te|t)?s? )?(?:(?:les|mes|des|ces|de) |l[ \']ensemble des )?(?:(cartes?|elements?|choses|celles?|ceux|tout ce|notes?|conversations?|echanges?|videos?|tiktoks?|photos?|images?) )';
-const LIEN = '(?:qui (?:me )?(?:parle(?:nt)?|traite(?:nt)?|discute(?:nt)?) (?:de |d[ \']|du |des )|qui (?:concerne(?:nt)?|touche(?:nt)?|evoque(?:nt)?|mentionne(?:nt)?) |(?:ou|dans lesquelles) (?:il est question|on parle|je parle|ca parle) (?:de |d[ \']|du |des )|(?:a propos|au sujet|autour) (?:de |d[ \']|du |des )|sur |liees? (?:a |au |aux )|reliees? (?:a |au |aux )|en rapport avec |qui ont rapport (?:a |au |aux |avec ))';
+const QUOI = '(?:(?:a|de) )?(?:tou(?:te|t)?s? )?(?:(?:les|mes|des|ces|de) |l[ \']ensemble des )?(?:(cartes?|elements?|choses|celles?|ceux|tout ce|ce|notes?|conversations?|echanges?|videos?|tiktoks?|photos?|images?) )';
+const LIEN = '(?:que j[ \']ai (?:(?:ecrit|note|garde|dit|mis) )?(?:sur |a propos de )|qui (?:me )?(?:parle(?:nt)?|traite(?:nt)?|discute(?:nt)?) (?:de |d[ \']|du |des )|qui (?:concerne(?:nt)?|touche(?:nt)?|evoque(?:nt)?|mentionne(?:nt)?) |(?:ou|dans lesquelles) (?:il est question|on parle|je parle|ca parle) (?:de |d[ \']|du |des )|(?:a propos|au sujet|autour) (?:de |d[ \']|du |des )|sur |liees? (?:a |au |aux )|reliees? (?:a |au |aux )|en rapport avec |qui ont rapport (?:a |au |aux |avec ))';
 const DEMANDE = new RegExp(`^${AVANT}${VERBE} ${QUOI}${LIEN}(.+)$`);
 
 // → { sujet, sorte } ; sorte : null (toutes), 'note', 'conv', 'video' ou 'photo' ; null si ce n'en est pas une
