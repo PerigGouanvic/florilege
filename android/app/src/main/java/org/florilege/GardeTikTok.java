@@ -23,8 +23,8 @@ import org.json.JSONObject;
 //      captures de la même série (Comparaison) ; la bulle touchée ouvre le fil sur cette vidéo.
 // Si TikTok ne nomme pas ses boutons comme on l'attend, Flora dit ce qu'elle a vu.
 final class GardeTikTok {
-    static final java.util.regex.Pattern PARTAGER = java.util.regex.Pattern.compile("(?i)\\b(partag|share)");
-    static final java.util.regex.Pattern COPIER = java.util.regex.Pattern.compile("(?i)(copier (le )?lien|copy link|copier)");
+    static final java.util.regex.Pattern PARTAGER = MotsTikTok.PARTAGER;
+    static final java.util.regex.Pattern COPIER = MotsTikTok.COPIER;
     // Flora efface elle-même l'affichage avant la photo (2a) : en pause (Perig, 20 déc., après l'essai :
     // « Je ne trouve pas le bouton Partager. Je vois : » sans rien, boutons visibles ; « partir du cas
     // le plus basique »). On revient d'abord au geste simple, avec les étapes dites en cas d'échec.
@@ -32,7 +32,7 @@ final class GardeTikTok {
     static final java.util.regex.Pattern EFFACER = java.util.regex.Pattern.compile("(?i)(effacer l.affichage|clear display|masquer l.affichage)");
     static final java.util.regex.Pattern LIEN = java.util.regex.Pattern.compile("https?://[^\\s]*tiktok\\.com/[^\\s]*");
     // Lire la vidéo en entier (Perig, 29 déc. ; essai) : Flora touche aussi « Enregistrer la vidéo »
-    static final java.util.regex.Pattern ENREGISTRER = java.util.regex.Pattern.compile("(?i)(enregistrer (la |cette )?vid|t[ée]l[ée]charger (la )?vid|save video|download video)");
+    static final java.util.regex.Pattern ENREGISTRER = MotsTikTok.ENREGISTRER;
     static volatile boolean enCours;
     // la dernière vidéo gardée (pour la bulle : Lier dès la capture), ou null si rien n'a été gardé
     static volatile JSONObject garde;
@@ -190,19 +190,45 @@ final class GardeTikTok {
         for (int k = 0; k < 6 && menu == null; k++) { Thread.sleep(400); menu = Liseuse.toucherMotif(Liseuse.TIKTOK, PARTAGER); }   // TikTok revient devant
         if (l == null || menu == null) return " Je ne la lis pas en entier : je n'ai pas retrouvé le bouton Partager.";
         android.graphics.Rect vu = null;
-        for (int k = 0; k < 9 && vu == null; k++) {
-            Thread.sleep(400);
+        for (int k = 0; k < 4 && vu == null; k++) { Thread.sleep(400); vu = Liseuse.rectMotif(Liseuse.TIKTOK, ENREGISTRER); }
+        StringBuilder trace = new StringBuilder();
+        if (vu == null && Liseuse.montrerMotif(Liseuse.TIKTOK, ENREGISTRER)) {
+            Thread.sleep(500);
             vu = Liseuse.rectMotif(Liseuse.TIKTOK, ENREGISTRER);
-            if (vu == null && k >= 2) Liseuse.defilerRangees(Liseuse.TIKTOK);
+            trace.append("bouton caché ").append(vu != null ? "montré" : "pas venu").append(" ; ");
+        }
+        // les options sont tout en bas du menu : on les glisse du doigt, jusqu'au bout, puis la rangée au-dessus
+        android.graphics.Rect f = Liseuse.fenetreAppli(Liseuse.TIKTOK);
+        if (vu == null && f != null) {
+            java.util.List<Rangees.Rangee> aVoir = Rangees.aDefiler(Liseuse.boutonsPlaces(Liseuse.TIKTOK), f.height() / 60);
+            if (aVoir.isEmpty()) trace.append("aucune rangée d'options reconnue ; ");
+            for (Rangees.Rangee r : aVoir) {
+                java.util.LinkedHashSet<String> noms = new java.util.LinkedHashSet<>();
+                String avant = "";
+                int glissees = 0;
+                boolean fait = true;
+                while (vu == null) {
+                    String la = "";
+                    for (Rangees.Rangee q : Rangees.aDefiler(Liseuse.boutonsPlaces(Liseuse.TIKTOK), f.height() / 60))
+                        if (Math.abs(q.y - r.y) <= f.height() / 40) { la = q.noms(); for (Rangees.Bouton b : q.boutons) noms.add(b.nom); }
+                    if (glissees >= 6 || (glissees > 0 && la.equals(avant)) || !fait) break;
+                    avant = la;
+                    fait = Liseuse.geste(f.left + f.width() * 3 / 4, r.y, f.left + f.width() / 5, r.y, 350);
+                    glissees++;
+                    Thread.sleep(700);
+                    vu = Liseuse.rectMotif(Liseuse.TIKTOK, ENREGISTRER);
+                }
+                trace.append("rangée glissée ").append(glissees).append(" fois").append(fait ? "" : " (geste refusé par Android)").append(" : ").append(String.join(" · ", noms)).append(" ; ");
+                if (vu != null) break;
+            }
         }
         long t = System.currentTimeMillis();
         if (vu != null && Liseuse.toucherMotif(Liseuse.TIKTOK, ENREGISTRER) != null) {
             demandee[0] = t;
             return " Je la lis en entier, je te dis quand c'est prêt.";
         }
-        String boutons = Liseuse.vus(Liseuse.TIKTOK, 14);
         l.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK);   // refermer le menu
-        return " Je ne la lis pas en entier : pas de « Enregistrer la vidéo » dans le menu (l'auteur l'interdit peut-être). Je vois : " + boutons;
+        return " Je ne la lis pas en entier : je n'ai pas trouvé « Enregistrer la vidéo » ou « Télécharger » dans le menu. Mes étapes : " + (vu != null ? "bouton vu, mais il ne répond pas au toucher ; " : "") + trace;
     }
 
     // ce qui s'est passé, pour la séance : les étapes, l'appli devant, les fenêtres que la Liseuse voit

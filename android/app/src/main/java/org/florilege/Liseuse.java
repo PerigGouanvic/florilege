@@ -1094,12 +1094,40 @@ public class Liseuse extends AccessibilityService {
         } catch (Throwable e) { return null; }
         return null;
     }
-    // Une rangée de boutons plus large que l'écran (le menu Partager de TikTok) : la faire défiler d'un
-    // cran, pour montrer les suivants. Vrai si quelque chose a bougé.
-    static boolean defilerRangees(String[] paquets) {
+    // Les boutons visibles d'une appli, avec leur place (Rangees).
+    static java.util.List<Rangees.Bouton> boutonsPlaces(String[] paquets) {
+        java.util.List<Rangees.Bouton> res = new java.util.ArrayList<>();
+        Liseuse l = ici;
+        if (l == null) return res;
+        try {
+            for (AccessibilityWindowInfo w : l.getWindows()) {
+                AccessibilityNodeInfo racine = w.getRoot();
+                if (racine == null || racine.getPackageName() == null || !dans(paquets, racine.getPackageName())) continue;
+                Rect f = new Rect();
+                w.getBoundsInScreen(f);
+                java.util.ArrayDeque<AccessibilityNodeInfo> file = new java.util.ArrayDeque<>();
+                file.add(racine);
+                int n = 0;
+                while (!file.isEmpty() && n++ < 4000) {
+                    AccessibilityNodeInfo x = file.poll();
+                    if (x == null) continue;
+                    for (int k = 0; k < x.getChildCount(); k++) file.add(x.getChild(k));
+                    if (!x.isVisibleToUser()) continue;
+                    CharSequence t = x.getText(), d = x.getContentDescription(), v = t != null && t.length() > 0 ? t : d;
+                    if (v == null || v.length() == 0 || v.length() > 40) continue;
+                    Rect r = new Rect();
+                    x.getBoundsInScreen(r);
+                    if (r.isEmpty() || r.width() * 3 > f.width()) continue;   // un bouton de rangée est étroit
+                    res.add(new Rangees.Bouton(v.toString().trim().replaceAll("\\s+", " "), r.centerX(), r.centerY()));
+                }
+            }
+        } catch (Throwable e) { /* ceux qu'on a */ }
+        return res;
+    }
+    // Un élément qui est dans la rangée sans être encore visible : le faire venir à l'écran.
+    static boolean montrerMotif(String[] paquets, java.util.regex.Pattern motif) {
         Liseuse l = ici;
         if (l == null) return false;
-        boolean bouge = false;
         try {
             for (AccessibilityWindowInfo w : l.getWindows()) {
                 AccessibilityNodeInfo racine = w.getRoot();
@@ -1111,16 +1139,13 @@ public class Liseuse extends AccessibilityService {
                     AccessibilityNodeInfo x = file.poll();
                     if (x == null) continue;
                     for (int k = 0; k < x.getChildCount(); k++) file.add(x.getChild(k));
-                    if (!x.isScrollable() || !x.isVisibleToUser()) continue;
-                    Rect r = new Rect();
-                    x.getBoundsInScreen(r);
-                    // une rangée : large et basse (la vidéo elle-même défile aussi : jamais elle)
-                    if (r.isEmpty() || r.height() * 2 > r.width()) continue;
-                    if (x.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)) bouge = true;
+                    CharSequence t = x.getText(), d = x.getContentDescription();
+                    if ((t != null && motif.matcher(t).find()) || (d != null && motif.matcher(d).find()))
+                        return x.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SHOW_ON_SCREEN.getId());
                 }
             }
-        } catch (Throwable e) { /* ce qui a bougé */ }
-        return bouge;
+        } catch (Throwable e) { return false; }
+        return false;
     }
     // Garder une vidéo dans TikTok (20 déc., 2a et 2b) : un motif se voit-il dans la fenêtre de ces
     // applis (le bouton Partager, donc l'affichage n'est pas effacé) ? Et la place de cette fenêtre.
@@ -1188,12 +1213,15 @@ public class Liseuse extends AccessibilityService {
     }
     // Un toucher (duree courte) ou un appui long à cet endroit de l'écran, fait par la Liseuse
     // (canPerformGestures) ; attend qu'il soit fini. Faux si Android le refuse.
-    static boolean geste(int x, int y, long duree) {
+    static boolean geste(int x, int y, long duree) { return geste(x, y, x, y, duree); }
+    // le même, en glissant d'un point à l'autre
+    static boolean geste(int x, int y, int x2, int y2, long duree) {
         Liseuse l = ici;
         if (l == null || android.os.Build.VERSION.SDK_INT < 24) return false;
         try {
             android.graphics.Path chemin = new android.graphics.Path();
             chemin.moveTo(x, y);
+            if (x2 != x || y2 != y) chemin.lineTo(x2, y2);
             android.accessibilityservice.GestureDescription g = new android.accessibilityservice.GestureDescription.Builder()
                     .addStroke(new android.accessibilityservice.GestureDescription.StrokeDescription(chemin, 0, Math.max(1, duree))).build();
             final boolean[] ok = { false };
