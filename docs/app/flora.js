@@ -35,12 +35,12 @@
 
 import * as nouvelleAppli from './nouvelle-appli.js?v=20261222-1';
 import { emettre, ecouter, laScene, CLES, MODELE_PAR_DEFAUT } from './flora-contrat.js';
-import { accepter as essaiAccepte } from './flora-parler.js?v=20261229-7';
+import { accepter as essaiAccepte } from './flora-parler.js?v=20261229-8';
 import { demande as demandePresent } from './present.js?v=2';
 import { initMenu } from './flora-menu.js?v=20261209-1828';
 import * as iaLocale from './flora-ia-locale.js?v=20261225-1';
-import * as floraSavoir from './flora-savoir.js?v=20261229-7';
-import * as floraRecolte from './flora-recolte.js?v=20261229-7';
+import * as floraSavoir from './flora-savoir.js?v=20261229-8';
+import * as floraRecolte from './flora-recolte.js?v=20261229-8';
 import { rendre, reglerImages } from './texte-riche.js?v=20261225-1803';
 import * as images from './images.js?v=20261212-2350';
 import * as conversations from './conversations.js?v=20261203-0500';
@@ -63,7 +63,7 @@ import * as lemmes from './lemmes-dehors.js?v=2';
 import * as bouquet from './bouquet.js?v=20261214-1600';
 import { initBouquetVue } from './bouquet-vue.js?v=20261214-1600';
 import * as fonctions from './flora-fonctions.js?v=20261229-2';   // une fiche par fonction : où elle en est, comment la lancer
-import './flora-fiches.js?v=20261229-7';
+import './flora-fiches.js?v=20261229-8';
 import * as doi from './doi.js?v=20261226-2';   // les DOI à coller un à un
 import * as dictees from './correction.js?v=20261226-2';   // la correction de ce qui est dicté
 import * as airesFlora from './aires-flora.js?v=20261229-5';   // la phrase et les aires (l'espace les branche dans florilege.js)
@@ -2320,7 +2320,7 @@ export function initFlora({ appuiLong = () => {}, lasso = null, pied = '', seule
   changerMode(lire(CLE_MODE, 'dire') === 'poser' ? 'poser' : 'dire');
 
   // le guide de Flora (guide.js) : à la demande, pas à pas, et ce qui est neuf
-  import('./guide.js?v=20261229-7').then(g => g.brancher({ direChoix, intercepter, copier, seule, ouvrir: () => ouvrir(true), fermer: () => ouvrir(false),
+  import('./guide.js?v=20261229-8').then(g => g.brancher({ direChoix, intercepter, copier, seule, ouvrir: () => ouvrir(true), fermer: () => ouvrir(false),
     fermerCommandes: () => { const d = bulle.querySelector('.flora-bulle-commandes'); for (let k = 0; k < 2 && d?.open; k++) d.querySelector('summary').click(); },
     aUnCerveau: () => { try { return !!localStorage.getItem(CLES.cleIA) || /local/.test(localStorage.getItem(CLES.cerveau) || ''); } catch (_) { return false; } },
   })).catch(() => { /* sans guide, Flora parle quand même */ });

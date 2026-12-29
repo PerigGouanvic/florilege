@@ -27,13 +27,13 @@ import { lireLegendes, garderLegende, aDemander, depuisOembed, depuisPage, enVer
 import { reprendreExport, reprendre, garder } from './garde-export.js?v=11';
 import { infos, dessiner, THEMES, hacher } from './vignettes.js?v=11';
 import * as photos from './photos.js?v=12';
-import * as flora from './flora.js?v=20261229-7';
+import * as flora from './flora.js?v=20261229-8';
 import * as commandes from './flora-commandes.js?v=20261229-1';
 import * as fonctions from './flora-fonctions.js?v=20261229-2';   // une fiche par fonction : où elle en est, comment la lancer
-import * as fiches from './flora-fiches.js?v=20261229-7';
+import * as fiches from './flora-fiches.js?v=20261229-8';
 import * as nouvelleAppli from './nouvelle-appli.js?v=20261222-1';   // une application plus récente dans Releases
 import { dateVersion } from './nouvelle-appli.js?v=20261222-1';
-import './flora-cerveau.js?v=20261229-7';   // le cerveau de Flora (sans clé, il se tait)
+import './flora-cerveau.js?v=20261229-8';   // le cerveau de Flora (sans clé, il se tait)
 import { brancherScene, sorteDe } from './flora-scene.js?v=20261229-2';   // l'espace prêté à Flora
 import * as sauvegarde from './sauvegarde.js?v=20261226-2';
 import { initPastille } from './pastille.js?v=20261212-1330';
@@ -59,10 +59,10 @@ import * as corbeille from './corbeille.js?v=20261211-0231';
 import * as liens from './liens.js?v=20261222-1';   // les liens bruts (deux doigts) et les floriliens de contiguïté
 import * as captureLiens from './capture-liens.js?v=4';
 import * as apprendre from './apprendre-liens.js?v=2';   // Flora apprend des liens faits à la main   // lier dès la capture : liens et versos en attente
-import * as ranger from './ranger.js?v=20261229-7';
+import * as ranger from './ranger.js?v=20261229-8';
 import { periodeDans } from './flora-periodes.js?v=20261229-2';
-import * as controle from './controle.js?v=20261229-7';   // au point ou non, avant de ranger
-import * as etatEspace from './etat-espace.js?v=20261229-7';   // où en est l'espace, pour de vrai
+import * as controle from './controle.js?v=20261229-8';   // au point ou non, avant de ranger
+import * as etatEspace from './etat-espace.js?v=20261229-8';   // où en est l'espace, pour de vrai
 import * as approcher from './approcher.js?v=20261228-1';   // « approche-moi les cartes qui parlent de… »
 import * as placerOrdre from './placer-ordre.js?v=20261229-5';   // les cartes dans l'ordre de la personne
 import * as airesFlora from './aires-flora.js?v=20261229-5';   // la phrase, les aires et leur flair
@@ -5223,8 +5223,35 @@ function uneParUneControle(quoi, l, p) { montrerControle({ quoi, l, k: 0, p, fai
 // Un lien sans texte : Flora relit d'abord la page elle-même, une fois, avant de rien demander (Perig, 29 déc. :
 // « il y a rien, je peux juste aller sur la vidéo »)
 const relusControle = new Set();
+const surTikTok = s => !!s.tiktok || /tiktok\.com/i.test(s.adresse || '');
+// Partie voir la vidéo, la personne revient : la même carte l'attend, la case ouverte (Perig, 29 déc. : « ça m'a
+// envoyé sur TikTok et c'est tout, rien d'autre après »). Gardé dans le téléphone : pendant qu'on regarde TikTok,
+// Android peut fermer la page de Florilège.
+const CLE_SUITE = 'florilege-controle-suite-v1';
+const garderSuite = c => { try { if (c) localStorage.setItem(CLE_SUITE, JSON.stringify({ quoi: c.quoi, l: c.l, k: c.k, p: c.p, faites: c.faites, parti: Date.now() })); else localStorage.removeItem(CLE_SUITE); } catch (_) { /* rien */ } };
+function reprendreControle() {
+  let c = null;
+  try { c = JSON.parse(localStorage.getItem(CLE_SUITE)); } catch (_) { /* rien */ }
+  if (!c || !Array.isArray(c.l)) return;
+  garderSuite(null);
+  if (Date.now() - c.parti > 2 * 3600e3) return;
+  enSerie.clear();
+  montrerControle({ ...c, retour: true }).then(() => flora.ouvrir(true)).catch(rateControle);
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(reprendreControle, 500); });
+setTimeout(() => depart.then(() => { if (!document.hidden) reprendreControle(); }), 3500);
 const attendsControle = ms => new Promise(ok => setTimeout(ok, ms));
 async function relireLien(s) {
+  if (s.tiktok) {   // la légende d'une vidéo, redemandée une fois à TikTok
+    const id = s.idv || captures.idDe(s.lien);
+    if (!id || machineDe(s) || !s.videoPartagee || relusControle.has(id)) return;
+    relusControle.add(id);
+    legendes = { ...legendes }; delete legendes[id]; legendesEssayees.delete(id);
+    chercherLegendes(0);
+    for (let k = 0; k < 25 && !legendes[id]; k++) await attendsControle(400);
+    return;
+  }
+  if (surTikTok(s)) return;   // un lien court dont le numéro n'est pas encore connu : la page ne dirait rien
   if (!s.ecrit || !s.adresse || (s.apercu && !s.apercu.vide) || !captures.peutApercu() || relusControle.has(s.adresse)) return;
   relusControle.add(s.adresse);
   const avant = s.apercu;
@@ -5250,23 +5277,25 @@ async function montrerControle(c) {
     await relireLien(s);
     if (texteAuPoint(s) === 'bon') { c.faites++; c.k++; await montrerControle(c); return; }   // relue : assez de texte, rien à demander
   }
-  const lien = c.quoi === 'textes' && s.ecrit && s.adresse && captures.peutRevoir();
+  const lien = c.quoi === 'textes' && s.ecrit && s.adresse && !surTikTok(s) && captures.peutRevoir(), tt = c.quoi === 'textes' && surTikTok(s);
+  const retour = c.retour; c.retour = false;
   const resume = c.quoi === 'textes' && s.tiktok ? machineDe(s)?.resume || '' : '', src = controle.sourceImage(s);
   const base = { nom: nomCarte(s.i), k: c.k + 1, n: c.l.length, source: '' };
-  const texte = c.quoi === 'textes' ? controle.direCarte({ ...base, source: src || '', texte: texteLu(s.i), resume, lien })
+  const texte = c.quoi === 'textes' ? controle.direCarte({ ...base, source: src || '', texte: texteLu(s.i), resume, lien, tiktok: tt, retour })
     : `**${base.k} sur ${base.n}** · ${base.nom} · ${src}\n\n` + (captures.peutRevoir() ? `**Ouvrir la page**, fais venir l'image dans le milieu clair, puis **Garder le texte et l'image**. Si ${src} le demande, connecte-toi une fois : la connexion reste là.` : 'La page ne s\'ouvre avec sa photo que dans l\'application, sur le téléphone.');
   const id = flora.direChoix({ source: 'controle-carte', texte, champ: c.quoi === 'textes' ? 'De quoi ça parle…' : '', annonce: false,
-    choix: [...(lien ? [['ouvrir', 'Prendre sa légende sur la page']] : []), ...(c.quoi === 'textes' ? [['garder', 'Garder au dos'], ...(resume ? [['resume', 'Le résumé est juste']] : [])] : captures.peutRevoir() ? [['ouvrir', 'Ouvrir la page']] : []),
-      ['aller', 'Regarder la carte'], ['passer', c.quoi === 'liens' ? 'La suivante' : 'Passer'], ['fin', 'Arrêter']], garde: ['aller', 'ouvrir'] });
+    choix: [...(lien ? [['ouvrir', 'Prendre sa légende sur la page']] : []), ...(tt ? [['voir', retour ? 'Revoir la vidéo' : 'Voir la vidéo dans TikTok']] : []), ...(c.quoi === 'textes' ? [['garder', 'Garder au dos'], ...(resume ? [['resume', 'Le résumé est juste']] : [])] : captures.peutRevoir() ? [['ouvrir', 'Ouvrir la page']] : []),
+      ...(tt ? [] : [['aller', 'Regarder la carte']]), ['passer', c.quoi === 'liens' ? 'La suivante' : 'Passer'], ['fin', 'Arrêter']], garde: ['aller', 'ouvrir', 'voir'] });
   enSerie.set(id, c);
 }
 function suivreControle(id, cle, mot = '') {
   const c = enSerie.get(id), i = c ? indiceDuLien(c.l[c.k]) : -1;
   if (!c || i < 0) { direFlora('Cette carte date d\'avant le dernier chargement : refais le contrôle.'); return; }
   const s = S[i];
-  if (cle === 'aller') { flora.ouvrir(false); volerVers(cadrerSpica(i, 0.55)).then(() => sceneFlora.montrerIndices([i], 6000)); return; }
+  if (cle === 'voir') { garderSuite(c); ouvrirLien(s.tiktok ? s.lien : s.adresse); return; }
+  if (cle === 'aller') { garderSuite(c); flora.ouvrir(false); volerVers(cadrerSpica(i, 0.55)).then(() => sceneFlora.montrerIndices([i], 6000)); return; }
   if (cle === 'ouvrir') { captures.revoir(s.adresse); return; }
-  enSerie.delete(id);
+  enSerie.delete(id); garderSuite(null);
   if (cle === 'fin') { finControle(c); return; }
   const ajout = cle === 'garder' ? String(mot).trim() : cle === 'resume' ? machineDe(s)?.resume || '' : '';
   if (cle === 'garder' && !ajout) { direFlora('Écris ou dicte d\'abord quelques mots dans la case.'); montrerControle(c); return; }

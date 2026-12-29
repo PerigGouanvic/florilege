@@ -19,7 +19,7 @@
 // « essais » ci-dessous.
 
 import { lireManuel, texte as texteDuManuel } from './manuel.js?v=3';
-import * as parler from './flora-parler.js?v=20261229-7';
+import * as parler from './flora-parler.js?v=20261229-8';
 import { charger as chargerOreille } from './flora-oreille.js?v=20261229-2';
 import { ecouter } from './flora-contrat.js';
 import { demande as demandeDuBloc, TITRES_SCENES } from './guide-bloc.js?v=4';

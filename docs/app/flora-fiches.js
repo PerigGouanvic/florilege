@@ -13,12 +13,12 @@ import * as corbeille from './corbeille.js?v=20261211-0231';
 import * as liens from './liens.js?v=20261222-1';
 import * as bouquet from './bouquet.js?v=20261214-1600';
 import * as jardins from './jardins.js?v=2';
-import * as filles from './flora-filles.js?v=20261229-7';
-import * as missions from './flora-mission.js?v=20261229-7';
-import * as veilles from './flora-veilles.js?v=20261229-7';
+import * as filles from './flora-filles.js?v=20261229-8';
+import * as missions from './flora-mission.js?v=20261229-8';
+import * as veilles from './flora-veilles.js?v=20261229-8';
 import * as iaLocale from './flora-ia-locale.js?v=20261225-1';
 import * as pieces from './flora-pieces.js?v=20261229-1';
-import * as visiteuse from './flora-visiteuse.js?v=20261229-7';
+import * as visiteuse from './flora-visiteuse.js?v=20261229-8';
 import { doutesARevoir } from './correction.js?v=20261226-2';
 
 const stock = () => globalThis.localStorage;

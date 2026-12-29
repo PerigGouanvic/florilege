@@ -59,7 +59,7 @@ async def essai(port):
         await pg.evaluate("document.getElementById('proposition').classList.remove('visible')")
 
         async def attendre(texte):
-            await pg.wait_for_function(f"t => [...document.querySelectorAll('{FIL}:not(.personne)')].at(-1)?.textContent.includes(t)", arg=texte, timeout=9000)
+            await pg.wait_for_function(f"t => [...document.querySelectorAll('{FIL}:not(.personne)')].at(-1)?.textContent.includes(t)", arg=texte, timeout=15000)
             await pg.wait_for_timeout(350)
             return re.sub("[\u00a0\u202f]", " ", await pg.locator(FIL).last.inner_text())
 
@@ -100,6 +100,13 @@ async def essai(port):
             await pg.wait_for_timeout(200)
         assert "Tout ce que j'ai : « Quel but" in t, t
         await pg.screenshot(path=str(SORTIE / "2-completer.png"))
+        # partie voir la vidéo, revenue : la même carte attend, la case ouverte, même si la page a été rechargée
+        await pg.evaluate("window.open = () => null")
+        await choisir("voir")
+        await pg.reload()
+        await pg.wait_for_timeout(1000)
+        t = await attendre("Te revoilà")
+        assert "Quel but" in t and await pg.evaluate("document.getElementById('bulle').classList.contains('visible')"), t
         await pg.locator(FIL).last.locator("input").fill("soccer, une reprise de volée")
         await choisir("garder")
         # le reel Instagram : sa page relue suffit, rien n'est demandé ; Facebook refuse : sa légende se prend sur la page
